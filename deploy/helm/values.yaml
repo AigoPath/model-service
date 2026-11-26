@@ -28,7 +28,8 @@ pipelines: ["*"]
 
 # The one pipeline runner (`pipeline_runner.serve:app`, route /pipelines) that
 # executes every deployed pipeline: its Ray Serve deployment options, and as
-# `userConfig` the threads reading tiles and the tiles in flight per run.
+# `userConfig` the threads reading tiles and the tiles in flight per run (a run
+# raises the latter to its largest model batch, so batches can fill).
 pipelineRunner:
   deployment:
     max_ongoing_requests: 1

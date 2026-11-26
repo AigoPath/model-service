@@ -12,7 +12,8 @@ class ReplicaSettings(BaseModel):
 
     Attributes:
         num_threads: Threads reading tiles, per run.
-        max_concurrent_tasks: Tiles in flight, per run.
+        max_concurrent_tasks: Tiles in flight per run, at least; a run raises
+            it to its largest model batch.
         shared_storage_roots: Roots a shared-storage request may name.
     """
 

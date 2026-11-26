@@ -50,7 +50,8 @@ class Concurrency:
 
     Attributes:
         read_threads: Threads for source loads and component steps.
-        in_flight: Keys being processed at once.
+        in_flight: Keys being processed at once, at least; a run raises it
+            to its largest model batch.
     """
 
     read_threads: int = 2
@@ -170,6 +171,12 @@ class _Run:
         """
         self.pipeline = pipeline
         self.concurrency = concurrency
+        # Fewer tiles in flight than a model's batch leaves every batch
+        # waiting out `wait_s` half empty.
+        largest_batch = max(
+            (m.batching.max_size for m in pipeline.models.values()), default=1
+        )
+        self.in_flight = max(concurrency.in_flight, largest_batch)
         self.report_progress = report_progress
         self.timings = Timings()
         self.steps = [self._bind(step, models) for step in pipeline.steps]
@@ -261,7 +268,7 @@ class _Run:
     async def _process(
         self, keys: Sequence[Any], load: Callable[[Sequence[Any]], Batch]
     ) -> None:
-        """Process every key with at most `in_flight` keys at once.
+        """Process every key with at most `self.in_flight` keys at once.
 
         Args:
             keys: The source's keys, in run order.
@@ -337,7 +344,7 @@ class _Run:
 
         try:
             for key in keys:
-                if len(in_flight) >= self.concurrency.in_flight:
+                if len(in_flight) >= self.in_flight:
                     await settle_one()
                 in_flight.append(asyncio.create_task(process(key)))
             while in_flight:

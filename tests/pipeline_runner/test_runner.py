@@ -132,6 +132,37 @@ def test_progress_is_the_share_of_keys_done_skipped_tiles_included(
     assert progress == [i / KEYS for i in range(1, KEYS + 1)]
 
 
+class PeakModel(FakeModel):
+    """The fake model, recording the most calls it held at once."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.open = self.peak = 0
+
+    async def infer(self, tile: np.ndarray) -> np.ndarray:
+        self.open += 1
+        self.peak = max(self.peak, self.open)
+        await asyncio.sleep(0.001)
+        self.open -= 1
+        return await super().infer(tile)
+
+
+def test_a_run_keeps_a_full_model_batch_in_flight(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    model = PeakModel()
+
+    run(
+        pipeline(tmp_path, HEATMAP, source=ALL_TILES),
+        slide,
+        {"heatmap": out / "heatmap.npz"},
+        model,
+        concurrency=Concurrency(in_flight=1),
+    )
+
+    assert model.peak == 8
+
+
 def test_a_model_free_pipeline_runs_without_handles(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
