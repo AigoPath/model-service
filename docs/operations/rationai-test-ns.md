@@ -81,29 +81,25 @@ reloads it. If the new catalog doesn't load, the control plane keeps the old one
 
 ## Ship code
 
-Dependencies rarely change, so images are a thin code layer over the October
-GPU and control-plane images (the control-plane base is still named `model-service-scheduler`). Pushing into the same Harbor repository reuses their
-large base layers. Until a release of the EMPAIA SDK carries model-service's
-additions, its wheel goes in `deploy/images/wheels/`.
+Every rollout builds the three images from `uv.lock`, tagged by commit. The
+EMPAIA SDK is a git dependency on a GitLab fork, so each build needs
+`--ssh default`.
 
 ```sh
 REV=$(git rev-parse --short HEAD)
-podman build -f deploy/images/Dockerfile.code-refresh \
-  --build-arg BASE=cerit.io/stefanpeknik/model-service-workflow-gpu:checkpoint-20261008-bc6a23b \
-  --build-arg PYTHON=/home/ray/anaconda3/bin/python \
-  --build-arg 'EXTRA_PACKAGES=h5py>=3.11,<4 timm>=1.0,<2 pydantic-settings>=2.10.0,<3' \
-  --build-arg SOURCE_REVISION=$REV \
-  -t cerit.io/stefanpeknik/model-service-ray:core-$REV .
-podman build -f deploy/images/Dockerfile.code-refresh \
-  --build-arg BASE=cerit.io/stefanpeknik/model-service-scheduler:checkpoint-20261008-a91b519 \
-  --build-arg RUN_USER=10001 --build-arg 'EXTRA_PACKAGES=lz4>=4.4.5 jsonschema>=4.23.0,<5 numpy imageio h5py pyyaml>=6.0.2' \
-  --build-arg SOURCE_REVISION=$REV \
-  -t cerit.io/stefanpeknik/model-service-control-plane:core-$REV .
-podman push cerit.io/stefanpeknik/model-service-ray:core-$REV
-podman push cerit.io/stefanpeknik/model-service-control-plane:core-$REV
+podman build --ssh default -f deploy/images/Dockerfile.ray-cpu \
+  -t cerit.io/stefanpeknik/model-service-ray-cpu:unit-$REV .
+podman build --ssh default -f deploy/images/Dockerfile.ray-gpu \
+  -t cerit.io/stefanpeknik/model-service-ray:unit-$REV .
+podman build --ssh default -f deploy/images/Dockerfile.control-plane \
+  -t cerit.io/stefanpeknik/model-service-control-plane:unit-$REV .
+for image in model-service-ray-cpu model-service-ray model-service-control-plane; do
+  podman push cerit.io/stefanpeknik/$image:unit-$REV
+done
 ```
 
-Set both tags in `environments/rationai-test/values.yaml`, then `helm upgrade`.
+Set the three tags in `environments/rationai-test/values.yaml`, then
+`helm upgrade`.
 
 ## Routing jobs here
 

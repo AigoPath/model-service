@@ -69,9 +69,9 @@ sequenceDiagram
 ## SDK use
 
 The App Service calls (configuration, mode, inputs, outputs, finalize, failure,
-pixelmap upload) go through `rationai.empaia.Client`. The SDK is built from a
-branch on top of its merge request !10 and shipped as a wheel in
-`deploy/images/wheels/` until that is released. Marketplace registration in
+pixelmap upload) go through `rationai.empaia.Client`. The SDK is a git dependency
+(`pyproject.toml`) on a branch on top of its merge request !10 until that is
+released. Marketplace registration in
 `registration.py` uses its own `httpx` calls rather than the SDK.
 
 ## Evidence

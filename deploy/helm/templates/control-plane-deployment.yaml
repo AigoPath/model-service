@@ -47,8 +47,6 @@ spec:
         - name: control-plane
           image: "{{ .Values.controlPlane.image.repository }}:{{ $imageTag }}"
           imagePullPolicy: {{ .Values.controlPlane.image.pullPolicy }}
-          # Explicit, so code-refresh images built on older bases start the current module.
-          command: ["uvicorn", "model_service.control_plane.main:app", "--host", "0.0.0.0", "--port", "8080", "--log-config", "/app/model_service/control_plane/log-config.json"]
           ports:
             - name: http
               containerPort: 8080
