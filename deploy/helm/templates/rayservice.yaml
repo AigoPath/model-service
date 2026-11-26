@@ -85,7 +85,14 @@ spec:
         import_path: model_service.pipeline_runner.serve:app
         deployments:
           - name: PipelineRunner
-            {{- include "model-service.cpuOnlyDeployment" (dict "root" $ "deployment" .Values.pipelineRunner.deployment) | nindent 12 }}
+            {{- /* The models' env vars, so a step's loader reaches the same MLflow. */}}
+            {{- $runner := deepCopy (.Values.pipelineRunner.deployment | default dict) }}
+            {{- with .Values.modelSettings.env }}
+            {{- $actor := get $runner "ray_actor_options" | default dict }}
+            {{- $_ := set $actor "runtime_env" (dict "env_vars" .) }}
+            {{- $_ := set $runner "ray_actor_options" $actor }}
+            {{- end }}
+            {{- include "model-service.cpuOnlyDeployment" (dict "root" $ "deployment" $runner) | nindent 12 }}
             user_config:
               shared_storage_roots: {{ toJson .Values.sharedStorageRoots }}
               {{- with .Values.pipelineRunner.userConfig }}

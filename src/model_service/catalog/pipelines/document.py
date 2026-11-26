@@ -32,7 +32,7 @@ from model_service.catalog.schema import usable
 
 
 if TYPE_CHECKING:
-    from components import Sink, Source, Step
+    from components import Component, Loader, Sink, Source, Step
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.declaration import PipelineStep
@@ -128,7 +128,24 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
     Returns:
         The file's model, for its JSON Schema.
     """
-    step = usable(registry, slots.STEPS) | ModelStepFields
+    loader = usable(registry, slots.STEP_LOADER)
+
+    def step_loader(component: type[Component]) -> dict[str, tuple[Any, Any]]:
+        """The `loader:` key of a step with weights of its own.
+
+        Args:
+            component: A step.
+
+        Returns:
+            `{"loader": …}` for a step that loads weights, else nothing.
+        """
+        if not getattr(component, "loads_weights", False):
+            return {}
+        return {
+            "loader": (loader, Field(description="Where the step's weights come from."))
+        }
+
+    step = usable(registry, slots.STEPS, step_loader) | ModelStepFields
     sink = usable(registry, slots.SINKS)
     info = Fields.model_fields
     return create_model(
@@ -190,12 +207,54 @@ def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:
                 continue
             steps.append(ModelStep(model))
             continue
-        step = ctx.component(slots.STEPS, item, path)
+        step = _component_step(ctx, item, path)
         if step is None:
             ok = False
             continue
-        steps.append(cast("Step", step))
+        steps.append(step)
     return steps if ok else None
+
+
+def _component_step(ctx: ResolveContext, item: object, path: YamlPath) -> Step | None:
+    """Resolve a `{use: <step>, …}` entry and the `loader:` of a step with weights.
+
+    Args:
+        ctx: Collects errors and resolves components.
+        item: The entry.
+        path: Its path in the file.
+
+    Returns:
+        The step, its loader set when it loads weights, or None after an error.
+    """
+    loader = item.get("loader") if isinstance(item, dict) else None
+    if isinstance(item, dict):
+        item = {k: v for k, v in item.items() if k != "loader"}
+    step = cast("Step | None", ctx.component(slots.STEPS, item, path))
+    if step is None:
+        return None
+    if not step.loads_weights:
+        if loader is None:
+            return step
+        ctx.error(
+            (*path, "loader"),
+            f"`{step.name}` loads no weights",
+            "a `loader:` belongs to a step with weights of its own",
+            "remove `loader:`",
+        )
+        return None
+    if loader is None:
+        ctx.error(
+            path,
+            f"`{step.name}` needs a `loader:`",
+            "`loader: {use: mlflow, uri: …}`",
+            "name where its weights come from",
+        )
+        return None
+    built = ctx.component(slots.STEP_LOADER, loader, (*path, "loader"))
+    if built is None:
+        return None
+    step.loader = cast("Loader", built)
+    return step
 
 
 __all__ = ["FOLDER", "Fields", "build_pipeline", "pipeline_schema"]

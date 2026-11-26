@@ -90,6 +90,7 @@ def run_component(
     model: Any = None,
     work_dir: Path | None = None,
     frame: dict[str, Any] | None = None,
+    weights: Path | None = None,
 ) -> Any:
     """Run a step, source or sink once, as the pipeline runner would.
 
@@ -105,6 +106,7 @@ def run_component(
         work_dir: Where sinks write and fake inputs go; needed for sources
             and sinks.
         frame: A sink's frame row; `fake_frame()` by default.
+        weights: What a step with weights loads before its batch.
 
     Returns:
         A step's output batch, a sink's artifact path, or a source's
@@ -112,10 +114,15 @@ def run_component(
 
     Raises:
         TypeError: For kinds that are not run on batches.
-        ValueError: If a source or sink gets no `work_dir`.
+        ValueError: If a source or sink gets no `work_dir`, or a step with
+            weights gets no `weights`.
     """
     built = instance(component, options)
     if isinstance(built, Step):
+        if built.loads_weights:
+            if weights is None:
+                raise ValueError(f"step `{built.name}` needs `weights`")
+            built.load(weights)
         if data is None:
             data = fake_batch(resolved(built.reads, built.options), rows=2)
         return built(dict(data))

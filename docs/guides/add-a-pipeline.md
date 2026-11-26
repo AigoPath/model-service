@@ -30,6 +30,12 @@ change what differs:
 - `steps` names your model. The source reads tiles at the first model
   step's `tile_size` and `mpp`, so the geometry can't drift from what the
   model expects.
+- A head over an encoder's embeddings goes after the encoder as a step with
+  its own weights, so every head shares one encoder and its embeddings cross
+  the network once:
+  `steps: [{model: virchow2}, {use: onnx_head, channels: 7, loader: {use: mlflow, uri: "…/head.onnx"}}]`.
+  The graph takes the flattened features and should end in a sigmoid or
+  softmax.
 - `source` options set the defaults of the run's settings.
   `stride_fraction: 1.0` places tiles side by side, 0.5 overlaps them by half.
   `region_of_interest: required` makes callers send regions: a

@@ -19,6 +19,7 @@ from model_service.contracts.failures import InvalidInvocation, RunFailure
 from model_service.formats import score_grid
 from model_service.pipeline_runner import Concurrency, run_pipeline
 from tests.components.helpers import fake_model, fake_slide, run_component
+from tests.support import onnx_graphs
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
@@ -402,3 +403,30 @@ def test_two_outputs_with_the_same_destination_are_refused(
         run(pipeline(tmp_path, two_sinks), slide, same)
 
     assert list(out.iterdir()) == []
+
+
+def test_a_step_with_weights_scores_the_model_features(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    weight = np.array([[1, 0], [0, 1], [1, 0], [0, 1]], dtype=np.float32)
+    head = onnx_graphs.linear_head(tmp_path / "head.onnx", weight, np.zeros(2))
+    resolved = pipeline(
+        tmp_path,
+        source=ALL_TILES,
+        steps=f"[{{model: m1}}, {{use: onnx_head, channels: 2, "
+        f"loader: {{use: local, path: {head}}}}}]",
+        model_output="kind: embedding, summaries: [global]",
+    )
+    features = np.array([2, 0, 1, 0], dtype=np.float32)
+
+    written = run(
+        resolved, slide, {"heatmap": out / "heatmap.npz"}, FakeModel(output=features)
+    )
+
+    grid = score_grid.read(written["heatmap"])
+    # Logits [3, 0] on every tile.
+    expected = np.array([1, np.exp(-3)]) / (1 + np.exp(-3))
+    scored = grid.values[:, grid.scored]
+    np.testing.assert_allclose(
+        scored, expected[:, None].repeat(scored.shape[1], 1), rtol=1e-6
+    )

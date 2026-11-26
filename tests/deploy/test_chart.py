@@ -199,12 +199,18 @@ def test_one_pipeline_runner_serves_the_deployed_pipelines() -> None:
     values = yaml.safe_load(TEST_VALUES.read_text(encoding="utf-8"))
     sizing = values["pipelineRunner"]
     marker = cpu_worker_resource()
+    apps = applications(render(TEST_VALUES))
+    # The models' environment, so steps with weights reach the same MLflow.
+    model_env = apps["prostate-classifier-1"]["deployments"][0]["ray_actor_options"][
+        "runtime_env"
+    ]
     actor = {
         **sizing["deployment"]["ray_actor_options"],
         "resources": {marker["name"]: marker["perReplica"]},
+        "runtime_env": model_env,
     }
 
-    runner = applications(render(TEST_VALUES))["pipeline-runner"]
+    runner = apps["pipeline-runner"]
 
     assert runner == {
         "name": "pipeline-runner",

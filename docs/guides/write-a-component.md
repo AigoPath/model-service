@@ -123,6 +123,11 @@ What each part is for:
   catalog files and must stay free of them.
 - Override `hint()` if you can tell a file author which value to change when
   a check fails; `huggingface.py` does it for a bad `revision`.
+- A step with weights of its own, such as a head over a model's embeddings,
+  sets `loads_weights = True` and implements `load(weights)`. It is then a
+  pipeline step only, the file gives it a `loader:` like a model's, and the
+  pipeline runner fetches the weights and calls `load` before the first
+  batch. `onnx_head.py` is the example.
 
 ## Test it
 
@@ -149,7 +154,10 @@ given local file without a network (`local` points `path` at it, `mlflow`
 gives a `file://` URI); for a runtime, a function that writes tiny weights
 it loads and a batch for them (`onnx` gets a two-node graph, `timm` timm's
 `test_vit`, `constant` an empty file). Without one, the suite checks only
-the declaration and the test is skipped with the component's name.
+the declaration and the test is skipped with the component's name. A step
+with weights needs an entry in `STEPS` there too, a function that writes
+weights it loads, and `run_component(..., weights=path)` loads them in your
+own tests.
 
 A converter for a new EAD type adds example input data to
 `EXAMPLE_INPUTS`, and a publisher of a new format adds a sample writer to

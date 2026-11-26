@@ -104,6 +104,17 @@ class Component(ABC):
         """
         return cls(cls.Options.model_validate(values))
 
+    def replaced(self, options: BaseOptions) -> Component:
+        """The component with other options, e.g. a run's settings applied.
+
+        Args:
+            options: The new options.
+
+        Returns:
+            A new component.
+        """
+        return type(self)(options)
+
     def spelled_out(self) -> dict[str, Any]:
         """The component as a catalog value with every option written out.
 

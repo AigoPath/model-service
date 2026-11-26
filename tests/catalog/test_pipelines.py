@@ -9,6 +9,7 @@ import pytest
 
 from components import Col
 from model_service.catalog import CatalogInvalid, load_catalog
+from model_service.catalog.pipelines import load_resolved, resolve_run
 from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
@@ -185,7 +186,7 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 "sets both",
                 "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads `scores`, "
                 "which nothing before it adds. Added by: a model step with "
-                "`output: {kind: scores}`, mean_intensity. Hint: put a component "
+                "`output: {kind: scores}`, mean_intensity, onnx_head. Hint: put a component "
                 "that adds `scores` before it",
             ],
             id="model-free without geometry or scores",
@@ -278,3 +279,81 @@ def test_a_source_option_of_the_wrong_kind_is_refused(root: Path, source: str) -
 
     (error,) = errors(root)
     assert error.startswith("catalog/pipelines/a1.yaml:source.")
+
+
+HEAD = "{use: onnx_head, channels: 2, loader: {use: local, path: /weights/head.onnx}}"
+
+
+def head_pipeline(root: Path, head: str = HEAD) -> None:
+    write(
+        root,
+        "models/m1.yaml",
+        model_file(output="kind: embedding, summaries: [global, local_mean]"),
+    )
+    write(
+        root,
+        "pipelines/a1.yaml",
+        f"""
+        source: {{use: slide_tiles}}
+        steps: [{{model: m1}}, {head}]
+        sinks: [{{use: score_grid, output: heatmap}}]
+        """,
+    )
+
+
+def test_a_step_with_weights_gets_the_loader_its_file_names(root: Path) -> None:
+    head_pipeline(root)
+
+    resolved = pipeline(root)
+
+    step = resolved.steps[1]
+    assert step.loader is not None
+    assert step.loader.revision() == "/weights/head.onnx"
+    assert resolved.columns["scores"] == Col("float32", (2, 1, 1))
+
+
+def test_a_step_with_weights_needs_a_loader(root: Path) -> None:
+    head_pipeline(root, "{use: onnx_head, channels: 2}")
+
+    assert any("`onnx_head` needs a `loader:`" in e for e in errors(root))
+
+
+def test_a_step_without_weights_takes_no_loader(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+        source: {use: slide_tiles}
+        steps:
+          - {use: mean_intensity, loader: {use: local, path: /w.onnx}}
+        sinks: [{use: score_grid, output: heatmap}]
+        """,
+    )
+
+    assert any("`mean_intensity` loads no weights" in e for e in errors(root))
+
+
+def test_a_step_with_weights_is_not_a_model_step(root: Path) -> None:
+    model = root / "models" / "m1.yaml"
+    model.write_text(model.read_text() + "post: [{use: onnx_head, channels: 1}]\n")
+    write(root, "pipelines/a1.yaml", HEATMAP)
+
+    assert any(
+        "post[0].use: `onnx_head` is a step, not usable under `post:`" in e
+        and "use `onnx_head` under `steps:`" in e
+        for e in errors(root)
+    )
+
+
+def test_a_run_document_keeps_a_step_loader(root: Path) -> None:
+    head_pipeline(root)
+    catalog = load_catalog(root, registry=REGISTRY)
+
+    document = resolve_run(catalog, "a1").document
+    step = load_resolved(document, REGISTRY).pipeline.steps[1]
+
+    assert document["steps"][1]["loader"] == {
+        "use": "local",
+        "path": "/weights/head.onnx",
+    }
+    assert step.loader is not None

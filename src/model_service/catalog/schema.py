@@ -16,6 +16,8 @@ from pydantic import ConfigDict, Field
 
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from pydantic import BaseModel
 
     from components._kinds.component import Component
@@ -23,39 +25,53 @@ if TYPE_CHECKING:
     from model_service.registry import Registry
 
 
-def with_use(component: type[Component]) -> type[BaseModel]:
+type Extra = Callable[[type["Component"]], dict[str, tuple[Any, Any]]]
+
+
+def with_use(
+    component: type[Component], extra: dict[str, tuple[Any, Any]] | None = None
+) -> type[BaseModel]:
     """A component's options plus the `use:` key that names it.
 
     Args:
         component: A component class.
+        extra: More keys the slot gives the component, as
+            `{key: (type, pydantic Field)}`.
 
     Returns:
         A model titled `<name> (<kind>)`, which forbids unknown keys as the
         component's `Options` do.
     """
-    namespace = {
+    annotations: dict[str, Any] = {"use": Literal[component.name]}
+    namespace: dict[str, Any] = {
         "__module__": component.__module__,
         "__doc__": first_paragraph(component.__doc__),
-        "__annotations__": {"use": Literal[component.name]},
+        "__annotations__": annotations,
         "model_config": ConfigDict(title=f"{component.name} ({component.kind})"),
         "use": Field(description=f"The {component.kind} `{component.name}`."),
     }
+    for key, (annotation, field) in (extra or {}).items():
+        annotations[key] = annotation
+        namespace[key] = field
     name = f"{component.kind}_{component.name}"
     return cast("type[BaseModel]", type(name, (component.Options,), namespace))
 
 
-def usable(registry: Registry, slot: Slot) -> Any:
+def usable(registry: Registry, slot: Slot, extra: Extra | None = None) -> Any:
     """The type of one `{use: …}` value in a slot: any component usable there.
 
     Args:
         registry: The components.
         slot: The slot.
+        extra: More keys the slot gives a component, by component.
 
     Returns:
         A type for a pydantic field: one model, a union told apart by `use`,
         or `Any` when no component fits the slot yet.
     """
-    models = [with_use(c) for c in registry.usable_in(slot)]
+    models = [
+        with_use(c, extra(c) if extra else None) for c in registry.usable_in(slot)
+    ]
     if not models:
         return Any
     if len(models) == 1:

@@ -92,6 +92,40 @@ def tokens(path: Path) -> Path:
     return _save(path, nodes, constants, "input", "output", ["N", "T", 3])
 
 
+def linear_head(path: Path, weight: np.ndarray, bias: np.ndarray) -> Path:
+    """A head over embeddings: `softmax(features @ weight + bias)`, `(N, C)`.
+
+    Unlike the tile graphs, it takes float32 features `(N, D)`.
+
+    Args:
+        path: Where to write the graph.
+        weight: `(D, C)`.
+        bias: `(C,)`.
+
+    Returns:
+        The path.
+    """
+    nodes = [
+        helper.make_node("MatMul", ["features", "weight"], ["product"]),
+        helper.make_node("Add", ["product", "bias"], ["logits"]),
+        helper.make_node("Softmax", ["logits"], ["scores"], axis=1),
+    ]
+    constants = {
+        "weight": weight.astype(np.float32),
+        "bias": bias.astype(np.float32),
+    }
+    return _save(
+        path,
+        nodes,
+        constants,
+        "features",
+        "scores",
+        ["N", weight.shape[1]],
+        input_type=TensorProto.FLOAT,
+        input_shape=["N", weight.shape[0]],
+    )
+
+
 def _save(
     path: Path,
     nodes: list[onnx.NodeProto],
@@ -99,13 +133,16 @@ def _save(
     input_name: str,
     output_name: str,
     out_shape: list[int | str],
+    *,
+    input_type: int = TensorProto.UINT8,
+    input_shape: list[int | str] | None = None,
 ) -> Path:
     graph = helper.make_graph(
         nodes,
         "stand-in",
         [
             helper.make_tensor_value_info(
-                input_name, TensorProto.UINT8, ["N", 3, "T", "T"]
+                input_name, input_type, input_shape or ["N", 3, "T", "T"]
             )
         ],
         [helper.make_tensor_value_info(output_name, TensorProto.FLOAT, out_shape)],
