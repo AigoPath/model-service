@@ -6,4 +6,4 @@ source: {use: slide_tiles, stride_fraction: 1.0, skip_background: true, min_tiss
 steps:
   - {model: prov-gigapath}
 sinks:
-  - {use: embedding_table, output: embeddings}
+  - {use: embedding_table, model: prov-gigapath, output: embeddings}

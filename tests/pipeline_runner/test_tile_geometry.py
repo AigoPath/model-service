@@ -56,7 +56,7 @@ def pipeline(root: Path, *, stride: float = 0.5, size: int = 1) -> Pipeline:
         f"""
         source: {{use: slide_tiles, skip_background: false, stride_fraction: {stride}}}
         steps: [{{model: landmark}}]
-        sinks: [{{use: score_grid, output: heatmap}}]
+        sinks: [{{use: score_grid, model: landmark, output: heatmap}}]
         """,
     )
     return load_catalog(catalog, registry=REGISTRY).pipelines["a1"]
@@ -333,7 +333,7 @@ def test_the_regions_reach_the_sinks_with_their_ids(tmp_path: Path) -> None:
         """
         source: {use: slide_tiles, skip_background: false}
         steps: [{model: landmark}]
-        sinks: [{use: region_fraction, output: purity, threshold: 0.5}]
+        sinks: [{use: region_fraction, model: landmark, output: purity, threshold: 0.5}]
         """,
     )
     slide = fake_slide(tmp_path / "slide.tiff", checkerboard(112, 80))

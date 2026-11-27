@@ -76,7 +76,7 @@ def resolved(tmp_path: Path) -> ResolvedPipeline:
         """
         source: {use: slide_tiles, skip_background: false}
         steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        sinks: [{use: score_grid, model: m1, output: heatmap}]
         """,
     )
     return resolve_run(load_catalog(root, registry=REGISTRY), "a1")
@@ -216,7 +216,7 @@ def test_a_model_must_run_the_weights_its_file_pins(
         """
         source: {use: slide_tiles, skip_background: false}
         steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        sinks: [{use: score_grid, model: m1, output: heatmap}]
         """,
     )
     resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")

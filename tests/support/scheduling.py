@@ -63,7 +63,7 @@ def scheduling_catalog() -> Catalog:
                 f"""
                 source: {{use: slide_tiles}}
                 steps: [{{model: {model_id}}}]
-                sinks: [{{use: score_grid, output: heatmap}}]
+                sinks: [{{use: score_grid, model: {model_id}, output: heatmap}}]
                 """,
             )
         return load_catalog(root, registry=REGISTRY)

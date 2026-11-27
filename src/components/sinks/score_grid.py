@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Col, Sink
+from components import Col, ModelOutputOptions, Sink
 from model_service.formats import score_grid
 
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 class ScoreGridSink(Sink):
-    """Averages each tile's `scores` over the cells the tile covers into a score grid.
+    """Averages each tile's scores from `model` over the cells the tile covers into a score grid.
 
     Writes `<output>.npz` in the `score_grid` format: float32 scores in 0..1
     of shape (channels, rows, columns), with which cells any tile covered.
@@ -28,7 +28,9 @@ class ScoreGridSink(Sink):
 
     name = "score_grid"
     format = score_grid.FORMAT.name
-    example_options: ClassVar[dict[str, Any]] = {"output": "heatmap"}
+    Options = ModelOutputOptions
+    model_column = "scores"
+    example_options: ClassVar[dict[str, Any]] = {"model": "m", "output": "heatmap"}
     reads: ClassVar[dict[str, Col]] = {
         "tile_x": Col("int64"),
         "tile_y": Col("int64"),

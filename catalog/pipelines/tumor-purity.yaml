@@ -7,8 +7,8 @@ source: {use: slide_tiles, stride_fraction: 0.5, skip_background: true, min_tiss
 steps:
   - {model: episeg-1}
 sinks:
-  - {use: region_fraction, output: purity, threshold: 0.5}
-  - {use: score_grid, output: heatmap}
+  - {use: region_fraction, model: episeg-1, output: purity, threshold: 0.5}
+  - {use: score_grid, model: episeg-1, output: heatmap}
 # The per-region numbers stay on the public API for now: the EMPAIA SDK cannot
 # post a collection of floats yet, so the app publishes the heatmap only.
 providers:

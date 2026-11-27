@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Col, Sink, SinkOptions
+from components import Col, ModelOutputOptions, Sink
 
 
 if TYPE_CHECKING:
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from components import Batch
 
 
-class ScoreTableOptions(SinkOptions):
+class ScoreTableOptions(ModelOutputOptions):
     fail_on_close: bool = Field(
         False, description="Raise instead of writing, like a full disk."
     )
@@ -26,6 +26,7 @@ class ScoreTable(Sink):
     name = "score_table"
     format = "test_score_table"
     Options = ScoreTableOptions
+    model_column = "scores"
     reads: ClassVar[dict[str, Col]] = {"scores": Col("float32", (None, 1, 1))}
     frame_reads = frozenset({"extent_x", "extent_y"})
     example_options: ClassVar[dict[str, Any]] = {"output": "scores"}

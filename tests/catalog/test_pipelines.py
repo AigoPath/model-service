@@ -22,7 +22,7 @@ CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 HEATMAP = """
     source: {use: slide_tiles}
     steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    sinks: [{use: score_grid, model: m1, output: heatmap}]
 """
 
 
@@ -66,7 +66,7 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
         served.input.mpp,
     )
     output = served.output
-    assert heatmap.columns["scores"] == Col(
+    assert heatmap.columns[model_id] == Col(
         "float32", (output.channels, output.size, output.size)
     )
 
@@ -87,7 +87,7 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
         "min_tissue_fraction": 0.0,
     }
     assert heatmap.inputs == {"slide": True, "region_of_interest": False}
-    assert heatmap.columns["scores"] == Col("float32", score_map)
+    assert heatmap.columns[next(iter(heatmap.models))] == Col("float32", score_map)
     assert [(s.name, s.options.output) for s in heatmap.sinks] == [
         ("score_grid", "heatmap")
     ]
@@ -184,8 +184,8 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 "out so the first model step sets them; a model-free pipeline "
                 "sets both",
                 "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads `scores`, "
-                "which nothing before it adds. Added by: a model step with "
-                "`output: {kind: scores}`, mean_intensity. Hint: put a component "
+                "which nothing before it adds. Added by: mean_intensity. Hint: "
+                "name the model it writes with `model: <id>`, or put a component "
                 "that adds `scores` before it",
             ],
             id="model-free without geometry or scores",
@@ -194,14 +194,15 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
             {
                 "models/m1.yaml": model_file(output="kind: scores, size: 4"),
                 "pipelines/a1.yaml": HEATMAP.replace(
-                    "use: score_grid, output: heatmap", "use: score_table, output: t"
+                    "use: score_grid, model: m1, output: heatmap",
+                    "use: score_table, model: m1, output: t",
                 ),
             },
             [
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_table` reads `scores` "
+                "catalog/pipelines/a1.yaml:sinks[0]: `score_table` reads `m1` "
                 "as float32[?,1,1], but model step `m1` adds float32[1,4,4] "
                 "(model m1). A column float32[?,1,1]. Hint: pick a model or "
-                "step whose `scores` fits, or a sink that reads float32[1,4,4]",
+                "step whose `m1` fits, or a sink that reads float32[1,4,4]",
             ],
             id="column shape mismatch",
         ),
@@ -210,7 +211,7 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 "pipelines/a1.yaml": """
                     source: {use: grid, tile_size: 64}
                     steps: [{model: m1}]
-                    sinks: [{use: score_grid, output: heatmap}]
+                    sinks: [{use: score_grid, model: m1, output: heatmap}]
                 """
             },
             [
@@ -247,9 +248,9 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
         pytest.param(
             {
                 "pipelines/a1.yaml": HEATMAP.replace(
-                    "[{use: score_grid, output: heatmap}]",
-                    "[{use: score_grid, output: heatmap}, "
-                    "{use: score_table, output: heatmap}]",
+                    "[{use: score_grid, model: m1, output: heatmap}]",
+                    "[{use: score_grid, model: m1, output: heatmap}, "
+                    "{use: score_table, model: m1, output: heatmap}]",
                 )
             },
             [
@@ -278,3 +279,67 @@ def test_a_source_option_of_the_wrong_kind_is_refused(root: Path, source: str) -
 
     (error,) = errors(root)
     assert error.startswith("catalog/pipelines/a1.yaml:source.")
+
+
+def two_heatmaps(root: Path, sinks: str) -> None:
+    write(root, "models/m2.yaml", model_file())
+    write(
+        root,
+        "pipelines/a1.yaml",
+        f"""
+        source: {{use: slide_tiles}}
+        steps: [{{model: m1}}, {{model: m2}}]
+        sinks: {sinks}
+        """,
+    )
+
+
+def test_each_model_writes_a_column_named_after_it(root: Path) -> None:
+    two_heatmaps(
+        root,
+        "[{use: score_grid, model: m1, output: a}, "
+        "{use: score_grid, model: m2, output: b}]",
+    )
+
+    resolved = pipeline(root)
+
+    assert {"m1", "m2"} <= resolved.columns.keys()
+    assert "scores" not in resolved.columns
+
+
+def test_a_sink_names_the_model_whose_output_it_writes(root: Path) -> None:
+    two_heatmaps(root, "[{use: score_grid, output: a}]")
+
+    assert any(
+        "`score_grid` reads `scores`, which nothing before it adds" in e
+        and "name the model it writes with `model: <id>`" in e
+        for e in errors(root)
+    )
+
+
+def test_a_sink_model_must_be_a_step_of_the_pipeline(root: Path) -> None:
+    two_heatmaps(root, "[{use: score_grid, model: m9, output: a}]")
+
+    assert any(
+        "sinks[0].model: `m9` is not a model step of this pipeline" in e
+        for e in errors(root)
+    )
+
+
+def test_a_sink_must_fit_its_models_output(root: Path) -> None:
+    write(
+        root,
+        "models/m2.yaml",
+        model_file(output="kind: embedding, summaries: [global, local_mean]"),
+    )
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+        source: {use: slide_tiles}
+        steps: [{model: m1}, {model: m2}]
+        sinks: [{use: score_grid, model: m2, output: a}]
+        """,
+    )
+
+    assert any("`score_grid` reads `m2`" in e for e in errors(root))

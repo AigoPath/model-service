@@ -11,7 +11,7 @@ from __future__ import annotations
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Col, Sink
+from components import Col, ModelOutputOptions, Sink
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.formats import embedding_table
 
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 
 class EmbeddingTableSink(Sink):
-    """Writes each tile's `features` and position as a row of an embedding table.
+    """Writes each tile's features from `model` and position as a row of an embedding table.
 
     Writes `<output>.h5` in the `embedding_table` format: tile corners on the
     level read and float32 features, one vector per summary of the
@@ -35,7 +35,9 @@ class EmbeddingTableSink(Sink):
     name = "embedding_table"
     format = embedding_table.FORMAT.name
     ordered = True
-    example_options: ClassVar[dict[str, Any]] = {"output": "embeddings"}
+    Options = ModelOutputOptions
+    model_column = "features"
+    example_options: ClassVar[dict[str, Any]] = {"model": "m", "output": "embeddings"}
     reads: ClassVar[dict[str, Col]] = {
         "tile_x": Col("int64"),
         "tile_y": Col("int64"),

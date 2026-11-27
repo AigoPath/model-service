@@ -63,7 +63,7 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
                 """
                 source: {use: slide_tiles, skip_background: false}
                 steps: [{model: m1}]
-                sinks: [{use: score_grid, output: heatmap}]
+                sinks: [{use: score_grid, model: m1, output: heatmap}]
                 """,
             )
             resolved = resolve_run(

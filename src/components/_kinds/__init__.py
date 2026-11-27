@@ -34,7 +34,7 @@ from components._kinds.runtime import (
     Runtime,
     RuntimeContext,
 )
-from components._kinds.sink import Sink, SinkOptions
+from components._kinds.sink import ModelOutputOptions, Sink, SinkOptions
 from components._kinds.slots import Slot
 from components._kinds.source import Opened, Source, TileGeometryOptions
 from components._kinds.step import Step
@@ -54,6 +54,7 @@ __all__ = [
     "EmpaiaOutput",
     "InputConverter",
     "Loader",
+    "ModelOutputOptions",
     "Opened",
     "Options",
     "PerRun",

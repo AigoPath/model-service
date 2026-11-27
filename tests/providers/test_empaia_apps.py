@@ -62,7 +62,7 @@ def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
         """
         source: {use: slide_tiles}
         steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        sinks: [{use: score_grid, model: m1, output: heatmap}]
         providers:
           empaia:
             name: Test heatmap

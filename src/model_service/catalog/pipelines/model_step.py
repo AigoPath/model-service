@@ -17,9 +17,10 @@ if TYPE_CHECKING:
 class ModelStep:
     """Calls a model on each row's `tile`.
 
-    The column it adds follows the model's `output.kind`: `scores` as
-    float32 `(channels, size, size)`, or `features` as float32 `(dim,)` for one
-    summary and `(summaries, dim)` for several.
+    It adds a column named after the model, shaped by its `output.kind`:
+    scores as float32 `(channels, size, size)`, or features as float32 `(dim,)`
+    for one summary and `(summaries, dim)` for several. A sink names the model
+    whose column it writes.
 
     Attributes:
         model: The model.
@@ -34,14 +35,14 @@ class ModelStep:
 
     @property
     def column(self) -> str:
-        """The column the step adds: `scores` or `features`."""
-        return "scores" if isinstance(self.model.output, ScoresOutput) else "features"
+        """The column the step adds: the model's ID."""
+        return self.model.id
 
     def columns(self) -> tuple[dict[str, Col], dict[str, Col]]:
         """The column read and the column added, with the model's dimensions.
 
         Returns:
-            `tile` read; `scores` or `features` added.
+            `tile` read; the model's column added.
         """
         origin = f"model {self.model.id}"
         size = self.model.input.tile_size

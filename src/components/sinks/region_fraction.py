@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from pydantic import Field
 
-from components import Col, PerRun, Sink, SinkOptions
+from components import Col, ModelOutputOptions, PerRun, Sink
 from model_service.formats import region_values
 
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 WHOLE_SLIDE = "slide"
 
 
-class RegionFractionOptions(SinkOptions):
+class RegionFractionOptions(ModelOutputOptions):
     """Options of `region_fraction`."""
 
     threshold: PerRun[
@@ -56,7 +56,8 @@ class RegionFraction(Sink):
     name = "region_fraction"
     Options = RegionFractionOptions
     format = region_values.FORMAT.name
-    example_options: ClassVar[dict[str, Any]] = {"output": "purity"}
+    model_column = "scores"
+    example_options: ClassVar[dict[str, Any]] = {"model": "m", "output": "purity"}
     reads: ClassVar[dict[str, Col]] = {
         "tile_x": Col("int64"),
         "tile_y": Col("int64"),

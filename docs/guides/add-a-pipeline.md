@@ -21,7 +21,7 @@ source: {use: slide_tiles, stride_fraction: 0.5, skip_background: true, min_tiss
 steps:
   - {model: prostate-classifier-1}
 sinks:
-  - {use: score_grid, output: heatmap}
+  - {use: score_grid, model: prostate-classifier-1, output: heatmap}
 ```
 
 Copy it to `catalog/pipelines/my-heatmap.yaml`, keep the first line, and

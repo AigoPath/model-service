@@ -37,7 +37,7 @@ def catalog(tmp_path: Path) -> Catalog:
         summary: Scores tiles.
         source: {use: slide_tiles}
         steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        sinks: [{use: score_grid, model: m1, output: heatmap}]
         """,
     )
     return load_catalog(root, registry=REGISTRY)
@@ -59,7 +59,9 @@ def test_a_run_resolves_every_option_and_names_its_models(
         "min_tissue_fraction": 0.0,
     }
     assert resolved.document["steps"] == [{"model": "m1"}]
-    assert resolved.document["sinks"] == [{"use": "score_grid", "output": "heatmap"}]
+    assert resolved.document["sinks"] == [
+        {"use": "score_grid", "model": "m1", "output": "heatmap"}
+    ]
     assert resolved.document["models"] == {
         "m1": {"digest": m1.digest, "declaration": m1.declaration}
     }

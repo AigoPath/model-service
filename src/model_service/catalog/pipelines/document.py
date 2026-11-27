@@ -9,7 +9,7 @@ source: {use: slide_tiles, stride_fraction: 0.5}
 steps:
   - {model: prostate-classifier-1}
 sinks:
-  - {use: score_grid, output: heatmap}
+  - {use: score_grid, model: prostate-classifier-1, output: heatmap}
 ```
 """
 
@@ -64,7 +64,9 @@ class Fields(BaseModel):
     steps: Any = Field(
         None, description="Steps in order: `{model: <id>}` or `{use: <step>, …}`."
     )
-    sinks: Any = Field(None, description="Sinks: `[{use: score_grid, output: …}, …]`.")
+    sinks: Any = Field(
+        None, description="Sinks: `[{use: score_grid, model: <id>, output: …}, …]`."
+    )
     providers: Any = Field(
         None, description="How the pipeline is offered: `{empaia: {…}}` for an app."
     )

@@ -34,12 +34,6 @@ if TYPE_CHECKING:
     from model_service.catalog.pipelines.declaration import PipelineStep
 
 
-MODEL_COLUMNS = {
-    "scores": "a model step with `output: {kind: scores}`",
-    "features": "a model step with `output: {kind: embedding, …}`",
-}
-
-
 def fill_geometry(
     ctx: ResolveContext, source: Source, steps: Sequence[PipelineStep]
 ) -> Source:
@@ -129,9 +123,20 @@ def fold_columns(
             label = f"`{step.name}`"
         _check_reads(ctx, ("steps", i), label, step, reads, available)
         available |= {name: (col, label) for name, col in adds.items()}
+    models = {s.model.id for s in steps if isinstance(s, ModelStep)}
     for i, sink in enumerate(sinks):
         _check_frame(ctx, ("sinks", i), sink, source)
         reads = resolved(sink.reads, sink.options)
+        if sink.model is not None and sink.model_column is not None:
+            if sink.model not in models:
+                ctx.error(
+                    ("sinks", i, "model"),
+                    f"`{sink.model}` is not a model step of this pipeline",
+                    f"Model steps: {', '.join(sorted(models)) or 'none'}",
+                    "name one of the pipeline's model steps",
+                )
+                continue
+            reads[sink.model] = reads.pop(sink.model_column)
         _check_reads(ctx, ("sinks", i), f"`{sink.name}`", sink, reads, available)
     return {name: col for name, (col, _) in available.items()}
 
@@ -224,8 +229,7 @@ def _check_reads(
     """
     for name, want in reads.items():
         if name not in available:
-            producers = [MODEL_COLUMNS[name]] if name in MODEL_COLUMNS else []
-            producers += sorted(
+            producers = sorted(
                 {
                     c.name
                     for slot in (slots.SOURCE, slots.STEPS)
@@ -239,13 +243,10 @@ def _check_reads(
                 f"Added by: {', '.join(producers)}" if producers else "Nothing adds it",
                 {"column": name},
             )
-            _report(
-                ctx,
-                path,
-                reader,
-                problem,
-                f"put a component that adds `{name}` before it",
-            )
+            hint = f"put a component that adds `{name}` before it"
+            if getattr(reader, "model_column", None) == name:
+                hint = f"name the model it writes with `model: <id>`, or {hint}"
+            _report(ctx, path, reader, problem, hint)
             continue
         have, producer = available[name]
         if not want.fits(have):

@@ -295,7 +295,7 @@ Writes a run's results into a file of one data format.
 
 ### `embedding_table` (sink)
 
-Writes each tile's `features` and position as a row of an embedding table.
+Writes each tile's features from `model` and position as a row of an embedding table.
 
 Writes `<output>.h5` in the `embedding_table` format: tile corners on the
 level read and float32 features, one vector per summary of the
@@ -303,7 +303,7 @@ model, rows in grid order. Tiles the source skipped get no row; when it
 skipped all of them, the table is empty.
 
 - **Usable in:** pipeline `sinks:`
-- **Example:** `{use: embedding_table, output: embeddings}`
+- **Example:** `{use: embedding_table, model: m, output: embeddings}`
 - **Reads:** `tile_x` `int64`, `tile_y` `int64`, `features` `float32[...]`
 - **Writes:** [`embedding_table`](formats.md#embedding_table)
 - **Frame fields read:** `downsample`, `extent_x`, `extent_y`, `level`, `mpp_x`, `mpp_y`, `stride_x`, `tile_extent_x`
@@ -314,6 +314,7 @@ skipped all of them, the table is empty.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `output` | string | required | The output name callers and providers refer to. |
+| `model` | string | not set | The model whose output the sink writes, by the ID of one of the pipeline's model steps. Left out, the sink reads a column a component step adds. |
 
 ### `region_fraction` (sink)
 
@@ -327,7 +328,7 @@ once per tile, so the share is weighted by overlap, evenly inside the
 grid. Without regions the whole slide is one region, `slide`.
 
 - **Usable in:** pipeline `sinks:`
-- **Example:** `{use: region_fraction, output: purity}`
+- **Example:** `{use: region_fraction, model: m, output: purity}`
 - **Reads:** `tile_x` `int64`, `tile_y` `int64`, `scores` `float32[1,?,?]`
 - **Writes:** [`region_values`](formats.md#region_values)
 - **Frame fields read:** `downsample`, `regions`, `tile_extent_x`, `tile_extent_y`
@@ -338,17 +339,18 @@ grid. Without regions the whole slide is one region, `slide`.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `output` | string | required | The output name callers and providers refer to. |
+| `model` | string | not set | The model whose output the sink writes, by the ID of one of the pipeline's model steps. Left out, the sink reads a column a component step adds. |
 | `threshold` | number ≥ 0, ≤ 1 | `0.5` | **Per run.** The score at or above which a pixel counts, from 0 to 1. |
 
 ### `score_grid` (sink)
 
-Averages each tile's `scores` over the cells the tile covers into a score grid.
+Averages each tile's scores from `model` over the cells the tile covers into a score grid.
 
 Writes `<output>.npz` in the `score_grid` format: float32 scores in 0..1
 of shape (channels, rows, columns), with which cells any tile covered.
 
 - **Usable in:** pipeline `sinks:`
-- **Example:** `{use: score_grid, output: heatmap}`
+- **Example:** `{use: score_grid, model: m, output: heatmap}`
 - **Reads:** `tile_x` `int64`, `tile_y` `int64`, `scores` `float32[?,?,?]`
 - **Writes:** [`score_grid`](formats.md#score_grid)
 - **Frame fields read:** `extent_x`, `extent_y`, `level`, `mpp_x`, `mpp_y`, `stride_x`, `stride_y`, `tile_extent_x`, `tile_extent_y`
@@ -359,6 +361,7 @@ of shape (channels, rows, columns), with which cells any tile covered.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `output` | string | required | The output name callers and providers refer to. |
+| `model` | string | not set | The model whose output the sink writes, by the ID of one of the pipeline's model steps. Left out, the sink reads a column a component step adds. |
 
 ## Converters
 

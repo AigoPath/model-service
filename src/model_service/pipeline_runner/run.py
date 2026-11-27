@@ -243,10 +243,15 @@ class _Run:
             try:
                 for sink in pipeline.sinks:
                     work_dir = staging.work_dir(sink.options.output)
+                    model = (
+                        pipeline.models[sink.model]
+                        if sink.model is not None
+                        else pipeline.last_model
+                    )
                     sinks.open(
                         sink,
                         opened.frame,
-                        Run(work_dir, pipeline.last_model, pipeline.columns),
+                        Run(work_dir, model, sink.view(pipeline.columns)),
                     )
                 await self._process(keys, opened.load)
                 artifacts = sinks.close(self.timings)
@@ -289,7 +294,7 @@ class _Run:
             nonlocal last_log
             if rows(batch):
                 for sink in self.pipeline.sinks:
-                    self.timings.time(sink.name, sink.add, batch)
+                    self.timings.time(sink.name, sink.add, sink.view(batch))
             self.done += count
             self.report_progress(self.done / total)
             if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:
