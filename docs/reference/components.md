@@ -139,11 +139,6 @@ Transforms data, row for row.
 The same step can be a model's `pre:` or `post:` or a pipeline
 step; the catalog file decides where it runs.
 
-A step that sets `loads_weights` carries a small model of its own, e.g. a
-linear head over a model's embeddings. It is a pipeline step only (its
-`slots` leave out `pre:` and `post:`): the file gives it a `loader:`, and the pipeline runner fetches the weights and
-calls `load` before the first batch.
-
 ### `center_crop` (step)
 
 Keeps the centre square of each uint8 tile, as torchvision's `CenterCrop`.
@@ -210,35 +205,6 @@ the result matches it bit for bit.
 | `preset` | `imagenet` | not set | Named mean and std: `imagenet` is mean (0.485, 0.456, 0.406), std (0.229, 0.224, 0.225). Give either this or `mean` and `std`. |
 | `mean` | [number, number, number] | not set | Per-channel (RGB) mean, on the [0, 1] scale. |
 | `std` | [number, number, number] | not set | Per-channel (RGB) standard deviation, on the [0, 1] scale. |
-
-### `onnx_head` (step)
-
-Scores each row's `features` with a small ONNX graph on CPU, e.g. a linear head.
-
-```yaml
-steps:
-  - {model: virchow2}
-  - {use: onnx_head, channels: 7, loader: {use: mlflow, uri: "…/head.onnx"}}
-```
-
-The graph takes the row's features flattened to one float32 vector, as
-`(rows, features)`, and returns `(rows, channels)`; Virchow2's two
-summaries become one vector of 2560. End the graph in a sigmoid or
-softmax: the scores go into the heatmap as they are. It runs in the
-pipeline runner after the model step, so the embeddings travel once and
-every head shares the encoder.
-
-- **Usable in:** pipeline `steps:`
-- **Example:** `{use: onnx_head, channels: 2}`
-- **Reads:** `features` `float32[...]`
-- **Adds:** `scores` `float32[channels,1,1]`
-- **Used in:** no catalog file yet
-- **Code:** [`src/components/steps/onnx_head.py`](../../src/components/steps/onnx_head.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `channels` | integer ≥ 1 | required | Scores the graph gives per row, e.g. one per class. |
-| `threads` | integer ≥ 1 | `1` | ONNX Runtime's intra-op threads. |
 
 ### `resize` (step)
 

@@ -134,9 +134,7 @@ class Pipeline:
             }
             if not mine:
                 return component
-            return cast(
-                "C", component.replaced(with_overrides(component.options, mine))
-            )
+            return type(component)(with_overrides(component.options, mine))
 
         return replace(
             self,

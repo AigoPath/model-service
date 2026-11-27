@@ -213,29 +213,6 @@ class _Run:
 
         return step.name, blocking
 
-    async def _load_weights(self, scratch: Path) -> None:
-        """Fetch and load the weights of each step that has its own, in the pool.
-
-        Args:
-            scratch: The run's scratch directory; the weights go below it.
-        """
-        loop = asyncio.get_running_loop()
-        for i, step in enumerate(self.pipeline.steps):
-            if isinstance(step, ModelStep) or not step.loads_weights:
-                continue
-            loader = step.loader
-            assert loader is not None, "the catalog gives a step with weights a loader"
-            cache_dir = scratch / f"step-{i}-weights"
-            cache_dir.mkdir()
-            weights = await loop.run_in_executor(self.pool, loader.fetch, cache_dir)
-            await loop.run_in_executor(self.pool, step.load, weights)
-            logger.info(
-                "pipeline %s: step %s loaded weights %s",
-                self.pipeline.id,
-                step.name,
-                loader.revision(),
-            )
-
     async def run(
         self, inputs: Mapping[str, Path], outputs: Mapping[str, Path]
     ) -> dict[str, Path]:
@@ -261,7 +238,6 @@ class _Run:
             self.pool = stack.enter_context(
                 ThreadPoolExecutor(max_workers=self.concurrency.read_threads)
             )
-            await self._load_weights(scratch)
             keys = list(opened.keys)
             sinks = _OpenSinks()
             try:

@@ -1,14 +1,13 @@
-"""What the conformance suite needs to run a loader, runtime or step offline, by name.
+"""What the conformance suite needs to run a loader or runtime offline, by name.
 
 A loader usually fetches over a network and a runtime needs weights in its
 format, so their options alone can't exercise them. `LOADERS` maps a loader's
 name to options that fetch a local weights file; `RUNTIMES` maps a runtime's
-name to a function writing tiny weights it loads, with a batch for them;
-`STEPS` does the same for a step with weights of its own.
+name to a function writing tiny weights it loads, with a batch for them.
 
-A loader, runtime or step with weights that has no entry gets only its
-declaration checked, and its conformance test is skipped with its name, so the
-gap shows in the test run. Add an entry when you add one.
+A loader or runtime with no entry gets only its declaration checked, and its
+conformance test is skipped with its name, so the gap shows in the test run.
+Add an entry when you add a loader or runtime.
 """
 
 from __future__ import annotations
@@ -121,24 +120,6 @@ def timm_vit(directory: Path) -> TinyWeights:
     return TinyWeights(folder, np.zeros((2, *size), dtype=np.float32))
 
 
-def head_graph(directory: Path) -> Path:
-    """A linear head over 1 feature with 2 softmax scores.
-
-    One feature, because the suite's fake batch gives a column of any rank
-    one dimension of size 1.
-
-    Args:
-        directory: An empty directory to write into.
-
-    Returns:
-        The graph.
-    """
-    from tests.support import onnx_graphs
-
-    weight = np.array([[0.5, -0.5]], dtype=np.float32)
-    return onnx_graphs.linear_head(directory / "head.onnx", weight, np.zeros(2))
-
-
 LOADERS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "local": path_options,
     "mlflow": file_uri_options,
@@ -155,9 +136,4 @@ RUNTIMES: dict[str, Callable[[Path], TinyWeights]] = {
     "constant": empty_weights,
     "loses_a_row": empty_weights,
     "copied_runtime": empty_weights,
-}
-
-# Steps with weights of their own: a function writing weights the step loads.
-STEPS: dict[str, Callable[[Path], Path]] = {
-    "onnx_head": head_graph,
 }

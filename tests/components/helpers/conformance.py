@@ -77,7 +77,7 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
         built = component.from_options(component.example_options)
         try:
             if isinstance(built, Step):
-                failures += _step(built, work_dir)
+                failures += _step(built)
             elif isinstance(built, Sink):
                 failures += _sink(component, work_dir)
             elif isinstance(built, Source):
@@ -98,7 +98,7 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
 def declaration_only(component: type[Component]) -> bool:
     """Whether the suite checks only a component's declaration.
 
-    True for a loader, runtime or step with weights with no entry in `offline`.
+    True for a loader or runtime with no entry in `offline`.
 
     Args:
         component: A component class.
@@ -110,8 +110,6 @@ def declaration_only(component: type[Component]) -> bool:
         return component.name not in offline.LOADERS
     if issubclass(component, Runtime):
         return component.name not in offline.RUNTIMES
-    if issubclass(component, Step) and component.loads_weights:
-        return component.name not in offline.STEPS
     return False
 
 
@@ -151,22 +149,20 @@ def _declaration(component: type[Component]) -> list[str]:
     return failures
 
 
-def _step(step: Step, work_dir: Path) -> list[str]:
+def _step(step: Step) -> list[str]:
     """Check a step keeps every row and adds its columns as declared.
 
     Args:
         step: The step, built from its example options.
-        work_dir: An empty directory for the weights of a step with weights.
 
     Returns:
         What failed.
     """
     reads = resolved(step.reads, step.options)
     adds = resolved(step.adds, step.options)
-    weights = offline.STEPS[step.name](work_dir) if step.loads_weights else None
     failures = []
     for n in (1, 3):
-        out = run_component(step, fake_batch(reads, n), weights=weights)
+        out = run_component(step, fake_batch(reads, n))
         if rows(out) != n:
             failures.append(
                 f"returned {rows(out)} rows for {n}; a step keeps every row"
