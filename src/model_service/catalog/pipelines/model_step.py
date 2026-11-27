@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from components import Col
-from model_service.catalog.models.fields import ScoresOutput
+from model_service.catalog.models.fields import ModelInput, ScoresOutput
 
 
 if TYPE_CHECKING:
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ModelStep:
-    """Calls a model on each row's `tile`.
+    """Calls a model on each row's `tile`, or a head on its encoder's column.
 
     It adds a column named after the model, shaped by its `output.kind`:
     scores as float32 `(channels, size, size)`, or features as float32 `(dim,)`
@@ -42,11 +42,15 @@ class ModelStep:
         """The column read and the column added, with the model's dimensions.
 
         Returns:
-            `tile` read; the model's column added.
+            `tile`, or a head's encoder column, read; the model's column added.
         """
         origin = f"model {self.model.id}"
-        size = self.model.input.tile_size
-        reads = {"tile": Col("uint8", (3, size, size), origin)}
+        given = self.model.input
+        if isinstance(given, ModelInput):
+            reads = {given.model: Col("float32", None, origin)}
+        else:
+            size = given.tile_size
+            reads = {"tile": Col("uint8", (3, size, size), origin)}
         output = self.model.output
         if isinstance(output, ScoresOutput):
             shape: tuple[int | None, ...] = (output.channels, output.size, output.size)

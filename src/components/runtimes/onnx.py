@@ -175,6 +175,11 @@ class Onnx(Runtime):
         input_name = probe.get_inputs()[0].name
         del probe
 
+        if context.tile_size is None:
+            raise ValueError(
+                "TensorRT needs tile input to build its profile; set "
+                "`tensorrt: false` for a model that reads another model's output"
+            )
         context.cache_dir.mkdir(parents=True, exist_ok=True)
         tile = f"3x{context.tile_size}x{context.tile_size}"
         largest = f"{input_name}:{context.max_batch_size}x{tile}"

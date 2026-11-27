@@ -343,3 +343,76 @@ def test_a_sink_must_fit_its_models_output(root: Path) -> None:
     )
 
     assert any("`score_grid` reads `m2`" in e for e in errors(root))
+
+
+PIN = "0" * 64
+
+
+def head_file(model: str = "enc", views: str = "[global, local_mean]") -> str:
+    return f"""
+        loader: {{use: mlflow, uri: "file:///w/head.onnx", sha256: "{PIN}"}}
+        runtime: {{use: onnx, tensorrt: false}}
+        input: {{model: {model}, views: {views}}}
+        output: {{kind: scores, channels: 7, size: 1}}
+        batching: {{max_size: 64, wait_s: 0.01}}
+        resources: {{cpus: 1, memory_gib: 1}}
+    """
+
+
+def head_pipeline_files(root: Path, steps: str, head: str | None = None) -> None:
+    write(
+        root,
+        "models/enc.yaml",
+        model_file(output="kind: embedding, summaries: [global, local_mean]"),
+    )
+    write(root, "models/head.yaml", head or head_file())
+    write(
+        root,
+        "pipelines/a1.yaml",
+        f"""
+        source: {{use: slide_tiles}}
+        steps: {steps}
+        sinks: [{{use: score_grid, model: head, output: classes}}]
+        """,
+    )
+
+
+def test_a_head_after_its_encoder_scores_each_tile(root: Path) -> None:
+    head_pipeline_files(root, "[{model: enc}, {model: head}]")
+
+    resolved = pipeline(root)
+
+    assert resolved.columns["head"] == Col("float32", (7, 1, 1))
+    assert resolved.source.options.tile_size == 64
+
+
+def test_a_head_needs_its_encoder_before_it(root: Path) -> None:
+    head_pipeline_files(root, "[{model: head}, {model: enc}]")
+
+    assert any("reads `enc`, which nothing before it adds" in e for e in errors(root))
+
+
+def test_a_head_reads_views_its_encoder_gives(root: Path) -> None:
+    head_pipeline_files(
+        root, "[{model: enc}, {model: head}]", head_file(views="[global, cls]")
+    )
+
+    assert any(
+        "steps[1].model: model step `head` reads view `cls` of `enc`" in e
+        for e in errors(root)
+    )
+
+
+def test_a_head_reads_an_embedding(root: Path) -> None:
+    write(root, "models/head.yaml", head_file(model="m1"))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+        source: {use: slide_tiles}
+        steps: [{model: m1}, {model: head}]
+        sinks: [{use: score_grid, model: head, output: classes}]
+        """,
+    )
+
+    assert any("`m1` gives scores, not an embedding" in e for e in errors(root))

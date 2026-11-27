@@ -100,6 +100,7 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         return None
     sink_list = cast("list[Sink]", sinks)
     filled = checks.fill_geometry(ctx, cast("Source", source), steps)
+    checks.check_heads(ctx, steps)
     columns = checks.fold_columns(ctx, filled, steps, sink_list)
     checks.check_settings(ctx, filled, steps, sink_list)
     checks.check_outputs(ctx, sink_list)

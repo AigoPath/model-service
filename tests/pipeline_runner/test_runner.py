@@ -432,3 +432,55 @@ def test_each_sink_writes_the_model_it_names(
     for name, value in (("a", 0.25), ("b", 0.75)):
         grid = score_grid.read(written[name])
         np.testing.assert_allclose(grid.values[:, grid.scored], value)
+
+
+class EchoHead:
+    """A head scoring each vector by its first value, keeping what it got."""
+
+    def __init__(self) -> None:
+        self.got: list[np.ndarray] = []
+
+    async def infer(self, vector: np.ndarray) -> np.ndarray:
+        self.got.append(vector)
+        return vector[:1]
+
+
+def test_a_head_gets_its_encoders_views_in_its_order(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    write(
+        tmp_path / "catalog",
+        "models/head.yaml",
+        f"""
+        loader: {{use: mlflow, uri: "file:///w/head.onnx", sha256: "{"0" * 64}"}}
+        runtime: {{use: onnx, tensorrt: false}}
+        input: {{model: m1, views: [local_mean, global]}}
+        output: {{kind: scores, channels: 1, size: 1}}
+        batching: {{max_size: 8, wait_s: 0.01}}
+        resources: {{cpus: 1, memory_gib: 1}}
+        """,
+    )
+    resolved = pipeline(
+        tmp_path,
+        "[{use: score_grid, model: head, output: heatmap}]",
+        source=ALL_TILES,
+        steps="[{model: m1}, {model: head}]",
+        model_output="kind: embedding, summaries: [global, local_mean]",
+    )
+    features = np.array([[0.1, 0.2], [0.3, 0.4]], np.float32)
+    head = EchoHead()
+
+    written = asyncio.run(
+        run_pipeline(
+            resolved,
+            {"slide": slide},
+            {"heatmap": out / "heatmap.npz"},
+            {"m1": FakeModel(output=features), "head": head},
+        )
+    )
+
+    np.testing.assert_array_equal(
+        head.got[0], np.array([0.3, 0.4, 0.1, 0.2], np.float32)
+    )
+    grid = score_grid.read(written["heatmap"])
+    np.testing.assert_allclose(grid.values[:, grid.scored], 0.3)

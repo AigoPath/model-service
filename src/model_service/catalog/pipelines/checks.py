@@ -1,7 +1,8 @@
 """The load-time checks of a pipeline, each reporting through the context.
 
-- geometry: the source takes `tile_size`/`mpp` from the first model step, and
-  every model step must take the same tiles;
+- geometry: the source takes `tile_size`/`mpp` from the first model step that
+  reads tiles, and every such step must take the same tiles;
+- heads: a model reading another model's output reads an embedding's views;
 - the column fold over source, steps and sinks, with the models' dimensions;
 - the frame fields sinks read;
 - per-run settings, one flat name each;
@@ -21,6 +22,7 @@ from components import (
 )
 from components._kinds.columns import resolved
 from model_service.catalog.errors import render_path
+from model_service.catalog.models.fields import Input, ModelInput, ScoresOutput
 from model_service.catalog.pipelines.model_step import ModelStep
 
 
@@ -52,15 +54,19 @@ def fill_geometry(
         given if its options aren't `TileGeometryOptions` or there is no
         model step.
     """
-    models = [(i, s.model) for i, s in enumerate(steps) if isinstance(s, ModelStep)]
-    for i, other in models[1:]:
-        first = models[0][1]
-        if _geometry(other) != _geometry(first):
+    models = [
+        (i, s.model.id, s.model.input)
+        for i, s in enumerate(steps)
+        if isinstance(s, ModelStep) and isinstance(s.model.input, Input)
+    ]
+    for i, other_id, other in models[1:]:
+        _, first_id, first = models[0]
+        if (other.tile_size, other.mpp) != (first.tile_size, first.mpp):
             ctx.error(
                 ("steps", i, "model"),
-                f"model step `{other.id}` takes {other.input.tile_size} px tiles at "
-                f"{other.input.mpp} µm/px, but the first model step `{first.id}` "
-                f"takes {first.input.tile_size} px at {first.input.mpp} µm/px",
+                f"model step `{other_id}` takes {other.tile_size} px tiles at "
+                f"{other.mpp} µm/px, but the first model step `{first_id}` "
+                f"takes {first.tile_size} px at {first.mpp} µm/px",
                 "Model steps that read the same tiles",
                 "a pipeline reads one tile geometry; split it into two pipelines",
             )
@@ -77,19 +83,58 @@ def fill_geometry(
             )
             _report(ctx, ("source",), source, problem, "set `tile_size` and `mpp`")
         return source
-    model = models[0][1]
-    wanted = {"tile_size": model.input.tile_size, "mpp": model.input.mpp}
+    _, model_id, tiles = models[0]
+    wanted = {"tile_size": tiles.tile_size, "mpp": tiles.mpp}
     for key, value in given.items():
         if value is not None and value != wanted[key]:
             problem = Problem(
                 "geometry_conflict",
-                f"`{value}`, but model step `{model.id}` takes {wanted[key]}",
+                f"`{value}`, but model step `{model_id}` takes {wanted[key]}",
                 "The first model step's value",
                 {"option": key},
             )
             _report(ctx, ("source", key), source, problem, f"remove `{key}`")
     options = source.options.model_dump(exclude_unset=True) | wanted
     return cast("Source", source.from_options(options))
+
+
+def check_heads(ctx: ResolveContext, steps: Sequence[PipelineStep]) -> None:
+    """Check each head reads an earlier model's embedding, by views it gives.
+
+    A head whose model comes later is left to the column fold.
+
+    Args:
+        ctx: Collects errors.
+        steps: The resolved steps.
+    """
+    earlier: dict[str, Model] = {}
+    for i, step in enumerate(steps):
+        if not isinstance(step, ModelStep):
+            continue
+        given = step.model.input
+        read = earlier.get(given.model) if isinstance(given, ModelInput) else None
+        earlier[step.model.id] = step.model
+        if read is None or not isinstance(given, ModelInput):
+            continue
+        if isinstance(read.output, ScoresOutput):
+            ctx.error(
+                ("steps", i, "model"),
+                f"model step `{step.model.id}` reads `{read.id}`, but `{read.id}` "
+                "gives scores, not an embedding",
+                "A head over a model with `output: {kind: embedding, …}`",
+                f"point `input.model` of `{step.model.id}` at an encoder",
+            )
+            continue
+        summaries = read.output.summaries
+        for view in given.views:
+            if view not in summaries:
+                ctx.error(
+                    ("steps", i, "model"),
+                    f"model step `{step.model.id}` reads view `{view}` of "
+                    f"`{read.id}`, which gives {', '.join(summaries)}",
+                    f"Views of `{read.id}`: {', '.join(summaries)}",
+                    f"fix `input.views` of `{step.model.id}`",
+                )
 
 
 def fold_columns(
@@ -195,18 +240,6 @@ def check_outputs(ctx: ResolveContext, sinks: Sequence[Sink]) -> None:
                 "rename one `output:`",
             )
         seen.setdefault(output, i)
-
-
-def _geometry(model: Model) -> tuple[int, float]:
-    """A model's tile size and mpp.
-
-    Args:
-        model: The model.
-
-    Returns:
-        `(tile_size, mpp)`.
-    """
-    return model.input.tile_size, model.input.mpp
 
 
 def _check_reads(

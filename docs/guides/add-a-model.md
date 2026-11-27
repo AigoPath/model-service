@@ -17,6 +17,23 @@ Start from the model most like yours:
 | ONNX segmentation, a score map per tile | `episeg-1.yaml` |
 | Encoder on the Hugging Face Hub | `virchow2.yaml`, or `prov-gigapath.yaml` if it needs its own resize and normalisation |
 
+A head trained on an encoder's embeddings is a model too. Instead of tiles, its
+`input:` names the encoder and the summaries it was trained on, in order; it
+runs as its own replica, on a CPU worker when it asks for no GPU:
+
+```yaml
+input: {model: virchow2, views: [global, local_mean]}
+loader: {use: mlflow, uri: "mlflow-artifacts:/…/head.onnx", sha256: "…"}   # sha256 required
+runtime: {use: onnx, tensorrt: false}
+post: [{use: softmax}]          # if the graph returns logits
+output: {kind: scores, channels: 7, range: [0, 1]}
+batching: {max_size: 64, wait_s: 0.01}
+resources: {cpus: 1, memory_gib: 1}
+```
+
+A pipeline runs it after its encoder, `steps: [{model: virchow2}, {model: my-head}]`,
+and a sink names it: `{use: score_grid, model: my-head, output: classes}`.
+
 ```sh
 cp catalog/models/prostate-classifier-1.yaml catalog/models/my-classifier.yaml
 ```

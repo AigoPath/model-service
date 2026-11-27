@@ -81,7 +81,8 @@ class EmbeddingTableSink(Sink):
             slide_height=frame["extent_y"],
             mpp_x=frame["mpp_x"],
             mpp_y=frame["mpp_y"],
-            model_mpp=model.input.mpp,
+            # A head reading another model's output has no mpp of its own.
+            model_mpp=getattr(model.input, "mpp", frame["mpp_x"]),
             tile_size=frame["tile_extent_x"],
             stride=frame["stride_x"],
         )

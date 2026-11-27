@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from model_service.catalog.models.fields import (
         Batching,
         Input,
+        ModelInput,
         Output,
         Resources,
         Serving,
@@ -30,7 +31,7 @@ class Model:
         runtime: The runtime.
         pre: Steps run on each tile before the runtime.
         post: Steps run on each output after the runtime.
-        input: What the model takes.
+        input: What the model takes: tiles, or another model's output.
         output: What the model returns.
         batching: How requests are batched.
         resources: What a replica reserves.
@@ -44,7 +45,7 @@ class Model:
     runtime: Runtime
     pre: tuple[Step, ...]
     post: tuple[Step, ...]
-    input: Input
+    input: Input | ModelInput
     output: Output
     batching: Batching
     resources: Resources

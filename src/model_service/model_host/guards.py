@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from model_service.catalog.models import ScoresOutput
+from model_service.catalog.models import ModelInput, ScoresOutput
 
 
 if TYPE_CHECKING:
@@ -18,24 +18,42 @@ if TYPE_CHECKING:
 
 
 class ModelInputError(ValueError):
-    """A tile the model does not take."""
+    """An input the model does not take."""
 
 
 class ModelOutputError(ValueError):
     """An output that breaks the model's `output:` declaration."""
 
 
-def check_tile(model: Model, tile: object) -> None:
-    """Refuse a tile that is not what `input:` declares.
+def check_input(model: Model, tile: object) -> None:
+    """Refuse an input that is not what `input:` declares.
 
     Args:
         model: The model.
-        tile: One tile, expected uint8 `(3, tile_size, tile_size)`.
+        tile: One input: a uint8 `(3, tile_size, tile_size)` tile, or for a
+            model that reads another model's output, one float32 vector.
 
     Raises:
         ModelInputError: For another type, dtype or shape.
     """
-    size = model.input.tile_size
+    given = model.input
+    if isinstance(given, ModelInput):
+        if (
+            not isinstance(tile, np.ndarray)
+            or tile.dtype != np.float32
+            or tile.ndim != 1
+        ):
+            got = (
+                f"{tile.dtype} {tile.shape}"
+                if isinstance(tile, np.ndarray)
+                else type(tile).__name__
+            )
+            raise ModelInputError(
+                f"{model.id} takes one float32 vector of `{given.model}`'s views "
+                f"{list(given.views)}, got {got}"
+            )
+        return
+    size = given.tile_size
     want = (3, size, size)
     if not isinstance(tile, np.ndarray) or tile.dtype != np.uint8 or tile.shape != want:
         got = (

@@ -6,7 +6,7 @@ import difflib
 import typing
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Tag
 
 from components._kinds.problems import Problem
 from model_service.catalog.errors import render_path
@@ -134,9 +134,17 @@ def _models(annotation: object) -> dict[str, type[BaseModel]]:
         annotation: A field annotation.
 
     Returns:
-        Tag (the discriminator's literal, else the class name) to model.
+        Tag (a `Tag` marker, the discriminator's literal, else the class name)
+        to model.
     """
     value = _unalias(annotation)
+    if typing.get_origin(value) is typing.Annotated:
+        inner, *metadata = typing.get_args(value)
+        tags = [m.tag for m in metadata if isinstance(m, Tag)]
+        inner = _unalias(inner)
+        if tags and isinstance(inner, type) and issubclass(inner, BaseModel):
+            return {tags[0]: inner}
+        return _models(inner)
     if isinstance(value, type) and issubclass(value, BaseModel):
         return {_tag(value): value}
     if typing.get_origin(value) is dict:

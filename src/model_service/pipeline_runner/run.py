@@ -196,7 +196,10 @@ class _Run:
             The label timings use, and the async batch function.
         """
         if isinstance(step, ModelStep):
-            return f"model {step.model.id}", model_call(step, models[step.model.id])
+            handle = models[step.model.id]
+            return f"model {step.model.id}", model_call(
+                step, handle, self.pipeline.models
+            )
 
         async def blocking(batch: Batch) -> Batch:
             """Run a component step in the read pool.

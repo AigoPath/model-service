@@ -23,7 +23,7 @@ from components import Loader, Runtime, Step, slots
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models.declaration import Model
-from model_service.catalog.models.fields import Fields
+from model_service.catalog.models.fields import Fields, ModelInput
 from model_service.catalog.schema import usable
 from model_service.registry import default_registry
 
@@ -56,6 +56,17 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
         "list[Step]", ctx.components(slots.POST, document.get("post"), ("post",))
     )
     if fields is None or loader is None or runtime is None or ctx.errors:
+        return None
+    if (
+        isinstance(fields.input, ModelInput)
+        and cast("Loader", loader).expected_revision() is None
+    ):
+        ctx.error(
+            ("loader",),
+            "a model that reads another model's output must pin its weights",
+            "`loader: {use: mlflow, uri: …, sha256: …}`",
+            "add the weights' `sha256` (`sha256sum` of the file)",
+        )
         return None
     return Model(
         id=ctx.document_id,

@@ -30,12 +30,13 @@ class RuntimeContext:
         cache_dir: A directory for compiled artifacts (e.g. TensorRT engines),
             derived from the model ID and declaration digest, so a changed
             model never reuses a stale one. It may not exist yet.
-        tile_size: The tile edge the model takes.
+        tile_size: The tile edge the model takes; None for a model that reads
+            another model's output.
         max_batch_size: The largest batch the runtime will be given.
     """
 
     cache_dir: Path
-    tile_size: int
+    tile_size: int | None
     max_batch_size: int
 
 

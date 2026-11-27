@@ -28,7 +28,7 @@ import numpy as np
 
 from components import RuntimeContext
 from model_service.model_host.batching import Batcher
-from model_service.model_host.guards import check_output, check_rows, check_tile
+from model_service.model_host.guards import check_input, check_output, check_rows
 from model_service.model_host.replies import raw_reply
 
 
@@ -66,7 +66,7 @@ class ModelHost:
             weights,
             RuntimeContext(
                 cache_dir=cache_root / model.id / model.digest[:12],
-                tile_size=model.input.tile_size,
+                tile_size=getattr(model.input, "tile_size", None),
                 max_batch_size=model.batching.max_size,
             ),
         )
@@ -137,7 +137,7 @@ class ModelHost:
         Returns:
             The tile's output.
         """
-        check_tile(self.model, tile)
+        check_input(self.model, tile)
         output = await self._batcher.submit(_apply(self.model.pre, "tile", tile))
         if not post:
             return output
