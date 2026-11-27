@@ -152,16 +152,17 @@ def test_a_run_keeps_a_full_model_batch_in_flight(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     model = PeakModel()
+    resolved = pipeline(tmp_path, HEATMAP, source=ALL_TILES)
 
     run(
-        pipeline(tmp_path, HEATMAP, source=ALL_TILES),
+        resolved,
         slide,
         {"heatmap": out / "heatmap.npz"},
         model,
         concurrency=Concurrency(in_flight=1),
     )
 
-    assert model.peak == 8
+    assert model.peak == resolved.models["m1"].batching.max_size
 
 
 def test_a_model_free_pipeline_runs_without_handles(

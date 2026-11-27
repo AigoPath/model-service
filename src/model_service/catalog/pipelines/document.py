@@ -139,7 +139,7 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
         Returns:
             `{"loader": …}` for a step that loads weights, else nothing.
         """
-        if not getattr(component, "loads_weights", False):
+        if not cast("type[Step]", component).loads_weights:
             return {}
         return {
             "loader": (loader, Field(description="Where the step's weights come from."))

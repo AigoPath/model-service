@@ -25,7 +25,8 @@ if TYPE_CHECKING:
     from model_service.registry import Registry
 
 
-type Extra = Callable[[type["Component"]], dict[str, tuple[Any, Any]]]
+# More keys a slot gives one component, beside its options.
+type SlotKeys = Callable[[type["Component"]], dict[str, tuple[Any, Any]]]
 
 
 def with_use(
@@ -57,7 +58,7 @@ def with_use(
     return cast("type[BaseModel]", type(name, (component.Options,), namespace))
 
 
-def usable(registry: Registry, slot: Slot, extra: Extra | None = None) -> Any:
+def usable(registry: Registry, slot: Slot, extra: SlotKeys | None = None) -> Any:
     """The type of one `{use: …}` value in a slot: any component usable there.
 
     Args:
