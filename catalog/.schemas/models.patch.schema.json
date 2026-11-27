@@ -640,6 +640,34 @@
       },
       "title": "resize (step)",
       "type": "object"
+    },
+    "step_sigmoid": {
+      "additionalProperties": false,
+      "description": "Maps each logit to a probability on its own.",
+      "properties": {
+        "use": {
+          "const": "sigmoid",
+          "description": "The step `sigmoid`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "sigmoid (step)",
+      "type": "object"
+    },
+    "step_softmax": {
+      "additionalProperties": false,
+      "description": "Turns each row's logits into probabilities that sum to 1.",
+      "properties": {
+        "use": {
+          "const": "softmax",
+          "description": "The step `softmax`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "softmax (step)",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -688,6 +716,12 @@
           },
           {
             "$ref": "#/$defs/step_resize"
+          },
+          {
+            "$ref": "#/$defs/step_sigmoid"
+          },
+          {
+            "$ref": "#/$defs/step_softmax"
           }
         ]
       },
@@ -710,6 +744,12 @@
           },
           {
             "$ref": "#/$defs/step_resize"
+          },
+          {
+            "$ref": "#/$defs/step_sigmoid"
+          },
+          {
+            "$ref": "#/$defs/step_softmax"
           }
         ]
       },

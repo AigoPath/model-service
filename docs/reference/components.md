@@ -227,6 +227,35 @@ for bit; Pillow must be installed where the step runs.
 | `size` | integer > 0 | required | The shorter edge after resizing, in pixels; the longer edge keeps the aspect ratio, so a square tile becomes `size` x `size`. |
 | `interpolation` | `bilinear` or `bicubic` or `nearest` | `bilinear` | The resampling filter: `bilinear`, `bicubic` or `nearest`. |
 
+### `sigmoid` (step)
+
+Maps each logit to a probability on its own.
+
+`post: [{use: sigmoid}]` for a binary or multi-label head exported without
+its sigmoid.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: sigmoid}`
+- **Reads:** `output` `float32[...]`
+- **Adds:** `output` `float32[...]`
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/steps/sigmoid.py`](../../src/components/steps/sigmoid.py)
+
+### `softmax` (step)
+
+Turns each row's logits into probabilities that sum to 1.
+
+`post: [{use: softmax}]` for a classifier exported without its softmax,
+e.g. a linear head over embeddings. The softmax spans every value of a
+row, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: softmax}`
+- **Reads:** `output` `float32[...]`
+- **Adds:** `output` `float32[...]`
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/steps/softmax.py`](../../src/components/steps/softmax.py)
+
 ## Sources
 
 Produces a pipeline's items from its inputs, e.g. tiles of a slide.

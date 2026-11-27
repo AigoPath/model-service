@@ -15,6 +15,8 @@ import pytest
 from components.steps.center_crop import CenterCrop
 from components.steps.normalize import Normalize
 from components.steps.resize import Resize
+from components.steps.sigmoid import Sigmoid
+from components.steps.softmax import Softmax
 from tests.components.helpers import run_component
 
 
@@ -45,3 +47,28 @@ def test_center_crop_matches_torchvision(size: int) -> None:
     out = run_component(CenterCrop, {"tile": TILE}, options={"size": size})
 
     np.testing.assert_array_equal(out["tile"][0], REFERENCES[f"center_crop_{size}"])
+
+
+def test_softmax_turns_each_rows_logits_into_probabilities() -> None:
+    logits = np.array([[0.0, 0.0], [3.0, 0.0]], dtype=np.float32)
+
+    out = run_component(Softmax, {"output": logits})
+
+    expected = [[0.5, 0.5], [1 / (1 + np.exp(-3)), np.exp(-3) / (1 + np.exp(-3))]]
+    np.testing.assert_allclose(out["output"], expected, rtol=1e-6)
+
+
+def test_softmax_spans_every_value_of_a_row() -> None:
+    logits = np.zeros((1, 4, 1, 1), dtype=np.float32)
+
+    out = run_component(Softmax, {"output": logits})
+
+    np.testing.assert_allclose(out["output"], np.full((1, 4, 1, 1), 0.25))
+
+
+def test_sigmoid_maps_each_logit_on_its_own() -> None:
+    logits = np.array([[0.0, 2.0]], dtype=np.float32)
+
+    out = run_component(Sigmoid, {"output": logits})
+
+    np.testing.assert_allclose(out["output"], [[0.5, 1 / (1 + np.exp(-2))]], rtol=1e-6)
