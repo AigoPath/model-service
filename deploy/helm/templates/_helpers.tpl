@@ -194,7 +194,8 @@ deploy fails the render, naming both.
 One model's Serve application (the contract in
 model_service/model_host/__init__.py), plus the environment's env vars (modelSettings.env) as the replica's runtime_env.
 modelSettings.setupTimeoutSeconds, when set, goes to the application's
-runtime_env.config. Takes dict "id", "document" and "settings".
+runtime_env.config. A model without a GPU requests cpuWorkerResource. Takes
+dict "id", "document", "settings" and "cpuWorkerResource".
 */}}
 {{- define "model-service.modelApplication" -}}
 {{- $id := .id }}
@@ -204,6 +205,11 @@ runtime_env.config. Takes dict "id", "document" and "settings".
 {{- $resources := $model.resources | default dict }}
 {{- $memory := required (printf "model %s needs resources.memory_gib" $id) $resources.memory_gib }}
 {{- $actor := dict "num_cpus" ($resources.cpus | default 1) "num_gpus" ($resources.gpus | default 0) "memory" (mulf $memory 1073741824 | int64) }}
+{{- /* Without a GPU, the replica stays off GPU workers, like the pipeline runner. */}}
+{{- if not ($resources.gpus | default 0) }}
+{{- $marker := required "cpuWorkerResource is required" .cpuWorkerResource }}
+{{- $_ := set $actor "resources" (dict $marker.name $marker.perReplica) }}
+{{- end }}
 {{- with .settings.env }}
 {{- $_ := set $actor "runtime_env" (dict "env_vars" .) }}
 {{- end }}

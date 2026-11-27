@@ -36,17 +36,20 @@ BASE_VALUES = CHART / "values.yaml"
 pytestmark = pytest.mark.skipif(shutil.which("helm") is None, reason="needs helm")
 
 
-def render(*values: Path, **settings: object) -> dict[tuple[str, str], Any]:
+def render(
+    *values: Path, chart: Path = CHART, **settings: object
+) -> dict[tuple[str, str], Any]:
     """Render the chart and index its objects by kind and name.
 
     Args:
         values: Values files, in order.
+        chart: The chart to render.
         settings: `--set-json` overrides by key.
 
     Returns:
         Every rendered object, keyed by `(kind, metadata.name)`.
     """
-    command = ["helm", "template", "model-service", str(CHART)]
+    command = ["helm", "template", "model-service", str(chart)]
     for path in values:
         command += ["-f", str(path)]
     if TEST_VALUES in values:
@@ -266,18 +269,9 @@ def test_cpu_only_apps_can_only_be_placed_on_cpu_workers(environment: str) -> No
         for group in service["spec"]["rayClusterConfig"]["workerGroupSpecs"]
     }
     apps = applications(objects)
-    cpu_only = [
-        deployment
-        for app_name, app in apps.items()
-        if app_name == "pipeline-runner"
-        for deployment in app["deployments"]
-    ]
-    served = [
-        deployment
-        for app in apps.values()
-        if app["import_path"] == "model_service.model_host.serve:app"
-        for deployment in app["deployments"]
-    ]
+    deployments = [d for app in apps.values() for d in app["deployments"]]
+    cpu_only = [d for d in deployments if not d["ray_actor_options"].get("num_gpus")]
+    on_gpus = [d for d in deployments if d["ray_actor_options"].get("num_gpus")]
     requested = [
         d["ray_actor_options"].get("resources", {}).get(name, 0) for d in cpu_only
     ]
@@ -295,7 +289,39 @@ def test_cpu_only_apps_can_only_be_placed_on_cpu_workers(environment: str) -> No
         resources.get(name, 0) >= co_located for resources in cpu_groups.values()
     )
     assert not any(name in resources for resources in gpu_groups.values())
-    assert not any(name in d["ray_actor_options"].get("resources", {}) for d in served)
+    assert not any(name in d["ray_actor_options"].get("resources", {}) for d in on_gpus)
+
+
+def test_a_model_without_a_gpu_is_placed_on_cpu_workers(tmp_path: Path) -> None:
+    chart = tmp_path / "helm"
+    shutil.copytree(CHART, chart)
+    (chart / "catalog" / "models" / "cpu-head.yaml").write_text(
+        "loader: {use: local, path: /w/head.onnx}\n"
+        "runtime: {use: onnx, tensorrt: false}\n"
+        "input: {tile_size: 224, mpp: 0.5}\n"
+        "output: {kind: scores}\n"
+        "batching: {max_size: 64, wait_s: 0.01}\n"
+        "resources: {cpus: 1, memory_gib: 1}\n",
+        encoding="utf-8",
+    )
+    marker = cpu_worker_resource()
+
+    apps = applications(
+        render(
+            SENSITIVE_VALUES,
+            chart=chart,
+            **SENSITIVE_PLACEHOLDERS,
+            models=["cpu-head", "virchow2"],
+            pipelines=[],
+        )
+    )
+
+    def resources(model_id: str) -> dict[str, Any]:
+        options = apps[model_id]["deployments"][0]["ray_actor_options"]
+        return dict(options.get("resources", {}))
+
+    assert resources("cpu-head") == {marker["name"]: marker["perReplica"]}
+    assert resources("virchow2") == {}
 
 
 def test_the_release_owns_its_database_caches_and_secrets() -> None:

@@ -48,7 +48,8 @@ pipelineRunner:
     num_threads: 8
     max_concurrent_tasks: 16
 
-# Keeps CPU-only Serve apps off GPU workers. The pipeline runner requests
+# Keeps CPU-only Serve apps off GPU workers. The pipeline runner and every model
+# without a GPU (heads) request
 # `perReplica` of this Ray custom resource, and only the CPU worker groups
 # advertise it (`perWorker` each, in rayStartParams). Without it, Ray may place
 # the runner on a GPU worker's free CPUs, and the model that needs them
