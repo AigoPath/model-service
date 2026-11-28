@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import logging
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
@@ -79,7 +80,7 @@ from model_service.registry.empaia import converter, publisher
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import AsyncIterator, Callable
 
     from components import Commit
     from model_service.catalog import Catalog
@@ -295,43 +296,89 @@ class EmpaiaProviderAdapter(ProviderAdapter):
                 unknown once any output was written or when the gateway says so.
         """
         context = job_context(protected_context)
-        if not isinstance(outcome, ProviderSuccess):
-            # A failure or cancellation report needs nothing from the workspace.
-            await self._remove_workspace(context)
+        match outcome:
+            case ProviderSuccess():
+                await self._publish(context, outcome, before_mutation)
+                # Only after publication: a failed one still needs the outputs.
+                await self._remove_workspace(context)
+            case ProviderFailure():
+                message = fit_failure_message(outcome.error.message)
+                await self._report(context, message, before_mutation)
+            case ProviderCancellation():
+                await self._report(context, "execution was cancelled", before_mutation)
+
+    async def _publish(
+        self,
+        context: AdmittedEmpaiaJobContext,
+        outcome: ProviderSuccess,
+        before_mutation: BeforeMutation | None,
+    ) -> None:
+        """Prepare every output, then write them and finalize the job.
+
+        Args:
+            context: The job's context.
+            outcome: The successful processing outcome.
+            before_mutation: Runs before each write.
+        """
+        async with self._finishing(context, before_mutation) as (gateway, writes):
+            publications = self._publications(context, outcome)
+            # Every output is checked before the first write.
+            commits = [
+                await _prepare(gateway, name, use, publications.slide, output)
+                for name, use, output in _published(publications, outcome.result)
+            ]
+            for commit in commits:
+                await commit()
+                writes.done = True
+            await gateway.finalize()
+
+    async def _report(
+        self,
+        context: AdmittedEmpaiaJobContext,
+        message: str,
+        before_mutation: BeforeMutation | None,
+    ) -> None:
+        """Report a failure or cancellation; the workspace goes first, unneeded.
+
+        Args:
+            context: The job's context.
+            message: The safe message EMPAIA shows.
+            before_mutation: Runs before the write.
+        """
+        await self._remove_workspace(context)
+        async with self._finishing(context, before_mutation) as (gateway, _):
+            await gateway.report_failure(message)
+
+    @asynccontextmanager
+    async def _finishing(
+        self, context: AdmittedEmpaiaJobContext, before_mutation: BeforeMutation | None
+    ) -> AsyncIterator[tuple[EmpaiaGateway, _Writes]]:
+        """A finish gateway whose failures become `ProviderFinishFailureError`.
+
+        Args:
+            context: The job's context.
+            before_mutation: Installed on the gateway to run before each write.
+
+        Yields:
+            The gateway, and a record the body marks once a write landed, which
+            makes a later failure's outcome unknown.
+
+        Raises:
+            ProviderFinishFailureError: For any gateway failure in the body.
+        """
+        writes = _Writes()
         async with finish_gateway(self._gateway_factory, context) as gateway:
             if before_mutation is not None:
                 gateway.set_before_mutation(before_mutation)
-            mutation_completed = False
             try:
-                if isinstance(outcome, ProviderSuccess):
-                    publications = self._publications(context, outcome)
-                    # Every output is checked before the first write.
-                    commits = [
-                        await _prepare(gateway, name, use, publications.slide, output)
-                        for name, use, output in _published(
-                            publications, outcome.result
-                        )
-                    ]
-                    for commit in commits:
-                        await commit()
-                        mutation_completed = True
-                    await gateway.finalize()
-                elif isinstance(outcome, ProviderFailure):
-                    await gateway.report_failure(
-                        fit_failure_message(outcome.error.message)
-                    )
-                elif isinstance(outcome, ProviderCancellation):
-                    await gateway.report_failure("execution was cancelled")
+                yield gateway, writes
             except EmpaiaGatewayError as error:
                 raise ProviderFinishFailureError(
                     code=FINISH_FAILED,
                     safe_message=error.safe_message,
                     retryable=error.retryable,
-                    outcome_unknown=error.outcome_unknown or mutation_completed,
+                    outcome_unknown=error.outcome_unknown or writes.done,
                 ) from error
-        if isinstance(outcome, ProviderSuccess):
-            # Only after publication: a failed one still needs the outputs to retry.
-            await self._remove_workspace(context)
 
     def _publications(
         self, context: AdmittedEmpaiaJobContext, outcome: ProviderSuccess
@@ -435,6 +482,17 @@ def _use(component: Any) -> ComponentUse:
         `type` and every option.
     """
     return {"type": component.ead_type, **component.options.model_dump(mode="json")}
+
+
+@dataclass
+class _Writes:
+    """Whether a finish has written to EMPAIA yet.
+
+    Attributes:
+        done: True once any write landed.
+    """
+
+    done: bool = False
 
 
 def _published(
