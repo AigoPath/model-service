@@ -5,10 +5,10 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from components._kinds.component import Component
-from components._kinds.slots import RUNTIME
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-    from components._kinds.slots import Slot
     from components._kinds.values import Value
 
 
@@ -45,7 +44,6 @@ class Runtime(Component):
 
     kind: ClassVar[str] = "runtime"
     folder: ClassVar[str] = "runtimes"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (RUNTIME,)
 
     @abstractmethod
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
@@ -69,3 +67,7 @@ class Runtime(Component):
             Provider names, best first; empty if the runtime has no such notion.
         """
         return []
+
+
+RUNTIME: Slot[Runtime] = Slot("model", "runtime", Runtime)
+Runtime.slots = (RUNTIME,)

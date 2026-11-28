@@ -11,7 +11,7 @@ from pydantic import Field
 
 from components._kinds.component import Component
 from components._kinds.options import Options
-from components._kinds.slots import SOURCE
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from components._kinds.run import Run
-    from components._kinds.slots import Slot
     from components._kinds.values import Batch, Value
 
 
@@ -87,7 +86,6 @@ class Source(Component):
 
     kind: ClassVar[str] = "source"
     folder: ClassVar[str] = "sources"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (SOURCE,)
     declares: ClassVar[tuple[str, ...]] = ("gives",)
     gives: ClassVar[Value]
     context: ClassVar[dict[str, Value]] = {}
@@ -112,3 +110,7 @@ class Source(Component):
         Returns:
             A context manager giving the open source and closing it after.
         """
+
+
+SOURCE: Slot[Source] = Slot("pipeline", "source", Source)
+Source.slots = (SOURCE,)

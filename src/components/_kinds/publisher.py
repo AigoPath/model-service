@@ -11,14 +11,13 @@ from pydantic import Field
 
 from components._kinds.component import Component
 from components._kinds.options import Options
-from components._kinds.slots import EMPAIA_OUTPUTS
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from components._kinds.problems import Problem
-    from components._kinds.slots import Slot
     from components._kinds.values import Value
 
 
@@ -65,7 +64,6 @@ class Publisher(Component):
 
     kind: ClassVar[str] = "publisher"
     folder: ClassVar[str] = "providers/empaia/publishers"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (EMPAIA_OUTPUTS,)
     Options: ClassVar[type[Options]] = PublisherOptions
     reads_format: ClassVar[str]
     emits: ClassVar[frozenset[str]]
@@ -111,3 +109,7 @@ class Publisher(Component):
         Raises:
             EmpaiaGatewayError: With a safe message, if it cannot be published.
         """
+
+
+EMPAIA_OUTPUTS: Slot[Publisher] = Slot("EMPAIA provider settings", "outputs", Publisher)
+Publisher.slots = (EMPAIA_OUTPUTS,)

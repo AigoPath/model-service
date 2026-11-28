@@ -10,7 +10,8 @@
   some items' values with the context the source adds.
 - run.py: `Run`, what a source or sink is told about its run.
 - problems.py: `Problem`, the failed check a component's `hint()` explains.
-- slots.py: the catalog keys each kind may be named in.
+- slot.py: `Slot`, a catalog key that takes components of one kind; each
+  kind's module defines its own slots, and slots.py gathers them.
 
 Nothing here imports `model_service` at run time, so a component module can
 import its kind without loading the service.

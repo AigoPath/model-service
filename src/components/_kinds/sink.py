@@ -9,7 +9,7 @@ from pydantic import Field
 
 from components._kinds.component import Component
 from components._kinds.options import Options
-from components._kinds.slots import SINKS
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 
     from components._kinds.problems import Problem
     from components._kinds.run import Run
-    from components._kinds.slots import Slot
     from components._kinds.values import Batch, Value
     from model_service.catalog.models.declaration import Model
 
@@ -45,7 +44,6 @@ class Sink(Component):
 
     kind: ClassVar[str] = "sink"
     folder: ClassVar[str] = "sinks"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (SINKS,)
     Options: ClassVar[type[Options]] = SinkOptions
     declares: ClassVar[tuple[str, ...]] = ("takes",)
     takes: ClassVar[Value]
@@ -101,3 +99,7 @@ class Sink(Component):
         The runner removes `run.work_dir` afterwards, so only resources held
         elsewhere (temporary files, memory maps) need releasing here.
         """
+
+
+SINKS: Slot[Sink] = Slot("pipeline", "sinks", Sink)
+Sink.slots = (SINKS,)

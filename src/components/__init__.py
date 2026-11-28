@@ -6,7 +6,7 @@ A component is a class deriving from its kind, imported from here
 that says where it may be used:
 
 - `steps/`: a model's `pre:`/`post:` and a pipeline's `steps:`;
-- `loaders/`: a model's `loader:` (and a pipeline step's own loader);
+- `loaders/`: a model's `loader:`;
 - `runtimes/`: inside a model only;
 - `sources/`, `sinks/`: inside a pipeline only;
 - `providers/empaia/converters/`, `providers/empaia/publishers/`: a

@@ -3,28 +3,24 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from components._kinds.component import Component
-from components._kinds.slots import LOADER, STEP_LOADER
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components._kinds.slots import Slot
-
 
 class Loader(Component):
     """Fetches a model's weights (an MLflow artifact, a Hugging Face repo, ...).
 
-    Used under a model's `loader:` and under the `loader:` of a
-    pipeline step that carries its own small model.
+    Used under a model's `loader:`.
     """
 
     kind: ClassVar[str] = "loader"
     folder: ClassVar[str] = "loaders"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (LOADER, STEP_LOADER)
 
     @abstractmethod
     def fetch(self, cache_dir: Path) -> Path:
@@ -58,3 +54,7 @@ class Loader(Component):
             The pinned revision, or None when the options don't pin the content.
         """
         return None
+
+
+LOADER: Slot[Loader] = Slot("model", "loader", Loader)
+Loader.slots = (LOADER,)

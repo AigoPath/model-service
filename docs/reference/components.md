@@ -6,7 +6,7 @@ A catalog file names a component with `{use: <name>, …options}`; EMPAIA conver
 
 | Kind | Usable in | Folder |
 | --- | --- | --- |
-| [loader](#loaders) | model `loader:`, pipeline step `loader:` | `src/components/loaders/` |
+| [loader](#loaders) | model `loader:` | `src/components/loaders/` |
 | [runtime](#runtimes) | model `runtime:` | `src/components/runtimes/` |
 | [step](#steps) | model `pre:`, model `post:`, pipeline `steps:` | `src/components/steps/` |
 | [source](#sources) | pipeline `source:` | `src/components/sources/` |
@@ -18,8 +18,7 @@ A catalog file names a component with `{use: <name>, …options}`; EMPAIA conver
 
 Fetches a model's weights (an MLflow artifact, a Hugging Face repo, ...).
 
-Used under a model's `loader:` and under the `loader:` of a
-pipeline step that carries its own small model.
+Used under a model's `loader:`.
 
 ### `huggingface` (loader)
 
@@ -30,7 +29,7 @@ The files go to the Hub's own cache (`HF_HOME`), which each deployment
 environment points at a shared volume, so a restart downloads nothing.
 A gated repository needs `HF_TOKEN` in the environment.
 
-- **Usable in:** model `loader:`, pipeline step `loader:`
+- **Usable in:** model `loader:`
 - **Example:** `{use: huggingface, repo: paige-ai/Virchow2, revision: 3158645804b69e3f3bc4439d4116edddf0840a72}`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/loaders/huggingface.py`](../../src/components/loaders/huggingface.py)
@@ -48,7 +47,7 @@ Weights at a path on the machine running the model, for tests and trials.
 `loader: {use: local, path: /data/model.onnx}`. Nothing is downloaded; on
 the cluster the path must be on a mounted volume.
 
-- **Usable in:** model `loader:`, pipeline step `loader:`
+- **Usable in:** model `loader:`
 - **Example:** `{use: local, path: /data/model.onnx}`
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/loaders/local.py`](../../src/components/loaders/local.py)
@@ -67,7 +66,7 @@ which each deployment environment sets once. After the download the
 revision carries the artifact's SHA-256, so `describe()` names the bytes
 that run; `sha256:` pins them.
 
-- **Usable in:** model `loader:`, pipeline step `loader:`
+- **Usable in:** model `loader:`
 - **Example:** `{use: mlflow, uri: 'mlflow-artifacts:/0/0123456789abcdef/artifacts/model.onnx'}`
 - **Used in:** [`episeg-1`](models.md#episeg-1), [`prostate-classifier-1`](models.md#prostate-classifier-1)
 - **Code:** [`src/components/loaders/mlflow.py`](../../src/components/loaders/mlflow.py)

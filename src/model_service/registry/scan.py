@@ -11,7 +11,7 @@ import importlib
 import inspect
 import pkgutil
 from functools import cache
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from components import KINDS
 from components._kinds.component import Component
@@ -112,11 +112,10 @@ class Registry:
             slot: A slot.
 
         Returns:
-            The component classes whose kind allows the slot; a slot names the
-            places of one kind, so each is a `K`.
+            The component classes of the slot's kind that allow it.
         """
-        found = sorted((c for c in self if slot in c.slots), key=lambda c: c.name)
-        return cast("list[type[K]]", found)
+        found = [c for c in self if issubclass(c, slot.kind) and slot in c.slots]
+        return sorted(found, key=lambda c: c.name)
 
     def __iter__(self) -> Iterator[type[Component]]:
         """Every component, by kind and then name."""

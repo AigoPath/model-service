@@ -7,13 +7,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.component import Component
-from components._kinds.slots import EMPAIA_INPUTS
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components._kinds.slots import Slot
     from model_service.contracts.json_values import JsonValue
 
 
@@ -50,7 +49,6 @@ class InputConverter(Component):
 
     kind: ClassVar[str] = "converter"
     folder: ClassVar[str] = "providers/empaia/converters"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (EMPAIA_INPUTS,)
     ead_type: ClassVar[str]
     gives_file: ClassVar[bool] = True
 
@@ -82,3 +80,9 @@ class InputConverter(Component):
         Raises:
             EmpaiaGatewayError: With a safe message, if the input cannot be read.
         """
+
+
+EMPAIA_INPUTS: Slot[InputConverter] = Slot(
+    "EMPAIA provider settings", "inputs", InputConverter
+)
+InputConverter.slots = (EMPAIA_INPUTS,)

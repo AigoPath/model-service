@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from components import KINDS
 from components._kinds.problems import Problem
 from model_service.catalog.errors import CatalogError, render_path
 from model_service.catalog.validation import problems
@@ -281,7 +280,7 @@ class ResolveContext:
             usable: The names usable in the slot, for the example.
         """
         if value is None:
-            kind = next(k.kind for k in KINDS if slot in k.slots)
+            kind = slot.kind.kind
             example = usable[0] if usable else "<name>"
             self.error(
                 path,

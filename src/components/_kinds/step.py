@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from components._kinds.component import Component
-from components._kinds.slots import POST, PRE, STEPS
+from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
     import numpy as np
 
-    from components._kinds.slots import Slot
     from components._kinds.values import Value
 
 
@@ -29,7 +28,6 @@ class Step(Component):
 
     kind: ClassVar[str] = "step"
     folder: ClassVar[str] = "steps"
-    slots: ClassVar[tuple[Slot[Any], ...]] = (PRE, POST, STEPS)
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
     takes: ClassVar[Value]
     gives: ClassVar[Value]
@@ -45,3 +43,9 @@ class Step(Component):
         Returns:
             One value per item, in order, as declared in `gives`.
         """
+
+
+PRE: Slot[Step] = Slot("model", "pre", Step)
+POST: Slot[Step] = Slot("model", "post", Step)
+STEPS: Slot[Step] = Slot("pipeline", "steps", Step)
+Step.slots = (PRE, POST, STEPS)
