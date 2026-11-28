@@ -249,7 +249,7 @@ def _check_fields(
     givers = [
         c.name
         for c in ctx.registry.usable_in(slots.SOURCE)
-        if issubclass(c, Source) and reads <= fields_of(c).keys()
+        if reads <= fields_of(c).keys()
     ]
     problem = Problem(
         f"missing_{noun}_fields",

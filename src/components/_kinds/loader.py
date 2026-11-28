@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.component import Component
 from components._kinds.slots import LOADER, STEP_LOADER
@@ -24,7 +24,7 @@ class Loader(Component):
 
     kind: ClassVar[str] = "loader"
     folder: ClassVar[str] = "loaders"
-    slots: ClassVar[tuple[Slot, ...]] = (LOADER, STEP_LOADER)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (LOADER, STEP_LOADER)
 
     @abstractmethod
     def fetch(self, cache_dir: Path) -> Path:

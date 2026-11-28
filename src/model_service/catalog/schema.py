@@ -44,7 +44,7 @@ def with_use(component: type[Component]) -> type[BaseModel]:
     return cast("type[BaseModel]", type(name, (component.Options,), namespace))
 
 
-def usable(registry: Registry, slot: Slot) -> Any:
+def usable(registry: Registry, slot: Slot[Any]) -> Any:
     """The type of one `{use: …}` value in a slot: any component usable there.
 
     Args:

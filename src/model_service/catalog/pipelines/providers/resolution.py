@@ -327,8 +327,8 @@ def _outputs(
             fits = sorted(
                 t
                 for c in ctx.registry.usable_in(slots.EMPAIA_OUTPUTS)
-                if getattr(c, "reads_format", None) == sink.format
-                for t in getattr(c, "emits", ())
+                if c.reads_format == sink.format
+                for t in c.emits
             )
             ctx.error(
                 (*path, TYPE),
@@ -364,9 +364,4 @@ def _input_types(ctx: ResolveContext) -> list[str]:
     Returns:
         The types, sorted.
     """
-    return sorted(
-        {
-            getattr(c, "ead_type", "")
-            for c in ctx.registry.usable_in(slots.EMPAIA_INPUTS)
-        }
-    )
+    return sorted({c.ead_type for c in ctx.registry.usable_in(slots.EMPAIA_INPUTS)})

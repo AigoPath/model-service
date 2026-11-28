@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.component import Component
 from components._kinds.slots import POST, PRE, STEPS
@@ -29,7 +29,7 @@ class Step(Component):
 
     kind: ClassVar[str] = "step"
     folder: ClassVar[str] = "steps"
-    slots: ClassVar[tuple[Slot, ...]] = (PRE, POST, STEPS)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (PRE, POST, STEPS)
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
     takes: ClassVar[Value]
     gives: ClassVar[Value]

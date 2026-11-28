@@ -45,7 +45,7 @@ class Sink(Component):
 
     kind: ClassVar[str] = "sink"
     folder: ClassVar[str] = "sinks"
-    slots: ClassVar[tuple[Slot, ...]] = (SINKS,)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (SINKS,)
     Options: ClassVar[type[Options]] = SinkOptions
     declares: ClassVar[tuple[str, ...]] = ("takes",)
     takes: ClassVar[Value]

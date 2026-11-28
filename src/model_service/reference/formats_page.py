@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING
 
-from components import Publisher, Sink
+from components._kinds.slots import EMPAIA_OUTPUTS, SINKS
 from model_service.formats.known import FORMATS
 from model_service.reference.markdown import GENERATED, code, docstring, facts
 
@@ -36,14 +36,14 @@ def formats_page(registry: Registry) -> str:
         module = importlib.import_module(found.module)
         writers = [
             f"[`{c.name}`](components.md#{c.name}-{c.kind})"
-            for c in registry
-            if issubclass(c, Sink) and c.format == name
+            for c in registry.usable_in(SINKS)
+            if c.format == name
         ]
         readers = [
             f"[`{c.name}`](components.md#{c.name}-{c.kind}) as "
             + ", ".join(map(code, sorted(c.emits)))
-            for c in registry
-            if issubclass(c, Publisher) and c.reads_format == name
+            for c in registry.usable_in(EMPAIA_OUTPUTS)
+            if c.reads_format == name
         ]
         path = found.module.replace(".", "/")
         rows = [

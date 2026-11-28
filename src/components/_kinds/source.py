@@ -87,7 +87,7 @@ class Source(Component):
 
     kind: ClassVar[str] = "source"
     folder: ClassVar[str] = "sources"
-    slots: ClassVar[tuple[Slot, ...]] = (SOURCE,)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (SOURCE,)
     declares: ClassVar[tuple[str, ...]] = ("gives",)
     gives: ClassVar[Value]
     context: ClassVar[dict[str, Value]] = {}

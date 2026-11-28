@@ -38,9 +38,7 @@ def converters_for(
         The matching converter classes.
     """
     found = (registry or default_registry()).usable_in(EMPAIA_INPUTS)
-    return [
-        c for c in found if issubclass(c, InputConverter) and c.ead_type == ead_type
-    ]
+    return [c for c in found if c.ead_type == ead_type]
 
 
 def publishers_for(
@@ -57,13 +55,7 @@ def publishers_for(
         The matching publisher classes.
     """
     found = (registry or default_registry()).usable_in(EMPAIA_OUTPUTS)
-    return [
-        c
-        for c in found
-        if issubclass(c, Publisher)
-        and c.reads_format == format_name
-        and ead_type in c.emits
-    ]
+    return [c for c in found if c.reads_format == format_name and ead_type in c.emits]
 
 
 def converter(

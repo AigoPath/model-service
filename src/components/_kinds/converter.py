@@ -50,7 +50,7 @@ class InputConverter(Component):
 
     kind: ClassVar[str] = "converter"
     folder: ClassVar[str] = "providers/empaia/converters"
-    slots: ClassVar[tuple[Slot, ...]] = (EMPAIA_INPUTS,)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (EMPAIA_INPUTS,)
     ead_type: ClassVar[str]
     gives_file: ClassVar[bool] = True
 

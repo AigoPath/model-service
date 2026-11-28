@@ -197,7 +197,7 @@ def _inputs(inputs: dict[str, bool]) -> str:
     )
 
 
-def _slots(slots: tuple[Slot, ...]) -> str:
+def _slots(slots: tuple[Slot[Any], ...]) -> str:
     """Where a component may be named.
 
     Args:

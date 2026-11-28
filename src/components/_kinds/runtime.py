@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.component import Component
 from components._kinds.slots import RUNTIME
@@ -45,7 +45,7 @@ class Runtime(Component):
 
     kind: ClassVar[str] = "runtime"
     folder: ClassVar[str] = "runtimes"
-    slots: ClassVar[tuple[Slot, ...]] = (RUNTIME,)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (RUNTIME,)
 
     @abstractmethod
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:

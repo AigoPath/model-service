@@ -47,7 +47,7 @@ class Component(ABC):
     """
 
     kind: ClassVar[str]
-    slots: ClassVar[tuple[Slot, ...]]
+    slots: ClassVar[tuple[Slot[Any], ...]]
     folder: ClassVar[str]
     name: ClassVar[str]
     Options: ClassVar[type[BaseOptions]] = BaseOptions

@@ -11,7 +11,7 @@ import importlib
 import inspect
 import pkgutil
 from functools import cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from components import KINDS
 from components._kinds.component import Component
@@ -82,7 +82,7 @@ class Registry:
             raise RegistryError("\n".join(errors))
         return cls(found)
 
-    def lookup(self, slot: Slot, name: str) -> type[Component] | None:
+    def lookup[K: Component](self, slot: Slot[K], name: str) -> type[K] | None:
         """The component of `name` that may be used in `slot`.
 
         Args:
@@ -105,16 +105,18 @@ class Registry:
         """
         return [c for c in self if c.name == name]
 
-    def usable_in(self, slot: Slot) -> list[type[Component]]:
+    def usable_in[K: Component](self, slot: Slot[K]) -> list[type[K]]:
         """Every component that may be used in `slot`, sorted by name.
 
         Args:
             slot: A slot.
 
         Returns:
-            The component classes whose kind allows the slot.
+            The component classes whose kind allows the slot; a slot names the
+            places of one kind, so each is a `K`.
         """
-        return sorted((c for c in self if slot in c.slots), key=lambda c: c.name)
+        found = sorted((c for c in self if slot in c.slots), key=lambda c: c.name)
+        return cast("list[type[K]]", found)
 
     def __iter__(self) -> Iterator[type[Component]]:
         """Every component, by kind and then name."""

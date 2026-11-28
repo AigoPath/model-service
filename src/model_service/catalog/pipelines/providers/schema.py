@@ -27,11 +27,9 @@ def providers_schema(registry: Registry) -> type[BaseModel]:
     Returns:
         The model of `providers:`.
     """
-    input_types = sorted(
-        {c.ead_type for c in registry.usable_in(slots.EMPAIA_INPUTS)}  # type: ignore[attr-defined]
-    )
+    input_types = sorted({c.ead_type for c in registry.usable_in(slots.EMPAIA_INPUTS)})
     output_types = sorted(
-        {t for c in registry.usable_in(slots.EMPAIA_OUTPUTS) for t in c.emits}  # type: ignore[attr-defined]
+        {t for c in registry.usable_in(slots.EMPAIA_OUTPUTS) for t in c.emits}
     )
 
     def entry(name: str, types: list[str], what: str) -> type[BaseModel]:

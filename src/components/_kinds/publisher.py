@@ -65,7 +65,7 @@ class Publisher(Component):
 
     kind: ClassVar[str] = "publisher"
     folder: ClassVar[str] = "providers/empaia/publishers"
-    slots: ClassVar[tuple[Slot, ...]] = (EMPAIA_OUTPUTS,)
+    slots: ClassVar[tuple[Slot[Any], ...]] = (EMPAIA_OUTPUTS,)
     Options: ClassVar[type[Options]] = PublisherOptions
     reads_format: ClassVar[str]
     emits: ClassVar[frozenset[str]]

@@ -17,11 +17,11 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from pydantic import Field, create_model
 
-from components import Loader, Runtime, Step, Value, slots
+from components import Step, Value, slots
 from model_service.catalog import chain
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
@@ -57,10 +57,8 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
     fields = ctx.fields(Fields, document)
     loader = ctx.component(slots.LOADER, document.get("loader"), ("loader",))
     runtime = ctx.component(slots.RUNTIME, document.get("runtime"), ("runtime",))
-    pre = cast("list[Step]", ctx.components(slots.PRE, document.get("pre"), ("pre",)))
-    post = cast(
-        "list[Step]", ctx.components(slots.POST, document.get("post"), ("post",))
-    )
+    pre = ctx.components(slots.PRE, document.get("pre"), ("pre",))
+    post = ctx.components(slots.POST, document.get("post"), ("post",))
     if fields is None or loader is None or runtime is None or ctx.errors:
         return None
     takes = _takes(ctx, fields.input)
@@ -68,8 +66,8 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
         return None
     return Model(
         id=ctx.document_id,
-        loader=cast("Loader", loader),
-        runtime=cast("Runtime", runtime),
+        loader=loader,
+        runtime=runtime,
         pre=tuple(pre),
         post=tuple(post),
         input=fields.input,

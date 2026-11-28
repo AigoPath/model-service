@@ -78,7 +78,9 @@ class ResolveContext:
             CatalogError(self.file_of(path), render_path(path), what, fits, hint)
         )
 
-    def component(self, slot: Slot, value: object, path: YamlPath) -> Component | None:
+    def component[K: Component](
+        self, slot: Slot[K], value: object, path: YamlPath
+    ) -> K | None:
         """Resolve a `{use: <name>, ...options}` value into a component.
 
         Args:
@@ -109,9 +111,9 @@ class ResolveContext:
         options = {k: v for k, v in value.items() if k != "use"}
         return self.build(component, options, path, slot)
 
-    def components(
-        self, slot: Slot, value: object, path: YamlPath, *, required: bool = False
-    ) -> list[Component]:
+    def components[K: Component](
+        self, slot: Slot[K], value: object, path: YamlPath, *, required: bool = False
+    ) -> list[K]:
         """Resolve a list of `{use: <name>, …}` values; each that fails is left out.
 
         Args:
@@ -138,7 +140,7 @@ class ResolveContext:
         found = [self.component(slot, item, (*path, i)) for i, item in enumerate(value)]
         return [c for c in found if c is not None]
 
-    def not_a_list(self, slot: Slot, path: YamlPath) -> None:
+    def not_a_list(self, slot: Slot[Any], path: YamlPath) -> None:
         """Record a slot that holds something other than a list.
 
         Args:
@@ -153,7 +155,11 @@ class ResolveContext:
         )
 
     def build[C: Component](
-        self, component: type[C], options: dict[str, Any], path: YamlPath, slot: Slot
+        self,
+        component: type[C],
+        options: dict[str, Any],
+        path: YamlPath,
+        slot: Slot[Any],
     ) -> C | None:
         """Build a component from its options, reporting the ones that don't fit.
 
@@ -264,7 +270,7 @@ class ResolveContext:
         self.error(path, problem.message, problem.fits, hint)
 
     def _not_a_component(
-        self, slot: Slot, value: object, path: YamlPath, usable: list[str]
+        self, slot: Slot[Any], value: object, path: YamlPath, usable: list[str]
     ) -> None:
         """Record a slot value that names no component: missing, or not a mapping.
 
@@ -293,7 +299,7 @@ class ResolveContext:
         )
 
     def _unknown(
-        self, slot: Slot, name: str, path: YamlPath, usable: list[str]
+        self, slot: Slot[Any], name: str, path: YamlPath, usable: list[str]
     ) -> None:
         """Record a component name the slot can't take, with a fix.
 

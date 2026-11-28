@@ -17,7 +17,7 @@ sinks:
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -33,7 +33,6 @@ from model_service.catalog.schema import usable
 
 
 if TYPE_CHECKING:
-    from components import Sink, Source, Step
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.steps import PipelineStep
@@ -97,11 +96,10 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
     )
     if fields is None or source is None or steps is None or ctx.errors:
         return None
-    sink_list = cast("list[Sink]", sinks)
-    filled = checks.fill_geometry(ctx, cast("Source", source), steps)
-    end = checks.check_chain(ctx, filled, steps, sink_list)
-    checks.check_settings(ctx, filled, steps, sink_list)
-    checks.check_outputs(ctx, sink_list)
+    filled = checks.fill_geometry(ctx, source, steps)
+    end = checks.check_chain(ctx, filled, steps, sinks)
+    checks.check_settings(ctx, filled, steps, sinks)
+    checks.check_outputs(ctx, sinks)
     if ctx.errors or end is None:
         return None
     pipeline = Pipeline(
@@ -109,7 +107,7 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         summary=fields.summary,
         source=filled,
         steps=tuple(steps),
-        sinks=tuple(sink_list),
+        sinks=tuple(sinks),
         inputs=filled.inputs(),
         value=end.value,
         model=end.model,
@@ -196,7 +194,7 @@ def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:
         if step is None:
             ok = False
             continue
-        steps.append(ComponentStep(cast("Step", step)))
+        steps.append(ComponentStep(step))
     return steps if ok else None
 
 
