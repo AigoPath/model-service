@@ -24,11 +24,11 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from components import slots
 from model_service.catalog.pipelines import checks
 from model_service.catalog.pipelines.declaration import Pipeline
-from model_service.catalog.pipelines.model_step import ModelStep
 from model_service.catalog.pipelines.providers import (
     providers_schema,
     resolve_providers,
 )
+from model_service.catalog.pipelines.steps import ComponentStep, ModelStep
 from model_service.catalog.schema import usable
 
 
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from components import Sink, Source, Step
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
-    from model_service.catalog.pipelines.declaration import PipelineStep
+    from model_service.catalog.pipelines.steps import PipelineStep
     from model_service.registry import Registry
 
 
@@ -196,7 +196,7 @@ def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:
         if step is None:
             ok = False
             continue
-        steps.append(cast("Step", step))
+        steps.append(ComponentStep(cast("Step", step)))
     return steps if ok else None
 
 

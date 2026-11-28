@@ -23,7 +23,6 @@ from components import (
 from model_service.catalog import chain
 from model_service.catalog.errors import render_path
 from model_service.catalog.models import TileInput
-from model_service.catalog.pipelines.model_step import ModelStep
 
 
 if TYPE_CHECKING:
@@ -32,7 +31,7 @@ if TYPE_CHECKING:
     from components import Component, Sink, Value
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
-    from model_service.catalog.pipelines.declaration import PipelineStep
+    from model_service.catalog.pipelines.steps import PipelineStep
 
 
 def fill_geometry(
@@ -55,7 +54,7 @@ def fill_geometry(
     models = [
         (s.model.id, s.model.input)
         for s in steps
-        if isinstance(s, ModelStep) and isinstance(s.model.input, TileInput)
+        if s.model is not None and isinstance(s.model.input, TileInput)
     ]
     if not isinstance(source.options, TileGeometryOptions):
         return source
@@ -111,7 +110,9 @@ def check_chain(
         ctx, chain.Link(("source",), f"`{source.name}`", gives, gives), start
     ):
         return None
-    end = chain.follow(ctx, start, [_link(i, step) for i, step in enumerate(steps)])
+    end = chain.follow(
+        ctx, start, [step.link(("steps", i)) for i, step in enumerate(steps)]
+    )
     if end is None:
         return None
     ok = True
@@ -152,7 +153,9 @@ def check_settings(
     """
     placed: list[tuple[YamlPath, Component]] = [(("source",), source)]
     placed += [
-        (("steps", i), s) for i, s in enumerate(steps) if not isinstance(s, ModelStep)
+        (("steps", i), s.component)
+        for i, s in enumerate(steps)
+        if s.component is not None
     ]
     placed += [(("sinks", i), s) for i, s in enumerate(sinks)]
     owners: dict[str, tuple[YamlPath, Component]] = {}
@@ -190,36 +193,6 @@ def check_outputs(ctx: ResolveContext, sinks: Sequence[Sink]) -> None:
                 "rename one `output:`",
             )
         seen.setdefault(output, i)
-
-
-def _link(index: int, step: PipelineStep) -> chain.Link:
-    """A pipeline step as a link of the chain.
-
-    Args:
-        index: Its place in `steps:`.
-        step: A model step or a component step.
-
-    Returns:
-        The link; a head's link names the model that must come right before it.
-    """
-    path: YamlPath = ("steps", index)
-    if isinstance(step, ModelStep):
-        model = step.model
-        return chain.Link(
-            path,
-            step.label,
-            model.takes,
-            model.gives,
-            model=model,
-            after=model.input.takes_from,
-        )
-    return chain.Link(
-        path,
-        f"`{step.name}`",
-        step.takes.resolve(step.options),
-        step.gives.resolve(step.options),
-        step,
-    )
 
 
 def _context(source: type[Source] | Source) -> Mapping[str, Value]:

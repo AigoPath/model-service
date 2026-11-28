@@ -22,7 +22,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from components import Run
-from model_service.catalog.pipelines import ModelStep
 from model_service.contracts.failures import (
     FailureCode,
     InvalidInvocation,
@@ -38,9 +37,12 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-    from components import Batch, Sink
+    from components import Batch, Sink, Step
+    from model_service.catalog.models import Model
     from model_service.catalog.pipelines import Pipeline
     from model_service.pipeline_runner.models import ModelHandle
+
+    type Stage = tuple[str, Callable[[np.ndarray], Awaitable[np.ndarray]]]
 
 
 logger = logging.getLogger(__name__)
@@ -182,24 +184,33 @@ class _Run:
         self.in_flight = max(concurrency.in_flight, largest_batch)
         self.report_progress = report_progress
         self.timings = Timings()
-        self.steps = [self._bind(step, models) for step in pipeline.steps]
+        self.models = models
+        self.steps = [
+            step.bind(self._call_model, self._run_step) for step in pipeline.steps
+        ]
         self.ordered = any(sink.ordered for sink in pipeline.sinks)
         self.done = 0
 
-    def _bind(
-        self, step: Any, models: Mapping[str, ModelHandle]
-    ) -> tuple[str, Callable[[np.ndarray], Awaitable[np.ndarray]]]:
-        """A stage label and the function turning values for one step.
+    def _call_model(self, model: Model) -> Stage:
+        """The stage of a model step: one request per tile to its handle.
 
         Args:
-            step: A model step or a component step.
-            models: Each model's handle, by ID.
+            model: The model.
 
         Returns:
             The label timings use, and the async function of the values.
         """
-        if isinstance(step, ModelStep):
-            return f"model {step.model.id}", model_call(step, models[step.model.id])
+        return f"model {model.id}", model_call(model, self.models[model.id])
+
+    def _run_step(self, step: Step) -> Stage:
+        """The stage of a component step: it runs in the read pool.
+
+        Args:
+            step: The component.
+
+        Returns:
+            The label timings use, and the async function of the values.
+        """
 
         async def blocking(values: np.ndarray) -> np.ndarray:
             """Run a component step in the read pool.

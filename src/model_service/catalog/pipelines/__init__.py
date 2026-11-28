@@ -8,23 +8,28 @@ and frame fields sinks read and collects the per-run settings. `resolve_run` tur
 executes, and `load_resolved` reads that document back on the runner.
 """
 
-from model_service.catalog.pipelines.declaration import Pipeline, PipelineStep
+from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.document import (
     FOLDER,
     build_pipeline,
     pipeline_schema,
 )
-from model_service.catalog.pipelines.model_step import ModelStep
 from model_service.catalog.pipelines.resolved import (
     ResolvedPipeline,
     ResolvedPipelineInvalid,
     load_resolved,
     resolve_run,
 )
+from model_service.catalog.pipelines.steps import (
+    ComponentStep,
+    ModelStep,
+    PipelineStep,
+)
 
 
 __all__ = [
     "FOLDER",
+    "ComponentStep",
     "ModelStep",
     "Pipeline",
     "PipelineStep",

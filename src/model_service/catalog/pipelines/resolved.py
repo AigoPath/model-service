@@ -36,7 +36,6 @@ from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models import resolve_model
 from model_service.catalog.pipelines.document import FOLDER, build_pipeline
-from model_service.catalog.pipelines.model_step import ModelStep
 from model_service.contracts.failures import InvalidInvocation, UnknownPipelineError
 from model_service.registry import default_registry
 
@@ -117,10 +116,7 @@ def resolve_run(
         "id": pipeline.id,
         "summary": pipeline.summary,
         "source": pipeline.source.spelled_out(),
-        "steps": [
-            {"model": s.model.id} if isinstance(s, ModelStep) else s.spelled_out()
-            for s in pipeline.steps
-        ],
+        "steps": [s.spelled_out() for s in pipeline.steps],
         "sinks": [s.spelled_out() for s in pipeline.sinks],
         "models": {
             model_id: {DIGEST: model.digest, "declaration": model.declaration}

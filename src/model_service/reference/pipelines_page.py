@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from model_service.catalog.pipelines import FOLDER, ModelStep
+from model_service.catalog.pipelines import FOLDER
 from model_service.catalog.pipelines.document import Fields
 from model_service.formats.known import get_format
 from model_service.reference.markdown import (
@@ -19,7 +19,7 @@ from model_service.reference.markdown import (
 
 if TYPE_CHECKING:
     from model_service.catalog import Catalog
-    from model_service.catalog.pipelines import Pipeline
+    from model_service.catalog.pipelines import Pipeline, PipelineStep
     from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
 
 
@@ -120,7 +120,7 @@ def _tiles(pipeline: Pipeline) -> str:
     return f"{size} px at {mpp} µm/px"
 
 
-def _step(step: object, written: object) -> str:
+def _step(step: PipelineStep, written: object) -> str:
     """A step as the pipeline's table lists it.
 
     Args:
@@ -130,10 +130,9 @@ def _step(step: object, written: object) -> str:
     Returns:
         A link to a model step's model, or the step as written.
     """
-    if isinstance(step, ModelStep):
-        model_id = step.model.id
-        return f"model [`{model_id}`](models.md#{model_id})"
-    return code(written)
+    if step.model is None:
+        return code(written)
+    return f"model [`{step.model.id}`](models.md#{step.model.id})"
 
 
 def _inputs(pipeline: Pipeline) -> str:

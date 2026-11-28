@@ -3,24 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ConfigDict, create_model
 from pydantic.fields import FieldInfo
 
 from components import per_run_fields, with_overrides
-from model_service.catalog.pipelines.model_step import ModelStep
 
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from components import Component, Sink, Source, Step, Value
+    from components import Component, Sink, Source, Value
     from model_service.catalog.models import Model
     from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
-
-
-type PipelineStep = Step | ModelStep
+    from model_service.catalog.pipelines.steps import PipelineStep
 
 
 @dataclass(frozen=True)
@@ -56,7 +53,7 @@ class Pipeline:
     @property
     def models(self) -> dict[str, Model]:
         """The models the model steps call, by ID, in step order."""
-        return {s.model.id: s.model for s in self.steps if isinstance(s, ModelStep)}
+        return {s.model.id: s.model for s in self.steps if s.model is not None}
 
     def settings(self) -> dict[str, Any]:
         """The per-run settings and their values from the file.
@@ -135,9 +132,7 @@ class Pipeline:
         return replace(
             self,
             source=tuned(self.source),
-            steps=tuple(
-                s if isinstance(s, ModelStep) else tuned(s) for s in self.steps
-            ),
+            steps=tuple(s.tuned(tuned) for s in self.steps),
             sinks=tuple(tuned(s) for s in self.sinks),
         )
 
@@ -147,7 +142,5 @@ class Pipeline:
         Returns:
             The components whose per-run options become settings.
         """
-        steps = [
-            cast("Component", s) for s in self.steps if not isinstance(s, ModelStep)
-        ]
+        steps = [s.component for s in self.steps if s.component is not None]
         return [self.source, *steps, *self.sinks]

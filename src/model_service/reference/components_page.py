@@ -15,7 +15,6 @@ from components import (
     Source,
     per_run_fields,
 )
-from model_service.catalog.pipelines import ModelStep
 from model_service.reference.markdown import (
     GENERATED,
     code,
@@ -273,7 +272,7 @@ def _components_of(pipeline: Pipeline) -> list[Component]:
     Returns:
         Its components, model steps left out.
     """
-    steps = [s for s in pipeline.steps if not isinstance(s, ModelStep)]
+    steps = [s.component for s in pipeline.steps if s.component is not None]
     offered: list[Component] = []
     if pipeline.empaia is not None:
         offered = [*pipeline.empaia.inputs.values(), *pipeline.empaia.outputs.values()]

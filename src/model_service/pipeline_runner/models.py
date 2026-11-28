@@ -18,7 +18,7 @@ from model_service.model_host.guards import ModelOutputError, check_output
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from model_service.catalog.pipelines import ModelStep
+    from model_service.catalog.models import Model
 
 
 class ModelHandle(Protocol):
@@ -84,14 +84,14 @@ class RayModel:
 
 
 def model_call(
-    step: ModelStep, handle: ModelHandle
+    model: Model, handle: ModelHandle
 ) -> Callable[[np.ndarray], Awaitable[np.ndarray]]:
-    """Turn a model step and its model's handle into a function of values.
+    """Turn a model and its handle into a function of values.
 
     Each tile is its own call, so the model batches tiles across runs.
 
     Args:
-        step: The model step.
+        model: The model a step calls.
         handle: The model's handle.
 
     Returns:
@@ -103,7 +103,6 @@ def model_call(
             when a call fails, `invalid_model_output` (not retryable) when an
             output breaks the model's `output:` declaration.
     """
-    model = step.model
 
     def invalid() -> RunFailure:
         """The failure of an output that breaks the model's declaration.
