@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
+
+from pydantic import BaseModel, Field, model_validator
 
 from model_service.formats.media_type import Format, UnsupportedFormat, require
 
@@ -31,8 +33,6 @@ FORMAT = Format(
     type_name="regions",
     container="json",
 )
-
-AREAS = frozenset({"Polygon", "MultiPolygon"})
 
 __all__ = [
     "FORMAT",
@@ -84,6 +84,42 @@ def write(path: Path, regions: tuple[Region, ...]) -> None:
     )
 
 
+class _Geometry(BaseModel):
+    """A stored area: a GeoJSON polygon or multipolygon."""
+
+    type: Literal["Polygon", "MultiPolygon"]
+    coordinates: Any
+
+
+class _Feature(BaseModel):
+    """A stored region: a non-empty string `id` and its area."""
+
+    id: Annotated[str, Field(min_length=1, strict=True)]
+    geometry: _Geometry
+
+
+class _Stored(BaseModel):
+    """The stored GeoJSON feature collection; region IDs are unique."""
+
+    type: Literal["FeatureCollection"]
+    features: list[_Feature] = []
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> Self:
+        """Refuse two regions with one ID.
+
+        Returns:
+            The collection.
+
+        Raises:
+            ValueError: If an ID repeats.
+        """
+        ids = [f.id for f in self.features]
+        if len(set(ids)) != len(ids):
+            raise ValueError("region IDs must be unique")
+        return self
+
+
 def read(path: Path, media_type: str = FORMAT.media_type) -> tuple[Region, ...]:
     """Read the regions, each geometry made valid.
 
@@ -103,18 +139,8 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> tuple[Region, ...]:
     from shapely.geometry import shape
 
     require(media_type, FORMAT.known)
-    stored = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(stored, dict) or stored.get("type") != "FeatureCollection":
-        raise ValueError("regions must be a GeoJSON FeatureCollection")
-    regions: list[Region] = []
-    for feature in stored.get("features") or []:
-        region_id = feature.get("id") if isinstance(feature, dict) else None
-        geometry = feature.get("geometry") if isinstance(feature, dict) else None
-        if not isinstance(region_id, str) or not region_id:
-            raise ValueError("every region needs a string `id`")
-        if not isinstance(geometry, dict) or geometry.get("type") not in AREAS:
-            raise ValueError(f"region {region_id!r} is not a Polygon or MultiPolygon")
-        regions.append(Region(region_id, make_valid(shape(geometry))))
-    if len({r.id for r in regions}) != len(regions):
-        raise ValueError("region IDs must be unique")
-    return tuple(regions)
+    stored = _Stored.model_validate_json(path.read_text(encoding="utf-8"))
+    return tuple(
+        Region(f.id, make_valid(shape(f.geometry.model_dump())))
+        for f in stored.features
+    )

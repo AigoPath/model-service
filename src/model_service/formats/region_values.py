@@ -10,9 +10,10 @@ over glass. A run without regions has one entry, `slide`.
 from __future__ import annotations
 
 import json
-import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from model_service.formats.media_type import Format, UnsupportedFormat, require
 
@@ -67,6 +68,21 @@ def write(path: Path, values: tuple[RegionValue, ...]) -> None:
     )
 
 
+class _Entry(BaseModel):
+    """One entry as stored: a string `id` and a finite number or null."""
+
+    model_config = ConfigDict(strict=True)
+
+    id: str
+    value: float | None = Field(allow_inf_nan=False)
+
+
+class _Stored(BaseModel):
+    """The stored object."""
+
+    regions: list[_Entry]
+
+
 def read(path: Path, media_type: str = FORMAT.media_type) -> tuple[RegionValue, ...]:
     """Read the regions' values.
 
@@ -82,21 +98,5 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> tuple[RegionValue, 
         ValueError: If the file is not such an object.
     """
     require(media_type, FORMAT.known)
-    stored = json.loads(path.read_text(encoding="utf-8"))
-    entries = stored.get("regions") if isinstance(stored, dict) else None
-    if not isinstance(entries, list):
-        raise ValueError("`regions` is not a list")
-    values: list[RegionValue] = []
-    for entry in entries:
-        region_id = entry.get("id") if isinstance(entry, dict) else None
-        value = entry.get("value") if isinstance(entry, dict) else None
-        if not isinstance(region_id, str):
-            raise ValueError("every entry needs a string `id`")
-        if value is not None and (
-            isinstance(value, bool)
-            or not isinstance(value, int | float)
-            or not math.isfinite(value)
-        ):
-            raise ValueError(f"the value of {region_id!r} is not a finite number")
-        values.append(RegionValue(region_id, None if value is None else float(value)))
-    return tuple(values)
+    stored = _Stored.model_validate_json(path.read_text(encoding="utf-8"))
+    return tuple(RegionValue(e.id, e.value) for e in stored.regions)
