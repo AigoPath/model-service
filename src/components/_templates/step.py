@@ -10,11 +10,11 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import Field
 
-from components import Col, Options, Step
+from components import Options, Step, Value
 
 
 if TYPE_CHECKING:
-    from components import Batch
+    import numpy as np
 
 
 class MyComponentOptions(Options):
@@ -36,17 +36,18 @@ class MyComponent(Step):
     name = "my_component"
     Options = MyComponentOptions
     example_options: ClassVar[dict[str, Any]] = {"factor": 1.0}
-    reads: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
-    adds: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
+    # Any shape in, the same shape out; a name such as "dim" in both keeps that size.
+    takes: ClassVar[Value] = Value("float32", None)
+    gives: ClassVar[Value] = Value("float32", None)
     options: MyComponentOptions
 
-    def __call__(self, batch: Batch) -> Batch:
-        """Transform each row; keep every row.
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        """Transform each item's value; keep every item, in order.
 
         Args:
-            batch: Rows with the declared `reads`.
+            values: One value per item, as declared in `takes`.
 
         Returns:
-            The batch with the declared `adds`.
+            One value per item, as declared in `gives`.
         """
-        return batch | {"output": batch["output"] * self.options.factor}
+        return values * self.options.factor

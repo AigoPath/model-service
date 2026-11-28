@@ -53,8 +53,8 @@ _Avoid_: Override file, copy
 
 **Model**:
 One trained model deployed behind the generic host, assembled from a loader,
-a runtime and optional steps, and declaring the tiles it takes and what it
-returns: a file in `catalog/models/`, whose name is its model ID. Its trained
+a runtime and optional steps, and declaring what it takes (tiles, or for a
+head another model's output) and what it returns: a file in `catalog/models/`, whose name is its model ID. Its trained
 parameters are its weights.
 _Avoid_: Served model, model deployment, inference implementation, model class
 
@@ -79,6 +79,29 @@ One slide-in, results-out job described in one catalog file: a source, steps
 that may call models, and sinks, in that order. A file in
 `catalog/pipelines/`, whose name is its public ID. A pipeline runs models.
 _Avoid_: Analysis, builder, workflow, scenario
+
+**Value**:
+The one thing flowing down a pipeline's chain: the source gives it per tile,
+each step takes it and gives the next, the sinks take the last. Every
+component declares the value it takes and gives: a dtype, a shape and a
+granularity. A model's chain (input, `pre:`, weights, `post:`, output) is
+checked the same way.
+_Avoid_: Column, field (for the value itself)
+
+**Context**:
+What rides beside each tile's value untouched, such as its position: the
+source adds it, steps never see it, sinks use it to place values.
+_Avoid_: Metadata, extra columns
+
+**Granularity**:
+Whether a value is one per tile (`tile`) or one per slide (`slide`). Only
+tile steps run today; slide-level steps are future work.
+
+**Head**:
+A model whose input is another model's output, `input: {model: <id>}`. It
+takes exactly the value that model gives and comes right after it in a
+pipeline.
+_Avoid_: Probe, adapter model
 
 **Setting**:
 An option of a pipeline's components that a caller may change for one run,

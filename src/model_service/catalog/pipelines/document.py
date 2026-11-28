@@ -1,7 +1,8 @@
 """Pipeline files: resolving one with every load-time check, and their schema.
 
 A pipeline file names a source, steps (which may call models) and
-sinks:
+sinks. One value flows through it: the source gives each tile, each step
+takes the value the one before gives, and every sink takes the last:
 
 ```yaml
 summary: Scores each tile of a prostate slide into a heatmap.
@@ -98,10 +99,10 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         return None
     sink_list = cast("list[Sink]", sinks)
     filled = checks.fill_geometry(ctx, cast("Source", source), steps)
-    columns = checks.fold_columns(ctx, filled, steps, sink_list)
+    end = checks.check_chain(ctx, filled, steps, sink_list)
     checks.check_settings(ctx, filled, steps, sink_list)
     checks.check_outputs(ctx, sink_list)
-    if ctx.errors:
+    if ctx.errors or end is None:
         return None
     pipeline = Pipeline(
         id=ctx.document_id,
@@ -110,7 +111,8 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         steps=tuple(steps),
         sinks=tuple(sink_list),
         inputs=filled.inputs(),
-        columns=columns,
+        value=end.value,
+        model=end.model,
         declaration=document,
     )
     empaia = resolve_providers(ctx, document.get("providers"), pipeline)

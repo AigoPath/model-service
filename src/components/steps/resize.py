@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
 
-from components import Col, Options, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Options, Step, Value
 
 
 class ResizeOptions(Options):
@@ -51,25 +47,25 @@ class Resize(Step):
         "size": 256,
         "interpolation": "bicubic",
     }
-    reads: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, None, None))}
-    adds: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, None, None))}
+    takes: ClassVar[Value] = Value("uint8", (3, None, None))
+    gives: ClassVar[Value] = Value("uint8", (3, None, None))
     options: ResizeOptions
 
-    def __call__(self, batch: Batch) -> Batch:
+    def __call__(self, values: np.ndarray) -> np.ndarray:
         """Resize every tile.
 
         Args:
-            batch: `tile`, uint8 RGB `(rows, 3, height, width)`.
+            values: Tiles, uint8 RGB `(items, 3, height, width)`.
 
         Returns:
-            The batch with the resized tiles in `tile`.
+            The resized tiles.
         """
         from PIL import Image
 
-        tiles = batch["tile"]
+        tiles = values
         height, width = self._output_size(*tiles.shape[2:])
         if (height, width) == tiles.shape[2:]:
-            return batch
+            return tiles
         resample = getattr(Image.Resampling, self.options.interpolation.upper())
         resized = [
             np.asarray(
@@ -79,7 +75,7 @@ class Resize(Step):
             ).transpose(2, 0, 1)
             for tile in tiles
         ]
-        return batch | {"tile": np.stack(resized)}
+        return np.stack(resized)
 
     def _output_size(self, height: int, width: int) -> tuple[int, int]:
         """The size torchvision gives for a shorter-edge resize.

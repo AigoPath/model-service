@@ -6,14 +6,13 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 import numpy as np
 from pydantic import Field
 
-from components import Col, Opened, Options, PerRun, Source
+from components import Batch, Opened, Options, PerRun, Source, Value
 
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from pathlib import Path
 
-    from components import Batch
 
 
 class GridOptions(Options):
@@ -31,16 +30,13 @@ class Grid(Source):
 
     name = "grid"
     Options = GridOptions
-    adds: ClassVar[dict[str, Col]] = {
-        "tile": Col("uint8", (3, "tile_size", "tile_size")),
-        "x": Col("int64"),
-        "y": Col("int64"),
-    }
-    frame: ClassVar[dict[str, Col]] = {
-        "extent_x": Col("int64"),
-        "extent_y": Col("int64"),
-        "tile_extent_x": Col("int64"),
-        "tile_extent_y": Col("int64"),
+    gives: ClassVar[Value] = Value("uint8", (3, "tile_size", "tile_size"))
+    context: ClassVar[dict[str, Value]] = {"x": Value("int64"), "y": Value("int64")}
+    frame: ClassVar[dict[str, Value]] = {
+        "extent_x": Value("int64"),
+        "extent_y": Value("int64"),
+        "tile_extent_x": Value("int64"),
+        "tile_extent_y": Value("int64"),
     }
 
     def inputs(self) -> dict[str, bool]:
@@ -72,13 +68,15 @@ class Grid(Source):
                 pixels[y : y + size, x : x + size].transpose(2, 0, 1) for x, y in chosen
             ]
             kept = [i for i, t in enumerate(tiles) if not (skip and t.min() == 255)]
-            return {
-                "tile": np.stack([tiles[i] for i in kept]).astype(np.uint8)
+            return Batch(
+                np.stack([tiles[i] for i in kept]).astype(np.uint8)
                 if kept
                 else np.empty((0, 3, size, size), np.uint8),
-                "x": np.array([chosen[i][0] for i in kept], np.int64),
-                "y": np.array([chosen[i][1] for i in kept], np.int64),
-            }
+                {
+                    "x": np.array([chosen[i][0] for i in kept], np.int64),
+                    "y": np.array([chosen[i][1] for i in kept], np.int64),
+                },
+            )
 
         frame = {
             "extent_x": image.width,

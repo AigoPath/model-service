@@ -1,4 +1,4 @@
-"""Step: maps a batch to a batch, row for row."""
+"""Step: maps each item's value to a new value."""
 
 from __future__ import annotations
 
@@ -10,28 +10,38 @@ from components._kinds.slots import POST, PRE, STEPS
 
 
 if TYPE_CHECKING:
-    from components._kinds.columns import Batch
+    import numpy as np
+
     from components._kinds.slots import Slot
+    from components._kinds.values import Value
 
 
 class Step(Component):
-    """Transforms data, row for row.
+    """Transforms each item's value; it never sees the context.
 
     The same step can be a model's `pre:` or `post:` or a pipeline
     step; the catalog file decides where it runs.
+
+    Attributes:
+        takes: The value it takes.
+        gives: The value it gives.
     """
 
     kind: ClassVar[str] = "step"
     folder: ClassVar[str] = "steps"
     slots: ClassVar[tuple[Slot, ...]] = (PRE, POST, STEPS)
+    declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
+    takes: ClassVar[Value]
+    gives: ClassVar[Value]
 
     @abstractmethod
-    def __call__(self, batch: Batch) -> Batch:
-        """Return the batch with this step's columns added.
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        """Return the value of each item after this step.
 
         Args:
-            batch: Columns keyed by name; row i of each belongs to item i.
+            values: One value per item, as declared in `takes`, stacked on
+                the first axis.
 
         Returns:
-            A batch with the same number of rows and the declared `adds`.
+            One value per item, in order, as declared in `gives`.
         """

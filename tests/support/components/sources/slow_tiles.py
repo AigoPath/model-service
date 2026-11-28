@@ -8,14 +8,13 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Col, Opened, Options, Source
+from components import Batch, Opened, Options, Source, Value
 
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from pathlib import Path
 
-    from components import Batch
 
 
 class SlowTilesOptions(Options):
@@ -31,10 +30,10 @@ class SlowTiles(Source):
 
     name = "slow_tiles"
     Options = SlowTilesOptions
-    adds: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, 64, 64))}
-    frame: ClassVar[dict[str, Col]] = {
-        "extent_x": Col("int64"),
-        "extent_y": Col("int64"),
+    gives: ClassVar[Value] = Value("uint8", (3, 64, 64))
+    frame: ClassVar[dict[str, Value]] = {
+        "extent_x": Value("int64"),
+        "extent_y": Value("int64"),
     }
 
     def inputs(self) -> dict[str, bool]:
@@ -56,7 +55,7 @@ class SlowTiles(Source):
             time.sleep(delay)
             with lock:
                 loading -= 1
-            return {"tile": np.zeros((len(chosen), 3, 64, 64), np.uint8)}
+            return Batch(np.zeros((len(chosen), 3, 64, 64), np.uint8))
 
         frame = {"extent_x": 512, "extent_y": 64}
         try:

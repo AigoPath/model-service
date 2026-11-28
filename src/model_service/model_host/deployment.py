@@ -9,7 +9,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from model_service.catalog.models import Model, resolve_model
+from pydantic import TypeAdapter
+
+from model_service.catalog.models import Model, Output, declared, resolve_model
 
 
 DEPLOYMENT_NAME = "Model"
@@ -21,7 +23,9 @@ def host_config(user_config: dict[str, Any]) -> tuple[Model, Path]:
 
     Args:
         user_config: `id`, `declaration` (the model document after its
-            environment's patch) and optionally `cache_root`.
+            environment's patch), optionally `cache_root`, and for a head
+            `takes_from`: the `id` and `output` block of the model it takes
+            from, which say the value it takes.
 
     Returns:
         The model and the cache root.
@@ -30,5 +34,9 @@ def host_config(user_config: dict[str, Any]) -> tuple[Model, Path]:
         CatalogInvalid: If the declaration does not resolve.
         KeyError: If `id` or `declaration` is missing.
     """
-    model = resolve_model(user_config["id"], user_config["declaration"])
+    gives = {}
+    if (source := user_config.get("takes_from")) is not None:
+        output: Output = TypeAdapter(Output).validate_python(source["output"])
+        gives[source["id"]] = declared(source["id"], output, "float32")
+    model = resolve_model(user_config["id"], user_config["declaration"], gives=gives)
     return model, Path(user_config.get("cache_root", DEFAULT_CACHE_ROOT))

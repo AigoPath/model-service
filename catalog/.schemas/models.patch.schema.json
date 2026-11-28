@@ -53,23 +53,27 @@
       "type": "object"
     },
     "Input": {
-      "additionalProperties": false,
-      "description": "What the model takes: RGB uint8 tiles, `(3, tile_size, tile_size)` per tile.",
-      "properties": {
-        "tile_size": {
-          "description": "Tile edge in pixels.",
-          "exclusiveMinimum": 0,
-          "title": "Tile Size",
-          "type": "integer"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TileInput"
         },
-        "mpp": {
-          "description": "Microns per pixel of the tiles.",
-          "exclusiveMinimum": 0,
-          "title": "Mpp",
-          "type": "number"
+        {
+          "$ref": "#/$defs/ModelInput"
+        }
+      ]
+    },
+    "ModelInput": {
+      "additionalProperties": false,
+      "description": "A head: a model that takes exactly the value another model gives.",
+      "properties": {
+        "model": {
+          "description": "The model whose output it takes, by ID.",
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
         }
       },
-      "title": "Input",
+      "title": "ModelInput",
       "type": "object"
     },
     "Output": {
@@ -261,6 +265,26 @@
         }
       },
       "title": "Serving",
+      "type": "object"
+    },
+    "TileInput": {
+      "additionalProperties": false,
+      "description": "A model that takes RGB uint8 tiles, `(3, tile_size, tile_size)` per tile.",
+      "properties": {
+        "tile_size": {
+          "description": "Tile edge in pixels.",
+          "exclusiveMinimum": 0,
+          "title": "Tile Size",
+          "type": "integer"
+        },
+        "mpp": {
+          "description": "Microns per pixel of the tiles.",
+          "exclusiveMinimum": 0,
+          "title": "Mpp",
+          "type": "number"
+        }
+      },
+      "title": "TileInput",
       "type": "object"
     },
     "Triple": {
@@ -657,7 +681,7 @@
     },
     "step_softmax": {
       "additionalProperties": false,
-      "description": "Turns each row's logits into probabilities that sum to 1.",
+      "description": "Turns each item's logits into probabilities that sum to 1.",
       "properties": {
         "use": {
           "const": "softmax",
@@ -758,7 +782,7 @@
     },
     "input": {
       "$ref": "#/$defs/Input",
-      "description": "`{tile_size: …, mpp: …}`."
+      "description": "`{tile_size: …, mpp: …}` for tiles, or `{model: <id>}` for a head that takes another model's output."
     },
     "output": {
       "$ref": "#/$defs/Output",

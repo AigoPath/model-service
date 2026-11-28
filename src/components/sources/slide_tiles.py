@@ -3,7 +3,8 @@
 The geometry is the team's code: `ratiopath.tiling.grid_tiles` places the
 tiles, and `model_service.slides.tile_reader.TileReader` picks the level and drops tiles
 outside the tissue or the regions of interest (a `regions` file). Frame fields follow ratiopath's
-slide rows; `tile` is channels-first, as models take it.
+slide rows; each tile is channels-first, as models take it, with its corner
+`tile_x`, `tile_y` as context.
 """
 
 from __future__ import annotations
@@ -14,12 +15,13 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 from pydantic import Field
 
 from components import (
-    Col,
+    Batch,
     Opened,
     PerRun,
     Problem,
     Source,
     TileGeometryOptions,
+    Value,
 )
 
 
@@ -29,7 +31,7 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-    from components import Batch, Run
+    from components import Run
 
 
 SLIDE = "slide"
@@ -108,24 +110,26 @@ class SlideTiles(Source):
         "mpp": 0.5,
         "skip_background": False,
     }
-    adds: ClassVar[dict[str, Col]] = {
-        "tile_x": Col("int64"),
-        "tile_y": Col("int64"),
-        "tile": Col("uint8", (3, "tile_size", "tile_size")),
+    gives: ClassVar[Value] = Value("uint8", (3, "tile_size", "tile_size"))
+    context: ClassVar[dict[str, Value]] = {
+        "tile_x": Value("int64"),
+        "tile_y": Value("int64"),
     }
-    frame: ClassVar[dict[str, Col]] = {
-        "extent_x": Col("int64"),
-        "extent_y": Col("int64"),
-        "tile_extent_x": Col("int64"),
-        "tile_extent_y": Col("int64"),
-        "stride_x": Col("int64"),
-        "stride_y": Col("int64"),
-        "level": Col("int64"),
-        "mpp_x": Col("float64"),
-        "mpp_y": Col("float64"),
-        "downsample": Col("float64"),
+    frame: ClassVar[dict[str, Value]] = {
+        "extent_x": Value("int64"),
+        "extent_y": Value("int64"),
+        "tile_extent_x": Value("int64"),
+        "tile_extent_y": Value("int64"),
+        "stride_x": Value("int64"),
+        "stride_y": Value("int64"),
+        "level": Value("int64"),
+        "mpp_x": Value("float64"),
+        "mpp_y": Value("float64"),
+        "downsample": Value("float64"),
+        # The microns per pixel asked for, which picked the level.
+        "mpp": Value("float64"),
         # The run's regions of interest in level-0 pixels, or None for the whole slide.
-        "regions": Col("object"),
+        "regions": Value("object"),
     }
     options: SlideTilesOptions
 
@@ -210,6 +214,7 @@ class SlideTiles(Source):
                 "mpp_x": float(mpp_x),
                 "mpp_y": float(mpp_y),
                 "downsample": float(slide.level_downsamples[reader.level]),
+                "mpp": float(mpp),
                 "regions": reader.regions,
             }
             keys = list(
@@ -227,7 +232,7 @@ class SlideTiles(Source):
                     chosen: Tile corners `(x, y)` on the level read.
 
                 Returns:
-                    `tile_x`, `tile_y` and `tile` of the tiles kept.
+                    The tiles kept, with their `tile_x` and `tile_y`.
                 """
                 read = [(x, y, reader.read(x, y, tile_size)) for x, y in chosen]
                 kept = [(x, y, tile) for x, y, tile in read if tile is not None]
@@ -236,10 +241,12 @@ class SlideTiles(Source):
                     if kept
                     else np.empty((0, 3, tile_size, tile_size), np.uint8)
                 )
-                return {
-                    "tile_x": np.array([x for x, _, _ in kept], np.int64),
-                    "tile_y": np.array([y for _, y, _ in kept], np.int64),
-                    "tile": tiles,
-                }
+                return Batch(
+                    tiles,
+                    {
+                        "tile_x": np.array([x for x, _, _ in kept], np.int64),
+                        "tile_y": np.array([y for _, y, _ in kept], np.int64),
+                    },
+                )
 
             yield Opened(frame=frame, keys=keys, load=load)

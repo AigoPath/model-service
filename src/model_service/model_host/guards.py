@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from components import Value
 from model_service.catalog.models import ScoresOutput
 
 
@@ -18,34 +19,31 @@ if TYPE_CHECKING:
 
 
 class ModelInputError(ValueError):
-    """A tile the model does not take."""
+    """A value the model does not take."""
 
 
 class ModelOutputError(ValueError):
     """An output that breaks the model's `output:` declaration."""
 
 
-def check_tile(model: Model, tile: object) -> None:
-    """Refuse a tile that is not what `input:` declares.
+def check_input(model: Model, value: object) -> None:
+    """Refuse a value that is not what the model takes.
 
     Args:
         model: The model.
-        tile: One tile, expected uint8 `(3, tile_size, tile_size)`.
+        value: One tile's value, e.g. uint8 `(3, tile_size, tile_size)`.
 
     Raises:
         ModelInputError: For another type, dtype or shape.
     """
-    size = model.input.tile_size
-    want = (3, size, size)
-    if not isinstance(tile, np.ndarray) or tile.dtype != np.uint8 or tile.shape != want:
-        got = (
-            f"{tile.dtype} {tile.shape}"
-            if isinstance(tile, np.ndarray)
-            else type(tile).__name__
-        )
-        raise ModelInputError(
-            f"{model.id} takes uint8 RGB tiles {want} (channels first), got {got}"
-        )
+    if isinstance(value, np.ndarray):
+        given = Value(str(value.dtype), tuple(value.shape))
+        if model.takes.fits(given):
+            return
+        got = str(given)
+    else:
+        got = type(value).__name__
+    raise ModelInputError(f"{model.id} takes {model.takes} per tile, got {got}")
 
 
 def check_rows(model: Model, output: np.ndarray, rows: int) -> None:

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from components import Col, Sink
+from components import Sink, Value
 from model_service.formats import value
 
 
@@ -31,7 +31,7 @@ class MyComponent(Sink):
     name = "my_component"
     format = value.FORMAT.name
     example_options: ClassVar[dict[str, Any]] = {"output": "mean_score"}
-    reads: ClassVar[dict[str, Col]] = {"scores": Col("float32", None)}
+    takes: ClassVar[Value] = Value("float32", None)
 
     def open(self, frame: dict[str, Any], run: Run) -> None:
         """Start collecting; called once, before any batch.
@@ -48,9 +48,9 @@ class MyComponent(Sink):
         """Collect one batch.
 
         Args:
-            batch: Rows with the declared `reads`.
+            batch: The items' values, and the context named in `context_reads`.
         """
-        scores = batch["scores"].reshape(len(batch["scores"]), -1)
+        scores = batch.values.reshape(len(batch), -1)
         self._total += float(np.sum(scores.mean(axis=1)))
         self._count += len(scores)
 

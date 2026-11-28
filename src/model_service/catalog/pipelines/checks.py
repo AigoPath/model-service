@@ -1,9 +1,10 @@
 """The load-time checks of a pipeline, each reporting through the context.
 
-- geometry: the source takes `tile_size`/`mpp` from the first model step, and
-  every model step must take the same tiles;
-- the column fold over source, steps and sinks, with the models' dimensions;
-- the frame fields sinks read;
+- geometry: the source takes `tile_size`/`mpp` from the first model step that
+  takes tiles;
+- the chain: each step takes the value the one before it gives, and each sink
+  the last one; a head comes right after the model it takes from;
+- the context and frame fields sinks read;
 - per-run settings, one flat name each;
 - one sink per output name.
 """
@@ -19,34 +20,28 @@ from components import (
     per_run_fields,
     slots,
 )
-from components._kinds.columns import resolved
+from model_service.catalog import chain
 from model_service.catalog.errors import render_path
+from model_service.catalog.models import ModelInput, TileInput
 from model_service.catalog.pipelines.model_step import ModelStep
 
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from components import Col, Component, Sink
+    from components import Component, Sink
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
-    from model_service.catalog.models import Model
     from model_service.catalog.pipelines.declaration import PipelineStep
-
-
-MODEL_COLUMNS = {
-    "scores": "a model step with `output: {kind: scores}`",
-    "features": "a model step with `output: {kind: embedding, …}`",
-}
 
 
 def fill_geometry(
     ctx: ResolveContext, source: Source, steps: Sequence[PipelineStep]
 ) -> Source:
-    """Give the source the first model step's tile geometry where it has none.
+    """Give the source the tile geometry of the first model step that takes tiles.
 
     A conflicting value is reported and replaced by the model's, so the
-    column fold doesn't report the same mistake again.
+    chain check doesn't report the same mistake again.
 
     Args:
         ctx: Collects errors.
@@ -54,22 +49,14 @@ def fill_geometry(
         steps: The resolved steps.
 
     Returns:
-        The source with the first model step's `tile_size` and `mpp`; as
-        given if its options aren't `TileGeometryOptions` or there is no
-        model step.
+        The source with that model's `tile_size` and `mpp`; as given if its
+        options aren't `TileGeometryOptions` or no model step takes tiles.
     """
-    models = [(i, s.model) for i, s in enumerate(steps) if isinstance(s, ModelStep)]
-    for i, other in models[1:]:
-        first = models[0][1]
-        if _geometry(other) != _geometry(first):
-            ctx.error(
-                ("steps", i, "model"),
-                f"model step `{other.id}` takes {other.input.tile_size} px tiles at "
-                f"{other.input.mpp} µm/px, but the first model step `{first.id}` "
-                f"takes {first.input.tile_size} px at {first.input.mpp} µm/px",
-                "Model steps that read the same tiles",
-                "a pipeline reads one tile geometry; split it into two pipelines",
-            )
+    models = [
+        (s.model.id, s.model.input)
+        for s in steps
+        if isinstance(s, ModelStep) and isinstance(s.model.input, TileInput)
+    ]
     if not isinstance(source.options, TileGeometryOptions):
         return source
     given = {"tile_size": source.options.tile_size, "mpp": source.options.mpp}
@@ -83,13 +70,13 @@ def fill_geometry(
             )
             _report(ctx, ("source",), source, problem, "set `tile_size` and `mpp`")
         return source
-    model = models[0][1]
-    wanted = {"tile_size": model.input.tile_size, "mpp": model.input.mpp}
+    model_id, tiles = models[0]
+    wanted = {"tile_size": tiles.tile_size, "mpp": tiles.mpp}
     for key, value in given.items():
         if value is not None and value != wanted[key]:
             problem = Problem(
                 "geometry_conflict",
-                f"`{value}`, but model step `{model.id}` takes {wanted[key]}",
+                f"`{value}`, but model step `{model_id}` takes {wanted[key]}",
                 "The first model step's value",
                 {"option": key},
             )
@@ -98,42 +85,47 @@ def fill_geometry(
     return cast("Source", source.from_options(options))
 
 
-def fold_columns(
+def check_chain(
     ctx: ResolveContext,
     source: Source,
     steps: Sequence[PipelineStep],
     sinks: Sequence[Sink],
-) -> dict[str, Col]:
-    """Check that every component reads columns an earlier one adds, in shape.
+) -> chain.End | None:
+    """Check each step takes what the one before it gives, and each sink the last.
+
+    Also checks the context and frame fields each sink reads.
 
     Args:
-        ctx: Collects errors and knows the component registry.
+        ctx: Collects errors.
         source: The source, geometry filled in.
         steps: The resolved steps.
         sinks: The resolved sinks.
 
     Returns:
-        The columns that reach the sinks.
+        The value reaching the sinks and the model that produced it, or None
+        after an error.
     """
-    available: dict[str, tuple[Col, str]] = {
-        name: (col, f"`{source.name}`")
-        for name, col in resolved(source.adds, source.options).items()
-    }
-    for i, step in enumerate(steps):
-        if isinstance(step, ModelStep):
-            reads, adds = step.columns()
-            label = step.label
-        else:
-            reads = resolved(step.reads, step.options)
-            adds = resolved(step.adds, step.options)
-            label = f"`{step.name}`"
-        _check_reads(ctx, ("steps", i), label, step, reads, available)
-        available |= {name: (col, label) for name, col in adds.items()}
+    gives = source.gives.resolve(source.options)
+    start = chain.End(gives, f"`{source.name}` at source")
+    if not chain.takes(
+        ctx, chain.Link(("source",), f"`{source.name}`", gives, gives), start
+    ):
+        return None
+    end = chain.follow(ctx, start, [_link(i, step) for i, step in enumerate(steps)])
+    if end is None:
+        return None
+    ok = True
     for i, sink in enumerate(sinks):
-        _check_frame(ctx, ("sinks", i), sink, source)
-        reads = resolved(sink.reads, sink.options)
-        _check_reads(ctx, ("sinks", i), f"`{sink.name}`", sink, reads, available)
-    return {name: col for name, (col, _) in available.items()}
+        path: YamlPath = ("sinks", i)
+        takes = sink.takes.resolve(sink.options)
+        link = chain.Link(path, f"`{sink.name}`", takes, takes, sink)
+        ok = chain.takes(ctx, link, end) and ok
+        if (problem := sink.check(end.value, end.model)) is not None:
+            _report(ctx, path, sink, problem, "use a sink that fits the value")
+            ok = False
+        ok = _check_fields(ctx, path, sink, source, "context") and ok
+        ok = _check_fields(ctx, path, sink, source, "frame") and ok
+    return end if ok else None
 
 
 def check_settings(
@@ -192,120 +184,69 @@ def check_outputs(ctx: ResolveContext, sinks: Sequence[Sink]) -> None:
         seen.setdefault(output, i)
 
 
-def _geometry(model: Model) -> tuple[int, float]:
-    """A model's tile size and mpp.
+def _link(index: int, step: PipelineStep) -> chain.Link:
+    """A pipeline step as a link of the chain.
 
     Args:
-        model: The model.
+        index: Its place in `steps:`.
+        step: A model step or a component step.
 
     Returns:
-        `(tile_size, mpp)`.
+        The link; a head's link names the model that must come right before it.
     """
-    return model.input.tile_size, model.input.mpp
+    path: YamlPath = ("steps", index)
+    if isinstance(step, ModelStep):
+        model = step.model
+        after = model.input.model if isinstance(model.input, ModelInput) else None
+        return chain.Link(
+            path, step.label, model.takes, model.gives, model=model, after=after
+        )
+    return chain.Link(
+        path,
+        f"`{step.name}`",
+        step.takes.resolve(step.options),
+        step.gives.resolve(step.options),
+        step,
+    )
 
 
-def _check_reads(
-    ctx: ResolveContext,
-    path: YamlPath,
-    label: str,
-    reader: Any,
-    reads: dict[str, Col],
-    available: dict[str, tuple[Col, str]],
-) -> None:
-    """Report columns a component reads that are missing or don't fit.
-
-    Args:
-        ctx: Collects errors.
-        path: Where the reader is in the file.
-        label: The reader, as errors name it.
-        reader: The component, whose `hint()` may fix the file.
-        reads: The columns it reads.
-        available: Each column so far, with the component that added it.
-    """
-    for name, want in reads.items():
-        if name not in available:
-            producers = [MODEL_COLUMNS[name]] if name in MODEL_COLUMNS else []
-            producers += sorted(
-                {
-                    c.name
-                    for slot in (slots.SOURCE, slots.STEPS)
-                    for c in ctx.registry.usable_in(slot)
-                    if name in c.adds
-                }
-            )
-            problem = Problem(
-                "missing_column",
-                f"{label} reads `{name}`, which nothing before it adds",
-                f"Added by: {', '.join(producers)}" if producers else "Nothing adds it",
-                {"column": name},
-            )
-            _report(
-                ctx,
-                path,
-                reader,
-                problem,
-                f"put a component that adds `{name}` before it",
-            )
-            continue
-        have, producer = available[name]
-        if not want.fits(have):
-            problem = Problem(
-                "column_mismatch",
-                f"{label} reads `{name}` as {want}{_from(want)}, but {producer} "
-                f"adds {have}{_from(have)}",
-                f"A column {want}",
-                {"column": name},
-            )
-            _report(
-                ctx,
-                path,
-                reader,
-                problem,
-                f"pick a model or step whose `{name}` fits, "
-                f"or a sink that reads {have}",
-            )
-
-
-def _check_frame(
-    ctx: ResolveContext, path: YamlPath, sink: Sink, source: Source
-) -> None:
-    """Report frame fields a sink reads that the source doesn't give.
+def _check_fields(
+    ctx: ResolveContext, path: YamlPath, sink: Sink, source: Source, kind: str
+) -> bool:
+    """Report context or frame fields a sink reads that the source doesn't give.
 
     Args:
         ctx: Collects errors.
         path: Where the sink is in the file.
         sink: The sink.
         source: The pipeline's source.
+        kind: `context` (per tile) or `frame` (per run).
+
+    Returns:
+        True if the source gives every field.
     """
-    missing = sorted(sink.frame_reads - source.frame.keys())
+    reads = sink.context_reads if kind == "context" else sink.frame_reads
+    given = source.context if kind == "context" else source.frame
+    missing = sorted(reads - given.keys())
     if not missing:
-        return
+        return True
     givers = [
         c.name
         for c in ctx.registry.usable_in(slots.SOURCE)
-        if issubclass(c, Source) and sink.frame_reads <= c.frame.keys()
+        if issubclass(c, Source)
+        and reads <= (c.context if kind == "context" else c.frame).keys()
     ]
     problem = Problem(
-        "missing_frame_fields",
-        f"`{sink.name}` reads frame fields {', '.join(missing)}, which "
+        f"missing_{kind}_fields",
+        f"`{sink.name}` reads {kind} fields {', '.join(missing)}, which "
         f"`{source.name}` doesn't give",
-        f"Frame fields of `{source.name}`: {', '.join(sorted(source.frame)) or 'none'}",
+        f"{kind.capitalize()} fields of `{source.name}`: "
+        f"{', '.join(sorted(given)) or 'none'}",
         {"fields": missing},
     )
     example = f", e.g. {', '.join(givers)}" if givers else ""
     _report(ctx, path, sink, problem, f"use a source that gives them{example}")
-
-
-def _from(col: Col) -> str:
-    """Where a column's dimensions came from, in parentheses, if known.
-
-    Args:
-        col: The column.
-
-    Returns:
-        ` (<origin>)`, or an empty string.
-    """
-    return f" ({col.origin})" if col.origin else ""
+    return False
 
 
 def _report(

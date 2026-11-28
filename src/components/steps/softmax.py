@@ -2,40 +2,35 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 import numpy as np
 
-from components import Col, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Step, Value
 
 
 class Softmax(Step):
-    """Turns each row's logits into probabilities that sum to 1.
+    """Turns each item's logits into probabilities that sum to 1.
 
     `post: [{use: softmax}]` for a classifier exported without its softmax,
-    e.g. a linear head over embeddings. The softmax spans every value of a
-    row, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
+    e.g. a linear head over embeddings. The softmax spans every value of an
+    item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
     """
 
     name = "softmax"
-    reads: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
-    adds: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
+    takes: ClassVar[Value] = Value("float32", None)
+    gives: ClassVar[Value] = Value("float32", None)
 
-    def __call__(self, batch: Batch) -> Batch:
-        """Replace each row's logits with its probabilities.
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        """Replace each item's logits with its probabilities.
 
         Args:
-            batch: `output`, logits of any shape per row.
+            values: Logits of any shape per item.
 
         Returns:
-            The batch with `output` as probabilities, in the same shape.
+            Probabilities, in the same shape.
         """
-        logits = batch["output"]
-        flat = logits.reshape(len(logits), -1)
+        flat = values.reshape(len(values), -1)
         exp = np.exp(flat - flat.max(axis=1, keepdims=True))
         probabilities = exp / exp.sum(axis=1, keepdims=True)
-        return batch | {"output": probabilities.reshape(logits.shape)}
+        return probabilities.reshape(values.shape)

@@ -27,7 +27,7 @@ MODEL = """
     runtime: {use: constant, value: 0.5, threads: 4}
     post: [{use: mean_intensity, channels: 2}]
     input: {tile_size: 8, mpp: 0.5}
-    output: {kind: scores}
+    output: {kind: scores, channels: 2}
     batching: {max_size: 8, wait_s: 0}
     resources: {memory_gib: 1}
 """

@@ -15,7 +15,7 @@ import lz4.frame
 import numpy as np
 import pytest
 
-from components import Runtime
+from components import Runtime, Value
 from model_service.catalog.models import resolve_model
 from model_service.model_host.guards import ModelInputError, ModelOutputError
 from model_service.model_host.host import ModelHost
@@ -297,5 +297,47 @@ def test_an_output_that_breaks_its_declaration_fails_the_request(
 def test_a_tile_of_another_dtype_or_shape_is_refused(tmp_path: Path, tile: Any) -> None:
     served = host(declaration(onnx_graphs.scores(tmp_path / "m.onnx")), tmp_path)
 
-    with pytest.raises(ModelInputError, match=r"^m1 takes uint8 RGB tiles \(3, 8, 8\)"):
+    with pytest.raises(
+        ModelInputError, match=r"^m1 takes uint8\[3,8,8\] per tile, got "
+    ):
         run(served, lambda s: s.infer(tile))
+
+
+def head(tmp_path: Path) -> ModelHost:
+    weight = np.array([[1.0, -1.0], [0.0, 0.0], [0.5, 0.5]], np.float32)
+    graph = onnx_graphs.linear_head(tmp_path / "head.onnx", weight, np.zeros(2))
+    document = declaration(
+        graph,
+        input={"model": "encoder"},
+        output={"kind": "scores", "channels": 2, "range": [0, 1]},
+    )
+    model = resolve_model(
+        "head", document, REGISTRY, gives={"encoder": Value("float32", (None,))}
+    )
+    return ModelHost(model, cache_root=tmp_path)
+
+
+def test_a_head_infers_the_value_its_model_gives(tmp_path: Path) -> None:
+    features = np.array([2.0, 7.0, 0.0], np.float32)
+
+    scores = run(head(tmp_path), lambda s: s.infer(features))
+
+    expected = np.exp([2.0, -2.0]) / np.exp([2.0, -2.0]).sum()
+    np.testing.assert_allclose(scores.ravel(), expected, rtol=1e-6)
+    assert scores.shape == (2, 1, 1)
+
+
+def test_a_head_refuses_a_tile(tmp_path: Path) -> None:
+    with pytest.raises(ModelInputError, match=r"^head takes float32\[\?\] per tile"):
+        run(head(tmp_path), lambda s: s.infer(tiles(1)[0]))
+
+
+def test_a_heads_raw_request_is_its_value(tmp_path: Path) -> None:
+
+    features = np.array([2.0, 7.0, 0.0], np.float32)
+    served = head(tmp_path)
+
+    reply = run(served, lambda s: s.raw(lz4.frame.compress(features.tobytes()), {}))
+
+    scores = np.frombuffer(lz4.frame.decompress(reply.content), np.float32)
+    np.testing.assert_allclose(scores, run(served, lambda s: s.infer(features)).ravel())

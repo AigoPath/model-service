@@ -1,7 +1,9 @@
 """Model files: resolving one, alone or in a catalog, and their schema.
 
 A model file names a loader, a runtime and steps, and says what goes
-in and out:
+in and out. It is a chain too: `input:` gives the value `pre:` takes, and
+`post:` must end in the value `output:` declares. A head's input is another
+model's output, `input: {model: virchow2}`.
 
 ```yaml
 loader: {use: mlflow, uri: "mlflow-artifacts:/…/model.onnx"}
@@ -19,18 +21,22 @@ from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import Field, create_model
 
-from components import Loader, Runtime, Step, slots
+from components import Loader, Runtime, Step, Value, slots
+from model_service.catalog import chain
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
-from model_service.catalog.models.declaration import Model
-from model_service.catalog.models.fields import Fields
+from model_service.catalog.models.declaration import Model, declared
+from model_service.catalog.models.fields import Fields, TileInput
 from model_service.catalog.schema import usable
 from model_service.registry import default_registry
 
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
     from pydantic import BaseModel
 
+    from model_service.catalog.models.fields import Input, Output
     from model_service.registry import Registry
 
 
@@ -57,6 +63,9 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
     )
     if fields is None or loader is None or runtime is None or ctx.errors:
         return None
+    takes = _takes(ctx, fields.input)
+    if takes is None or not _chain(ctx, takes, pre, post, fields.output):
+        return None
     return Model(
         id=ctx.document_id,
         loader=cast("Loader", loader),
@@ -64,12 +73,93 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
         pre=tuple(pre),
         post=tuple(post),
         input=fields.input,
+        takes=takes,
         output=fields.output,
         batching=fields.batching,
         resources=fields.resources,
         serving=fields.serving,
         declaration=document,
     )
+
+
+def _takes(ctx: ResolveContext, given: Input) -> Value | None:
+    """The value a model takes: tiles, or what the model it reads gives.
+
+    Args:
+        ctx: Knows the models resolved before and collects errors.
+        given: The `input:` block.
+
+    Returns:
+        The value, or None after an error.
+    """
+    if isinstance(given, TileInput):
+        size = given.tile_size
+        return Value("uint8", (3, size, size), origin=f"model {ctx.document_id}")
+    return ctx.model_gives(given.model, ("input", "model"))
+
+
+def _chain(
+    ctx: ResolveContext,
+    takes: Value,
+    pre: Sequence[Step],
+    post: Sequence[Step],
+    output: Output,
+) -> bool:
+    """Check `pre:` takes the input, and `post:` ends in the declared output.
+
+    The weights' output is not declared, so the first `post:` step is taken
+    to get what it takes.
+
+    Args:
+        ctx: Collects errors.
+        takes: The value the model takes.
+        pre: The steps before the weights.
+        post: The steps after them.
+        output: The `output:` block.
+
+    Returns:
+        True if both chains hold.
+    """
+    if chain.follow(ctx, chain.End(takes, "`input:`"), _links("pre", pre)) is None:
+        return False
+    if not post:
+        return True
+    first = post[0].takes.resolve(post[0].options)
+    end = chain.follow(ctx, chain.End(first, "the weights"), _links("post", post))
+    if end is None:
+        return False
+    want = declared(ctx.document_id, output)
+    if want.fits(end.value):
+        return True
+    ctx.error(
+        ("output",),
+        f"`output:` declares {want}, but {end.giver} gives {end.value}",
+        f"The value the last `post:` step gives, {end.value}",
+        "fix `output:` or the `post:` steps",
+    )
+    return False
+
+
+def _links(key: str, steps: Sequence[Step]) -> list[chain.Link]:
+    """A model's `pre:` or `post:` steps as links of its chain.
+
+    Args:
+        key: `pre` or `post`.
+        steps: The steps.
+
+    Returns:
+        One link per step.
+    """
+    return [
+        chain.Link(
+            (key, i),
+            f"`{step.name}`",
+            step.takes.resolve(step.options),
+            step.gives.resolve(step.options),
+            step,
+        )
+        for i, step in enumerate(steps)
+    ]
 
 
 def model_schema(registry: Registry) -> type[BaseModel]:
@@ -110,7 +200,11 @@ def _field(name: str) -> Any:
 
 
 def resolve_model(
-    model_id: str, document: dict[str, Any], registry: Registry | None = None
+    model_id: str,
+    document: dict[str, Any],
+    registry: Registry | None = None,
+    *,
+    gives: Mapping[str, Value] | None = None,
 ) -> Model:
     """Resolve one model document, as the host does from its user_config.
 
@@ -121,6 +215,7 @@ def resolve_model(
         model_id: The model ID.
         document: The model document.
         registry: The components it may name; this repo's by default.
+        gives: For a head, the value of the model it takes from, by ID.
 
     Returns:
         The model.
@@ -133,6 +228,7 @@ def resolve_model(
         registry or default_registry(),
         lambda _: f"{FOLDER}/{model_id}.yaml",
         model_id,
+        gives=gives,
     )
     model = build_model(document, ctx)
     if ctx.errors or model is None:

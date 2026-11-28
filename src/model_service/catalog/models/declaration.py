@@ -1,4 +1,4 @@
-"""A resolved model and the digest that identifies what it computes."""
+"""A resolved model: what it takes and gives, and the digest of what it computes."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ import json
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
+
+from components import Value
+from model_service.catalog.models.fields import ScoresOutput
 
 
 if TYPE_CHECKING:
@@ -30,7 +33,9 @@ class Model:
         runtime: The runtime.
         pre: Steps run on each tile before the runtime.
         post: Steps run on each output after the runtime.
-        input: What the model takes.
+        input: What the model takes: tiles, or another model's output.
+        takes: The value it takes, resolved from `input`: uint8
+            `[3,tile_size,tile_size]` tiles, or what the model it reads gives.
         output: What the model returns.
         batching: How requests are batched.
         resources: What a replica reserves.
@@ -45,11 +50,17 @@ class Model:
     pre: tuple[Step, ...]
     post: tuple[Step, ...]
     input: Input
+    takes: Value
     output: Output
     batching: Batching
     resources: Resources
     serving: Serving
     declaration: dict[str, Any] = field(compare=False, repr=False)
+
+    @property
+    def gives(self) -> Value:
+        """The value a model step gives: the output as float32, which the runner casts it to."""
+        return declared(self.id, self.output, "float32")
 
     @cached_property
     def digest(self) -> str:
@@ -78,3 +89,23 @@ class Model:
         }
         text = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()
+
+
+def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
+    """The value an `output:` block declares for each tile.
+
+    Args:
+        model_id: The model, named as the value's origin.
+        output: The block.
+        dtype: The dtype to give it; the block's own by default.
+
+    Returns:
+        Scores as `[channels,size,size]`; an embedding as `[?]` for one
+        summary, else `[summaries,?]`.
+    """
+    if isinstance(output, ScoresOutput):
+        shape: tuple[int | None, ...] = (output.channels, output.size, output.size)
+    else:
+        count = len(output.summaries)
+        shape = (None,) if count == 1 else (count, None)
+    return Value(dtype or output.dtype, shape, origin=f"model {model_id}")

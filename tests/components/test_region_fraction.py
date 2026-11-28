@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from shapely import box
 
+from components import Batch
 from components.sinks.region_fraction import RegionFraction
 from model_service.formats import region_values
 from model_service.formats.regions import Region
@@ -17,21 +18,19 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def half_positive_tile(x: int = 0, y: int = 0, value: float = 1.0) -> dict:
+def half_positive_tile(x: int = 0, y: int = 0, value: float = 1.0) -> Batch:
     """One 64 px tile whose 4 x 4 score map is `value` on the left half, 0 on the right."""
     scores = np.zeros((1, 1, 4, 4), np.float32)
     scores[0, 0, :, :2] = value
-    return {
-        "tile_x": np.array([x], np.int64),
-        "tile_y": np.array([y], np.int64),
-        "scores": scores,
-    }
+    return Batch(
+        scores, {"tile_x": np.array([x], np.int64), "tile_y": np.array([y], np.int64)}
+    )
 
 
 def fractions(
     tmp_path: Path,
     regions: tuple[Region, ...] | None,
-    batch: dict | None = None,
+    batch: Batch | None = None,
     **options: object,
 ) -> list[tuple[str, float | None]]:
     path = run_component(

@@ -49,7 +49,7 @@ flowchart LR
   end
 
   subgraph sg_components["components (top-level package: what an author writes)"]
-    base["components (from components._kinds)<br/>kinds · Options · Col · Run · Problem · slots"]
+    base["components (from components._kinds)<br/>kinds · Options · Value · Batch · Run · Problem · slots"]
     pieces["steps · loaders · runtimes<br/>sources · sinks · empaia"]
   end
 

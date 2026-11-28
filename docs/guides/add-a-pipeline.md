@@ -27,9 +27,12 @@ sinks:
 Copy it to `catalog/pipelines/my-heatmap.yaml`, keep the first line, and
 change what differs:
 
-- `steps` names your model. The source reads tiles at the first model
+- `steps` names your model. One value flows down the list: the source
+  gives each tile, every step takes what the step before it gives, and the
+  sinks take the last value. The source reads tiles at the first model
   step's `tile_size` and `mpp`, so the geometry can't drift from what the
-  model expects.
+  model expects. A head (a model with `input: {model: <id>}`) goes right
+  after the model it takes from: `[{model: virchow2}, {model: tissue-head}]`.
 - `source` options set the defaults of the run's settings.
   `stride_fraction: 1.0` places tiles side by side, 0.5 overlaps them by half.
   `region_of_interest: required` makes callers send regions: a
@@ -40,7 +43,7 @@ change what differs:
   per tile and needs an encoder, a model with `output: {kind: embedding}`.
 
 [Components](../reference/components.md) lists every source, step and sink
-with its options and the columns it reads and adds.
+with its options and the value it takes and gives.
 
 ## 2. Check it
 
@@ -48,13 +51,16 @@ with its options and the columns it reads and adds.
 uv run pytest tests/catalog
 ```
 
-The check follows the columns from the source through each step to the
-sinks, with the real shapes of your models, and reports anything that
-doesn't fit. An embedding sink after a classifier, for example:
+The check follows the value from the source through each step to the
+sinks, with the real shapes of your models, and reports the first step that
+takes something else. A score map sink after an encoder, for example:
 
 ```text
-catalog/pipelines/my-heatmap.yaml:sinks[0]: `embedding_table` reads `features`, which nothing before it adds. Added by: a model step with `output: {kind: embedding, …}`. Hint: put a component that adds `features` before it
+catalog/pipelines/my-heatmap.yaml:sinks[0]: `score_grid` takes float32[?,?,?], but model `virchow2` at steps[0] gives float32[2,?] (model virchow2). A value float32[?,?,?]. Hint: pick a component that takes float32[2,?], or put a step before it that gives float32[?,?,?]
 ```
+
+Steps run per tile today; a step that takes or gives one value per slide is
+refused as not supported yet.
 
 A misspelt model ID gets the list of models that exist. Once the
 check passes, regenerate the reference docs and commit them with the file:

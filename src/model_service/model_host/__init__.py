@@ -4,7 +4,7 @@ A model is a file in `catalog/models/`; this package serves it.
 
 - `host.py`: `ModelHost`, a plain class built from a resolved
   `Model`. It fetches the weights, loads the runtime, and owns batching,
-  `infer(tile)`, the raw-inference reply, the input and output guards and
+  `infer(value)`, the raw-inference reply, the input and output guards and
   `describe()`. Tests and tools use it without Serve.
 - `serve.py`: the thin Ray Serve wrapper, `app`, with the HTTP routes
   (`POST /`, `GET /describe`) and the handle methods.
@@ -36,8 +36,10 @@ each, in `deploy/helm/templates/_helpers.tpl`):
         id: <id>
         declaration: <the model document after the environment's patch>
         cache_root: <the environment's cache root; /mnt/cache/trt_cache by default>
+        takes_from: {id: <model>, output: <its output block>}   # a head only
 ```
 
+A head (`input: {model: <id>}`) learns the value it takes from `takes_from`.
 The host resolves `declaration` with the same loader code as the catalog, so
 `describe()["digest"]` equals the catalog's digest. A changed `user_config`
 reconfigures the replica in place. Runtime caches (TensorRT engines) go to

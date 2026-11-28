@@ -1,4 +1,4 @@
-"""A resolved pipeline: its components, models, inputs, settings and columns."""
+"""A resolved pipeline: its components, models, inputs, settings and final value."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from model_service.catalog.pipelines.model_step import ModelStep
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from components import Col, Component, Sink, Source, Step
+    from components import Component, Sink, Source, Step, Value
     from model_service.catalog.models import Model
     from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
 
@@ -35,7 +35,8 @@ class Pipeline:
         sinks: The sinks.
         inputs: Input name to whether a run must give it; the union of what
             the components read.
-        columns: The columns that reach the sinks, with every dimension known.
+        value: The value reaching the sinks, with every size the catalog knows.
+        model: The model that produced it, or None when no model step did.
         declaration: The file after the environment's patch.
         empaia: The EMPAIA app it becomes, from `providers.empaia`; None if
             it is not offered in EMPAIA.
@@ -47,7 +48,8 @@ class Pipeline:
     steps: tuple[PipelineStep, ...]
     sinks: tuple[Sink, ...]
     inputs: Mapping[str, bool]
-    columns: Mapping[str, Col]
+    value: Value
+    model: Model | None
     declaration: dict[str, Any] = field(compare=False, repr=False)
     empaia: EmpaiaPipelineSettings | None = None
 
@@ -55,12 +57,6 @@ class Pipeline:
     def models(self) -> dict[str, Model]:
         """The models the model steps call, by ID, in step order."""
         return {s.model.id: s.model for s in self.steps if isinstance(s, ModelStep)}
-
-    @property
-    def last_model(self) -> Model | None:
-        """The last model step's model, which sinks are told about."""
-        models = list(self.models.values())
-        return models[-1] if models else None
 
     def settings(self) -> dict[str, Any]:
         """The per-run settings and their values from the file.

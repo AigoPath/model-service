@@ -5,10 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pytest
 
-from components import Col
+from components import Step, Value
 from model_service.catalog import CatalogInvalid, load_catalog
+from model_service.registry import Registry
 from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
@@ -66,9 +68,10 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
         served.input.mpp,
     )
     output = served.output
-    assert heatmap.columns["scores"] == Col(
+    assert heatmap.value == Value(
         "float32", (output.channels, output.size, output.size)
     )
+    assert heatmap.model == served
 
 
 @pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
@@ -87,7 +90,7 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
         "min_tissue_fraction": 0.0,
     }
     assert heatmap.inputs == {"slide": True, "region_of_interest": False}
-    assert heatmap.columns["scores"] == Col("float32", score_map)
+    assert heatmap.value == Value("float32", score_map)
     assert [(s.name, s.options.output) for s in heatmap.sinks] == [
         ("score_grid", "heatmap")
     ]
@@ -163,12 +166,12 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 ),
             },
             [
-                "catalog/pipelines/a1.yaml:steps[1].model: model step `m2` takes 64 "
-                "px tiles at 1.0 µm/px, but the first model step `m1` takes 64 px "
-                "at 0.5 µm/px. Model steps that read the same tiles. Hint: a "
-                "pipeline reads one tile geometry; split it into two pipelines"
+                "catalog/pipelines/a1.yaml:steps[1]: model `m2` takes uint8[3,64,64] "
+                "(model m2), but model `m1` at steps[0] gives float32[1,1,1] (model "
+                "m1). A value uint8[3,64,64]. Hint: pick a component that takes "
+                "float32[1,1,1], or put a step before it that gives uint8[3,64,64]"
             ],
-            id="two model steps with different geometry",
+            id="a model after a model takes what it gives",
         ),
         pytest.param(
             {
@@ -183,10 +186,10 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 "tile_size: 256, mpp: 1.0}`. Hint: leave `tile_size` and `mpp` "
                 "out so the first model step sets them; a model-free pipeline "
                 "sets both",
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads `scores`, "
-                "which nothing before it adds. Added by: a model step with "
-                "`output: {kind: scores}`, mean_intensity. Hint: put a component "
-                "that adds `scores` before it",
+                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` takes "
+                "float32[?,?,?], but `slide_tiles` at source gives uint8[3,?,?]. "
+                "A value float32[?,?,?]. Hint: pick a component that takes "
+                "uint8[3,?,?], or put a step before it that gives float32[?,?,?]",
             ],
             id="model-free without geometry or scores",
         ),
@@ -198,12 +201,28 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 ),
             },
             [
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_table` reads `scores` "
-                "as float32[?,1,1], but model step `m1` adds float32[1,4,4] "
-                "(model m1). A column float32[?,1,1]. Hint: pick a model or "
-                "step whose `scores` fits, or a sink that reads float32[1,4,4]",
+                "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes "
+                "float32[?,1,1], but model `m1` at steps[0] gives float32[1,4,4] "
+                "(model m1). A value float32[?,1,1]. Hint: pick a component that "
+                "takes float32[1,4,4], or put a step before it that gives "
+                "float32[?,1,1]",
             ],
-            id="column shape mismatch",
+            id="sink takes another shape",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": HEATMAP.replace(
+                    "use: score_grid, output: heatmap",
+                    "use: embedding_table, output: embeddings",
+                )
+            },
+            [
+                "catalog/pipelines/a1.yaml:sinks[0]: `embedding_table` writes an "
+                "encoder's embeddings, but model `m1` returns scores. A model step "
+                "with `output: {kind: embedding, …}` before it. Hint: use a sink "
+                "that fits the value",
+            ],
+            id="a sink's own check of the value",
         ),
         pytest.param(
             {
@@ -214,19 +233,17 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 """
             },
             [
+                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads context "
+                "fields tile_x, tile_y, which `grid` doesn't give. Context fields "
+                "of `grid`: x, y. Hint: use a source that gives them, e.g. "
+                "slide_tiles",
                 "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads frame "
                 "fields level, mpp_x, mpp_y, stride_x, stride_y, which `grid` "
                 "doesn't give. Frame fields of `grid`: extent_x, extent_y, "
                 "tile_extent_x, tile_extent_y. Hint: use a source that gives "
                 "them, e.g. slide_tiles",
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads `tile_x`, "
-                "which nothing before it adds. Added by: slide_tiles. Hint: put "
-                "a component that adds `tile_x` before it",
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads `tile_y`, "
-                "which nothing before it adds. Added by: slide_tiles. Hint: put "
-                "a component that adds `tile_y` before it",
             ],
-            id="frame fields the source lacks",
+            id="context and frame fields the source lacks",
         ),
         pytest.param(
             {
@@ -237,6 +254,11 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 """
             },
             [
+                "catalog/pipelines/a1.yaml:steps[1]: `mean_intensity` takes "
+                "uint8[3,?,?], but `mean_intensity` at steps[0] gives float32[1,1,1] "
+                "(channels: 1). A value uint8[3,?,?]. Hint: pick a component that "
+                "takes float32[1,1,1], or put a step before it that gives "
+                "uint8[3,?,?]",
                 "catalog/pipelines/a1.yaml:steps[1]: per-run setting `scale` of "
                 "`mean_intensity` is also a setting of `mean_intensity` at "
                 "steps[0]. Settings are flat names, one per pipeline. Hint: drop "
@@ -278,3 +300,100 @@ def test_a_source_option_of_the_wrong_kind_is_refused(root: Path, source: str) -
 
     (error,) = errors(root)
     assert error.startswith("catalog/pipelines/a1.yaml:source.")
+
+
+ENCODER = model_file(output="kind: embedding, summaries: [global, local_mean]")
+
+
+def test_a_head_takes_its_models_value_and_resolves_after_it(root: Path) -> None:
+    # "a-head" sorts before "encoder", so the loader must wait for its model.
+    write(root, "models/encoder.yaml", ENCODER)
+    write(root, "models/a-head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            source: {use: slide_tiles}
+            steps: [{model: encoder}, {model: a-head}, {use: sigmoid}]
+            sinks: [{use: score_grid, output: heatmap}]
+        """,
+    )
+
+    catalog = load_catalog(root, registry=REGISTRY)
+    head = catalog.models["a-head"]
+    resolved = catalog.pipelines["a1"]
+
+    assert head.takes == Value("float32", (2, None))
+    assert resolved.value == Value("float32", (1, 1, 1))
+    assert resolved.model == head
+    assert (resolved.source.options.tile_size, resolved.source.options.mpp) == (
+        64,
+        0.5,
+    )
+
+
+def test_a_head_refuses_a_value_of_the_same_shape_from_another_model(
+    root: Path,
+) -> None:
+    write(root, "models/encoder.yaml", ENCODER)
+    write(root, "models/other.yaml", ENCODER)
+    write(root, "models/head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            source: {use: slide_tiles}
+            steps: [{model: other}, {model: head}]
+            sinks: [{use: score_grid, output: heatmap}]
+        """,
+    )
+
+    assert errors(root) == [
+        "catalog/pipelines/a1.yaml:steps[1]: model `head` takes float32[2,?] from "
+        "`encoder`, but model `other` at steps[0] gives float32[2,?]. "
+        "`{model: encoder}` right before it. Hint: put `{model: encoder}` right "
+        "before it"
+    ]
+
+
+def test_a_head_of_a_missing_model_names_it(root: Path) -> None:
+    write(root, "models/head.yaml", model_file(takes_from="nothing"))
+
+    assert errors(root) == [
+        "catalog/models/head.yaml:input.model: no model `nothing`. Models: m1. "
+        "Hint: add catalog/models/nothing.yaml or fix the name"
+    ]
+
+
+def test_a_step_per_slide_is_not_supported_yet(root: Path) -> None:
+    class SlideScore(Step):
+        """Test step: one score per slide from every tile's score."""
+
+        name = "slide_score"
+        takes = Value("float32", (1, 1, 1))
+        gives = Value("float32", (1,), "slide")
+
+        def __call__(self, values: np.ndarray) -> np.ndarray:
+            return values
+
+    registry = Registry({(c.kind, c.name): c for c in [*REGISTRY, SlideScore]})
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            source: {use: slide_tiles}
+            steps: [{model: m1}, {use: slide_score}]
+            sinks: [{use: score_grid, output: heatmap}]
+        """,
+    )
+
+    with pytest.raises(CatalogInvalid) as raised:
+        load_catalog(root, registry=registry)
+
+    assert [str(e) for e in raised.value.errors] == [
+        "catalog/pipelines/a1.yaml:steps[1]: `slide_score` gives float32[1] per "
+        "slide: steps per slide are not supported yet. A step that takes and "
+        "gives one value per tile. Hint: use a tile step; steps that gather "
+        "tiles into a slide value, slide-level models and tiling from a slide "
+        "value are future work"
+    ]

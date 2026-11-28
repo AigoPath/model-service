@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Col, Sink, SinkOptions
+from components import Sink, SinkOptions, Value
 
 
 if TYPE_CHECKING:
@@ -26,7 +26,7 @@ class ScoreTable(Sink):
     name = "score_table"
     format = "test_score_table"
     Options = ScoreTableOptions
-    reads: ClassVar[dict[str, Col]] = {"scores": Col("float32", (None, 1, 1))}
+    takes: ClassVar[Value] = Value("float32", (None, 1, 1))
     frame_reads = frozenset({"extent_x", "extent_y"})
     example_options: ClassVar[dict[str, Any]] = {"output": "scores"}
 
@@ -38,7 +38,7 @@ class ScoreTable(Sink):
 
     def add(self, batch: Batch) -> None:
         """Keep the batch's scores."""
-        self.parts.append(batch["scores"].reshape(len(batch["scores"]), -1))
+        self.parts.append(batch.values.reshape(len(batch), -1))
 
     def close(self) -> Path:
         """Write all scores, possibly none."""

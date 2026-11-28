@@ -15,7 +15,6 @@ import pytest
 from pydantic import Field
 
 from components import (
-    Col,
     Commit,
     EmpaiaInput,
     EmpaiaOutput,
@@ -26,6 +25,7 @@ from components import (
     Runtime,
     Sink,
     Step,
+    Value,
 )
 from model_service.registry import Registry, default_registry
 from tests.components.helpers import conformance
@@ -56,26 +56,27 @@ class _ChannelsOptions(Options):
     channels: int = Field(2, description="Channels to add.")
 
 
-class DropsRows(Step):
-    """Broken step: loses the last row."""
+class DropsItems(Step):
+    """Broken step: loses the last item."""
 
-    name = "drops_rows"
-    reads: ClassVar[dict[str, Col]] = {"scores": Col("float32", (1, 1, 1))}
+    name = "drops_items"
+    takes: ClassVar[Value] = Value("float32", (1, 1, 1))
+    gives: ClassVar[Value] = Value("float32", (1, 1, 1))
 
-    def __call__(self, batch: Batch) -> Batch:
-        return {k: v[:-1] for k, v in batch.items()}
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values[:-1]
 
 
 class IgnoresItsOption(Step):
-    """Broken step: declares `channels` channels but always adds one."""
+    """Broken step: declares `channels` channels but always gives one."""
 
     name = "ignores_its_option"
     Options = _ChannelsOptions
-    reads: ClassVar[dict[str, Col]] = {"scores": Col("float32", (1, 1, 1))}
-    adds: ClassVar[dict[str, Col]] = {"probs": Col("float32", ("channels", 1, 1))}
+    takes: ClassVar[Value] = Value("float32", (1, 1, 1))
+    gives: ClassVar[Value] = Value("float32", ("channels", 1, 1))
 
-    def __call__(self, batch: Batch) -> Batch:
-        return batch | {"probs": batch["scores"]}
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values
 
 
 class FailsWhenEmpty(Sink):
@@ -83,6 +84,7 @@ class FailsWhenEmpty(Sink):
 
     name = "fails_when_empty"
     format = "none"
+    takes: ClassVar[Value] = Value("float32", None)
     example_options: ClassVar[dict[str, Any]] = {"output": "x"}
 
     def open(self, frame: dict[str, Any], run: Any) -> None:
@@ -105,9 +107,11 @@ class _UndescribedOptions(Options):
 class Undocumented(Step):
     name = "undocumented"
     Options = _UndescribedOptions
+    takes: ClassVar[Value] = Value("float32", None)
+    gives: ClassVar[Value] = Value("float32", None)
 
-    def __call__(self, batch: Batch) -> Batch:
-        return batch
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values
 
 
 class _PathOptions(Options):
@@ -190,11 +194,14 @@ class PostsTooEarly(Publisher):
             "publisher `posts_too_early`: prepare wrote to EMPAIA (post_output)",
         ),
         (PostsTooEarly, "publisher `posts_too_early`: commit wrote nothing to EMPAIA"),
-        (DropsRows, "step `drops_rows`: returned 0 rows for 1; a step keeps every row"),
+        (
+            DropsItems,
+            "step `drops_items`: gave 0 values for 1; a step keeps every item",
+        ),
         (
             IgnoresItsOption,
-            "step `ignores_its_option`: `probs` is float32[1,1,1], but is declared "
-            "as float32[2,1,1]",
+            "step `ignores_its_option`: gives is declared as float32[2,1,1], but "
+            "the values are float32[1,1,1]",
         ),
         (
             FailsWhenEmpty,
@@ -210,3 +217,16 @@ def test_the_suite_catches_a_broken_component(
     failures = conformance.check(component, tmp_path)
 
     assert any(f.startswith(failure) for f in failures), failures
+
+
+def test_a_step_must_declare_what_it_takes_and_gives() -> None:
+    with pytest.raises(TypeError, match=r"Silent.gives must be a Value"):
+
+        class Silent(Step):
+            """Broken step: declares what it takes but not what it gives."""
+
+            name = "silent"
+            takes: ClassVar[Value] = Value("float32", None)
+
+            def __call__(self, values: np.ndarray) -> np.ndarray:
+                return values

@@ -76,7 +76,7 @@ spec:
     {{- /* Serve needs a list, even an empty one. */}}
     applications:{{ if not (or $served $pipelines) }} []{{ end }}
 {{- range $id, $document := $served }}
-      - {{ include "model-service.modelApplication" (dict "id" $id "document" $document "settings" $.Values.modelSettings "cpuWorkerResource" $.Values.cpuWorkerResource) | nindent 8 | trim }}
+      - {{ include "model-service.modelApplication" (dict "id" $id "document" $document "models" $served "settings" $.Values.modelSettings "cpuWorkerResource" $.Values.cpuWorkerResource) | nindent 8 | trim }}
 {{- end }}
 {{- /* One pipeline runner executes every deployed pipeline; none without pipelines. */}}
 {{- if $pipelines }}

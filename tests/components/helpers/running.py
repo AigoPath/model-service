@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from components import Sink, Source, Step
-from components._kinds.columns import Col, resolved
+from components import Batch, Sink, Source, Step, Value
 from components._kinds.run import Run
 from tests.components.helpers.slides import fake_frame, fake_slide
 
@@ -17,7 +15,6 @@ from tests.components.helpers.slides import fake_frame, fake_slide
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components._kinds.columns import Batch
     from components._kinds.component import Component
 
 
@@ -36,31 +33,44 @@ class SourceRun:
     batch: Batch
 
 
-def fake_batch(columns: Mapping[str, Col], rows: int, seed: int = 0) -> Batch:
-    """Random data for declared columns; unknown dimensions become 1.
+def fake_values(value: Value, items: int, seed: int = 0) -> np.ndarray:
+    """Random values as declared; unknown sizes become 1.
 
-    A column of any rank (`Col(dtype, None)`) gets one dimension.
+    A value of any rank (`Value(dtype, None)`) gets one dimension.
 
     Args:
-        columns: Resolved column declarations.
-        rows: Rows to make.
+        value: A resolved declaration.
+        items: Items to make.
         seed: Seed of the random values.
 
     Returns:
-        A batch: uint8 columns take 0..255, float columns 0..1.
+        `(items, *shape)`: uint8 and int values take 0..255, floats 0..1.
     """
     rng = np.random.default_rng(seed)
-    batch: Batch = {}
-    for name, col in columns.items():
-        shape_ = (None,) if col.shape is None else col.shape
-        dims = tuple(d if isinstance(d, int) else 1 for d in shape_)
-        dtype = np.dtype(col.dtype)
-        shape = (rows, *dims)
-        if np.issubdtype(dtype, np.integer):
-            batch[name] = rng.integers(0, 256, shape).astype(dtype)
-        else:
-            batch[name] = rng.random(shape).astype(dtype)
-    return batch
+    dims = tuple(d if isinstance(d, int) else 1 for d in value.shape or (None,))
+    dtype = np.dtype(value.dtype)
+    shape = (items, *dims)
+    if np.issubdtype(dtype, np.integer):
+        return rng.integers(0, 256, shape).astype(dtype)
+    return rng.random(shape).astype(dtype)
+
+
+def fake_batch(value: Value, items: int, seed: int = 0) -> Batch:
+    """Random values with the tile positions a slide source adds as context.
+
+    Args:
+        value: A resolved declaration.
+        items: Items to make.
+        seed: Seed of the random values.
+
+    Returns:
+        The batch; `tile_x` and `tile_y` are distinct grid corners.
+    """
+    corners = np.arange(items, dtype=np.int64) * 8
+    return Batch(
+        fake_values(value, items, seed),
+        {"tile_x": corners, "tile_y": np.zeros(items, np.int64)},
+    )
 
 
 def instance(
@@ -96,9 +106,9 @@ def run_component(
     Args:
         component: A component class (built from `options` or its example
             options) or instance.
-        data: A step's batch, a sink's batch or list of batches, or a
-            source's inputs by name. By default: random data for the declared
-            reads, or a fake slide for each required input.
+        data: A step's values, a sink's batch or list of batches, or a
+            source's inputs by name. By default: random values as the
+            component takes them, or a fake slide for each required input.
         options: Options when `component` is a class.
         model: The model declaration a sink or source gets as
             `run.model`.
@@ -107,7 +117,7 @@ def run_component(
         frame: A sink's frame row; `fake_frame()` by default.
 
     Returns:
-        A step's output batch, a sink's artifact path, or a source's
+        A step's output values, a sink's artifact path, or a source's
         `SourceRun`.
 
     Raises:
@@ -117,8 +127,8 @@ def run_component(
     built = instance(component, options)
     if isinstance(built, Step):
         if data is None:
-            data = fake_batch(resolved(built.reads, built.options), rows=2)
-        return built(dict(data))
+            data = fake_values(built.takes.resolve(built.options), 2)
+        return built(data)
     if not isinstance(built, Source | Sink):
         raise TypeError(
             f"run_component runs steps, sources and sinks, not a {built.kind}; "
@@ -127,13 +137,13 @@ def run_component(
     if work_dir is None:
         raise ValueError(f"run_component needs work_dir to run a {built.kind}")
     if isinstance(built, Sink):
-        reads = resolved(built.reads, built.options)
-        batches = [fake_batch(reads, 2)] if data is None else data
-        batches = [batches] if isinstance(batches, Mapping) else list(batches)
-        run = Run(work_dir, model, _known(reads, batches[0] if batches else {}))
+        takes = built.takes.resolve(built.options)
+        batches = [fake_batch(takes, 2)] if data is None else data
+        batches = [batches] if isinstance(batches, Batch) else list(batches)
+        run = Run(work_dir, model, _known(takes, batches[0] if batches else None))
         built.open(frame if frame is not None else fake_frame(), run)
         for batch in batches:
-            built.add(dict(batch))
+            built.add(batch)
         return built.close()
     if data is None:
         data = {
@@ -146,25 +156,22 @@ def run_component(
         return SourceRun(opened.frame, keys, opened.load(keys))
 
 
-def _known(reads: Mapping[str, Col], batch: Mapping[str, np.ndarray]) -> dict[str, Col]:
-    """Fill unknown dimensions from a sample batch, or with 1 as `fake_batch` does.
+def _known(takes: Value, batch: Batch | None) -> Value:
+    """Fill unknown sizes from a sample batch, or with 1 as `fake_values` does.
 
     Args:
-        reads: The columns a sink reads.
-        batch: A sample batch, possibly empty.
+        takes: The value a sink takes.
+        batch: A sample batch, if any.
 
     Returns:
-        The columns with every dimension a number.
+        The value with every size a number.
     """
-    known = {}
-    for name, col in reads.items():
-        sample = batch[name].shape[1:] if name in batch else None
-        shape = col.shape if col.shape is not None else sample or ()
-        known[name] = Col(
-            col.dtype,
-            tuple(
-                d if isinstance(d, int) else (sample[i] if sample else 1)
-                for i, d in enumerate(shape)
-            ),
-        )
-    return known
+    sample = tuple(batch.values.shape[1:]) if batch is not None else None
+    shape = takes.shape if takes.shape is not None else sample or (None,)
+    return Value(
+        takes.dtype,
+        tuple(
+            d if isinstance(d, int) else (sample[i] if sample else 1)
+            for i, d in enumerate(shape)
+        ),
+    )

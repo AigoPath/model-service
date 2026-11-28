@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import Field
 
-from components import Col, Options, Step
+from components import Options, Step, Value
 
 
 if TYPE_CHECKING:
-    from components import Batch
+    import numpy as np
 
 
 class ClsMeanPoolOptions(Options):
@@ -48,22 +48,22 @@ class ClsMeanPool(Step):
     name = "cls_mean_pool"
     Options = ClsMeanPoolOptions
     example_options: ClassVar[dict[str, Any]] = {"registers": 4}
-    reads: ClassVar[dict[str, Col]] = {"output": Col("float32", (None, None))}
-    adds: ClassVar[dict[str, Col]] = {"output": Col("float32", (2, None))}
+    takes: ClassVar[Value] = Value("float32", ("tokens", "dim"))
+    gives: ClassVar[Value] = Value("float32", (2, "dim"))
     options: ClsMeanPoolOptions
 
-    def __call__(self, batch: Batch) -> Batch:
-        """Replace each row's tokens with its class token and patch mean.
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        """Replace each item's tokens with its class token and patch mean.
 
         Args:
-            batch: `output`, tokens `(rows, tokens, dim)`.
+            values: Tokens, `(items, tokens, dim)`.
 
         Returns:
-            The batch with `output` as `(rows, 2, dim)`.
+            The pooled vectors, `(items, 2, dim)`.
         """
         import torch
 
-        tokens = torch.from_numpy(batch["output"])
+        tokens = torch.from_numpy(values)
         patches = tokens[:, 1 + self.options.registers :]
         pooled = torch.stack([tokens[:, 0], patches.mean(dim=1)], dim=1)
-        return batch | {"output": pooled.numpy()}
+        return pooled.numpy()

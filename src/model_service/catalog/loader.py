@@ -7,15 +7,15 @@ its own (in this repo `deploy/helm/environments/<env>/`) whose
 cluster, deep-merged over the base file; its other files (Helm values, worker
 groups, manifests) are not the loader's.
 
-Models resolve first, so pipelines can call them. Every file is read
-and every document resolved before anything is reported, so one load lists
-every mistake.
+Models resolve first, so pipelines can call them, and a head resolves
+after the model it takes from. Every file is read and every document resolved
+before anything is reported, so one load lists every mistake.
 """
 
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
@@ -179,18 +179,39 @@ class _Loader:
             The resolved documents by ID.
         """
         resolved: dict[str, T] = {}
-        for path in bases[folder]:
-            patch = patches.get((folder, path.stem))
-            value = self._resolve(build, path, patch, models, failed)
-            if value is not None:
-                resolved[path.stem] = value
+        pending = {
+            path.stem: document
+            for path in bases[folder]
+            if (document := self._document(path, patches.get((folder, path.stem))))
+        }
+        is_models = folder == model_files.FOLDER
+        known = dict(models)
+        tried = set(failed)
+        if is_models:
+            tried |= {path.stem for path in bases[folder]} - pending.keys()
+        while pending:
+            # Documents without a head's reference go first, then each head once
+            # the model it takes from is done; in a cycle, all resolve and
+            # report their references.
+            ready = [s for s, (d, _) in pending.items() if _takes_from(d) is None] or [
+                s for s, (d, _) in pending.items() if _takes_from(d) not in pending
+            ]
+            for stem in ready or list(pending):
+                merged, file_of = pending.pop(stem)
+                value = self._build(build, stem, merged, file_of, known, tried)
+                if value is not None:
+                    resolved[stem] = value
+                if is_models and value is None:
+                    tried.add(stem)
+                elif is_models:
+                    known[stem] = cast("Model", value)
         for (patched_folder, stem), path in sorted(patches.items()):
             if patched_folder == folder and stem not in {p.stem for p in bases[folder]}:
-                known = ", ".join(p.name for p in bases[folder]) or "none"
+                names = ", ".join(p.name for p in bases[folder]) or "none"
                 self.file_error(
                     path,
                     "patches a file that does not exist",
-                    f"Base files in {folder}/: {known}",
+                    f"Base files in {folder}/: {names}",
                     "name the patch after the file it changes",
                 )
         return resolved
@@ -242,25 +263,18 @@ class _Loader:
                     )
         return bases, patches
 
-    def _resolve[T](
-        self,
-        build: Callable[[dict[str, Any], ResolveContext], T | None],
-        path: Path,
-        patch_path: Path | None,
-        models: Mapping[str, Model],
-        failed_models: set[str],
-    ) -> T | None:
-        """Read, patch and resolve one document, recording its errors.
+    def _document(
+        self, path: Path, patch_path: Path | None
+    ) -> tuple[dict[str, Any], Callable[[YamlPath], str]] | None:
+        """Read and patch one document, recording why it can't be.
 
         Args:
-            build: Resolves the merged document through a context.
             path: The base file.
             patch_path: The environment's patch of it, if any.
-            models: The models a pipeline may call.
-            failed_models: IDs of models that failed to resolve.
 
         Returns:
-            The resolved document, or None after an error.
+            The merged document and the file each of its paths came from, or
+            None after an error.
         """
         if not ID.fullmatch(path.stem):
             self.file_error(
@@ -288,7 +302,31 @@ class _Loader:
             hit = any(at[:n] in patched for n in range(1, len(at) + 1))
             return self.show(patch_path if hit and patch_path else path)
 
-        ctx = ResolveContext(self.registry, file_of, path.stem, models, failed_models)
+        return merged, file_of
+
+    def _build[T](
+        self,
+        build: Callable[[dict[str, Any], ResolveContext], T | None],
+        stem: str,
+        merged: dict[str, Any],
+        file_of: Callable[[YamlPath], str],
+        models: Mapping[str, Model],
+        failed_models: set[str],
+    ) -> T | None:
+        """Resolve one merged document, recording its errors.
+
+        Args:
+            build: Resolves the merged document through a context.
+            stem: The document's ID.
+            merged: The document after the environment's patch.
+            file_of: The file each path of it came from.
+            models: The models it may refer to.
+            failed_models: IDs of models that failed to resolve.
+
+        Returns:
+            The resolved document, or None after an error.
+        """
+        ctx = ResolveContext(self.registry, file_of, stem, models, failed_models)
         value = build(merged, ctx)
         if ctx.errors:
             self.errors += ctx.errors
@@ -346,6 +384,19 @@ class _Loader:
             )
             return None
         return document
+
+
+def _takes_from(document: dict[str, Any]) -> object:
+    """The model a head's `input: {model: <id>}` names, if the document has one.
+
+    Args:
+        document: A merged document.
+
+    Returns:
+        The ID as written, or None.
+    """
+    given = document.get("input")
+    return given.get("model") if isinstance(given, dict) else None
 
 
 def _yaml_type(value: object) -> str:

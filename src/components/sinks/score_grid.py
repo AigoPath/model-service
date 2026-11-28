@@ -2,14 +2,14 @@
 
 Ratiopath's memory-mapped `MaskBuilder` averages overlapping scores. The
 grid's geometry comes from the source's frame; its channels and per-tile map
-size from the `scores` column's shape.
+size from the shape of the value it takes.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Col, Sink
+from components import Sink, Value
 from model_service.formats import score_grid
 
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 class ScoreGridSink(Sink):
-    """Averages each tile's `scores` over the cells the tile covers into a score grid.
+    """Averages each tile's scores over the cells the tile covers into a score grid.
 
     Writes `<output>.npz` in the `score_grid` format: float32 scores in 0..1
     of shape (channels, rows, columns), with which cells any tile covered.
@@ -29,11 +29,8 @@ class ScoreGridSink(Sink):
     name = "score_grid"
     format = score_grid.FORMAT.name
     example_options: ClassVar[dict[str, Any]] = {"output": "heatmap"}
-    reads: ClassVar[dict[str, Col]] = {
-        "tile_x": Col("int64"),
-        "tile_y": Col("int64"),
-        "scores": Col("float32", (None, None, None)),
-    }
+    takes: ClassVar[Value] = Value("float32", (None, None, None))
+    context_reads = frozenset({"tile_x", "tile_y"})
     frame_reads = frozenset(
         {
             "extent_x",
@@ -49,18 +46,18 @@ class ScoreGridSink(Sink):
     )
 
     def open(self, frame: dict[str, Any], run: Run) -> None:
-        """Size the grid from the frame and the `scores` shape.
+        """Size the grid from the frame and the shape of the scores.
 
         Args:
             frame: The source's frame row.
-            run: The run's `Run`.
+            run: The run's `Run`; `run.value` gives the scores' shape.
 
         Raises:
-            ValueError: If the `scores` shape is not fully known.
+            ValueError: If the scores' shape is not fully known.
         """
         from ratiopath.masks.mask_builders import MaskBuilder
 
-        shape = run.columns["scores"].shape
+        shape = run.value.shape if run.value is not None else None
         if shape is None or not all(isinstance(d, int) for d in shape):
             raise ValueError(f"score_grid needs a known scores shape, got {shape}")
         channels, height, width = shape
@@ -81,12 +78,12 @@ class ScoreGridSink(Sink):
         """Add a batch of tiles' scores at their positions.
 
         Args:
-            batch: `tile_x`, `tile_y` and `scores`.
+            batch: Each tile's score map, with `tile_x` and `tile_y`.
         """
         import numpy as np
 
-        coords = np.stack([batch["tile_y"], batch["tile_x"]], axis=1)
-        self._mask.update_batch(batch=batch["scores"], coords=coords)
+        coords = np.stack([batch.context["tile_y"], batch.context["tile_x"]], axis=1)
+        self._mask.update_batch(batch=batch.values, coords=coords)
 
     def close(self) -> Path:
         """Average and write the grid; the memory map is removed either way.

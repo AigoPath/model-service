@@ -54,16 +54,12 @@ becomes 1, the rest 0. A step in the model's `post:` does that.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 from pydantic import Field
 
-from components import Col, Options, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Options, Step, Value
 
 
 class ThresholdOptions(Options):
@@ -82,21 +78,20 @@ class Threshold(Step):
     name = "threshold"
     Options = ThresholdOptions
     example_options: ClassVar[dict[str, Any]] = {"at": 0.5}
-    reads: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
-    adds: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
+    takes: ClassVar[Value] = Value("float32", None)
+    gives: ClassVar[Value] = Value("float32", None)
     options: ThresholdOptions
 
-    def __call__(self, batch: Batch) -> Batch:
+    def __call__(self, values: np.ndarray) -> np.ndarray:
         """Compare every score with the cutoff.
 
         Args:
-            batch: `output`, scores of any shape.
+            values: Scores of any shape, one per item.
 
         Returns:
-            The batch with 0 or 1 in `output`.
+            0 or 1 per score, in the same shape.
         """
-        mask = batch["output"] >= self.options.at
-        return batch | {"output": mask.astype(np.float32)}
+        return (values >= self.options.at).astype(np.float32)
 ```
 
 The shared steps in `src/components/steps/` are real examples of the same
@@ -112,11 +107,16 @@ What each part is for:
   reference docs and the editor's hover text. Mark an option `PerRun[...]`
   if callers may change it for one run; it then becomes a pipeline setting
   and an EMPAIA job parameter.
-- `reads` and `adds` declare the columns, as dtype and shape without the
-  batch axis. A dimension is a number, `None` for any size, or the name of
-  one of your options. The catalog check uses them to tell a file author that your step
-  doesn't fit before anything runs. A model's runtime output is the
-  column `output`; in a pipeline, a model step adds `scores` or `features`.
+- `takes` and `gives` declare the value, as a `Value`: dtype, shape without
+  the batch axis, and granularity (`tile`, the default; `slide` is not run
+  yet). A size is a number, `None` for any size, the name of one of your
+  options, or a name that `takes` binds and `gives` reuses (`normalize`
+  takes `uint8[3,height,width]` and gives `float32[3,height,width]`). A
+  shape of `None` is any rank; in `gives` it keeps the shape taken. The
+  catalog check uses them to tell a file author that your step doesn't fit
+  before anything runs. A step sees only the values, never the tile
+  positions; those ride beside it as context, which only sources add and
+  sinks read (`context_reads`).
 - The class docstring is the component's reference page.
 - Import heavy libraries (torch, ONNX Runtime, OpenSlide) inside methods,
   never at the top of the module. The control plane imports every component to check
@@ -131,9 +131,10 @@ every registered component, so yours is covered as soon as the file exists.
 It checks the docstring, the option descriptions, `example_options` and the
 declared dimensions, then runs the component the way its kind is used:
 
-- a step keeps every row and adds the columns it declares;
-- a source gives its frame fields and loads its declared columns from a
-  fake slide; a sink writes a file with no items and with some;
+- a step keeps every item and gives the value it declares;
+- a source gives its frame fields and loads its declared value and context
+  from a fake slide; a sink reads only context and frame fields a slide
+  source gives, and writes a file with no items and with some;
 - a loader fetches a local weights file to a path that exists, and its
   `revision()` is a non-empty string that matches `expected_revision()`;
 - a runtime loads tiny weights into a function that keeps the batch length;
@@ -168,9 +169,9 @@ from tests.components.helpers import run_component
 def test_threshold_keeps_scores_at_or_above_the_cutoff() -> None:
     scores = np.array([[0.2, 0.5, 0.9]], dtype=np.float32)
 
-    out = run_component(Threshold, {"output": scores}, options={"at": 0.5})
+    out = run_component(Threshold, scores, options={"at": 0.5})
 
-    np.testing.assert_array_equal(out["output"], [[0.0, 1.0, 1.0]])
+    np.testing.assert_array_equal(out, [[0.0, 1.0, 1.0]])
 ```
 
 The other helpers cover the rest of the kinds:
@@ -178,9 +179,10 @@ The other helpers cover the rest of the kinds:
 - `run_component(MySource, work_dir=tmp_path)` writes a `fake_slide()` for
   each input the source takes and returns its frame, keys and loaded items.
 - `run_component(MySink, batches, work_dir=tmp_path)` feeds a sink batches
-  and a `fake_frame()` and returns the artifact it wrote.
+  (`Batch(values, {"tile_x": …, "tile_y": …})`; `fake_batch` makes one) and
+  a `fake_frame()` and returns the artifact it wrote.
 - `fake_model(output={"kind": "embedding", "summaries": ["global"]})` stands
-  in for a model, for `model.` dimensions and model calls.
+  in for a model, for a sink's `run.model` and model calls.
 
 Regenerate the reference docs so they list your component, then run the
 whole suite:

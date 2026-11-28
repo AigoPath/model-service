@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from components import Col, Sink
+from components import Sink, Value
 
 
 if TYPE_CHECKING:
@@ -19,7 +19,8 @@ class KeyLog(Sink):
     name = "key_log"
     format = "test_key_log"
     ordered = True
-    reads: ClassVar[dict[str, Col]] = {"tile_x": Col("int64"), "tile_y": Col("int64")}
+    takes: ClassVar[Value] = Value("float32", None)
+    context_reads = frozenset({"tile_x", "tile_y"})
     example_options: ClassVar[dict[str, Any]] = {"output": "keys"}
 
     def open(self, frame: dict[str, Any], run: Any) -> None:
@@ -28,9 +29,11 @@ class KeyLog(Sink):
         self.rows: list[tuple[int, int]] = []
 
     def add(self, batch: Batch) -> None:
-        """Log each row's (x, y)."""
+        """Log each item's (x, y)."""
         self.rows += zip(
-            batch["tile_x"].tolist(), batch["tile_y"].tolist(), strict=True
+            batch.context["tile_x"].tolist(),
+            batch.context["tile_y"].tolist(),
+            strict=True,
         )
 
     def close(self) -> Path:

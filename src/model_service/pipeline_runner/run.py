@@ -1,10 +1,11 @@
 """The pipeline runner core: one resolved pipeline, run on one set of inputs.
 
-Each key the source gives is one task: the source loads its item in the read
-pool, the steps run in order (model steps await the model, component
-steps run in the pool), and the rows go to the sinks. Rows reach unordered
-sinks as each task finishes, and in key order when any sink is ordered. A key whose item the source drops (a
-background tile) still counts toward progress.
+Each key the source gives is one task: the source loads its item (a value and
+its context) in the read pool, the steps turn the value in order (model steps
+await the model, component steps run in the pool), and the final value goes
+to the sinks with its context. Items reach unordered sinks as each task
+finishes, and in key order when any sink is ordered. A key whose item the
+source drops (a background tile) still counts toward progress.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from components import Run, rows
+from components import Run
 from model_service.catalog.pipelines import ModelStep
 from model_service.contracts.failures import (
     FailureCode,
@@ -34,6 +35,8 @@ from model_service.pipeline_runner.timing import Timings
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
+
+    import numpy as np
 
     from components import Batch, Sink
     from model_service.catalog.pipelines import Pipeline
@@ -185,30 +188,30 @@ class _Run:
 
     def _bind(
         self, step: Any, models: Mapping[str, ModelHandle]
-    ) -> tuple[str, Callable[[Batch], Awaitable[Batch]]]:
-        """A stage label and batch function for one step.
+    ) -> tuple[str, Callable[[np.ndarray], Awaitable[np.ndarray]]]:
+        """A stage label and the function turning values for one step.
 
         Args:
             step: A model step or a component step.
             models: Each model's handle, by ID.
 
         Returns:
-            The label timings use, and the async batch function.
+            The label timings use, and the async function of the values.
         """
         if isinstance(step, ModelStep):
             return f"model {step.model.id}", model_call(step, models[step.model.id])
 
-        async def blocking(batch: Batch) -> Batch:
+        async def blocking(values: np.ndarray) -> np.ndarray:
             """Run a component step in the read pool.
 
             Args:
-                batch: Rows the step reads.
+                values: The values the step takes.
 
             Returns:
-                The step's output.
+                The values it gives.
             """
             return await asyncio.get_running_loop().run_in_executor(
-                self.pool, step, batch
+                self.pool, step, values
             )
 
         return step.name, blocking
@@ -231,7 +234,7 @@ class _Run:
             scratch = Path(stack.enter_context(tempfile.TemporaryDirectory()))
             staging = stack.enter_context(Staging(outputs))
             opened = stack.enter_context(
-                pipeline.source.open(dict(inputs), Run(scratch, pipeline.last_model))
+                pipeline.source.open(dict(inputs), Run(scratch, pipeline.model))
             )
             # Entered after the source, so a cancelled run waits for the
             # reads still in the pool before the slide closes under them.
@@ -246,7 +249,7 @@ class _Run:
                     sinks.open(
                         sink,
                         opened.frame,
-                        Run(work_dir, pipeline.last_model, pipeline.columns),
+                        Run(work_dir, pipeline.model, pipeline.value),
                     )
                 await self._process(keys, opened.load)
                 artifacts = sinks.close(self.timings)
@@ -280,14 +283,14 @@ class _Run:
         last_log = time.monotonic()
 
         def deliver(count: int, batch: Batch) -> None:
-            """Hand a finished key's rows to the sinks and report progress.
+            """Hand a finished key's items to the sinks and report progress.
 
             Args:
-                count: Keys the rows cover.
-                batch: The rows, possibly none.
+                count: Keys the items cover.
+                batch: The items, possibly none.
             """
             nonlocal last_log
-            if rows(batch):
+            if len(batch):
                 for sink in self.pipeline.sinks:
                     self.timings.time(sink.name, sink.add, batch)
             self.done += count
@@ -309,16 +312,16 @@ class _Run:
                 key: The source's key.
 
             Returns:
-                One, the keys done, and the rows that reached the end.
+                One, the keys done, and the items that reached the end.
             """
             batch = await loop.run_in_executor(
                 self.pool, self.timings.time, name, load, [key]
             )
             for label, step in self.steps:
-                if not rows(batch):
+                if not len(batch):
                     break
                 began = time.perf_counter()
-                batch = await step(batch)
+                batch = batch.with_values(await step(batch.values))
                 self.timings.add(label, time.perf_counter() - began)
             if not self.ordered:
                 deliver(1, batch)

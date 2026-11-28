@@ -354,3 +354,42 @@ def test_generated_database_values_fit_what_the_control_plane_reads() -> None:
         f"postgresql://model_service:{data['postgres-password']}"
         "@model-service-postgres:5432/model_service"
     )
+
+
+def test_a_head_learns_the_output_of_the_model_it_takes_from(tmp_path: Path) -> None:
+    chart = tmp_path / "helm"
+    shutil.copytree(CHART, chart)
+    (chart / "catalog" / "models" / "tissue-head.yaml").write_text(
+        "loader: {use: local, path: /w/head.onnx}\n"
+        "runtime: {use: onnx, tensorrt: false}\n"
+        "input: {model: virchow2}\n"
+        "output: {kind: scores, channels: 7}\n"
+        "batching: {max_size: 64, wait_s: 0.01}\n"
+        "resources: {cpus: 1, memory_gib: 1}\n",
+        encoding="utf-8",
+    )
+
+    def user_config(models: list[str]) -> dict[str, Any]:
+        apps = applications(
+            render(
+                SENSITIVE_VALUES,
+                chart=chart,
+                **SENSITIVE_PLACEHOLDERS,
+                models=models,
+                pipelines=[],
+            )
+        )
+        return dict(apps["tissue-head"]["deployments"][0]["user_config"])
+
+    head = user_config(["tissue-head", "virchow2"])
+    virchow2 = load_catalog(CATALOG).models["virchow2"]
+
+    assert head["takes_from"] == {
+        "id": "virchow2",
+        "output": virchow2.declaration["output"],
+    }
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        user_config(["tissue-head"])
+    assert "takes from model virchow2, which this release does not deploy" in (
+        failed.value.stderr
+    )

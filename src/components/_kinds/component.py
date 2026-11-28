@@ -1,4 +1,4 @@
-"""The base every component kind shares: name, options, columns and hints.
+"""The base every component kind shares: name, options, values and hints.
 
 A component is a small class with a `name`, a nested `Options` model and the
 method set of its kind. Its module imports only light dependencies (pydantic,
@@ -13,10 +13,10 @@ from abc import ABC
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.options import Options as BaseOptions
+from components._kinds.values import Value
 
 
 if TYPE_CHECKING:
-    from components._kinds.columns import Col
     from components._kinds.problems import Problem
     from components._kinds.slots import Slot
 
@@ -41,8 +41,8 @@ class Component(ABC):
         Options: The pydantic model of the options a catalog file may give.
         example_options: Valid options used by the conformance suite and as the
             example in generated docs.
-        reads: Columns read from each batch.
-        adds: Columns added to each batch.
+        declares: The `Value` attributes a concrete component of the kind
+            must set, e.g. a step's `takes` and `gives`; set by each kind base.
         options: The validated options of this instance.
     """
 
@@ -52,15 +52,15 @@ class Component(ABC):
     name: ClassVar[str]
     Options: ClassVar[type[BaseOptions]] = BaseOptions
     example_options: ClassVar[dict[str, Any]] = {}
-    reads: ClassVar[dict[str, Col]] = {}
-    adds: ClassVar[dict[str, Col]] = {}
+    declares: ClassVar[tuple[str, ...]] = ()
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Check a concrete component's declaration when its class is created.
 
         Raises:
-            TypeError: If the name is not snake_case or `Options` does not
-                derive from the kind's options base.
+            TypeError: If the name is not snake_case, `Options` does not
+                derive from the kind's options base, or a value the kind
+                declares is not a `Value`.
         """
         super().__init_subclass__(**kwargs)
         if "name" not in cls.__dict__:
@@ -80,6 +80,12 @@ class Component(ABC):
                 f"{cls.__qualname__}.Options must derive from "
                 f"{base.__module__}.{base.__qualname__}"
             )
+        for attr in cls.declares:
+            if not isinstance(getattr(cls, attr, None), Value):
+                raise TypeError(
+                    f"{cls.__qualname__}.{attr} must be a Value, e.g. "
+                    f'{attr} = Value("float32", (1, 1, 1))'
+                )
 
     def __init__(self, options: BaseOptions) -> None:
         """Hold validated options.

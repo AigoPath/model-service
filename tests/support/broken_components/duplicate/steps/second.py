@@ -1,11 +1,17 @@
-from components import Batch, Step
+from typing import ClassVar
+
+import numpy as np
+
+from components import Step, Value
 
 
 class Second(Step):
     """Test step whose name another module already uses."""
 
     name = "twin"
+    takes: ClassVar[Value] = Value("float32", None)
+    gives: ClassVar[Value] = Value("float32", None)
 
-    def __call__(self, batch: Batch) -> Batch:
-        """Pass the batch through."""
-        return batch
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        """Pass the values through."""
+        return values

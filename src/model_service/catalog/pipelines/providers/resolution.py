@@ -342,7 +342,7 @@ def _outputs(
         if publisher is None:
             ok = False
             continue
-        if (problem := publisher.check(pipeline.columns)) is not None:
+        if (problem := publisher.check(pipeline.value)) is not None:
             ctx.error(
                 (*path, TYPE),
                 problem.message,

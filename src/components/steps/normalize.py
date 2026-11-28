@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
+from typing import Any, ClassVar, Literal, Self
 
 import numpy as np
 from pydantic import Field, model_validator
 
-from components import Col, Options, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Options, Step, Value
 
 
 PRESETS = {"imagenet": ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))}
@@ -77,21 +73,21 @@ class Normalize(Step):
     name = "normalize"
     Options = NormalizeOptions
     example_options: ClassVar[dict[str, Any]] = {"preset": "imagenet"}
-    reads: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, None, None))}
-    adds: ClassVar[dict[str, Col]] = {"tile": Col("float32", (3, None, None))}
+    takes: ClassVar[Value] = Value("uint8", (3, "height", "width"))
+    gives: ClassVar[Value] = Value("float32", (3, "height", "width"))
     options: NormalizeOptions
 
-    def __call__(self, batch: Batch) -> Batch:
+    def __call__(self, values: np.ndarray) -> np.ndarray:
         """Scale and standardise every tile.
 
         Args:
-            batch: `tile`, uint8 RGB `(rows, 3, height, width)`.
+            values: Tiles, uint8 RGB `(items, 3, height, width)`.
 
         Returns:
-            The batch with `tile` as float32 of the same shape.
+            The tiles as float32, in the same shape.
         """
         mean, std = (
             np.asarray(v, np.float32)[:, None, None] for v in self.options.values()
         )
-        scaled = batch["tile"].astype(np.float32) / np.float32(255)
-        return batch | {"tile": (scaled - mean) / std}
+        scaled = values.astype(np.float32) / np.float32(255)
+        return (scaled - mean) / std

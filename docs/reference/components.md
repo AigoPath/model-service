@@ -85,8 +85,9 @@ Runs a model's weights (ONNX Runtime, timm, ...) inside the model host.
 
 Runs an ONNX graph on ONNX Runtime, optionally through TensorRT.
 
-The graph takes the batch as the host gives it (uint8 RGB tiles,
-`(N, 3, tile_size, tile_size)`, unless `pre:` changes them) as its first
+The graph takes the batch as the host gives it (the values the model
+takes, e.g. uint8 RGB tiles `(N, 3, tile_size, tile_size)`, unless `pre:`
+changes them) as its first
 input and returns its first output. Input and output names are read from
 the graph. The TensorRT engine cache lives in the model's cache
 directory, so a changed model never reuses a stale engine.
@@ -134,7 +135,7 @@ transforms each one; with `transform: none` it takes the float batch that
 
 ## Steps
 
-Transforms data, row for row.
+Transforms each item's value; it never sees the context.
 
 The same step can be a model's `pre:` or `post:` or a pipeline
 step; the catalog file decides where it runs.
@@ -150,8 +151,8 @@ torchvision does.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: center_crop, size: 224}`
-- **Reads:** `tile` `uint8[3,?,?]`
-- **Adds:** `tile` `uint8[3,size,size]`
+- **Takes:** `uint8[3,?,?]`
+- **Gives:** `uint8[3,size,size]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/steps/center_crop.py`](../../src/components/steps/center_crop.py)
 
@@ -175,8 +176,8 @@ the class token and the patch tokens, without the registers.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: cls_mean_pool, registers: 4}`
-- **Reads:** `output` `float32[?,?]`
-- **Adds:** `output` `float32[2,?]`
+- **Takes:** `float32[tokens,dim]`
+- **Gives:** `float32[2,dim]`
 - **Used in:** [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/steps/cls_mean_pool.py`](../../src/components/steps/cls_mean_pool.py)
 
@@ -195,8 +196,8 @@ the result matches it bit for bit.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: normalize, preset: imagenet}`
-- **Reads:** `tile` `uint8[3,?,?]`
-- **Adds:** `tile` `float32[3,?,?]`
+- **Takes:** `uint8[3,height,width]`
+- **Gives:** `float32[3,height,width]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/steps/normalize.py`](../../src/components/steps/normalize.py)
 
@@ -217,8 +218,8 @@ for bit; Pillow must be installed where the step runs.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: resize, size: 256, interpolation: bicubic}`
-- **Reads:** `tile` `uint8[3,?,?]`
-- **Adds:** `tile` `uint8[3,?,?]`
+- **Takes:** `uint8[3,?,?]`
+- **Gives:** `uint8[3,?,?]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/steps/resize.py`](../../src/components/steps/resize.py)
 
@@ -236,23 +237,23 @@ its sigmoid.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: sigmoid}`
-- **Reads:** `output` `float32[...]`
-- **Adds:** `output` `float32[...]`
+- **Takes:** `float32[...]`
+- **Gives:** `float32[...]`
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/steps/sigmoid.py`](../../src/components/steps/sigmoid.py)
 
 ### `softmax` (step)
 
-Turns each row's logits into probabilities that sum to 1.
+Turns each item's logits into probabilities that sum to 1.
 
 `post: [{use: softmax}]` for a classifier exported without its softmax,
-e.g. a linear head over embeddings. The softmax spans every value of a
-row, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
+e.g. a linear head over embeddings. The softmax spans every value of an
+item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: softmax}`
-- **Reads:** `output` `float32[...]`
-- **Adds:** `output` `float32[...]`
+- **Takes:** `float32[...]`
+- **Gives:** `float32[...]`
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/steps/softmax.py`](../../src/components/steps/softmax.py)
 
@@ -274,9 +275,10 @@ than a tile.
 
 - **Usable in:** pipeline `source:`
 - **Example:** `{use: slide_tiles, tile_size: 64, mpp: 0.5, skip_background: false}`
+- **Gives:** `uint8[3,tile_size,tile_size]`
 - **Inputs (example options):** `slide` (required), `region_of_interest` (optional)
-- **Frame:** `extent_x` `int64`, `extent_y` `int64`, `tile_extent_x` `int64`, `tile_extent_y` `int64`, `stride_x` `int64`, `stride_y` `int64`, `level` `int64`, `mpp_x` `float64`, `mpp_y` `float64`, `downsample` `float64`, `regions` `object`
-- **Adds:** `tile_x` `int64`, `tile_y` `int64`, `tile` `uint8[3,tile_size,tile_size]`
+- **Context:** `tile_x` `int64`, `tile_y` `int64`
+- **Frame:** `extent_x` `int64`, `extent_y` `int64`, `tile_extent_x` `int64`, `tile_extent_y` `int64`, `stride_x` `int64`, `stride_y` `int64`, `level` `int64`, `mpp_x` `float64`, `mpp_y` `float64`, `downsample` `float64`, `mpp` `float64`, `regions` `object`
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/sources/slide_tiles.py`](../../src/components/sources/slide_tiles.py)
 
@@ -295,7 +297,7 @@ Writes a run's results into a file of one data format.
 
 ### `embedding_table` (sink)
 
-Writes each tile's `features` and position as a row of an embedding table.
+Writes each tile's features and position as a row of an embedding table.
 
 Writes `<output>.h5` in the `embedding_table` format: tile corners on the
 level read and float32 features, one vector per summary of the
@@ -304,9 +306,10 @@ skipped all of them, the table is empty.
 
 - **Usable in:** pipeline `sinks:`
 - **Example:** `{use: embedding_table, output: embeddings}`
-- **Reads:** `tile_x` `int64`, `tile_y` `int64`, `features` `float32[...]`
+- **Takes:** `float32[...]`
 - **Writes:** [`embedding_table`](formats.md#embedding_table)
-- **Frame fields read:** `downsample`, `extent_x`, `extent_y`, `level`, `mpp_x`, `mpp_y`, `stride_x`, `tile_extent_x`
+- **Context read:** `tile_x`, `tile_y`
+- **Frame fields read:** `downsample`, `extent_x`, `extent_y`, `level`, `mpp`, `mpp_x`, `mpp_y`, `stride_x`, `tile_extent_x`
 - **Rows in order:** yes
 - **Used in:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/sinks/embedding_table.py`](../../src/components/sinks/embedding_table.py)
@@ -328,8 +331,9 @@ grid. Without regions the whole slide is one region, `slide`.
 
 - **Usable in:** pipeline `sinks:`
 - **Example:** `{use: region_fraction, output: purity}`
-- **Reads:** `tile_x` `int64`, `tile_y` `int64`, `scores` `float32[1,?,?]`
+- **Takes:** `float32[1,?,?]`
 - **Writes:** [`region_values`](formats.md#region_values)
+- **Context read:** `tile_x`, `tile_y`
 - **Frame fields read:** `downsample`, `regions`, `tile_extent_x`, `tile_extent_y`
 - **Rows in order:** no
 - **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
@@ -342,15 +346,16 @@ grid. Without regions the whole slide is one region, `slide`.
 
 ### `score_grid` (sink)
 
-Averages each tile's `scores` over the cells the tile covers into a score grid.
+Averages each tile's scores over the cells the tile covers into a score grid.
 
 Writes `<output>.npz` in the `score_grid` format: float32 scores in 0..1
 of shape (channels, rows, columns), with which cells any tile covered.
 
 - **Usable in:** pipeline `sinks:`
 - **Example:** `{use: score_grid, output: heatmap}`
-- **Reads:** `tile_x` `int64`, `tile_y` `int64`, `scores` `float32[?,?,?]`
+- **Takes:** `float32[?,?,?]`
 - **Writes:** [`score_grid`](formats.md#score_grid)
+- **Context read:** `tile_x`, `tile_y`
 - **Frame fields read:** `extent_x`, `extent_y`, `level`, `mpp_x`, `mpp_y`, `stride_x`, `stride_y`, `tile_extent_x`, `tile_extent_y`
 - **Rows in order:** no
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)

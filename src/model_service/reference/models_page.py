@@ -59,7 +59,9 @@ def models_page(catalog: Catalog, environments: Path) -> str:
             ["Runtime", code(written["runtime"])],
             ["Pre", ", ".join(map(code, written.get("pre") or [])) or "none"],
             ["Post", ", ".join(map(code, written.get("post") or [])) or "none"],
-            ["Input", f"{model.input.tile_size} px tiles at {model.input.mpp} µm/px"],
+            ["Input", code(written["input"])],
+            ["Takes", code(str(model.takes))],
+            ["Gives", code(str(model.gives))],
             ["Output", _output(model)],
             ["Raw reply", _reply(model)],
             [

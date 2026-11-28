@@ -15,12 +15,11 @@ from components._kinds.slots import EMPAIA_OUTPUTS
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
 
-    from components._kinds.columns import Col
     from components._kinds.problems import Problem
     from components._kinds.slots import Slot
+    from components._kinds.values import Value
 
 
 type Commit = Callable[[], Awaitable[None]]
@@ -83,11 +82,11 @@ class Publisher(Component):
             The entry, e.g. `{"type": "continuous_pixelmap", ...}`.
         """
 
-    def check(self, columns: Mapping[str, Col]) -> Problem | None:
+    def check(self, value: Value) -> Problem | None:
         """Check, at load, that what the sink writes fits the EAD type.
 
         Args:
-            columns: The columns that reach the sinks, every dimension known.
+            value: The value reaching the sinks, every size the catalog knows.
 
         Returns:
             What doesn't fit, or None.

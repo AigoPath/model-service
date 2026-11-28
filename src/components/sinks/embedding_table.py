@@ -11,7 +11,7 @@ from __future__ import annotations
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Col, Sink
+from components import Problem, Sink, Value
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.formats import embedding_table
 
@@ -21,10 +21,11 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from components import Batch, Run
+    from model_service.catalog.models import Model
 
 
 class EmbeddingTableSink(Sink):
-    """Writes each tile's `features` and position as a row of an embedding table.
+    """Writes each tile's features and position as a row of an embedding table.
 
     Writes `<output>.h5` in the `embedding_table` format: tile corners on the
     level read and float32 features, one vector per summary of the
@@ -36,13 +37,11 @@ class EmbeddingTableSink(Sink):
     format = embedding_table.FORMAT.name
     ordered = True
     example_options: ClassVar[dict[str, Any]] = {"output": "embeddings"}
-    reads: ClassVar[dict[str, Col]] = {
-        "tile_x": Col("int64"),
-        "tile_y": Col("int64"),
-        "features": Col("float32", None),
-    }
+    takes: ClassVar[Value] = Value("float32", None)
+    context_reads = frozenset({"tile_x", "tile_y"})
     frame_reads = frozenset(
         {
+            "mpp",
             "extent_x",
             "extent_y",
             "tile_extent_x",
@@ -54,22 +53,35 @@ class EmbeddingTableSink(Sink):
         }
     )
 
+    def check(self, value: Value, model: Model | None) -> Problem | None:
+        """Refuse a value no encoder produced: the header names its summaries.
+
+        Args:
+            value: The value reaching the sink.
+            model: The model that produced it.
+
+        Returns:
+            The problem, or None after a model with `output: {kind: embedding}`.
+        """
+        if model is not None and model.output.kind == "embedding":
+            return None
+        what = f"model `{model.id}` returns scores" if model else "no model step"
+        return Problem(
+            "not_an_embedding",
+            f"`embedding_table` writes an encoder's embeddings, but {what}",
+            "A model step with `output: {kind: embedding, …}` before it",
+        )
+
     def open(self, frame: dict[str, Any], run: Run) -> None:
         """Start the writer thread and create the table with its header.
 
         Args:
             frame: The source's frame row.
-            run: The run's `Run`; `run.model` is the model whose
-                features the rows hold.
-
-        Raises:
-            ValueError: If the run has no model or it returns scores.
+            run: The run's `Run`; `run.model` is the encoder whose
+                features the rows hold, as `check` ensured at load.
         """
         model = run.model
-        if model is None:
-            raise ValueError("embedding_table needs a model step for its header")
-        if model.output.kind != "embedding":
-            raise ValueError("embedding_table needs a model that returns embeddings")
+        assert model is not None and model.output.kind == "embedding"
         header = embedding_table.Header(
             model_id=model.id,
             summary_names=tuple(model.output.summaries),
@@ -79,7 +91,7 @@ class EmbeddingTableSink(Sink):
             slide_height=frame["extent_y"],
             mpp_x=frame["mpp_x"],
             mpp_y=frame["mpp_y"],
-            model_mpp=model.input.mpp,
+            model_mpp=frame["mpp"],
             tile_size=frame["tile_extent_x"],
             stride=frame["stride_x"],
         )
@@ -100,7 +112,7 @@ class EmbeddingTableSink(Sink):
         """Queue a batch of rows for the writer thread.
 
         Args:
-            batch: `tile_x`, `tile_y` and `features`, in key order.
+            batch: Each tile's features, with `tile_x` and `tile_y`, in key order.
 
         Raises:
             RunFailure: `invalid_model_output` if an earlier batch's
@@ -110,8 +122,10 @@ class EmbeddingTableSink(Sink):
         import numpy as np
 
         self._raise_failed()
-        coordinates = np.stack([batch["tile_x"], batch["tile_y"]], axis=1)
-        features = batch["features"]
+        coordinates = np.stack(
+            [batch.context["tile_x"], batch.context["tile_y"]], axis=1
+        )
+        features = batch.values
         self._submit(lambda: self._table().append(coordinates, features))
 
     def close(self) -> Path:

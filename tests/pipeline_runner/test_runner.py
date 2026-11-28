@@ -403,3 +403,58 @@ def test_two_outputs_with_the_same_destination_are_refused(
         run(pipeline(tmp_path, two_sinks), slide, same)
 
     assert list(out.iterdir()) == []
+
+
+class Encoder:
+    """An encoder's handle: two summaries per tile, each its mean brightness."""
+
+    async def infer(self, tile: np.ndarray) -> np.ndarray:
+        return np.full((2, 4), tile.mean() / 255, np.float32)
+
+
+class Head:
+    """A head's handle: one score per tile, the mean of the value it takes."""
+
+    def __init__(self) -> None:
+        self.taken: set[tuple[str, tuple[int, ...]]] = set()
+
+    async def infer(self, value: np.ndarray) -> np.ndarray:
+        self.taken.add((str(value.dtype), value.shape))
+        return np.full((1, 1, 1), value.mean(), np.float32)
+
+
+def test_a_head_takes_the_value_the_model_before_it_gives(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    root = tmp_path / "catalog"
+    write(
+        root,
+        "models/encoder.yaml",
+        model_file(output="kind: embedding, summaries: [a, b]"),
+    )
+    write(root, "models/head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        f"""
+        source: {ALL_TILES}
+        steps: [{{model: encoder}}, {{model: head}}]
+        sinks: {HEATMAP}
+        """,
+    )
+    resolved = load_catalog(root, registry=REGISTRY).pipelines["a1"]
+    head = Head()
+
+    written = asyncio.run(
+        run_pipeline(
+            resolved,
+            {"slide": slide},
+            {"heatmap": out / "heatmap.npz"},
+            {"encoder": Encoder(), "head": head},
+        )
+    )
+
+    grid = score_grid.read(written["heatmap"], score_grid.FORMAT.media_type)
+    assert head.taken == {("float32", (2, 4))}
+    assert grid.scored.all()
+    assert 0 < grid.values.min() <= grid.values.max() <= 1

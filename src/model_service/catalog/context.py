@@ -2,7 +2,8 @@
 
 The context resolves `{use: <name>, ...options}` values against the component
 registry, validates plain fields, follows `{model: <id>}` references to the
-models resolved before and collects every mistake in the standard
+models resolved before (or, on a model host, to the value a head's model
+gives) and collects every mistake in the standard
 format, attributed to the file that supplied the value (the base file or the
 environment's patch).
 """
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
+    from components import Value
     from components._kinds.component import Component
     from components._kinds.slots import Slot
     from model_service.catalog.errors import YamlPath
@@ -42,6 +44,7 @@ class ResolveContext:
         document_id: str = "",
         models: Mapping[str, Model] | None = None,
         failed_models: Set[str] = frozenset(),
+        gives: Mapping[str, Value] | None = None,
     ) -> None:
         """Bind the registry, the models and file attribution.
 
@@ -49,13 +52,16 @@ class ResolveContext:
             registry: The components catalog files may name.
             file_of: The file that supplied the value at a path.
             document_id: The document's ID, its file name without `.yaml`.
-            models: The models a pipeline may call, by ID.
+            models: The models a pipeline or head may refer to, by ID.
             failed_models: IDs of model files that failed to resolve.
+            gives: What models not in `models` give, by ID; a model host
+                knows only the one its head takes from.
         """
         self.document_id = document_id
         self.registry = registry
         self.models = models or {}
         self.failed_models = failed_models
+        self.gives = {i: m.gives for i, m in self.models.items()} | dict(gives or {})
         self.file_of = file_of
         self.errors: list[CatalogError] = []
 
@@ -210,15 +216,42 @@ class ResolveContext:
         """
         if isinstance(value, str) and value in self.models:
             return self.models[value]
+        self._no_model(value, path)
+        return None
+
+    def model_gives(self, value: object, path: YamlPath) -> Value | None:
+        """The value the model a head refers to gives.
+
+        Args:
+            value: The referenced ID.
+            path: Where the reference sits.
+
+        Returns:
+            The value, or None.
+        """
+        if isinstance(value, str) and value in self.gives:
+            return self.gives[value]
+        self._no_model(value, path)
+        return None
+
+    def _no_model(self, value: object, path: YamlPath) -> None:
+        """Record a reference to a model there is none of.
+
+        A model that failed to resolve gets no second error; its own errors
+        already say what's wrong.
+
+        Args:
+            value: The referenced ID.
+            path: Where the reference sits.
+        """
         if isinstance(value, str) and value in self.failed_models:
-            return None
+            return
         self.error(
             path,
             f"no model `{value}`",
-            f"Models: {_names(sorted(self.models))}",
+            f"Models: {_names(sorted(self.gives))}",
             f"add catalog/models/{value}.yaml or fix the name",
         )
-        return None
 
     def _report(self, path: YamlPath, problem: Problem, hint: str) -> None:
         """Record a component's failed check as an error.

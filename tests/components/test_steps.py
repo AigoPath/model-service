@@ -25,10 +25,10 @@ TILE = REFERENCES["tile"][None]
 
 
 def test_normalize_matches_torchvision_to_tensor_and_normalize() -> None:
-    out = run_component(Normalize, {"tile": TILE}, options={"preset": "imagenet"})
+    out = run_component(Normalize, TILE, options={"preset": "imagenet"})
 
-    assert out["tile"].dtype == np.float32
-    np.testing.assert_array_equal(out["tile"][0], REFERENCES["normalize_imagenet"])
+    assert out.dtype == np.float32
+    np.testing.assert_array_equal(out[0], REFERENCES["normalize_imagenet"])
 
 
 @pytest.mark.parametrize("interpolation", ["bilinear", "bicubic", "nearest"])
@@ -36,39 +36,39 @@ def test_normalize_matches_torchvision_to_tensor_and_normalize() -> None:
 def test_resize_matches_torchvision(interpolation: str, size: int) -> None:
     options = {"size": size, "interpolation": interpolation}
 
-    out = run_component(Resize, {"tile": TILE}, options=options)
+    out = run_component(Resize, TILE, options=options)
 
     expected = REFERENCES[f"resize_{interpolation}_{size}"]
-    np.testing.assert_array_equal(out["tile"][0], expected)
+    np.testing.assert_array_equal(out[0], expected)
 
 
 @pytest.mark.parametrize("size", [4, 9, 12])
 def test_center_crop_matches_torchvision(size: int) -> None:
-    out = run_component(CenterCrop, {"tile": TILE}, options={"size": size})
+    out = run_component(CenterCrop, TILE, options={"size": size})
 
-    np.testing.assert_array_equal(out["tile"][0], REFERENCES[f"center_crop_{size}"])
+    np.testing.assert_array_equal(out[0], REFERENCES[f"center_crop_{size}"])
 
 
 def test_softmax_turns_each_rows_logits_into_probabilities() -> None:
     logits = np.array([[0.0, 0.0], [3.0, 0.0]], dtype=np.float32)
 
-    out = run_component(Softmax, {"output": logits})
+    out = run_component(Softmax, logits)
 
     expected = [[0.5, 0.5], [1 / (1 + np.exp(-3)), np.exp(-3) / (1 + np.exp(-3))]]
-    np.testing.assert_allclose(out["output"], expected, rtol=1e-6)
+    np.testing.assert_allclose(out, expected, rtol=1e-6)
 
 
 def test_softmax_spans_every_value_of_a_row() -> None:
     logits = np.zeros((1, 4, 1, 1), dtype=np.float32)
 
-    out = run_component(Softmax, {"output": logits})
+    out = run_component(Softmax, logits)
 
-    np.testing.assert_allclose(out["output"], np.full((1, 4, 1, 1), 0.25))
+    np.testing.assert_allclose(out, np.full((1, 4, 1, 1), 0.25))
 
 
 def test_sigmoid_maps_each_logit_on_its_own() -> None:
     logits = np.array([[0.0, 2.0]], dtype=np.float32)
 
-    out = run_component(Sigmoid, {"output": logits})
+    out = run_component(Sigmoid, logits)
 
-    np.testing.assert_allclose(out["output"], [[0.5, 1 / (1 + np.exp(-2))]], rtol=1e-6)
+    np.testing.assert_allclose(out, [[0.5, 1 / (1 + np.exp(-2))]], rtol=1e-6)

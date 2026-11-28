@@ -1,4 +1,4 @@
-"""Sink: collects a run's batches into one artifact in a data format."""
+"""Sink: collects a run's final values into one artifact in a data format."""
 
 from __future__ import annotations
 
@@ -15,9 +15,11 @@ from components._kinds.slots import SINKS
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components._kinds.columns import Batch
+    from components._kinds.problems import Problem
     from components._kinds.run import Run
     from components._kinds.slots import Slot
+    from components._kinds.values import Batch, Value
+    from model_service.catalog.models.declaration import Model
 
 
 class SinkOptions(Options):
@@ -34,19 +36,36 @@ class Sink(Component):
     """Writes a run's results into a file of one data format.
 
     Attributes:
+        takes: The value it takes, the one the last step gives.
         format: The data format the artifact has, e.g. `score_grid`.
+        context_reads: The per-item context fields it needs, e.g. `tile_x`.
         frame_reads: The source frame fields the sink needs before any item.
-        ordered: True if rows must arrive in key order.
+        ordered: True if items must arrive in key order.
     """
 
     kind: ClassVar[str] = "sink"
     folder: ClassVar[str] = "sinks"
     slots: ClassVar[tuple[Slot, ...]] = (SINKS,)
     Options: ClassVar[type[Options]] = SinkOptions
+    declares: ClassVar[tuple[str, ...]] = ("takes",)
+    takes: ClassVar[Value]
     format: ClassVar[str]
+    context_reads: ClassVar[frozenset[str]] = frozenset()
     frame_reads: ClassVar[frozenset[str]] = frozenset()
     ordered: ClassVar[bool] = False
     options: SinkOptions
+
+    def check(self, value: Value, model: Model | None) -> Problem | None:
+        """Check, at load, what `takes` can't say about the value it gets.
+
+        Args:
+            value: The value reaching the sinks, every size the catalog knows.
+            model: The model that produced it, or None.
+
+        Returns:
+            What doesn't fit, or None.
+        """
+        return None
 
     @abstractmethod
     def open(self, frame: dict[str, Any], run: Run) -> None:
@@ -54,8 +73,9 @@ class Sink(Component):
 
         Args:
             frame: The source's frame row.
-            run: The run's `Run`: `run.work_dir` is where to write, and
-                `run.columns` gives the shapes of the columns it reads.
+            run: The run's `Run`: `run.work_dir` is where to write,
+                `run.value` the value it takes with every size the catalog
+                knows, and `run.model` the model that produced it.
         """
 
     @abstractmethod
@@ -63,7 +83,8 @@ class Sink(Component):
         """Collect one batch.
 
         Args:
-            batch: Rows carrying at least the declared `reads`.
+            batch: The items' values and their context, which carries at
+                least the declared `context_reads`.
         """
 
     @abstractmethod

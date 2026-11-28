@@ -12,14 +12,14 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Col, Opened, Options, Source
+from components import Batch, Opened, Options, Source, Value
 
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from pathlib import Path
 
-    from components import Batch, Run
+    from components import Run
 
 
 class MyComponentOptions(Options):
@@ -41,14 +41,14 @@ class MyComponent(Source):
     name = "my_component"
     Options = MyComponentOptions
     options: MyComponentOptions
-    adds: ClassVar[dict[str, Col]] = {
-        "tile": Col("uint8", (3, "tile_size", "tile_size")),
-        "tile_x": Col("int64"),
-        "tile_y": Col("int64"),
+    gives: ClassVar[Value] = Value("uint8", (3, "tile_size", "tile_size"))
+    context: ClassVar[dict[str, Value]] = {
+        "tile_x": Value("int64"),
+        "tile_y": Value("int64"),
     }
-    frame: ClassVar[dict[str, Col]] = {
-        "extent_x": Col("int64"),
-        "extent_y": Col("int64"),
+    frame: ClassVar[dict[str, Value]] = {
+        "extent_x": Value("int64"),
+        "extent_y": Value("int64"),
     }
 
     def inputs(self) -> dict[str, bool]:
@@ -65,7 +65,7 @@ class MyComponent(Source):
 
         Args:
             inputs: Local paths by input name.
-            run: The run; `run.model` is the last model step's model.
+            run: The run; `run.model` is the model whose value reaches the sinks.
 
         Yields:
             The frame, one key per tile and the function loading them.
@@ -83,13 +83,15 @@ class MyComponent(Source):
 
         def load(chosen: Sequence[tuple[int, int]]) -> Batch:
             tiles = [pixels[y : y + size, x : x + size] for x, y in chosen]
-            return {
-                "tile": np.stack(tiles).transpose(0, 3, 1, 2).astype(np.uint8)
+            return Batch(
+                np.stack(tiles).transpose(0, 3, 1, 2).astype(np.uint8)
                 if tiles
                 else np.empty((0, 3, size, size), np.uint8),
-                "tile_x": np.array([x for x, _ in chosen], np.int64),
-                "tile_y": np.array([y for _, y in chosen], np.int64),
-            }
+                {
+                    "tile_x": np.array([x for x, _ in chosen], np.int64),
+                    "tile_y": np.array([y for _, y in chosen], np.int64),
+                },
+            )
 
         yield Opened(
             frame={"extent_x": image.width, "extent_y": image.height},

@@ -50,10 +50,35 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   logits instead of probabilities then fails on its first tile, instead of
   drawing a heatmap that looks fine and means nothing.
 - `pre` and `post` are steps run on each tile before and after the runtime,
-  such as `resize`, `center_crop`, `normalize` or `cls_mean_pool`.
+  such as `resize`, `center_crop`, `normalize` or `cls_mean_pool`. Each takes
+  the value the one before it gives, starting from the tile, and the last
+  `post` step must give what `output` declares; the catalog check says which
+  step doesn't fit.
 - `batching`, `resources` and the optional `serving` block size the Ray Serve
   deployment. [Models](../reference/models.md) shows what every
   key means and what the four existing models use.
+
+### A head over another model's output
+
+A head is a model whose input is another model's output, e.g. a linear
+classifier over Virchow2's embeddings:
+
+```yaml
+loader: {use: mlflow, uri: "mlflow-artifacts:/…/tissue-head.onnx", sha256: …}
+runtime: {use: onnx, tensorrt: false}
+post: [{use: softmax}]
+input: {model: virchow2}
+output: {kind: scores, channels: 7, range: [0, 1]}
+batching: {max_size: 512, wait_s: 0.01}
+resources: {cpus: 1, memory_gib: 1}
+```
+
+It takes exactly the value that model gives, here `float32[2,?]`: Virchow2's
+two summaries per tile. Flattening and the order of the summaries belong in
+the ONNX graph. In a pipeline it comes right after that model, and the check
+refuses it after any other model, even one whose value has the same shape.
+TensorRT needs every size of the input, so a head over an embedding sets
+`tensorrt: false`. Without `gpus` the replica runs on a CPU worker.
 
 ## 3. Check it
 

@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 import numpy as np
 
-from components import Col, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Step, Value
 
 
 class Sigmoid(Step):
@@ -21,17 +17,16 @@ class Sigmoid(Step):
     """
 
     name = "sigmoid"
-    reads: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
-    adds: ClassVar[dict[str, Col]] = {"output": Col("float32", None)}
+    takes: ClassVar[Value] = Value("float32", None)
+    gives: ClassVar[Value] = Value("float32", None)
 
-    def __call__(self, batch: Batch) -> Batch:
+    def __call__(self, values: np.ndarray) -> np.ndarray:
         """Replace each logit with its sigmoid.
 
         Args:
-            batch: `output`, logits of any shape per row.
+            values: Logits of any shape per item.
 
         Returns:
-            The batch with `output` as probabilities, in the same shape.
+            Probabilities, in the same shape.
         """
-        logits = batch["output"]
-        return batch | {"output": (1 / (1 + np.exp(-logits))).astype(np.float32)}
+        return (1 / (1 + np.exp(-values))).astype(np.float32)

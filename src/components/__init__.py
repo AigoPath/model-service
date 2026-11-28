@@ -2,7 +2,7 @@
 
 This package is what you write; `model_service` is the plumbing that runs it.
 A component is a class deriving from its kind, imported from here
-(`from components import Step, Options, Col`), with a `name`, in the folder
+(`from components import Step, Options, Value`), with a `name`, in the folder
 that says where it may be used:
 
 - `steps/`: a model's `pre:`/`post:` and a pipeline's `steps:`;
@@ -25,12 +25,12 @@ from components._kinds import (
     KINDS,
     Batch,
     BatchFunction,
-    Col,
     Commit,
     Component,
     Dim,
     EmpaiaInput,
     EmpaiaOutput,
+    Granularity,
     InputConverter,
     Loader,
     Opened,
@@ -48,8 +48,8 @@ from components._kinds import (
     Source,
     Step,
     TileGeometryOptions,
+    Value,
     per_run_fields,
-    rows,
     slots,
     with_overrides,
 )
@@ -59,12 +59,12 @@ __all__ = [
     "KINDS",
     "Batch",
     "BatchFunction",
-    "Col",
     "Commit",
     "Component",
     "Dim",
     "EmpaiaInput",
     "EmpaiaOutput",
+    "Granularity",
     "InputConverter",
     "Loader",
     "Opened",
@@ -82,8 +82,8 @@ __all__ = [
     "Source",
     "Step",
     "TileGeometryOptions",
+    "Value",
     "per_run_fields",
-    "rows",
     "slots",
     "with_overrides",
 ]

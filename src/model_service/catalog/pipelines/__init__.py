@@ -1,10 +1,10 @@
 """Pipeline files (`catalog/pipelines/<id>.yaml`) and what they resolve to.
 
 A pipeline is one slide-in, results-out job: a source, steps (`{model: <id>}`
-calls a model, `{use: <step>}` a component) and sinks. Loading checks
-the tile geometry against the first model step, folds the columns from source
-to sinks with the models' dimensions, checks the frame fields sinks read and
-collects the per-run settings. `resolve_run` turns one into the document a run
+calls a model, `{use: <step>}` a component) and sinks, through which one
+value flows. Loading checks the tile geometry against the first model step,
+checks that each step takes what the one before it gives, checks the context
+and frame fields sinks read and collects the per-run settings. `resolve_run` turns one into the document a run
 executes, and `load_resolved` reads that document back on the runner.
 """
 

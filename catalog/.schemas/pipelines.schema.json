@@ -509,7 +509,7 @@
     },
     "sink_embedding_table": {
       "additionalProperties": false,
-      "description": "Writes each tile's `features` and position as a row of an embedding table.",
+      "description": "Writes each tile's features and position as a row of an embedding table.",
       "properties": {
         "output": {
           "description": "The output name callers and providers refer to.",
@@ -563,7 +563,7 @@
     },
     "sink_score_grid": {
       "additionalProperties": false,
-      "description": "Averages each tile's `scores` over the cells the tile covers into a score grid.",
+      "description": "Averages each tile's scores over the cells the tile covers into a score grid.",
       "properties": {
         "output": {
           "description": "The output name callers and providers refer to.",
@@ -819,7 +819,7 @@
     },
     "step_softmax": {
       "additionalProperties": false,
-      "description": "Turns each row's logits into probabilities that sum to 1.",
+      "description": "Turns each item's logits into probabilities that sum to 1.",
       "properties": {
         "use": {
           "const": "softmax",

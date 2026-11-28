@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 import numpy as np
 from pydantic import Field
 
-from components import Col, Options, PerRun, Problem, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Options, PerRun, Problem, Step, Value
 
 
 class MeanIntensityOptions(Options):
@@ -22,15 +18,15 @@ class MeanIntensity(Step):
 
     name = "mean_intensity"
     Options = MeanIntensityOptions
-    reads: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, None, None))}
-    adds: ClassVar[dict[str, Col]] = {"scores": Col("float32", ("channels", 1, 1))}
+    takes: ClassVar[Value] = Value("uint8", (3, None, None))
+    gives: ClassVar[Value] = Value("float32", ("channels", 1, 1))
 
-    def __call__(self, batch: Batch) -> Batch:
-        """Add `scores`, one value per channel and tile."""
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        """Score each tile: one value per channel."""
         assert isinstance(self.options, MeanIntensityOptions)
-        tiles = batch["tile"][:, : self.options.channels].astype(np.float32)
+        tiles = values[:, : self.options.channels].astype(np.float32)
         scores = tiles.mean(axis=(2, 3), keepdims=True) / 255 * self.options.scale
-        return batch | {"scores": scores.astype(np.float32)}
+        return scores.astype(np.float32)
 
     @classmethod
     def hint(cls, problem: Problem) -> str | None:

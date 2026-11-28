@@ -1,4 +1,4 @@
-"""Source: opens a run's inputs and yields items by key."""
+"""Source: opens a run's inputs and yields items by key, each a value with context."""
 
 from __future__ import annotations
 
@@ -18,9 +18,9 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
     from pathlib import Path
 
-    from components._kinds.columns import Batch, Col
     from components._kinds.run import Run
     from components._kinds.slots import Slot
+    from components._kinds.values import Batch, Value
 
 
 @dataclass
@@ -31,8 +31,9 @@ class Opened:
         frame: The one row describing the whole input (e.g. slide extents,
             level, stride), which sinks read through `frame_reads`.
         keys: One key per item, in run order.
-        load: Loads the items of some keys; it may return fewer rows than keys
-            when it drops items (e.g. background tiles).
+        load: Loads the items of some keys, their values and context; it may
+            return fewer items than keys when it drops some (e.g. background
+            tiles).
     """
 
     frame: dict[str, Any]
@@ -78,13 +79,19 @@ class Source(Component):
     file leaves them out; the catalog fills them in when the pipeline loads.
 
     Attributes:
+        gives: The value of each item, which the first step takes.
+        context: The per-item fields it adds beside the value, e.g. a tile's
+            position; steps never see them, sinks read them.
         frame: The fields of the frame row the source gives.
     """
 
     kind: ClassVar[str] = "source"
     folder: ClassVar[str] = "sources"
     slots: ClassVar[tuple[Slot, ...]] = (SOURCE,)
-    frame: ClassVar[dict[str, Col]] = {}
+    declares: ClassVar[tuple[str, ...]] = ("gives",)
+    gives: ClassVar[Value]
+    context: ClassVar[dict[str, Value]] = {}
+    frame: ClassVar[dict[str, Value]] = {}
 
     def inputs(self) -> dict[str, bool]:
         """The inputs a run must or may give; they may follow from options.

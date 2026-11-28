@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
 
 
 class Block(BaseModel):
@@ -13,8 +13,8 @@ class Block(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
 
-class Input(Block):
-    """What the model takes: RGB uint8 tiles, `(3, tile_size, tile_size)` per tile.
+class TileInput(Block):
+    """A model that takes RGB uint8 tiles, `(3, tile_size, tile_size)` per tile.
 
     Attributes:
         tile_size: Tile edge in pixels.
@@ -25,6 +25,36 @@ class Input(Block):
     mpp: float = Field(
         gt=0, allow_inf_nan=False, description="Microns per pixel of the tiles."
     )
+
+
+class ModelInput(Block):
+    """A head: a model that takes exactly the value another model gives.
+
+    Attributes:
+        model: The model whose output it takes, by ID.
+    """
+
+    model: str = Field(
+        min_length=1, description="The model whose output it takes, by ID."
+    )
+
+
+def _input_kind(value: Any) -> str:
+    """Tell a head's input from a tile input by its `model` key.
+
+    Args:
+        value: The `input:` value.
+
+    Returns:
+        `model` or `tile`.
+    """
+    return "model" if isinstance(value, dict) and "model" in value else "tile"
+
+
+type Input = Annotated[
+    Annotated[TileInput, Tag("tile")] | Annotated[ModelInput, Tag("model")],
+    Discriminator(_input_kind),
+]
 
 
 class ScoresOutput(Block):
@@ -205,7 +235,7 @@ class Fields(Block):
         runtime: The runtime.
         pre: Steps before the runtime, per tile.
         post: Steps after the runtime, per tile.
-        input: What the model takes.
+        input: What the model takes: tiles, or another model's output.
         output: What the model returns.
         batching: How requests are batched.
         resources: What a replica reserves.
@@ -216,7 +246,12 @@ class Fields(Block):
     runtime: Any = Field(description="A runtime: `{use: onnx, …}`.")
     pre: Any = Field(None, description="Steps run on each tile before the runtime.")
     post: Any = Field(None, description="Steps run on each output after the runtime.")
-    input: Input = Field(description="`{tile_size: …, mpp: …}`.")
+    input: Input = Field(
+        description=(
+            "`{tile_size: …, mpp: …}` for tiles, or `{model: <id>}` for a head "
+            "that takes another model's output."
+        )
+    )
     output: Output = Field(
         description="`{kind: scores, …}` or `{kind: embedding, summaries: […]}`."
     )

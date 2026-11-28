@@ -6,12 +6,13 @@ for every registered component; a newcomer's component is covered as soon as
 it is in its folder.
 
 Every kind: a docstring, a description on every option, valid
-`example_options`, symbolic dimensions that name an option, and a `hint()`
-that answers.
-Steps: keep the batch length and add the declared columns as declared.
-Sinks: read only frame fields a slide source gives, and write an artifact
-with zero items and with some.
-Sources: give the declared frame fields and load the declared columns.
+`example_options`, named sizes in what it gives that name an option or a
+size it takes, and a `hint()` that answers.
+Steps: keep every item and give the declared value.
+Sinks: read only context and frame fields a slide source gives, and write an
+artifact with zero items and with some.
+Sources: give the declared frame fields, and load the declared value and
+context.
 Loaders: name a revision, fetch a local weights file through their entry in
 `offline.LOADERS` to a path that exists, and report the revision they promise.
 Runtimes: load the tiny weights of their entry in `offline.RUNTIMES` into a
@@ -35,6 +36,7 @@ import numpy as np
 from pydantic import ValidationError
 
 from components import (
+    Batch,
     EmpaiaInput,
     EmpaiaOutput,
     InputConverter,
@@ -45,20 +47,17 @@ from components import (
     Sink,
     Source,
     Step,
+    Value,
 )
-from components._kinds.columns import Col, resolved, rows
 from components._kinds.problems import Problem
 from tests.components.helpers import offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
 from tests.components.helpers.models import fake_model
-from tests.components.helpers.running import fake_batch, run_component
+from tests.components.helpers.running import fake_values, run_component
 from tests.components.helpers.slides import fake_frame
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-    from components._kinds.columns import Batch
     from components._kinds.component import Component
 
 
@@ -134,15 +133,16 @@ def _declaration(component: type[Component]) -> list[str]:
         component.Options.model_validate(component.example_options)
     except ValidationError as error:
         failures.append(f"example_options do not validate: {error}")
-    columns = {**component.reads, **component.adds}
-    if issubclass(component, Source):
-        columns |= component.frame
-    for column, col in columns.items():
-        for dim in col.shape or ():
-            if isinstance(dim, str) and dim not in component.Options.model_fields:
-                failures.append(
-                    f"column `{column}` has dimension `{dim}`, which is not an option"
-                )
+    options = set(component.Options.model_fields)
+    takes = getattr(component, "takes", None)
+    taken = {d for d in (takes.shape or ()) if isinstance(d, str)} if takes else set()
+    gives = getattr(component, "gives", None)
+    for dim in (gives.shape or ()) if gives is not None else ():
+        if isinstance(dim, str) and dim not in options | taken:
+            failures.append(
+                f"`gives` has size `{dim}`, which is neither an option nor a size "
+                "named in `takes`"
+            )
     hint = component.hint(Problem("conformance", "a check failed", "something else"))
     if hint is not None and not isinstance(hint, str):
         failures.append("hint() must return a string or None")
@@ -150,7 +150,7 @@ def _declaration(component: type[Component]) -> list[str]:
 
 
 def _step(step: Step) -> list[str]:
-    """Check a step keeps every row and adds its columns as declared.
+    """Check a step keeps every item and gives its value as declared.
 
     Args:
         step: The step, built from its example options.
@@ -158,16 +158,18 @@ def _step(step: Step) -> list[str]:
     Returns:
         What failed.
     """
-    reads = resolved(step.reads, step.options)
-    adds = resolved(step.adds, step.options)
+    takes = step.takes.resolve(step.options)
     failures = []
     for n in (1, 3):
-        out = run_component(step, fake_batch(reads, n))
-        if rows(out) != n:
-            failures.append(
-                f"returned {rows(out)} rows for {n}; a step keeps every row"
-            )
-        failures += _columns_match(adds, out, "adds")
+        values = fake_values(takes, n)
+        out = np.asarray(run_component(step, values))
+        if out.ndim == 0 or len(out) != n:
+            got = 0 if out.ndim == 0 else len(out)
+            failures.append(f"gave {got} values for {n}; a step keeps every item")
+            continue
+        taken = Value(str(values.dtype), tuple(values.shape[1:]))
+        want = step.gives.resolve(step.options).given(takes, taken)
+        failures += _value_matches(want, out, "gives")
     return failures
 
 
@@ -185,6 +187,9 @@ def _sink(component: type[Component], work_dir: Path) -> list[str]:
     unknown = sorted(component.frame_reads - fake_frame().keys())
     if unknown:
         return [f"frame_reads {unknown} are not fields a slide source gives"]
+    unknown = sorted(component.context_reads - {"tile_x", "tile_y"})
+    if unknown:
+        return [f"context_reads {unknown} are not fields a slide source gives"]
     # A sink may need one model output kind (an embedding table needs
     # embeddings), so it conforms if it works with either.
     first: list[str] = []
@@ -222,7 +227,7 @@ def _sink_with(component: type[Sink], work_dir: Path, model: Any) -> list[str]:
 
 
 def _source(source: Source, work_dir: Path) -> list[str]:
-    """Check a source gives its frame fields and loads its declared columns.
+    """Check a source gives its frame fields and loads its declared value and context.
 
     Args:
         source: The source, built from its example options.
@@ -237,33 +242,37 @@ def _source(source: Source, work_dir: Path) -> list[str]:
         for name in source.frame
         if name not in result.frame
     ]
-    if rows(result.batch) > len(result.keys):
-        failures.append(f"loaded {rows(result.batch)} rows for {len(result.keys)} keys")
-    return failures + _columns_match(
-        resolved(source.adds, source.options), result.batch, "adds"
+    batch = result.batch
+    if not isinstance(batch, Batch):
+        return [*failures, f"load returned {type(batch).__name__}, not a Batch"]
+    if len(batch) > len(result.keys):
+        failures.append(f"loaded {len(batch)} items for {len(result.keys)} keys")
+    failures += _value_matches(
+        source.gives.resolve(source.options), batch.values, "gives"
     )
+    for name, want in source.context.items():
+        if name not in batch.context:
+            failures.append(f"declares context `{name}` but the batch lacks it")
+        else:
+            failures += _value_matches(want, batch.context[name], f"context `{name}`")
+    return failures
 
 
-def _columns_match(declared: Mapping[str, Col], batch: Batch, what: str) -> list[str]:
-    """Check a batch has each declared column, in a shape that fits.
+def _value_matches(declared: Value, values: np.ndarray, what: str) -> list[str]:
+    """Check values fit their declaration.
 
     Args:
-        declared: The declared columns.
-        batch: The batch.
-        what: How the component declares them, e.g. `adds`.
+        declared: The declared value.
+        values: One value per item, stacked.
+        what: Which declaration, e.g. `gives`.
 
     Returns:
         What failed.
     """
-    failures = []
-    for name, want in declared.items():
-        if name not in batch:
-            failures.append(f"declares it {what} `{name}` but the batch lacks it")
-            continue
-        have = Col(str(batch[name].dtype), tuple(batch[name].shape[1:]))
-        if not want.fits(have):
-            failures.append(f"`{name}` is {have}, but is declared as {want}")
-    return failures
+    have = Value(str(values.dtype), tuple(values.shape[1:]))
+    if declared.fits(have):
+        return []
+    return [f"{what} is declared as {declared}, but the values are {have}"]
 
 
 def _text(value: object) -> bool:
@@ -330,7 +339,7 @@ def _runtime(runtime: Runtime, work_dir: Path) -> list[str]:
         tiny.weights,
         RuntimeContext(
             cache_dir=work_dir / "cache",
-            tile_size=int(batch.shape[-1]),
+            takes=Value(str(batch.dtype), tuple(batch.shape[1:])),
             max_batch_size=len(batch),
         ),
     )

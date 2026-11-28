@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     import numpy as np
 
     from components._kinds.slots import Slot
+    from components._kinds.values import Value
 
 
 type BatchFunction = Callable[[np.ndarray], np.ndarray]
@@ -30,12 +31,12 @@ class RuntimeContext:
         cache_dir: A directory for compiled artifacts (e.g. TensorRT engines),
             derived from the model ID and declaration digest, so a changed
             model never reuses a stale one. It may not exist yet.
-        tile_size: The tile edge the model takes.
+        takes: The value the model takes per tile, e.g. `uint8[3,224,224]`.
         max_batch_size: The largest batch the runtime will be given.
     """
 
     cache_dir: Path
-    tile_size: int
+    takes: Value
     max_batch_size: int
 
 

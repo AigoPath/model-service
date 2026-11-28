@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
-from components import Batch, Sink
+from components import Batch, Sink, Value
 
 
 class StraySink(Sink):
@@ -9,6 +9,7 @@ class StraySink(Sink):
 
     name = "stray_sink"
     format = "none"
+    takes: ClassVar[Value] = Value("float32", None)
 
     def open(self, frame: dict[str, Any], run: Any) -> None:
         """Do nothing."""

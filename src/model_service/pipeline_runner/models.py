@@ -1,4 +1,4 @@
-"""Model steps at run time: a model's handle per tile, with failure codes.
+"""Model steps at run time: a model's handle per tile's value, with failure codes.
 
 `RayModel` is the handle on the cluster: the model's Serve
 application, called through `infer` and `describe`.
@@ -18,18 +18,18 @@ from model_service.model_host.guards import ModelOutputError, check_output
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from components import Batch
     from model_service.catalog.pipelines import ModelStep
 
 
 class ModelHandle(Protocol):
-    """A model as the runner calls it: the host's `infer(tile)`."""
+    """A model as the runner calls it: the host's `infer(value)`."""
 
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        """Infer one tile.
+    async def infer(self, value: np.ndarray) -> np.ndarray:
+        """Infer one tile's value.
 
         Args:
-            tile: uint8 `(3, tile_size, tile_size)`.
+            value: What the model takes, e.g. a uint8 `(3, tile_size,
+                tile_size)` tile.
 
         Returns:
             The tile's scores or embedding.
@@ -63,16 +63,16 @@ class RayModel:
 
         self._handle = serve.get_app_handle(model_id)
 
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        """Infer one tile on the model.
+    async def infer(self, value: np.ndarray) -> np.ndarray:
+        """Infer one tile's value on the model.
 
         Args:
-            tile: uint8 `(3, tile_size, tile_size)`.
+            value: What the model takes.
 
         Returns:
             The tile's output.
         """
-        return cast("np.ndarray", await self._handle.infer.remote(tile))
+        return cast("np.ndarray", await self._handle.infer.remote(value))
 
     async def describe(self) -> dict[str, Any]:
         """Ask the model what it runs.
@@ -85,8 +85,8 @@ class RayModel:
 
 def model_call(
     step: ModelStep, handle: ModelHandle
-) -> Callable[[Batch], Awaitable[Batch]]:
-    """Turn a model step and its model's handle into a batch function.
+) -> Callable[[np.ndarray], Awaitable[np.ndarray]]:
+    """Turn a model step and its model's handle into a function of values.
 
     Each tile is its own call, so the model batches tiles across runs.
 
@@ -95,8 +95,8 @@ def model_call(
         handle: The model's handle.
 
     Returns:
-        A function adding the step's column (`scores` or `features`, float32,
-        in the declared shape) to a batch with `tile`.
+        A function from the values the model takes to the values it gives:
+        its output, float32, in the declared shape.
 
     Raises:
         RunFailure: From the returned function: `model_failed` (retryable)
@@ -117,11 +117,11 @@ def model_call(
             retryable=False,
         )
 
-    async def infer(tile: np.ndarray) -> np.ndarray:
-        """Infer one tile and check the output against the declaration.
+    async def infer(value: np.ndarray) -> np.ndarray:
+        """Infer one tile's value and check the output against the declaration.
 
         Args:
-            tile: uint8 `(3, tile_size, tile_size)`.
+            value: What the model takes.
 
         Returns:
             The checked output.
@@ -131,7 +131,7 @@ def model_call(
                 `invalid_model_output` when the output breaks the declaration.
         """
         try:
-            output = await handle.infer(tile)
+            output = await handle.infer(value)
         except ModelOutputError as error:
             raise invalid() from error
         except Exception as error:
@@ -145,21 +145,20 @@ def model_call(
         except ModelOutputError as error:
             raise invalid() from error
 
-    async def call(batch: Batch) -> Batch:
-        """Infer every tile of a batch, one call each, and add the step's column.
+    async def call(values: np.ndarray) -> np.ndarray:
+        """Infer every tile's value, one call each.
 
         Args:
-            batch: Rows with `tile`.
+            values: The values the model takes, one per tile.
 
         Returns:
-            The batch with the step's column, float32.
+            The model's outputs, float32, one per tile.
         """
-        tiles = batch["tile"]
         # A single tile skips gather, so its call is awaited directly.
-        if len(tiles) == 1:
-            outputs = [await infer(tiles[0])]
+        if len(values) == 1:
+            outputs = [await infer(values[0])]
         else:
-            outputs = list(await asyncio.gather(*(infer(t) for t in tiles)))
-        return batch | {step.column: np.stack(outputs).astype(np.float32, copy=False)}
+            outputs = list(await asyncio.gather(*(infer(v) for v in values)))
+        return np.stack(outputs).astype(np.float32, copy=False)
 
     return call

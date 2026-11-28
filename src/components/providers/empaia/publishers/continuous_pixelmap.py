@@ -14,10 +14,9 @@ from model_service.providers.empaia.app_service.types import SlideLevel
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
 
-    from components import Col
+    from components import Value
     from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
 
 
@@ -61,17 +60,16 @@ class ContinuousPixelmap(Publisher):
         """
         return {"type": "continuous_pixelmap", "reference": f"io.{item.slide}"}
 
-    def check(self, columns: Mapping[str, Col]) -> Problem | None:
+    def check(self, value: Value) -> Problem | None:
         """Refuse a grid of more than one channel.
 
         Args:
-            columns: The columns reaching the sinks; `scores` gives the channels.
+            value: The scores reaching the sinks, `(channels, height, width)`.
 
         Returns:
             The problem, or None for one channel.
         """
-        shape = columns["scores"].shape if "scores" in columns else None
-        channels = shape[0] if shape else None
+        channels = value.shape[0] if value.shape else None
         if channels == 1:
             return None
         return Problem(

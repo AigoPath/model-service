@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from pydantic import Field
 
-from components import Col, PerRun, Sink, SinkOptions
+from components import PerRun, Sink, SinkOptions, Value
 from model_service.formats import region_values
 
 
@@ -57,11 +57,8 @@ class RegionFraction(Sink):
     Options = RegionFractionOptions
     format = region_values.FORMAT.name
     example_options: ClassVar[dict[str, Any]] = {"output": "purity"}
-    reads: ClassVar[dict[str, Col]] = {
-        "tile_x": Col("int64"),
-        "tile_y": Col("int64"),
-        "scores": Col("float32", (1, None, None)),
-    }
+    takes: ClassVar[Value] = Value("float32", (1, None, None))
+    context_reads = frozenset({"tile_x", "tile_y"})
     frame_reads = frozenset({"regions", "tile_extent_x", "tile_extent_y", "downsample"})
     options: RegionFractionOptions
 
@@ -89,12 +86,12 @@ class RegionFraction(Sink):
         """Count each tile's pixels in each region it overlaps.
 
         Args:
-            batch: `tile_x`, `tile_y` and `scores`.
+            batch: Each tile's one-channel score map, with `tile_x` and `tile_y`.
         """
         from model_service.slides.regions import tile_part, tile_pixels
 
         for x, y, scores in zip(
-            batch["tile_x"], batch["tile_y"], batch["scores"], strict=True
+            batch.context["tile_x"], batch.context["tile_y"], batch.values, strict=True
         ):
             positive = scores[0] >= self.options.threshold
             if self._shapes is None:

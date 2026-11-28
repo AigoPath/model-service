@@ -21,3 +21,22 @@ def test_the_host_reads_back_the_model_the_catalog_resolved() -> None:
 
     assert (model.id, model.digest) == ("prostate-classifier-1", entry.digest)
     assert (cache_root, default_root) == (Path("/cache"), Path(DEFAULT_CACHE_ROOT))
+
+
+def test_a_head_takes_the_value_its_model_gives() -> None:
+    encoder = load_catalog(CATALOG).models["virchow2"]
+    document = {
+        **encoder.declaration,
+        "input": {"model": "virchow2"},
+        "output": {"kind": "scores", "channels": 7},
+        "post": [{"use": "softmax"}],
+    }
+    user_config = {
+        "id": "tissue-head",
+        "declaration": document,
+        "takes_from": {"id": "virchow2", "output": encoder.declaration["output"]},
+    }
+
+    model, _ = host_config(user_config)
+
+    assert model.takes == encoder.gives

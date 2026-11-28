@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 from pydantic import Field
 
-from components import Col, Options, Step
-
-
-if TYPE_CHECKING:
-    from components import Batch
+from components import Options, Step, Value
 
 
 class CenterCropOptions(Options):
@@ -38,21 +34,21 @@ class CenterCrop(Step):
     name = "center_crop"
     Options = CenterCropOptions
     example_options: ClassVar[dict[str, Any]] = {"size": 224}
-    reads: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, None, None))}
-    adds: ClassVar[dict[str, Col]] = {"tile": Col("uint8", (3, "size", "size"))}
+    takes: ClassVar[Value] = Value("uint8", (3, None, None))
+    gives: ClassVar[Value] = Value("uint8", (3, "size", "size"))
     options: CenterCropOptions
 
-    def __call__(self, batch: Batch) -> Batch:
+    def __call__(self, values: np.ndarray) -> np.ndarray:
         """Crop every tile to its centre square.
 
         Args:
-            batch: `tile`, uint8 `(rows, 3, height, width)`.
+            values: Tiles, uint8 `(items, 3, height, width)`.
 
         Returns:
-            The batch with `tile` as `(rows, 3, size, size)`.
+            The tiles as `(items, 3, size, size)`.
         """
         size = self.options.size
-        tiles = batch["tile"]
+        tiles = values
         height, width = tiles.shape[2:]
         if height < size or width < size:
             pad_h, pad_w = max(size - height, 0), max(size - width, 0)
@@ -68,4 +64,4 @@ class CenterCrop(Step):
             height, width = tiles.shape[2:]
         top = round((height - size) / 2)
         left = round((width - size) / 2)
-        return batch | {"tile": tiles[:, :, top : top + size, left : left + size]}
+        return tiles[:, :, top : top + size, left : left + size]

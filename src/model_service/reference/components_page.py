@@ -28,7 +28,7 @@ from model_service.reference.markdown import (
 
 
 if TYPE_CHECKING:
-    from components import Col, Component, Slot
+    from components import Component, Slot, Value
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import Pipeline
     from model_service.registry import Registry
@@ -109,7 +109,7 @@ def _component(component: type[Component], used: list[str]) -> str:
 
 
 def _kind_facts(built: Component) -> list[list[str]]:
-    """The rows that depend on the kind: columns, formats, EAD types.
+    """The rows that depend on the kind: values, context, formats, EAD types.
 
     Args:
         built: The component, built from its example options.
@@ -117,18 +117,21 @@ def _kind_facts(built: Component) -> list[list[str]]:
     Returns:
         Table rows of label and value.
     """
-    reads, adds = type(built).reads, type(built).adds
-    rows = []
+    rows = [
+        [name.capitalize(), code(str(getattr(built, name)))]
+        for name in type(built).declares
+    ]
     if isinstance(built, Source):
+        source = type(built)
         rows.append(["Inputs (example options)", _inputs(built.inputs())])
-        rows.append(["Frame", _columns(type(built).frame)])
-    if reads:
-        rows.append(["Reads", _columns(reads)])
-    if adds:
-        rows.append(["Adds", _columns(adds)])
+        rows.append(["Context", _fields(source.context)])
+        rows.append(["Frame", _fields(source.frame)])
     if isinstance(built, Sink):
         sink = type(built)
         rows.append(["Writes", f"[`{sink.format}`](formats.md#{sink.format})"])
+        rows.append(
+            ["Context read", ", ".join(map(code, sorted(sink.context_reads))) or "none"]
+        )
         rows.append(
             ["Frame fields read", ", ".join(map(code, sorted(sink.frame_reads)))]
         )
@@ -165,16 +168,19 @@ def _example(component: type[Component]) -> str:
     return flow({"use": component.name, **options})
 
 
-def _columns(columns: dict[str, Col]) -> str:
-    """Columns as their names and declared dtype and shape.
+def _fields(fields: dict[str, Value]) -> str:
+    """Context or frame fields as their names and declared types.
 
     Args:
-        columns: Column name to its declaration.
+        fields: Field name to its type.
 
     Returns:
-        The columns, comma-separated.
+        The fields, comma-separated, or `none`.
     """
-    return ", ".join(f"`{name}` {code(str(col))}" for name, col in columns.items())
+    return (
+        ", ".join(f"`{name}` {code(str(value))}" for name, value in fields.items())
+        or "none"
+    )
 
 
 def _inputs(inputs: dict[str, bool]) -> str:

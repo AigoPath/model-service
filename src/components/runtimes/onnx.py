@@ -72,8 +72,9 @@ class OnnxOptions(Options):
 class Onnx(Runtime):
     """Runs an ONNX graph on ONNX Runtime, optionally through TensorRT.
 
-    The graph takes the batch as the host gives it (uint8 RGB tiles,
-    `(N, 3, tile_size, tile_size)`, unless `pre:` changes them) as its first
+    The graph takes the batch as the host gives it (the values the model
+    takes, e.g. uint8 RGB tiles `(N, 3, tile_size, tile_size)`, unless `pre:`
+    changes them) as its first
     input and returns its first output. Input and output names are read from
     the graph. The TensorRT engine cache lives in the model's cache
     directory, so a changed model never reuses a stale engine.
@@ -175,8 +176,14 @@ class Onnx(Runtime):
         input_name = probe.get_inputs()[0].name
         del probe
 
+        shape = context.takes.shape
+        if shape is None or not all(isinstance(d, int) for d in shape):
+            raise ValueError(
+                f"TensorRT needs every size of the input, got {context.takes}; "
+                "set `tensorrt: false`"
+            )
         context.cache_dir.mkdir(parents=True, exist_ok=True)
-        tile = f"3x{context.tile_size}x{context.tile_size}"
+        tile = "x".join(map(str, shape))
         largest = f"{input_name}:{context.max_batch_size}x{tile}"
         return {
             "device_id": 0,
