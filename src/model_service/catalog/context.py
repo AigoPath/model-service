@@ -287,7 +287,7 @@ class ResolveContext:
             usable: The names usable in the slot, for the example.
         """
         if value is None:
-            kind = slot.kind.kind
+            kind = slot.noun
             example = usable[0] if usable else "<name>"
             self.error(
                 path,

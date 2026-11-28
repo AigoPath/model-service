@@ -7,10 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from pydantic import Field
-
 from components._kinds.component import Component
-from components._kinds.options import Options
 from components._kinds.slot import Slot
 
 
@@ -40,36 +37,6 @@ class Opened:
     load: Callable[[Sequence[Any]], Batch]
 
 
-class TileGeometryOptions(Options):
-    """Options of a source that reads tiles at a model's geometry.
-
-    A source whose `Options` derive from this takes `tile_size` and `mpp`
-    from the pipeline's first model step wherever the file leaves them out;
-    the catalog fills them in when the pipeline loads and refuses a value
-    that differs from the model's.
-
-    Attributes:
-        tile_size: Tile edge in pixels.
-        mpp: Microns per pixel to read at.
-    """
-
-    tile_size: int | None = Field(
-        None,
-        gt=0,
-        description="Tile edge in pixels; the first model step's when left out.",
-        strict=True,
-    )
-    mpp: float | None = Field(
-        None,
-        gt=0,
-        allow_inf_nan=False,
-        description=(
-            "Microns per pixel to read at (the closest slide level); the first "
-            "model step's when left out."
-        ),
-    )
-
-
 class Source(Component):
     """Produces a pipeline's items from its inputs, e.g. tiles of a slide.
 
@@ -90,14 +57,6 @@ class Source(Component):
     gives: ClassVar[Value]
     context: ClassVar[dict[str, Value]] = {}
     frame: ClassVar[dict[str, Value]] = {}
-
-    def inputs(self) -> dict[str, bool]:
-        """The inputs a run must or may give; they may follow from options.
-
-        Returns:
-            Input name to whether it is required.
-        """
-        return {}
 
     @abstractmethod
     def open(self, inputs: dict[str, Path], run: Run) -> AbstractContextManager[Opened]:

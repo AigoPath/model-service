@@ -95,6 +95,23 @@ class Component(ABC):
         """
         self.options = options
 
+    def inputs(self) -> dict[str, bool]:
+        """The run inputs this component reads beside the slide; they may follow from options.
+
+        Returns:
+            Input name (e.g. `region_of_interest`) to whether it is required.
+        """
+        return {}
+
+    def reads(self) -> frozenset[str]:
+        """The run artifacts this component reads; they may follow from options.
+
+        Returns:
+            Names from `components._kinds.run_context`, e.g. `tissue` for the
+            tissue mask the run computes on first use.
+        """
+        return frozenset()
+
     @classmethod
     def from_options(cls, values: dict[str, Any]) -> Component:
         """Validate raw option values and build the component.

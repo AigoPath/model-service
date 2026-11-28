@@ -20,12 +20,21 @@ class Slot[K: Component]:
     Attributes:
         document: The kind of document, e.g. `model` or `pipeline`.
         key: The YAML key, e.g. `runtime` or `steps`.
-        kind: The kind base class whose components it takes.
+        kind: The kind base class whose components it takes; for a slot
+            that takes several kinds, their common base.
+        what: How errors name what it takes when `kind` alone does not, e.g.
+            `step, split or gather`.
     """
 
     document: str
     key: str
     kind: type[K]
+    what: str = ""
+
+    @property
+    def noun(self) -> str:
+        """What the slot takes, for messages: `what`, or the kind's name."""
+        return self.what or self.kind.kind
 
     def __str__(self) -> str:
         """Render as the YAML key a reader would look for, e.g. `post:`."""

@@ -1,0 +1,85 @@
+"""The `my_component` gather: <what one item it collects many into>.
+
+Copy to `src/components/gathers/<name>.py` and replace
+`my_component`, `MyComponent` and the placeholders in <angle brackets>.
+"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar
+
+import numpy as np
+
+from components import Gather, Items, Placement, Value
+
+
+if TYPE_CHECKING:
+    from components import Grid, RunContext
+
+
+class MyComponent(Gather):
+    """<One sentence: what the tiles are collected into>.
+
+    `steps: [{use: my_component}, …]`, after a split. Its result is one item
+    backed by a temporary file, which the runner releases once the step after
+    it has read it.
+    """
+
+    name = "my_component"
+    # A name such as "c" in both keeps that size: one map as big as one tile's.
+    takes: ClassVar[Value] = Value("scores", "float32", ("c", "h", "w"))
+    gives: ClassVar[Value] = Value("scores", "float32", ("c", "h", "w"), "one")
+
+    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+        """Start collecting; called once, before any batch.
+
+        Args:
+            grid: How the split before cut the item.
+            value: The value taken, with every size known.
+            run: The run's artifacts.
+        """
+        shape = tuple(d for d in value.shape or () if isinstance(d, int))
+        self._grid = grid
+        self._total = np.zeros(shape, np.float64)
+        self._count = 0
+        self._path: Path | None = None
+
+    def add(self, items: Items) -> None:
+        """Collect one batch.
+
+        Args:
+            items: The tiles' scores, with their placements.
+        """
+        self._total += items.values.sum(axis=0)
+        self._count += len(items)
+
+    def close(self) -> Items:
+        """Average the tiles into one map held in a temporary file.
+
+        Returns:
+            One item, keyed like the item that was cut and placed over its level.
+        """
+        handle, name = tempfile.mkstemp(suffix=".npy")
+        os.close(handle)
+        self._path = Path(name)
+        mean = np.lib.format.open_memmap(
+            self._path, mode="w+", dtype=np.float32, shape=self._total.shape
+        )
+        mean[:] = self._total / max(self._count, 1)
+        grid = self._grid
+        width, height = grid.extent
+        placement = Placement(
+            grid.level, 0, 0, width, height, grid.downsample, grid.scale
+        )
+        return Items.one(mean, placement, key=grid.parent)
+
+    def release(self) -> None:
+        """Delete the temporary file."""
+        if self._path is not None:
+            self._path.unlink(missing_ok=True)
+
+    def abort(self) -> None:
+        """Nothing is held outside memory before `close`."""

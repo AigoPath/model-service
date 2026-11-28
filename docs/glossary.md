@@ -23,11 +23,41 @@ _Avoid_: Execution plane, workers
 **Component**:
 A small reusable piece of code that catalog files name by its name. Its kind
 decides where it may be used: a **loader** fetches weights, a **runtime** runs
-them, a **step** transforms data item by item, a **source** produces a
-pipeline's items from its inputs, a **sink** collects results, an **input
-converter** turns an EMPAIA input into a run input, and a **publisher** carries
+them, a **step** transforms data item by item, a **split** turns one item
+into many, a **gather** turns many into one, an **output** writes the final
+value to a file, a **source** produces a pipeline's items from its inputs, a
+**sink** collects results (source and sink give way to the split, gather and
+output kinds), an **input converter** turns an EMPAIA input into a run input, and a **publisher** carries
 an output into EMPAIA.
 _Avoid_: Unit, plug-in, module
+
+**Item**:
+One member of a value: the slide itself, a tile, or a stitched map. It carries
+its data, a key and a **placement**. The key is a tuple of the keys of the
+items it came from and its own, so nested splits have one total order; a
+tile's is `(*parent, y, x)`, which sorts row by row. A split also describes
+the **grid** it cut (level, extent, tile extent, stride, requested resolution)
+for the gather or output that puts the pieces back.
+_Avoid_: Row, element
+
+**Placement**:
+Where an item sits on a slide: integer coordinates and extent on a real slide
+level, that level's downsample, and the resolution of the data in data pixels
+per level pixel. Level-0 positions are derived from the integers, never stored
+as floats.
+_Avoid_: Position, coordinates (as a stored pair)
+
+**Split, map, gather**:
+The three things a pipeline's chain does to a value. A **split** (`tiles`) turns
+one item into many, a **map** (a step, or a model) turns each item into one and
+keeps the count, a **gather** turns many into one. Each answers for its own
+count in `link()`, so the chain check asks no one which kind is which.
+
+**Run context**:
+The run's own artifacts that any component may read, beside the flowing value:
+the slide, opened on first use, the regions of interest a user drew and the
+tissue mask, computed once on first use. A component declares what it reads
+with `inputs()` and `reads()`.
 
 **Sink**:
 The component that collects a pipeline's results into one output file of a
@@ -103,9 +133,10 @@ took.
 _Avoid_: Kind (a component's kind is another thing), data type
 
 **Count**:
-Whether a value is one item (`one`) or a set of them (`many`). Every
-component runs per tile today, so every declaration says `many`; a value of
-the wrong count is an ordinary mismatch in the chain check.
+Whether a value is one item (`one`) or a set of them (`many`). A split takes
+one and gives many, a gather takes many and gives one, and a step takes
+whichever count it follows and gives it back; a value of the wrong count is an
+ordinary mismatch in the chain check.
 
 **Head**:
 A model whose input is an embedding or a score map rather than tiles. It is

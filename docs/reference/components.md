@@ -9,6 +9,9 @@ A catalog file names a component with `{use: <name>, …options}`; EMPAIA conver
 | [loader](#loaders) | model `loader:` | `src/components/loaders/` |
 | [runtime](#runtimes) | model `runtime:` | `src/components/runtimes/` |
 | [step](#steps) | model `pre:`, model `post:`, pipeline `steps:` | `src/components/steps/` |
+| [split](#splits) | pipeline `steps:` | `src/components/splits/` |
+| [gather](#gathers) | pipeline `steps:`, pipeline `outputs:` | `src/components/gathers/` |
+| [output](#outputs) | pipeline `outputs:` | `src/components/outputs/` |
 | [source](#sources) | pipeline `source:` | `src/components/sources/` |
 | [sink](#sinks) | pipeline `sinks:` | `src/components/sinks/` |
 | [converter](#converters) | EMPAIA provider settings `inputs:` | `src/components/providers/empaia/converters/` |
@@ -137,7 +140,8 @@ transforms each one; with `transform: none` it takes the float batch that
 Transforms each item's value; it never sees the context.
 
 The same step can be a model's `pre:` or `post:` or a pipeline
-step; the catalog file decides where it runs.
+step; the catalog file decides where it runs. In a pipeline a step is a
+map: it keeps the number of items, so it works on one item as on many.
 
 ### `center_crop` (step)
 
@@ -255,6 +259,61 @@ item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 - **Gives:** `float32[...]`
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/steps/softmax.py`](../../src/components/steps/softmax.py)
+
+## Splits
+
+Turns one item into many, in a stream of keys read in batches.
+
+A split takes one item and gives many; its declaration says so and a
+component that declares otherwise fails when its class is created. When
+what it takes depends on what it follows (`tiles` cuts a slide, regions or
+a map), `takes` and `gives` state the first case and `link` the others.
+
+### `tiles` (split)
+
+Grid tiles of a slide level or a map, without background or tiles outside the regions.
+
+Every grid position is a key, so skipped tiles still count toward
+progress. The grid covers at least one tile, even over an item smaller
+than a tile.
+
+- **Usable in:** pipeline `steps:`
+- **Example:** `{use: tiles, tile_size: 64, mpp: 0.5, skip_background: false}`
+- **Takes:** `slide object (one item)`
+- **Gives:** `image uint8[3,tile_size,tile_size]`
+- **Inputs (example options):** `region_of_interest` (optional)
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/splits/tiles.py`](../../src/components/splits/tiles.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tile_size` | integer > 0 | not set | Tile edge in pixels; the first model step's when left out. |
+| `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the first model step's when left out. |
+| `region_of_interest` | `required` or `optional` or `ignored` | `optional` | Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles of a slide that overlap a region are read. A map's tiles do not follow it. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `skip_background` | boolean | `true` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
+| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+
+## Gathers
+
+Collects the items a split cut into one item.
+
+The runner calls `open` once, `add` for each batch, then `close`. The
+result is a single item whose data may be a memory-mapped file; the
+runner calls `release` once the next stage has read it. A failed run calls
+`abort` instead of `close`. A gather may also be named under `outputs:`,
+where its result is written in its value type's format.
+
+None yet.
+
+## Outputs
+
+Writes the final value into a file of the format its value type has.
+
+The runner calls `open` once, `add` for each batch (once for a value of
+one item), then `close`. Which counts it accepts is the count of `takes`.
+
+None yet.
 
 ## Sources
 

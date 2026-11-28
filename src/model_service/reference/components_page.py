@@ -9,7 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 from components import (
     KINDS,
+    Chained,
+    Gather,
     InputConverter,
+    Output,
     Publisher,
     Sink,
     Source,
@@ -124,6 +127,13 @@ def _kind_facts(built: Component) -> list[list[str]]:
         rows.append(["Inputs (example options)", _inputs(built.inputs())])
         rows.append(["Context", _fields(source.context)])
         rows.append(["Frame", _fields(source.frame)])
+    if isinstance(built, Chained):
+        if inputs := built.inputs():
+            rows.append(["Inputs (example options)", _inputs(inputs)])
+        if reads := built.reads():
+            rows.append(["Reads from the run", ", ".join(map(code, sorted(reads)))])
+    if isinstance(built, Gather | Output):
+        rows.append(["Items in order", "yes" if built.ordered else "no"])
     if isinstance(built, Sink):
         sink = type(built)
         rows.append(["Writes", f"[`{sink.format}`](formats.md#{sink.format})"])
@@ -205,7 +215,7 @@ def _slots(slots: tuple[Slot[Any], ...]) -> str:
     Returns:
         Each slot's document kind and key, comma-separated.
     """
-    return ", ".join(f"{slot.document} `{slot.key}:`" for slot in slots)
+    return ", ".join(dict.fromkeys(f"{slot.document} `{slot.key}:`" for slot in slots))
 
 
 def _plural(kind: str) -> str:

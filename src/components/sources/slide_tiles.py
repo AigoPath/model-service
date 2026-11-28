@@ -10,7 +10,7 @@ slide rows; each tile is channels-first, as models take it, with its corner
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from pydantic import Field
 
@@ -19,8 +19,13 @@ from components import (
     Opened,
     Problem,
     Source,
-    TileGeometryOptions,
     Value,
+)
+from components._kinds.tiling import (
+    SkipBackground,
+    StrideFraction,
+    TileGeometryOptions,
+    TissueFraction,
 )
 
 
@@ -35,47 +40,6 @@ if TYPE_CHECKING:
 
 SLIDE = "slide"
 REGION_OF_INTEREST = "region_of_interest"
-
-# Their descriptions are what users read: in a pipeline's parameter schema when
-# a parameter is bound to the option, and in EMPAIA's job form when an app offers it.
-# The run time grows with 1 / stride_fraction**2: 0.05 already reads 400 times
-# the tiles of a side-by-side grid, and anything finer is a typo, not a request.
-MIN_STRIDE_FRACTION = 0.05
-StrideFraction = Annotated[
-    float,
-    Field(
-        ge=MIN_STRIDE_FRACTION,
-        le=1,
-        allow_inf_nan=False,
-        description=(
-            "How far apart tiles are, as a share of the tile size: from 0.05 "
-            "up to 1. 1 places tiles side by side; 0.5 overlaps them by half, "
-            "for a finer result that takes about four times as long."
-        ),
-    ),
-]
-SkipBackground = Annotated[
-    bool,
-    Field(
-        description=(
-            "Whether tiles without tissue are skipped; they get no result. "
-            "Skipping is faster and leaves empty glass out. On by default."
-        )
-    ),
-]
-TissueFraction = Annotated[
-    float,
-    Field(
-        ge=0,
-        lt=1,
-        allow_inf_nan=False,
-        description=(
-            "How much of a tile must be tissue for it to be analysed, when "
-            "background is skipped: from 0 up to but not including 1. 0 "
-            "analyses every tile with any tissue; 0.5 needs at least half."
-        ),
-    ),
-]
 
 
 class SlideTilesOptions(TileGeometryOptions):

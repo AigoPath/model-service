@@ -16,6 +16,9 @@ catalog file may name the component, and its folder there must match it:
 | Weights from somewhere new | loader | `loaders/` |
 | A new way to run weights | runtime | `runtimes/` |
 | A per-tile transform, in a model's `pre:`/`post:` or as a pipeline step | step | `steps/` |
+| A new way to cut one item into many (tiles of a slide, of regions, of a map) | split | `splits/` |
+| A new way to collect many items into one (stitch, stack) | gather | `gathers/` |
+| A new file from a pipeline's final value | output | `outputs/`, plus a module in `src/model_service/formats/` if the format is new |
 | A new way to produce items from a slide | source | `sources/` |
 | A new kind of output file | sink | `sinks/`, plus a module in `src/model_service/formats/` if the format is new |
 | A new EMPAIA input or output type | converter, publisher | `providers/empaia/converters/`, `providers/empaia/publishers/` |
@@ -29,6 +32,9 @@ Start from your kind's template in
 [loader](../../src/components/_templates/loader.py),
 [runtime](../../src/components/_templates/runtime.py),
 [step](../../src/components/_templates/step.py),
+[split](../../src/components/_templates/split.py),
+[gather](../../src/components/_templates/gather.py),
+[output](../../src/components/_templates/output.py),
 [source](../../src/components/_templates/source.py),
 [sink](../../src/components/_templates/sink.py),
 [converter](../../src/components/_templates/converter.py) or
@@ -132,6 +138,35 @@ What each part is for:
 - Override `hint()` if you can tell a file author which value to change when
   a check fails; `huggingface.py` does it for a bad `revision`.
 
+## Splits, gathers and outputs
+
+A pipeline is one chain through which a value flows, and three kinds change
+how many items there are: a split takes one item and gives many, a gather takes
+many and gives one, a step (a map) keeps the count. They share what a step
+declares (`takes`, `gives`, `link()`), and each fixes its own count: a class
+that declares a split taking many fails when it is created, and a step takes
+whatever count it follows. A split whose input decides what it does, as `tiles`
+does for a slide, regions or a map, overrides `link(incoming)`, which returns
+the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
+the value) for the value before it.
+
+Items are `Items` (keys, data, `Placement`s, metadata) and a split describes
+how it cut as a `Grid`. A component reads the run through `RunContext`: the
+lazy `slide()`, the `regions()` of interest and the memoised `tissue()`; it
+declares what it reads in `inputs()` (extra run inputs, with whether each is
+required) and `reads()` (`tissue`).
+
+- A split's `cut(item, value, run)` is a context manager giving a `Cut`: the
+  grid, every key in order, and `load(keys)`, which may drop positions
+  (skipped keys still count toward progress).
+- A gather's `open(grid, value, run)`, `add(items)` and `close()` collect into
+  one item whose data may be a memory-mapped file; `release()` removes the
+  file once the next stage has read it, and `abort()` is called instead of
+  `close` when the run fails. A gather may also be named under `outputs:`.
+- An output's `open(destination, value, run, grid)`, `add(items)` and
+  `close()` write one file in `destination`; the count of its `takes` says
+  whether it takes one item or many.
+
 ## Test it
 
 `tests/components/test_conformance.py` runs your kind's conformance suite on
@@ -140,6 +175,10 @@ It checks the docstring, the option descriptions, `example_options` and the
 declared dimensions, then runs the component the way its kind is used:
 
 - a step keeps every item and gives the value it declares;
+- a split cuts an item into distinct keys in order under the item's key, and
+  loads items that fit what it gives; a gather collects no items and some
+  into one item that fits what it gives, and aborts cleanly; an output writes
+  an artifact in its destination with no items and with some;
 - a source gives its frame fields and loads its declared value and context
   from a fake slide; a sink reads only context and frame fields a slide
   source gives, and writes a file with no items and with some;
@@ -189,6 +228,9 @@ The other helpers cover the rest of the kinds:
 - `run_component(MySink, batches, work_dir=tmp_path)` feeds a sink batches
   (`Batch(values, {"tile_x": …, "tile_y": …})`; `fake_batch` makes one) and
   a `fake_frame()` and returns the artifact it wrote.
+- `run_split(MySplit, {"slide": path}, tmp_path)` cuts the run's slide (or an
+  item you pass, with the value it is declared as) and returns the grid, every
+  key and the items loaded, from `tests.components.helpers.splitting`.
 - `fake_model(output={"type": "embedding", "summaries": ["global"]})` stands
   in for a model, for a sink's `run.model` and model calls.
 

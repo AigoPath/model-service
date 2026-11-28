@@ -149,7 +149,7 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
     Returns:
         The file's model, for its JSON Schema.
     """
-    step = usable(registry, slots.STEPS, bindable) | ModelStepFields
+    step = usable(registry, slots.MAP_STEPS, bindable) | ModelStepFields
     sink = usable(registry, slots.SINKS, bindable)
     info = Fields.model_fields
     return create_model(
@@ -204,7 +204,7 @@ def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:
     if value is None:
         return []
     if not isinstance(value, list):
-        ctx.not_a_list(slots.STEPS, ("steps",))
+        ctx.not_a_list(slots.MAP_STEPS, ("steps",))
         return None
     steps: list[PipelineStep] = []
     ok = True
@@ -227,7 +227,7 @@ def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:
                 continue
             steps.append(ModelStep(model))
             continue
-        step = ctx.component(slots.STEPS, item, path)
+        step = ctx.component(slots.MAP_STEPS, item, path)
         if step is None:
             ok = False
             continue

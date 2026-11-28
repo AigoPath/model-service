@@ -8,6 +8,7 @@ catch the mistakes they exist for. A loader or runtime without an entry in
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
@@ -16,14 +17,22 @@ from pydantic import Field
 
 from components import (
     Commit,
+    Cut,
+    Destination,
     EmpaiaInput,
     EmpaiaOutput,
+    Gather,
+    Grid,
     InputConverter,
+    Items,
     Loader,
     Options,
+    Output,
+    Placement,
     Publisher,
     Runtime,
     Sink,
+    Split,
     Step,
     Value,
 )
@@ -32,9 +41,17 @@ from tests.components.helpers import conformance
 
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
     from pathlib import Path
 
-    from components import Batch, BatchFunction, Component, RuntimeContext
+    from components import (
+        Batch,
+        BatchFunction,
+        Component,
+        Key,
+        RunContext,
+        RuntimeContext,
+    )
 
 
 COMPONENTS = [*default_registry(), *Registry.scan("tests.support.components")]
@@ -201,9 +218,86 @@ class PostsTooEarly(Publisher):
         return commit
 
 
+class WrongSizedTiles(Split):
+    """Broken split: its tiles are 3 px wide, not the 4 it gives, and it lists keys backwards."""
+
+    name = "wrong_sized_tiles"
+    takes: ClassVar[Value] = Value("slide", "object", (), "one")
+    gives: ClassVar[Value] = Value("image", "uint8", (3, 4, 4))
+
+    @contextmanager
+    def cut(self, item: Items, value: Value, run: RunContext) -> Iterator[Cut]:
+        grid = Grid(
+            0, (8, 8), (4, 4), (4, 4), 0.5, 1.0, (0.5, 0.5), parent=item.keys[0]
+        )
+        keys = [(0, 4), (0, 0)]
+
+        def load(chosen: Sequence[Key]) -> Items:
+            return Items(
+                tuple(chosen),
+                np.zeros((len(chosen), 3, 4, 3), np.uint8),
+                tuple(Placement(0, k[-1], k[-2], 4, 4, 1.0) for k in chosen),
+            )
+
+        yield Cut(grid, keys, load)
+
+
+class GathersTwo(Gather):
+    """Broken gather: its result is one item per batch."""
+
+    name = "gathers_two"
+    takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+    gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
+
+    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+        self.parts: list[np.ndarray] = []
+
+    def add(self, items: Items) -> None:
+        self.parts.extend(items.values)
+
+    def close(self) -> Items:
+        values = np.zeros((2, 1, 1, 1), np.float32)
+        placement = Placement(0, 0, 0, 1, 1, 1.0)
+        return Items(((), ()), values, (placement, placement))
+
+
+class WritesElsewhere(Output):
+    """Broken output: writes beside its destination, not in it."""
+
+    name = "writes_elsewhere"
+    takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
+    gives: ClassVar[Value] = Value("value", "float64", (), "one")
+
+    def open(
+        self, destination: Destination, value: Value, run: RunContext, grid: Grid | None
+    ) -> None:
+        self.path = destination.directory.parent / "stray.json"
+
+    def add(self, items: Items) -> None:
+        pass
+
+    def close(self) -> Path:
+        self.path.write_text("{}")
+        return self.path
+
+
 @pytest.mark.parametrize(
     ("component", "failure"),
     [
+        (
+            WrongSizedTiles,
+            "split `wrong_sized_tiles`: keys are not in order",
+        ),
+        (
+            WrongSizedTiles,
+            "split `wrong_sized_tiles`: gives is declared as image uint8[3,4,4], "
+            "but the values are uint8[3,4,3]",
+        ),
+        (GathersTwo, "gather `gathers_two`: no items: close returned 2 items"),
+        (
+            WritesElsewhere,
+            "output `writes_elsewhere`: wrote ",
+        ),
         (
             LosesItsWeights,
             "loader `loses_its_weights`: revision() must return a non-empty string",

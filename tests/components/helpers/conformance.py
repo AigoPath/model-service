@@ -9,6 +9,11 @@ Every kind: a docstring, a description on every option, valid
 `example_options`, named sizes in what it gives that name an option or a
 size it takes, and a `hint()` that answers.
 Steps: keep every item and give the declared value.
+Splits: cut an item into ordered, distinct keys under its key, and load items
+that fit what they give.
+Gathers: collect no items and some into one item that fits what they give, and
+abort cleanly.
+Outputs: write an artifact in their destination with no items and with some.
 Sinks: read only context and frame fields a slide source gives, and write an
 artifact with zero items and with some.
 Sources: give the declared frame fields, and load the declared value and
@@ -37,21 +42,25 @@ from pydantic import ValidationError
 
 from components import (
     Batch,
+    Chained,
     EmpaiaInput,
     EmpaiaOutput,
+    Gather,
     InputConverter,
     Loader,
+    Output,
     Publisher,
     Runtime,
     RuntimeContext,
     Sink,
     Source,
+    Split,
     Step,
     Value,
 )
 from components._kinds.problems import Problem
 from model_service.value_types import VALUE_TYPES
-from tests.components.helpers import offline
+from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
 from tests.components.helpers.models import fake_model
 from tests.components.helpers.running import fake_values, run_component
@@ -76,8 +85,16 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
     if not failures and not declaration_only(component):
         built = component.from_options(component.example_options)
         try:
+            if isinstance(built, Chained):
+                failures += chain.declared_reads(built)
             if isinstance(built, Step):
                 failures += _step(built)
+            elif isinstance(built, Split):
+                failures += chain.split(built, work_dir)
+            elif isinstance(built, Gather):
+                failures += chain.gather(built, work_dir)
+            elif isinstance(built, Output):
+                failures += chain.output(built, work_dir)
             elif isinstance(built, Sink):
                 failures += _sink(component, work_dir)
             elif isinstance(built, Source):

@@ -1,0 +1,131 @@
+"""RunContext: the run's own artifacts, which any component may read.
+
+The flowing value stays one thing; the slide, the regions a user drew and the
+tissue mask belong to the run. A component declares which it reads (`inputs()`
+and `reads()` on `Component`), and the run opens each on first use.
+"""
+
+from __future__ import annotations
+
+from contextlib import ExitStack
+from typing import TYPE_CHECKING, Self
+
+from components._kinds.items import Items, Placement
+
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+    from types import TracebackType
+
+    from ratiopath.openslide import OpenSlide
+
+    from model_service.formats.regions import Region
+    from model_service.slides.tissue import TissueMask
+
+
+SLIDE = "slide"
+REGION_OF_INTEREST = "region_of_interest"
+TISSUE = "tissue"
+
+
+class RunContext:
+    """What a run holds for the components that read it.
+
+    Use it as a context manager: leaving it closes the slide.
+
+    Attributes:
+        work_dir: A directory for what the run writes before it is moved to
+            its destination.
+        inputs: Local paths of the run's inputs by name: `slide` always, and
+            e.g. `region_of_interest`.
+    """
+
+    def __init__(self, work_dir: Path, inputs: Mapping[str, Path]) -> None:
+        """Hold the run's directory and inputs; nothing is opened yet.
+
+        Args:
+            work_dir: Where the run writes.
+            inputs: Local paths of the run's inputs by name.
+        """
+        self.work_dir = work_dir
+        self.inputs = dict(inputs)
+        self._stack = ExitStack()
+        self._slide: OpenSlide | None = None
+        self._regions_read = False
+        self._regions: tuple[Region, ...] | None = None
+        self._tissue: TissueMask | None = None
+
+    def __enter__(self) -> Self:
+        """Start the run's lifetime."""
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        """Close the slide if it was opened."""
+        self._stack.close()
+
+    def slide(self) -> OpenSlide:
+        """The run's slide, opened on first use and closed with the run.
+
+        Returns:
+            The open slide.
+
+        Raises:
+            InvalidInvocation: The input is not a readable slide.
+        """
+        if self._slide is None:
+            from model_service.slides.tile_reader import open_slide
+
+            self._slide = self._stack.enter_context(
+                open_slide(self.inputs[SLIDE], SLIDE)
+            )
+        return self._slide
+
+    def slide_item(self) -> Items:
+        """The slide as the one item a pipeline starts from.
+
+        Returns:
+            One item whose data is the open slide, placed over level 0.
+        """
+        slide = self.slide()
+        width, height = slide.level_dimensions[0]
+        return Items.one(slide, Placement(0, 0, 0, width, height, 1.0))
+
+    def regions(self) -> tuple[Region, ...] | None:
+        """The regions of interest the run was given, read on first use.
+
+        Returns:
+            The regions in level-0 pixels, or None when the run gave none.
+
+        Raises:
+            InvalidInvocation: The input is not readable regions.
+        """
+        if not self._regions_read:
+            path = self.inputs.get(REGION_OF_INTEREST)
+            if path is not None:
+                from model_service.slides.tile_reader import read_regions
+
+                self._regions = read_regions(path)
+            self._regions_read = True
+        return self._regions
+
+    def tissue(self) -> TissueMask:
+        """The slide's tissue mask, computed once on first use.
+
+        Returns:
+            The mask.
+
+        Raises:
+            InvalidInvocation: The slide has no level coarse enough for tissue
+                detection or is too uniform for it.
+        """
+        if self._tissue is None:
+            from model_service.slides.tissue import find_tissue
+
+            self._tissue = find_tissue(self.slide())
+        return self._tissue
