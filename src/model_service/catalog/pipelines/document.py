@@ -9,7 +9,7 @@ source: {use: slide_tiles, stride_fraction: 0.5}
 steps:
   - {model: prostate-classifier-1}
 sinks:
-  - {use: score_grid, model: prostate-classifier-1, output: heatmap}
+  - {use: score_grid, output: heatmap}
 ```
 """
 
@@ -64,9 +64,7 @@ class Fields(BaseModel):
     steps: Any = Field(
         None, description="Steps in order: `{model: <id>}` or `{use: <step>, …}`."
     )
-    sinks: Any = Field(
-        None, description="Sinks: `[{use: score_grid, model: <id>, output: …}, …]`."
-    )
+    sinks: Any = Field(None, description="Sinks: `[{use: score_grid, output: …}, …]`.")
     providers: Any = Field(
         None, description="How the pipeline is offered: `{empaia: {…}}` for an app."
     )
@@ -100,7 +98,6 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         return None
     sink_list = cast("list[Sink]", sinks)
     filled = checks.fill_geometry(ctx, cast("Source", source), steps)
-    checks.check_heads(ctx, steps)
     columns = checks.fold_columns(ctx, filled, steps, sink_list)
     checks.check_settings(ctx, filled, steps, sink_list)
     checks.check_outputs(ctx, sink_list)

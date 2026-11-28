@@ -6,4 +6,4 @@ source: {use: slide_tiles, stride_fraction: 1.0, skip_background: true, min_tiss
 steps:
   - {model: virchow2}
 sinks:
-  - {use: embedding_table, model: virchow2, output: embeddings}
+  - {use: embedding_table, output: embeddings}

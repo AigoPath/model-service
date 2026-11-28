@@ -102,7 +102,7 @@ def heatmap(root: Path) -> ResolvedPipeline:
         """
         source: {use: slide_tiles, region_of_interest: ignored}
         steps: [{model: m1}]
-        sinks: [{use: score_grid, model: m1, output: heatmap}]
+        sinks: [{use: score_grid, output: heatmap}]
         """,
     )
     return resolve_run(load_catalog(catalog, registry=REGISTRY), "a1")

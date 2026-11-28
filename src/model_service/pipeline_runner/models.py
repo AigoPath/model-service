@@ -11,16 +11,14 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
 
-from model_service.catalog.models import EmbeddingOutput, ModelInput
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.model_host.guards import ModelOutputError, check_output
 
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable
 
     from components import Batch
-    from model_service.catalog.models import Model
     from model_service.catalog.pipelines import ModelStep
 
 
@@ -85,46 +83,8 @@ class RayModel:
         return cast("dict[str, Any]", await self._handle.describe.remote())
 
 
-def model_inputs(
-    step: ModelStep, models: Mapping[str, Model]
-) -> Callable[[Batch], np.ndarray]:
-    """What a model step sends per row: the tile, or a head's encoder views.
-
-    Args:
-        step: The model step.
-        models: The pipeline's models, by ID; a head's encoder among them.
-
-    Returns:
-        A function giving one input per row of a batch: the tiles, or for a
-        head its encoder's views, flattened in the head's order as float32.
-    """
-    given = step.model.input
-    if not isinstance(given, ModelInput):
-        return lambda batch: batch["tile"]
-    encoder = models[given.model].output
-    assert isinstance(encoder, EmbeddingOutput), "the catalog checks a head's encoder"
-    picked = [encoder.summaries.index(view) for view in given.views]
-    single = len(encoder.summaries) == 1
-
-    def views(batch: Batch) -> np.ndarray:
-        """The encoder's views of each row, flattened in the head's order.
-
-        Args:
-            batch: Rows with the encoder's column.
-
-        Returns:
-            float32 `(rows, features)`.
-        """
-        features = batch[given.model]
-        rows = len(features)
-        chosen = features[:, None] if single else features[:, picked]
-        return np.ascontiguousarray(chosen.reshape(rows, -1), dtype=np.float32)
-
-    return views
-
-
 def model_call(
-    step: ModelStep, handle: ModelHandle, models: Mapping[str, Model]
+    step: ModelStep, handle: ModelHandle
 ) -> Callable[[Batch], Awaitable[Batch]]:
     """Turn a model step and its model's handle into a batch function.
 
@@ -133,7 +93,6 @@ def model_call(
     Args:
         step: The model step.
         handle: The model's handle.
-        models: The pipeline's models, by ID, for a head's encoder.
 
     Returns:
         A function adding the step's column (`scores` or `features`, float32,
@@ -145,7 +104,6 @@ def model_call(
             output breaks the model's `output:` declaration.
     """
     model = step.model
-    inputs = model_inputs(step, models)
 
     def invalid() -> RunFailure:
         """The failure of an output that breaks the model's declaration.
@@ -196,7 +154,7 @@ def model_call(
         Returns:
             The batch with the step's column, float32.
         """
-        tiles = inputs(batch)
+        tiles = batch["tile"]
         # A single tile skips gather, so its call is awaited directly.
         if len(tiles) == 1:
             outputs = [await infer(tiles[0])]

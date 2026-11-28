@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from components import Col
-from model_service.catalog.models.fields import ModelInput, ScoresOutput
+from model_service.catalog.models.fields import ScoresOutput
 
 
 if TYPE_CHECKING:
@@ -15,12 +15,11 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ModelStep:
-    """Calls a model on each row's `tile`, or a head on its encoder's column.
+    """Calls a model on each row's `tile`.
 
-    It adds a column named after the model, shaped by its `output.kind`:
-    scores as float32 `(channels, size, size)`, or features as float32 `(dim,)`
-    for one summary and `(summaries, dim)` for several. A sink names the model
-    whose column it writes.
+    The column it adds follows the model's `output.kind`: `scores` as
+    float32 `(channels, size, size)`, or `features` as float32 `(dim,)` for one
+    summary and `(summaries, dim)` for several.
 
     Attributes:
         model: The model.
@@ -35,22 +34,18 @@ class ModelStep:
 
     @property
     def column(self) -> str:
-        """The column the step adds: the model's ID."""
-        return self.model.id
+        """The column the step adds: `scores` or `features`."""
+        return "scores" if isinstance(self.model.output, ScoresOutput) else "features"
 
     def columns(self) -> tuple[dict[str, Col], dict[str, Col]]:
         """The column read and the column added, with the model's dimensions.
 
         Returns:
-            `tile`, or a head's encoder column, read; the model's column added.
+            `tile` read; `scores` or `features` added.
         """
         origin = f"model {self.model.id}"
-        given = self.model.input
-        if isinstance(given, ModelInput):
-            reads = {given.model: Col("float32", None, origin)}
-        else:
-            size = given.tile_size
-            reads = {"tile": Col("uint8", (3, size, size), origin)}
+        size = self.model.input.tile_size
+        reads = {"tile": Col("uint8", (3, size, size), origin)}
         output = self.model.output
         if isinstance(output, ScoresOutput):
             shape: tuple[int | None, ...] = (output.channels, output.size, output.size)

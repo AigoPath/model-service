@@ -269,7 +269,7 @@ def test_an_pipeline_calling_a_broken_model_gets_no_second_error(root: Path) -> 
     pipeline = """
         source: {{use: grid}}
         steps: [{{model: {model}}}]
-        sinks: [{{use: score_table, model: m1, output: scores}}]
+        sinks: [{{use: score_table, output: scores}}]
     """
     write(root, "pipelines/on-broken.yaml", pipeline.format(model="broken"))
     write(root, "pipelines/unknown.yaml", pipeline.format(model="m9"))

@@ -486,25 +486,12 @@
     },
     "sink_embedding_table": {
       "additionalProperties": false,
-      "description": "Writes each tile's features from `model` and position as a row of an embedding table.",
+      "description": "Writes each tile's `features` and position as a row of an embedding table.",
       "properties": {
         "output": {
           "description": "The output name callers and providers refer to.",
           "title": "Output",
           "type": "string"
-        },
-        "model": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The model whose output the sink writes, by the ID of one of the pipeline's model steps. Left out, the sink reads a column a component step adds.",
-          "title": "Model"
         },
         "use": {
           "const": "embedding_table",
@@ -524,19 +511,6 @@
           "description": "The output name callers and providers refer to.",
           "title": "Output",
           "type": "string"
-        },
-        "model": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The model whose output the sink writes, by the ID of one of the pipeline's model steps. Left out, the sink reads a column a component step adds.",
-          "title": "Model"
         },
         "threshold": {
           "default": 0.5,
@@ -558,25 +532,12 @@
     },
     "sink_score_grid": {
       "additionalProperties": false,
-      "description": "Averages each tile's scores from `model` over the cells the tile covers into a score grid.",
+      "description": "Averages each tile's `scores` over the cells the tile covers into a score grid.",
       "properties": {
         "output": {
           "description": "The output name callers and providers refer to.",
           "title": "Output",
           "type": "string"
-        },
-        "model": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The model whose output the sink writes, by the ID of one of the pipeline's model steps. Left out, the sink reads a column a component step adds.",
-          "title": "Model"
         },
         "use": {
           "const": "score_grid",
@@ -865,7 +826,7 @@
       "type": "array"
     },
     "sinks": {
-      "description": "Sinks: `[{use: score_grid, model: <id>, output: …}, …]`.",
+      "description": "Sinks: `[{use: score_grid, output: …}, …]`.",
       "items": {
         "anyOf": [
           {

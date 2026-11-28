@@ -37,7 +37,7 @@ def fractions(
     path = run_component(
         RegionFraction,
         [batch or half_positive_tile()],
-        options={"model": "m", "output": "purity", **options},
+        options={"output": "purity", **options},
         work_dir=tmp_path,
         frame=fake_frame(regions=regions),
     )
@@ -68,7 +68,7 @@ def test_regions_are_in_level_zero_pixels(tmp_path: Path) -> None:
     path = run_component(
         RegionFraction,
         [half_positive_tile()],
-        options={"model": "m", "output": "purity"},
+        options={"output": "purity"},
         work_dir=tmp_path,
         frame=fake_frame(downsample=2.0, regions=(Region("a", box(0, 0, 64, 128)),)),
     )

@@ -24,7 +24,7 @@ import numpy as np
 from pydantic import TypeAdapter
 
 from components.steps.cls_mean_pool import ClsMeanPool
-from model_service.catalog.models import ModelInput, ScoresOutput
+from model_service.catalog.models import ScoresOutput
 
 
 if TYPE_CHECKING:
@@ -63,8 +63,7 @@ async def raw_reply(
 
     Args:
         model: The model.
-        body: The LZ4-compressed HWC uint8 tile, or for a head its float32
-            input vector.
+        body: The LZ4-compressed tile.
         headers: The request headers, lowercase names.
         infer: Infers one CHW tile, with or without `post:`.
 
@@ -74,15 +73,9 @@ async def raw_reply(
     import lz4.frame
 
     data = await asyncio.to_thread(lz4.frame.decompress, body)
-    given = model.input
-    tile: np.ndarray
-    if isinstance(given, ModelInput):
-        # A head takes its encoder's views flattened, as float32 bytes.
-        tile = np.frombuffer(data, dtype=np.float32)
-    else:
-        size = given.tile_size
-        tile = np.frombuffer(data, dtype=np.uint8).reshape(size, size, 3)
-        tile = tile.transpose(2, 0, 1)
+    size = model.input.tile_size
+    tile = np.frombuffer(data, dtype=np.uint8).reshape(size, size, 3)
+    tile = tile.transpose(2, 0, 1)
     declared = model.output
     if isinstance(declared, ScoresOutput):
         scores = await infer(tile, True)

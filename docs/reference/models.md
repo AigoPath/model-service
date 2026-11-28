@@ -12,7 +12,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 | `runtime` | A runtime: `{use: onnx, …}`. |
 | `pre` | Steps run on each tile before the runtime. |
 | `post` | Steps run on each output after the runtime. |
-| `input` | `{tile_size: …, mpp: …}`, or `{model: <id>, views: […]}` for a head over another model's embedding. |
+| `input` | `{tile_size: …, mpp: …}`. |
 | `output` | `{kind: scores, …}` or `{kind: embedding, summaries: […]}`. |
 | `batching` | `{max_size: …, wait_s: …}`. |
 | `resources` | `{gpus: …, cpus: …, memory_gib: …}`. |

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Block(BaseModel):
@@ -25,42 +25,6 @@ class Input(Block):
     mpp: float = Field(
         gt=0, allow_inf_nan=False, description="Microns per pixel of the tiles."
     )
-
-
-class ModelInput(Block):
-    """What a head takes: another model's embedding, its summaries flattened.
-
-    Attributes:
-        model: The model whose output it reads, by ID.
-        views: The summaries it reads, in the order its weights expect them.
-    """
-
-    model: str = Field(min_length=1, description="The model it reads, by ID.")
-    views: tuple[str, ...] = Field(
-        min_length=1,
-        description=(
-            "The summaries of that model's embedding it reads, flattened in this "
-            "order, e.g. `[global, local_mean]`."
-        ),
-    )
-
-
-def _input_kind(value: Any) -> str:
-    """Tell a model input from a tile input by its `model` key.
-
-    Args:
-        value: The `input:` value.
-
-    Returns:
-        `model` or `tile`.
-    """
-    return "model" if isinstance(value, dict) and "model" in value else "tile"
-
-
-type AnyInput = Annotated[
-    Annotated[Input, Tag("tile")] | Annotated[ModelInput, Tag("model")],
-    Discriminator(_input_kind),
-]
 
 
 class ScoresOutput(Block):
@@ -241,7 +205,7 @@ class Fields(Block):
         runtime: The runtime.
         pre: Steps before the runtime, per tile.
         post: Steps after the runtime, per tile.
-        input: What the model takes: tiles, or another model's output.
+        input: What the model takes.
         output: What the model returns.
         batching: How requests are batched.
         resources: What a replica reserves.
@@ -252,10 +216,7 @@ class Fields(Block):
     runtime: Any = Field(description="A runtime: `{use: onnx, …}`.")
     pre: Any = Field(None, description="Steps run on each tile before the runtime.")
     post: Any = Field(None, description="Steps run on each output after the runtime.")
-    input: AnyInput = Field(
-        description="`{tile_size: …, mpp: …}`, or `{model: <id>, views: […]}` for "
-        "a head over another model's embedding."
-    )
+    input: Input = Field(description="`{tile_size: …, mpp: …}`.")
     output: Output = Field(
         description="`{kind: scores, …}` or `{kind: embedding, summaries: […]}`."
     )

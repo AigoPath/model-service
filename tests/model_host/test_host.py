@@ -299,34 +299,3 @@ def test_a_tile_of_another_dtype_or_shape_is_refused(tmp_path: Path, tile: Any) 
 
     with pytest.raises(ModelInputError, match=r"^m1 takes uint8 RGB tiles \(3, 8, 8\)"):
         run(served, lambda s: s.infer(tile))
-
-
-def head_host(tmp_path: Path) -> ModelHost:
-    import hashlib
-
-    weight = np.array([[1, 0], [0, 1], [1, 0], [0, 1]], dtype=np.float32)
-    graph = onnx_graphs.linear_head(tmp_path / "head.onnx", weight, np.zeros(2))
-    pin = hashlib.sha256(graph.read_bytes()).hexdigest()
-    document = declaration(
-        graph,
-        loader={"use": "mlflow", "uri": graph.as_uri(), "sha256": pin},
-        runtime={"use": "onnx", "tensorrt": False},
-        input={"model": "enc", "views": ["global", "local_mean"]},
-        output={"kind": "scores", "channels": 2, "size": 1, "range": [0, 1]},
-    )
-    return host(document, tmp_path)
-
-
-def test_a_head_scores_its_encoders_views(tmp_path: Path) -> None:
-    vector = np.array([2, 0, 1, 0], dtype=np.float32)
-
-    scores = run(head_host(tmp_path), lambda served: served.infer(vector))
-
-    # Logits [3, 0], softmax inside the graph.
-    expected = np.array([1, np.exp(-3)]) / (1 + np.exp(-3))
-    np.testing.assert_allclose(scores[:, 0, 0], expected, rtol=1e-6)
-
-
-def test_a_head_refuses_a_tile(tmp_path: Path) -> None:
-    with pytest.raises(ModelInputError, match="takes one float32 vector"):
-        run(head_host(tmp_path), lambda served: served.infer(tiles(1)[0]))

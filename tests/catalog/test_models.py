@@ -170,38 +170,3 @@ def test_an_unknown_nested_key_is_named_by_its_full_path(root: Path) -> None:
         "`output.chanels`. Keys of output: channels, dtype, kind, range, size. "
         "Hint: did you mean `channels`?",
     ]
-
-
-PIN = "0" * 64
-HEAD = f"""
-    loader: {{use: mlflow, uri: "file:///weights/head.onnx", sha256: "{PIN}"}}
-    runtime: {{use: onnx, tensorrt: false}}
-    input: {{model: m1, views: [global, local_mean]}}
-    output: {{kind: scores, channels: 7, size: 1, range: [0, 1]}}
-    batching: {{max_size: 64, wait_s: 0.01}}
-    resources: {{cpus: 1, memory_gib: 1}}
-"""
-
-
-def test_a_model_can_read_another_models_output(root: Path) -> None:
-    write(root, "models/m1.yaml", MODEL)
-    write(root, "models/head.yaml", HEAD)
-
-    head = served(root, "head")
-
-    assert head.input.model == "m1"
-    assert head.input.views == ("global", "local_mean")
-
-
-def test_a_model_reading_another_models_output_pins_its_weights(root: Path) -> None:
-    write(root, "models/m1.yaml", MODEL)
-    write(
-        root,
-        "models/head.yaml",
-        HEAD.replace(f', sha256: "{PIN}"', ""),
-    )
-
-    with pytest.raises(CatalogInvalid) as raised:
-        load_catalog(root)
-
-    assert "pin its weights" in str(raised.value)

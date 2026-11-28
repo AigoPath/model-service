@@ -196,10 +196,7 @@ class _Run:
             The label timings use, and the async batch function.
         """
         if isinstance(step, ModelStep):
-            handle = models[step.model.id]
-            return f"model {step.model.id}", model_call(
-                step, handle, self.pipeline.models
-            )
+            return f"model {step.model.id}", model_call(step, models[step.model.id])
 
         async def blocking(batch: Batch) -> Batch:
             """Run a component step in the read pool.
@@ -246,15 +243,10 @@ class _Run:
             try:
                 for sink in pipeline.sinks:
                     work_dir = staging.work_dir(sink.options.output)
-                    model = (
-                        pipeline.models[sink.model]
-                        if sink.model is not None
-                        else pipeline.last_model
-                    )
                     sinks.open(
                         sink,
                         opened.frame,
-                        Run(work_dir, model, sink.view(pipeline.columns)),
+                        Run(work_dir, pipeline.last_model, pipeline.columns),
                     )
                 await self._process(keys, opened.load)
                 artifacts = sinks.close(self.timings)
@@ -297,7 +289,7 @@ class _Run:
             nonlocal last_log
             if rows(batch):
                 for sink in self.pipeline.sinks:
-                    self.timings.time(sink.name, sink.add, sink.view(batch))
+                    self.timings.time(sink.name, sink.add, batch)
             self.done += count
             self.report_progress(self.done / total)
             if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:

@@ -1,16 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "AnyInput": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/Input"
-        },
-        {
-          "$ref": "#/$defs/ModelInput"
-        }
-      ]
-    },
     "Batching": {
       "additionalProperties": false,
       "description": "How requests are batched for the runtime.",
@@ -92,33 +82,6 @@
         "mpp"
       ],
       "title": "Input",
-      "type": "object"
-    },
-    "ModelInput": {
-      "additionalProperties": false,
-      "description": "What a head takes: another model's embedding, its summaries flattened.",
-      "properties": {
-        "model": {
-          "description": "The model it reads, by ID.",
-          "minLength": 1,
-          "title": "Model",
-          "type": "string"
-        },
-        "views": {
-          "description": "The summaries of that model's embedding it reads, flattened in this order, e.g. `[global, local_mean]`.",
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "title": "Views",
-          "type": "array"
-        }
-      },
-      "required": [
-        "model",
-        "views"
-      ],
-      "title": "ModelInput",
       "type": "object"
     },
     "Output": {
@@ -895,8 +858,8 @@
       "type": "array"
     },
     "input": {
-      "$ref": "#/$defs/AnyInput",
-      "description": "`{tile_size: …, mpp: …}`, or `{model: <id>, views: […]}` for a head over another model's embedding."
+      "$ref": "#/$defs/Input",
+      "description": "`{tile_size: …, mpp: …}`."
     },
     "output": {
       "$ref": "#/$defs/Output",

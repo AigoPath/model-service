@@ -74,7 +74,7 @@ if TYPE_CHECKING:
 PIPELINE = """
     source: {use: slide_tiles}
     steps: [{model: m1}]
-    sinks: [{use: score_grid, model: m1, output: heatmap}]
+    sinks: [{use: score_grid, output: heatmap}]
     providers:
       empaia:
         name: Test heatmap

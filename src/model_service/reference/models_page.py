@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from model_service.catalog.models import FOLDER, ModelInput, ScoresOutput
+from model_service.catalog.models import FOLDER, ScoresOutput
 from model_service.catalog.models.fields import Fields
 from model_service.reference.markdown import GENERATED, code, facts, table
 
@@ -59,7 +59,7 @@ def models_page(catalog: Catalog, environments: Path) -> str:
             ["Runtime", code(written["runtime"])],
             ["Pre", ", ".join(map(code, written.get("pre") or [])) or "none"],
             ["Post", ", ".join(map(code, written.get("post") or [])) or "none"],
-            ["Input", _input(model)],
+            ["Input", f"{model.input.tile_size} px tiles at {model.input.mpp} µm/px"],
             ["Output", _output(model)],
             ["Raw reply", _reply(model)],
             [
@@ -74,22 +74,6 @@ def models_page(catalog: Catalog, environments: Path) -> str:
         ]
         parts += [f"## `{model_id}`", facts(rows)]
     return "\n\n".join(parts) + "\n"
-
-
-def _input(model: Model) -> str:
-    """What the model takes, in words.
-
-    Args:
-        model: The model.
-
-    Returns:
-        The tile geometry, or the model and views a head reads.
-    """
-    given = model.input
-    if isinstance(given, ModelInput):
-        views = ", ".join(given.views)
-        return f"`{given.model}`'s embedding, views {views} flattened"
-    return f"{given.tile_size} px tiles at {given.mpp} µm/px"
 
 
 def _output(model: Model) -> str:

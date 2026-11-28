@@ -11,7 +11,7 @@ Each file in `catalog/pipelines/` is one slide-in, results-out job. The file nam
 | `summary` | One line saying what the pipeline does. |
 | `source` | A source: `{use: slide_tiles, …}`. |
 | `steps` | Steps in order: `{model: <id>}` or `{use: <step>, …}`. |
-| `sinks` | Sinks: `[{use: score_grid, model: <id>, output: …}, …]`. |
+| `sinks` | Sinks: `[{use: score_grid, output: …}, …]`. |
 | `providers` | How the pipeline is offered: `{empaia: {…}}` for an app. |
 
 ## `episeg-heatmap`
