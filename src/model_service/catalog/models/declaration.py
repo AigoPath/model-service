@@ -59,8 +59,8 @@ class Model:
 
     @property
     def gives(self) -> Value:
-        """The value a model step gives: the output as float32, which the runner casts it to."""
-        return declared(self.id, self.output, "float32")
+        """The value a model step gives in a pipeline."""
+        return gives(self.id, self.output)
 
     @cached_property
     def digest(self) -> str:
@@ -89,6 +89,19 @@ class Model:
         }
         text = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()
+
+
+def gives(model_id: str, output: Output) -> Value:
+    """The value a model step gives: its output as float32, which the runner casts to.
+
+    Args:
+        model_id: The model.
+        output: Its `output:` block.
+
+    Returns:
+        The value; a head over the model takes exactly this.
+    """
+    return declared(model_id, output, "float32")
 
 
 def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:

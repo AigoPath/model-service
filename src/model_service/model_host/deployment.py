@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from model_service.catalog.models import Model, Output, declared, resolve_model
+from model_service.catalog.models import Model, Output, gives, resolve_model
 
 
 DEPLOYMENT_NAME = "Model"
@@ -34,9 +34,11 @@ def host_config(user_config: dict[str, Any]) -> tuple[Model, Path]:
         CatalogInvalid: If the declaration does not resolve.
         KeyError: If `id` or `declaration` is missing.
     """
-    gives = {}
+    takes_from = {}
     if (source := user_config.get("takes_from")) is not None:
         output: Output = TypeAdapter(Output).validate_python(source["output"])
-        gives[source["id"]] = declared(source["id"], output, "float32")
-    model = resolve_model(user_config["id"], user_config["declaration"], gives=gives)
+        takes_from[source["id"]] = gives(source["id"], output)
+    model = resolve_model(
+        user_config["id"], user_config["declaration"], gives=takes_from
+    )
     return model, Path(user_config.get("cache_root", DEFAULT_CACHE_ROOT))

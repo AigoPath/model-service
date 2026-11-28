@@ -11,7 +11,7 @@ one value per slide is refused as not supported yet.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from components import Problem
 from model_service.catalog.errors import render_path
@@ -20,7 +20,7 @@ from model_service.catalog.errors import render_path
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from components import Value
+    from components import Component, Value
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.models import Model
@@ -39,7 +39,7 @@ class Link:
         takes: The value it takes, its options filled in.
         gives: The value it gives, its options filled in; ignored for a sink.
         component: The component, whose `hint()` is asked first; None for a
-            model step.
+            model step or a source.
         model: The model a model step calls.
         after: The model that must give the value right before it, for a head.
     """
@@ -48,7 +48,7 @@ class Link:
     label: str
     takes: Value
     gives: Value
-    component: Any = None
+    component: Component | None = None
     model: Model | None = None
     after: str | None = None
 
@@ -67,11 +67,14 @@ class End:
         giver: The link that gives it, as errors name it.
         model: The model that produced it: the last model step's, kept
             through component steps; None if no model step came before.
+        last_model: The model of the link that gives it, if that link is a
+            model step; what a head must come right after.
     """
 
     value: Value
     giver: str
     model: Model | None = None
+    last_model: Model | None = None
 
 
 def follow(ctx: ResolveContext, start: End, links: Sequence[Link]) -> End | None:
@@ -93,6 +96,7 @@ def follow(ctx: ResolveContext, start: End, links: Sequence[Link]) -> End | None
             link.gives.given(link.takes, end.value),
             link.named,
             link.model or end.model,
+            link.model,
         )
     return end
 
@@ -112,13 +116,15 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
         if value.granularity != SUPPORTED:
             ctx.error(
                 link.path,
-                f"{link.label} {what} {value}: steps per slide are not supported yet",
-                "A step that takes and gives one value per tile",
-                "use a tile step; steps that gather tiles into a slide value, "
-                "slide-level models and tiling from a slide value are future work",
+                f"{link.label} {what} {value}: only values per tile are supported yet",
+                "A component that takes and gives one value per tile",
+                "use a tile component; steps that gather tiles into a slide "
+                "value, slide-level models and tiling from a slide value are "
+                "future work",
             )
             return False
-    if link.after is not None and (end.model is None or end.model.id != link.after):
+    after = end.last_model
+    if link.after is not None and (after is None or after.id != link.after):
         ctx.error(
             link.path,
             f"{link.label} takes {link.takes} from `{link.after}`, but "

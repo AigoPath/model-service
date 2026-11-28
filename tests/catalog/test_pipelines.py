@@ -392,8 +392,31 @@ def test_a_step_per_slide_is_not_supported_yet(root: Path) -> None:
 
     assert [str(e) for e in raised.value.errors] == [
         "catalog/pipelines/a1.yaml:steps[1]: `slide_score` gives float32[1] per "
-        "slide: steps per slide are not supported yet. A step that takes and "
-        "gives one value per tile. Hint: use a tile step; steps that gather "
-        "tiles into a slide value, slide-level models and tiling from a slide "
-        "value are future work"
+        "slide: only values per tile are supported yet. A component that takes "
+        "and gives one value per tile. Hint: use a tile component; steps that "
+        "gather tiles into a slide value, slide-level models and tiling from a "
+        "slide value are future work"
+    ]
+
+
+def test_a_head_comes_right_after_its_model_not_after_a_step_between(
+    root: Path,
+) -> None:
+    write(root, "models/encoder.yaml", ENCODER)
+    write(root, "models/head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            source: {use: slide_tiles}
+            steps: [{model: encoder}, {use: softmax}, {model: head}]
+            sinks: [{use: score_grid, output: heatmap}]
+        """,
+    )
+
+    assert errors(root) == [
+        "catalog/pipelines/a1.yaml:steps[2]: model `head` takes float32[2,?] from "
+        "`encoder`, but `softmax` at steps[1] gives float32[2,?]. "
+        "`{model: encoder}` right before it. Hint: put `{model: encoder}` right "
+        "before it"
     ]

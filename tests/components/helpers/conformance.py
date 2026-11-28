@@ -134,10 +134,11 @@ def _declaration(component: type[Component]) -> list[str]:
     except ValidationError as error:
         failures.append(f"example_options do not validate: {error}")
     options = set(component.Options.model_fields)
-    takes = getattr(component, "takes", None)
-    taken = {d for d in (takes.shape or ()) if isinstance(d, str)} if takes else set()
-    gives = getattr(component, "gives", None)
-    for dim in (gives.shape or ()) if gives is not None else ():
+    declared = {name: getattr(component, name) for name in component.declares}
+    taken = {
+        d for d in (declared.get("takes", Value("")).shape or ()) if isinstance(d, str)
+    }
+    for dim in declared.get("gives", Value("")).shape or ():
         if isinstance(dim, str) and dim not in options | taken:
             failures.append(
                 f"`gives` has size `{dim}`, which is neither an option nor a size "

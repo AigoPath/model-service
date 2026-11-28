@@ -22,14 +22,14 @@ from components import (
 )
 from model_service.catalog import chain
 from model_service.catalog.errors import render_path
-from model_service.catalog.models import ModelInput, TileInput
+from model_service.catalog.models import TileInput
 from model_service.catalog.pipelines.model_step import ModelStep
 
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
-    from components import Component, Sink
+    from components import Component, Sink, Value
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.declaration import PipelineStep
@@ -123,8 +123,16 @@ def check_chain(
         if (problem := sink.check(end.value, end.model)) is not None:
             _report(ctx, path, sink, problem, "use a sink that fits the value")
             ok = False
-        ok = _check_fields(ctx, path, sink, source, "context") and ok
-        ok = _check_fields(ctx, path, sink, source, "frame") and ok
+        ok = (
+            _check_fields(
+                ctx, path, sink, source, "context", sink.context_reads, _context
+            )
+            and ok
+        )
+        ok = (
+            _check_fields(ctx, path, sink, source, "frame", sink.frame_reads, _frame)
+            and ok
+        )
     return end if ok else None
 
 
@@ -197,9 +205,13 @@ def _link(index: int, step: PipelineStep) -> chain.Link:
     path: YamlPath = ("steps", index)
     if isinstance(step, ModelStep):
         model = step.model
-        after = model.input.model if isinstance(model.input, ModelInput) else None
         return chain.Link(
-            path, step.label, model.takes, model.gives, model=model, after=after
+            path,
+            step.label,
+            model.takes,
+            model.gives,
+            model=model,
+            after=model.input.takes_from,
         )
     return chain.Link(
         path,
@@ -210,37 +222,67 @@ def _link(index: int, step: PipelineStep) -> chain.Link:
     )
 
 
+def _context(source: type[Source] | Source) -> Mapping[str, Value]:
+    """The per-tile context fields a source gives.
+
+    Args:
+        source: A source or its class.
+
+    Returns:
+        Field name to type.
+    """
+    return source.context
+
+
+def _frame(source: type[Source] | Source) -> Mapping[str, Value]:
+    """The frame fields a source gives.
+
+    Args:
+        source: A source or its class.
+
+    Returns:
+        Field name to type.
+    """
+    return source.frame
+
+
 def _check_fields(
-    ctx: ResolveContext, path: YamlPath, sink: Sink, source: Source, kind: str
+    ctx: ResolveContext,
+    path: YamlPath,
+    sink: Sink,
+    source: Source,
+    noun: str,
+    reads: frozenset[str],
+    fields_of: Callable[[type[Source] | Source], Mapping[str, Value]],
 ) -> bool:
-    """Report context or frame fields a sink reads that the source doesn't give.
+    """Report fields a sink reads that the source doesn't give.
 
     Args:
         ctx: Collects errors.
         path: Where the sink is in the file.
         sink: The sink.
         source: The pipeline's source.
-        kind: `context` (per tile) or `frame` (per run).
+        noun: What the fields are called in the error, `context` or `frame`.
+        reads: The fields the sink reads.
+        fields_of: The fields of that kind a source gives.
 
     Returns:
         True if the source gives every field.
     """
-    reads = sink.context_reads if kind == "context" else sink.frame_reads
-    given = source.context if kind == "context" else source.frame
+    given = fields_of(source)
     missing = sorted(reads - given.keys())
     if not missing:
         return True
     givers = [
         c.name
         for c in ctx.registry.usable_in(slots.SOURCE)
-        if issubclass(c, Source)
-        and reads <= (c.context if kind == "context" else c.frame).keys()
+        if issubclass(c, Source) and reads <= fields_of(c).keys()
     ]
     problem = Problem(
-        f"missing_{kind}_fields",
-        f"`{sink.name}` reads {kind} fields {', '.join(missing)}, which "
+        f"missing_{noun}_fields",
+        f"`{sink.name}` reads {noun} fields {', '.join(missing)}, which "
         f"`{source.name}` doesn't give",
-        f"{kind.capitalize()} fields of `{source.name}`: "
+        f"{noun.capitalize()} fields of `{source.name}`: "
         f"{', '.join(sorted(given)) or 'none'}",
         {"fields": missing},
     )

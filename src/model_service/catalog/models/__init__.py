@@ -8,7 +8,7 @@ Its `digest` identifies what it computes; the host reports it from
 `describe()`.
 """
 
-from model_service.catalog.models.declaration import Model, declared
+from model_service.catalog.models.declaration import Model, declared, gives
 from model_service.catalog.models.document import (
     FOLDER,
     build_model,
@@ -42,6 +42,7 @@ __all__ = [
     "TileInput",
     "build_model",
     "declared",
+    "gives",
     "model_schema",
     "resolve_model",
 ]

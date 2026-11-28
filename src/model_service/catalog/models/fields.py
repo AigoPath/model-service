@@ -26,6 +26,11 @@ class TileInput(Block):
         gt=0, allow_inf_nan=False, description="Microns per pixel of the tiles."
     )
 
+    @property
+    def takes_from(self) -> None:
+        """No model: tiles come from the source."""
+        return None
+
 
 class ModelInput(Block):
     """A head: a model that takes exactly the value another model gives.
@@ -37,6 +42,11 @@ class ModelInput(Block):
     model: str = Field(
         min_length=1, description="The model whose output it takes, by ID."
     )
+
+    @property
+    def takes_from(self) -> str:
+        """The model that must give the value right before it in a pipeline."""
+        return self.model
 
 
 def _input_kind(value: Any) -> str:
