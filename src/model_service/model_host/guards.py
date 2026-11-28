@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from components import Value
-from model_service.catalog.models import ScoresOutput
+from model_service.catalog.models.fields import OutputMismatch
 
 
 if TYPE_CHECKING:
@@ -83,26 +83,10 @@ def check_output(model: Model, output: np.ndarray) -> np.ndarray:
             value outside the declared range.
     """
     declared = model.output
-    if isinstance(declared, ScoresOutput):
-        shape = (declared.channels, declared.size, declared.size)
-        if output.size != np.prod(shape):
-            raise _error(
-                model,
-                f"{output.shape} scores per tile, declared {shape}",
-                "fix `output.channels` and `output.size`",
-            )
-        output = output.reshape(shape)
-    else:
-        count = len(declared.summaries)
-        rank = 1 if count == 1 else 2
-        if output.ndim != rank or (rank == 2 and output.shape[0] != count):
-            want = "(dim,)" if count == 1 else f"({count}, dim)"
-            raise _error(
-                model,
-                f"{output.shape} features per tile, declared {want} for "
-                f"summaries {list(declared.summaries)}",
-                "fix `output.summaries` or the `post:` steps",
-            )
+    try:
+        output = declared.conform(output)
+    except OutputMismatch as error:
+        raise _error(model, error.returned, error.hint) from error
     if output.dtype != np.dtype(declared.dtype):
         raise _error(
             model,
@@ -115,16 +99,10 @@ def check_output(model: Model, output: np.ndarray) -> np.ndarray:
             "a value that is not finite",
             "check the weights and the input normalisation",
         )
-    if isinstance(declared, ScoresOutput) and declared.range is not None:
-        low, high = declared.range
-        if output.min() < low or output.max() > high:
-            value = output.min() if output.min() < low else output.max()
-            raise _error(
-                model,
-                f"{value}, outside the declared range [{low}, {high}]",
-                "a graph that returns logits needs a sigmoid or softmax; "
-                "otherwise fix `output.range`",
-            )
+    try:
+        declared.check_values(output)
+    except OutputMismatch as error:
+        raise _error(model, error.returned, error.hint) from error
     return output
 
 

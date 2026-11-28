@@ -2,9 +2,34 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+import math
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
+
+
+if TYPE_CHECKING:
+    import numpy as np
+
+
+class OutputMismatch(ValueError):
+    """One tile's output that breaks its `output:` block.
+
+    Attributes:
+        returned: What the output was, e.g. `(4,) scores per tile, …`.
+        hint: Which key of the model file to fix.
+    """
+
+    def __init__(self, returned: str, hint: str) -> None:
+        """Hold what was returned and how to fix it.
+
+        Args:
+            returned: What the output was.
+            hint: Which key of the model file to fix.
+        """
+        super().__init__(f"returned {returned}. Hint: {hint}")
+        self.returned = returned
+        self.hint = hint
 
 
 class Block(BaseModel):
@@ -111,6 +136,66 @@ class ScoresOutput(Block):
             raise ValueError("range must be [low, high] with low <= high")
         return self
 
+    def tile_shape(self) -> tuple[int | None, ...]:
+        """The shape of one tile's scores.
+
+        Returns:
+            `(channels, size, size)`.
+        """
+        return (self.channels, self.size, self.size)
+
+    def conform(self, output: np.ndarray) -> np.ndarray:
+        """Give one tile's output the declared shape.
+
+        Scores may come in any shape holding `channels x size x size` values.
+
+        Args:
+            output: One tile's output after `post:`.
+
+        Returns:
+            The scores as `(channels, size, size)`.
+
+        Raises:
+            OutputMismatch: If the number of values differs.
+        """
+        shape = (self.channels, self.size, self.size)
+        if output.size != math.prod(shape):
+            raise OutputMismatch(
+                f"{output.shape} scores per tile, declared {shape}",
+                "fix `output.channels` and `output.size`",
+            )
+        return output.reshape(shape)
+
+    def check_values(self, output: np.ndarray) -> None:
+        """Refuse a score outside the declared `range`.
+
+        Args:
+            output: One tile's finite scores.
+
+        Raises:
+            OutputMismatch: For a score outside the range.
+        """
+        if self.range is None:
+            return
+        low, high = self.range
+        if output.min() < low or output.max() > high:
+            value = output.min() if output.min() < low else output.max()
+            raise OutputMismatch(
+                f"{value}, outside the declared range [{low}, {high}]",
+                "a graph that returns logits needs a sigmoid or softmax; "
+                "otherwise fix `output.range`",
+            )
+
+    def describe(self) -> str:
+        """The output in words, for the reference docs.
+
+        Returns:
+            Kind, dtype, shape and range.
+        """
+        shape = ", ".join(map(str, self.tile_shape()))
+        limits = f", in [{self.range[0]:g}, {self.range[1]:g}]" if self.range else ""
+        return f"scores, {self.dtype} ({shape}) per tile{limits}"
+
 
 class EmbeddingOutput(Block):
     """One feature vector per summary for each tile.
@@ -130,6 +215,52 @@ class EmbeddingOutput(Block):
         ),
     )
     dtype: Literal["float32"] = Field("float32", description="`float32`.")
+
+    def tile_shape(self) -> tuple[int | None, ...]:
+        """The shape of one tile's embedding; the vector length is not declared.
+
+        Returns:
+            `(?,)` for one summary, else `(summaries, ?)`.
+        """
+        count = len(self.summaries)
+        return (None,) if count == 1 else (count, None)
+
+    def conform(self, output: np.ndarray) -> np.ndarray:
+        """Check one tile's output has a vector per summary.
+
+        Args:
+            output: One tile's output after `post:`.
+
+        Returns:
+            The output unchanged.
+
+        Raises:
+            OutputMismatch: For another rank or number of summaries.
+        """
+        want = self.tile_shape()
+        if output.ndim != len(want) or (len(want) == 2 and output.shape[0] != want[0]):
+            rendered = "(dim,)" if len(want) == 1 else f"({want[0]}, dim)"
+            raise OutputMismatch(
+                f"{output.shape} features per tile, declared {rendered} for "
+                f"summaries {list(self.summaries)}",
+                "fix `output.summaries` or the `post:` steps",
+            )
+        return output
+
+    def check_values(self, output: np.ndarray) -> None:
+        """Accept any finite features: an embedding declares no range.
+
+        Args:
+            output: One tile's finite features.
+        """
+
+    def describe(self) -> str:
+        """The output in words, for the reference docs.
+
+        Returns:
+            Kind, dtype and summaries.
+        """
+        return f"embedding, {self.dtype}: {', '.join(self.summaries)}"
 
 
 type Output = Annotated[ScoresOutput | EmbeddingOutput, Field(discriminator="kind")]

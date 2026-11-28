@@ -62,7 +62,7 @@ def models_page(catalog: Catalog, environments: Path) -> str:
             ["Input", code(written["input"])],
             ["Takes", code(str(model.takes))],
             ["Gives", code(str(model.gives))],
-            ["Output", _output(model)],
+            ["Output", model.output.describe()],
             ["Raw reply", _reply(model)],
             [
                 "Batching",
@@ -76,25 +76,6 @@ def models_page(catalog: Catalog, environments: Path) -> str:
         ]
         parts += [f"## `{model_id}`", facts(rows)]
     return "\n\n".join(parts) + "\n"
-
-
-def _output(model: Model) -> str:
-    """What a model returns per tile, in words.
-
-    Args:
-        model: The model.
-
-    Returns:
-        The output's kind, dtype, shape or summaries, and range.
-    """
-    output = model.output
-    if isinstance(output, ScoresOutput):
-        shape = f"{output.channels}, {output.size}, {output.size}"
-        limits = (
-            f", in [{output.range[0]:g}, {output.range[1]:g}]" if output.range else ""
-        )
-        return f"scores, {output.dtype} ({shape}) per tile{limits}"
-    return f"embedding, {output.dtype}: {', '.join(output.summaries)}"
 
 
 def _reply(model: Model) -> str:

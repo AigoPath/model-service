@@ -9,7 +9,6 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 from components import Value
-from model_service.catalog.models.fields import ScoresOutput
 
 
 if TYPE_CHECKING:
@@ -116,9 +115,4 @@ def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
         Scores as `[channels,size,size]`; an embedding as `[?]` for one
         summary, else `[summaries,?]`.
     """
-    if isinstance(output, ScoresOutput):
-        shape: tuple[int | None, ...] = (output.channels, output.size, output.size)
-    else:
-        count = len(output.summaries)
-        shape = (None,) if count == 1 else (count, None)
-    return Value(dtype or output.dtype, shape, origin=f"model {model_id}")
+    return Value(dtype or output.dtype, output.tile_shape(), origin=f"model {model_id}")
