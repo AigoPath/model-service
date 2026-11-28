@@ -53,8 +53,16 @@ def test_a_types_file_format_is_one_this_repo_writes() -> None:
 
 
 def test_scores_carry_a_scored_mask_and_embeddings_their_model() -> None:
-    assert get("scores").fields == ("scored",)
+    assert get("scores").fields == ("scored", "cell_size", "level_mpp")
     assert get("embedding").fields == ("model_id", "summary_names")
+    assert get("image").fields == ("level_mpp",)
+    assert get("table").fields == ("model_id", "summary_names", "coordinates", "grid")
+
+
+def test_the_types_with_a_file_format_can_write_it() -> None:
+    assert {n for n, t in VALUE_TYPES.items() if t.writer is not None} == {
+        n for n, t in VALUE_TYPES.items() if t.format is not None
+    }
 
 
 def u8(*shape: int) -> np.ndarray:

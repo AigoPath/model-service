@@ -11,9 +11,10 @@ size it takes, and a `hint()` that answers.
 Steps: keep every item and give the declared value.
 Splits: cut an item into ordered, distinct keys under its key, and load items
 that fit what they give.
-Gathers: collect no items and some into one item that fits what they give, and
-abort cleanly.
-Outputs: write an artifact in their destination with no items and with some.
+Gathers: collect an empty batch and some batches into one item that fits what
+they give, and abort cleanly.
+Outputs: write an artifact in their destination with some items, and with
+no items unless they take one item.
 Sinks: read only context and frame fields a slide source gives, and write an
 artifact with zero items and with some.
 Sources: give the declared frame fields, and load the declared value and
@@ -34,6 +35,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -50,6 +52,7 @@ from components import (
     Loader,
     Output,
     Publisher,
+    RunContext,
     Runtime,
     RuntimeContext,
     Sink,
@@ -64,7 +67,7 @@ from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
 from tests.components.helpers.models import fake_model
 from tests.components.helpers.running import fake_values, run_component
-from tests.components.helpers.slides import fake_frame
+from tests.components.helpers.slides import fake_frame, fake_slide
 
 
 if TYPE_CHECKING:
@@ -88,7 +91,7 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
             if isinstance(built, Chained):
                 failures += chain.declared_reads(built)
             if isinstance(built, Step):
-                failures += _step(built)
+                failures += _step(built, work_dir)
             elif isinstance(built, Split):
                 failures += chain.split(built, work_dir)
             elif isinstance(built, Gather):
@@ -189,16 +192,19 @@ def _unknown_types(component: type[Component], declared: dict[str, Value]) -> li
     ]
 
 
-def _step(step: Step) -> list[str]:
+def _step(step: Step, work_dir: Path) -> list[str]:
     """Check a step keeps every item and gives its value as declared.
 
     Args:
         step: The step, built from its example options.
+        work_dir: An empty directory for a fake slide.
 
     Returns:
         What failed.
     """
     takes = step.takes.resolve(step.options)
+    if takes.type == "slide":
+        return _slide_step(step, takes, work_dir)
     failures = []
     for n in (1, 3):
         values = fake_values(takes, n)
@@ -211,6 +217,32 @@ def _step(step: Step) -> list[str]:
         want = step.gives.resolve(step.options).given(takes, taken)
         failures += _value_matches(want, out, "gives")
     return failures
+
+
+def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
+    """Check a step that takes the slide maps it to one item that fits what it gives.
+
+    Args:
+        step: The step, built from its example options.
+        takes: What it takes, resolved.
+        work_dir: An empty directory for a fake slide.
+
+    Returns:
+        What failed.
+    """
+    inputs = {"slide": fake_slide(work_dir / "slide.tiff")}
+    with RunContext(work_dir / "run", inputs) as run:
+        item = run.slide_item()
+        contract = step.link(takes)
+        out = step.map(item, run)
+    failures = []
+    if len(out) != 1 or out.keys != item.keys:
+        failures.append(
+            f"gave {len(out)} items with keys {out.keys}; a step keeps them"
+        )
+    taken = Value(takes.type, takes.dtype, (), takes.count)
+    want = replace(contract.gives.given(contract.takes, taken), count="many")
+    return failures + _value_matches(want, np.asarray(out.values), "gives")
 
 
 def _sink(component: type[Component], work_dir: Path) -> list[str]:

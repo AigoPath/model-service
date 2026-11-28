@@ -53,6 +53,13 @@ one item into many, a **map** (a step, or a model) turns each item into one and
 keeps the count, a **gather** turns many into one. Each answers for its own
 count in `link()`, so the chain check asks no one which kind is which.
 
+**Item metadata**:
+What a value type declares beside an item's data, and a gather or model adds:
+a stitched map's `scored` mask, its cell size and the level's resolution; an
+embedding's `model_id` and `summary_names`; a table's `grid` and row
+coordinates. It is how a value is written in its value type's format without
+the writer knowing the pipeline.
+
 **Run context**:
 The run's own artifacts that any component may read, beside the flowing value:
 the slide, opened on first use, the regions of interest a user drew and the

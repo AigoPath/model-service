@@ -293,7 +293,7 @@ class WritesElsewhere(Output):
             "split `wrong_sized_tiles`: gives is declared as image uint8[3,4,4], "
             "but the values are uint8[3,4,3]",
         ),
-        (GathersTwo, "gather `gathers_two`: no items: close returned 2 items"),
+        (GathersTwo, "gather `gathers_two`: an empty batch: close returned 2 items"),
         (
             WritesElsewhere,
             "output `writes_elsewhere`: wrote ",

@@ -47,7 +47,12 @@ FAKE_GRID = Grid(
     downsample=1.0,
     level_mpp=(0.5, 0.5),
 )
-FAKE_META: dict[str, Any] = {"model_id": "fake", "summary_names": ("tile",)}
+FAKE_META: dict[str, Any] = {
+    "model_id": "fake",
+    "summary_names": ("tile",),
+    "cell_size": 1.0,
+    "level_mpp": (0.5, 0.5),
+}
 
 
 def declared_reads(component: Chained) -> list[str]:
@@ -88,24 +93,27 @@ def known(value: Value) -> Value:
     )
 
 
-def fake_items(value: Value, count: int) -> Items:
+def fake_items(value: Value, count: int, first: int = 0) -> Items:
     """Items of a declared value, placed side by side on a fake level.
 
     Args:
         value: A declaration with every size known.
         count: How many items.
+        first: The index of the first item, so later batches follow earlier ones.
 
     Returns:
-        The items, keyed `(0, 8 i)`, with the metadata their type declares.
+        The items, keyed `(0, 8 i)` from `i = first`, with the metadata their
+        type declares.
     """
     fields = VALUE_TYPES[value.type].fields if value.type in VALUE_TYPES else ()
     meta = {name: FAKE_META[name] for name in fields if name in FAKE_META}
     if "scored" in fields:
         meta["scored"] = np.ones((value.shape or (1, 1, 1))[1:], bool)
+    indices = range(first, first + count)
     return Items(
-        tuple((0, 8 * i) for i in range(count)),
+        tuple((0, 8 * i) for i in indices),
         fake_values(value, count),
-        tuple(Placement(0, 8 * i, 0, 64, 64, 1.0) for i in range(count)),
+        tuple(Placement(0, 8 * i, 0, 64, 64, 1.0) for i in indices),
         meta,
     )
 
@@ -231,11 +239,12 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
     if failures:
         return failures
     gives = contract.gives.given(contract.takes, taken)
-    for label, batches in (("no items", 0), ("two batches", 2)):
+    for label, batches in (("an empty batch", 0), ("two batches", 2)):
         with RunContext(work_dir, {}) as run:
             component.open(FAKE_GRID, taken, run)
-            for _ in range(batches):
-                component.add(fake_items(taken, 2))
+            component.add(fake_items(taken, 0))
+            for batch in range(batches):
+                component.add(fake_items(taken, 2, 2 * batch))
             result = component.close()
             try:
                 failures += [f"{label}: {f}" for f in _result(result, gives)]
@@ -265,12 +274,15 @@ def _result(result: Items, gives: Value) -> list[str]:
     failures = []
     if result.keys[0] != FAKE_GRID.parent:
         failures.append(f"the result's key is {result.keys[0]}, not grid.parent")
-    failures += _fits(known(gives), result.values, "gives")
+    failures += _fits(gives, result.values, "gives")
     return failures
 
 
 def output(component: Output, work_dir: Path) -> list[str]:
     """Check an output writes an artifact with no items and with some.
+
+    A value of one item always has its item, so an output that takes one is
+    checked with an item only.
 
     Args:
         component: The output, built from its example options.
@@ -285,7 +297,12 @@ def output(component: Output, work_dir: Path) -> list[str]:
         return [f"link({taken}) takes {contract.takes}, which does not fit it"]
     grid = FAKE_GRID if taken.count == "many" else None
     failures = []
-    for label, batches in (("no items", 0), ("some items", 1)):
+    scenarios = (
+        (("some items", 1),)
+        if taken.count == "one"
+        else (("no items", 0), ("some items", 1))
+    )
+    for label, batches in scenarios:
         directory = work_dir / label.replace(" ", "-")
         directory.mkdir(parents=True)
         with RunContext(

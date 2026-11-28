@@ -17,7 +17,10 @@ if TYPE_CHECKING:
 class Gather(Chained):
     """Collects the items a split cut into one item.
 
-    The runner calls `open` once, `add` for each batch, then `close`. The
+    The runner calls `open` once, `add` for each batch, then `close`. When the
+    split keeps no tile, the runner still adds one empty batch, carrying what
+    the producer adds to every batch (a model's `model_id` and
+    `summary_names`), so a gather can write a header for an empty result. The
     result is a single item whose data may be a memory-mapped file; the
     runner calls `release` once the next stage has read it. A failed run calls
     `abort` instead of `close`. A gather may also be named under `outputs:`,
@@ -68,7 +71,7 @@ class Gather(Chained):
 
     @abstractmethod
     def close(self) -> Items:
-        """Finish the result; called once, even when no batch came.
+        """Finish the result; called once, even when every batch was empty.
 
         Returns:
             One item, keyed by the cut item's key (`grid.parent`), whose

@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from model_service.formats import region_values as region_values_format
 from model_service.formats.region_values import RegionValue
 from model_service.value_types.declaration import ValueType
+
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from components import Items
 
 
 def check(data: object) -> str | None:
@@ -24,9 +33,20 @@ def check(data: object) -> str | None:
     return None
 
 
+def write(path: Path, item: Items) -> None:
+    """Write the values as a `region_values` file.
+
+    Args:
+        path: The file to write.
+        item: One item whose data is a tuple of `RegionValue`.
+    """
+    region_values_format.write(path, item.values[0])
+
+
 VALUE_TYPE = ValueType(
     name="region_values",
     description="One number, or none, per region.",
     check=check,
     format="region_values",
+    writer=write,
 )

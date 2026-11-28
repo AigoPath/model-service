@@ -821,6 +821,33 @@
       "title": "normalize (step)",
       "type": "object"
     },
+    "step_read_level": {
+      "additionalProperties": false,
+      "description": "Reads the slide level closest to `mpp` as one RGB image.",
+      "properties": {
+        "mpp": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
+          "description": "Microns per pixel to read the slide at: the closest slide level is read whole, so choose a coarse one for a whole-slide model.",
+          "title": "Mpp"
+        },
+        "use": {
+          "const": "read_level",
+          "description": "The step `read_level`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "read_level (step)",
+      "type": "object"
+    },
     "step_resize": {
       "additionalProperties": false,
       "description": "Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.",
@@ -893,6 +920,35 @@
       },
       "title": "softmax (step)",
       "type": "object"
+    },
+    "step_threshold_regions": {
+      "additionalProperties": false,
+      "description": "Turns a score map into the regions where it reaches a threshold.",
+      "properties": {
+        "threshold": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
+          "default": 0.5,
+          "description": "The score at or above which a cell is inside a region, from 0 to 1. Cells no tile scored are never inside.",
+          "title": "Threshold"
+        },
+        "use": {
+          "const": "threshold_regions",
+          "description": "The step `threshold_regions`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "threshold_regions (step)",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -934,6 +990,9 @@
                 "$ref": "#/$defs/step_normalize"
               },
               {
+                "$ref": "#/$defs/step_read_level"
+              },
+              {
                 "$ref": "#/$defs/step_resize"
               },
               {
@@ -941,6 +1000,9 @@
               },
               {
                 "$ref": "#/$defs/step_softmax"
+              },
+              {
+                "$ref": "#/$defs/step_threshold_regions"
               }
             ]
           },

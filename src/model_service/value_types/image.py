@@ -41,7 +41,11 @@ class ImageEncoding(RawEncoding):
 
 VALUE_TYPE = ValueType(
     name="image",
-    description="uint8 RGB pixels, shaped (3, height, width).",
+    description=(
+        "uint8 RGB pixels, shaped (3, height, width); an image read from a "
+        "slide level has that level's `level_mpp`."
+    ),
     check=check,
+    fields=("level_mpp",),
     raw_encoding=ImageEncoding(),
 )

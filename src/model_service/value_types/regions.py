@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from model_service.formats import regions as regions_format
 from model_service.formats.regions import Region
 from model_service.value_types.declaration import ValueType
+
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from components import Items
 
 
 def check(data: object) -> str | None:
@@ -22,9 +31,20 @@ def check(data: object) -> str | None:
     return None
 
 
+def write(path: Path, item: Items) -> None:
+    """Write the regions as a `regions` file.
+
+    Args:
+        path: The file to write.
+        item: One item whose data is a tuple of `Region`.
+    """
+    regions_format.write(path, item.values[0])
+
+
 VALUE_TYPE = ValueType(
     name="regions",
     description="Named polygons in level-0 slide pixels.",
     check=check,
     format="regions",
+    writer=write,
 )

@@ -89,6 +89,18 @@ class Grid:
     scale: float = 1.0
     parent: Key = ()
 
+    def in_level(self, size: tuple[int, int]) -> tuple[int, int]:
+        """A size in the cut item's pixels, as pixels of the slide level.
+
+        Args:
+            size: Width and height in the cut item's pixels, e.g. `extent`.
+
+        Returns:
+            The size in level pixels; the same numbers for a slide, whose
+            `scale` is 1.
+        """
+        return (round(size[0] / self.scale), round(size[1] / self.scale))
+
 
 @dataclass(frozen=True, eq=False)
 class Items:

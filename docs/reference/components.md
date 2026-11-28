@@ -210,6 +210,26 @@ the result matches it bit for bit.
 | `mean` | [number, number, number] | not set | Per-channel (RGB) mean, on the [0, 1] scale. |
 | `std` | [number, number, number] | not set | Per-channel (RGB) standard deviation, on the [0, 1] scale. |
 
+### `read_level` (step)
+
+Reads the slide level closest to `mpp` as one RGB image.
+
+`steps: [read_level, <whole-slide model>]` gives a model the whole level
+instead of tiles. The image is held in memory, so the level must fit: a
+level above the size tissue detection allows is refused. The item is
+placed over that level at scale 1 with the level's `level_mpp`.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: read_level, mpp: 0.5}`
+- **Takes:** `slide object (one item)`
+- **Gives:** `image uint8[3,?,?] (one item)`
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/steps/read_level.py`](../../src/components/steps/read_level.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mpp` | number > 0 | required | Microns per pixel to read the slide at: the closest slide level is read whole, so choose a coarse one for a whole-slide model. |
+
 ### `resize` (step)
 
 Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.
@@ -260,6 +280,28 @@ item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/steps/softmax.py`](../../src/components/steps/softmax.py)
 
+### `threshold_regions` (step)
+
+Turns a score map into the regions where it reaches a threshold.
+
+`steps: [tiles, <segmenter>, stitch, threshold_regions, tiles, <grader>]`
+cuts the slide again only where the first model found something: each
+region is a connected run of cells (edges, not corners, connect), with
+holes where cells fall below the threshold, in level-0 pixels. The map
+keeps its channel count of one; a map with no cell at the threshold gives
+no regions, so the `tiles` after it cut nothing.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: threshold_regions}`
+- **Takes:** `scores float32[1,?,?]`
+- **Gives:** `regions object`
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/steps/threshold_regions.py`](../../src/components/steps/threshold_regions.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a cell is inside a region, from 0 to 1. Cells no tile scored are never inside. |
+
 ## Splits
 
 Turns one item into many, in a stream of keys read in batches.
@@ -298,13 +340,55 @@ than a tile.
 
 Collects the items a split cut into one item.
 
-The runner calls `open` once, `add` for each batch, then `close`. The
+The runner calls `open` once, `add` for each batch, then `close`. When the
+split keeps no tile, the runner still adds one empty batch, carrying what
+the producer adds to every batch (a model's `model_id` and
+`summary_names`), so a gather can write a header for an empty result. The
 result is a single item whose data may be a memory-mapped file; the
 runner calls `release` once the next stage has read it. A failed run calls
 `abort` instead of `close`. A gather may also be named under `outputs:`,
 where its result is written in its value type's format.
 
-None yet.
+### `stack` (gather)
+
+Stacks each tile's embedding as a row of one table.
+
+`steps: [tiles, <encoder>, stack]`, or as an output: `outputs: {embeddings:
+{use: stack}}`, which writes the `embedding_table` format. Tiles must
+arrive in key order, which the runner does for a component that says it is
+`ordered`; the rows then follow the grid row by row, and tiles the split
+skipped have no row. A table with no tile is empty.
+
+- **Usable in:** pipeline `steps:`, pipeline `outputs:`
+- **Example:** `{use: stack}`
+- **Takes:** `embedding float32[...]`
+- **Gives:** `table float32[...] (one item)`
+- **Items in order:** yes
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/gathers/stack.py`](../../src/components/gathers/stack.py)
+
+### `stitch` (gather)
+
+Places each tile's score map on one map, averaging where tiles overlap.
+
+`steps: [tiles, <model>, stitch]`. The map covers the grid of tiles, so it
+reaches past the level's edge when the last tile does; a `scored` mask
+marks the cells any tile covered, so a cell scored 0 differs from one never
+scored. The result is placed over the level the tiles were cut from, with
+the scale of its cells in `Placement.scale`; tiles cut from a map put the
+map back on the level that map sits on.
+
+- **Usable in:** pipeline `steps:`, pipeline `outputs:`
+- **Example:** `{use: stitch}`
+- **Takes:** `scores float32[c,?,?]`
+- **Gives:** `scores float32[c,?,?] (one item)`
+- **Items in order:** no
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mpp` | number > 0 | not set | Microns per pixel of the stitched map, to store one that is only a mask small; it must be a whole multiple of the tiles' scores' resolution, and each score map is averaged in blocks to reach it. Left out, the map keeps the scores' resolution. |
 
 ## Outputs
 
@@ -313,7 +397,50 @@ Writes the final value into a file of the format its value type has.
 The runner calls `open` once, `add` for each batch (once for a value of
 one item), then `close`. Which counts it accepts is the count of `takes`.
 
-None yet.
+### `region_fraction` (output)
+
+The share of each region's tissue whose score reaches the threshold.
+
+`outputs: {purity: {use: region_fraction}}` after a `stitch`. Writes
+`<name>.json` in the `region_values` format, one value per region of the
+run's `region_of_interest` in its order, or one value, `slide`, for the
+whole slide when the run has none. A pixel is tissue by the run's tissue
+mask and positive when the score map's cell under it was scored by some
+tile and is at or above the threshold; a region with no tissue pixel has no
+value. The map and the mask are compared on the finer of their grids, and a
+pixel belongs to a region when its centre is inside the polygon.
+
+- **Usable in:** pipeline `outputs:`
+- **Example:** `{use: region_fraction}`
+- **Takes:** `scores float32[1,?,?] (one item)`
+- **Gives:** `region_values object (one item)`
+- **Inputs (example options):** `region_of_interest` (optional)
+- **Reads from the run:** `tissue`
+- **Items in order:** no
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/outputs/region_fraction.py`](../../src/components/outputs/region_fraction.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a pixel counts, from 0 to 1. |
+
+### `write` (output)
+
+Writes the final value, which must be one item, in its value type's format.
+
+`outputs: {heatmap: {use: write}}` after a `stitch` writes a `score_grid`
+file, after a `stack` an `embedding_table`, and the same for a value, region
+values or regions. The value type owns the layout, so adding a type with a
+file format adds an output for it. A gather named under `outputs:` is
+written the same way.
+
+- **Usable in:** pipeline `outputs:`
+- **Example:** `{use: write}`
+- **Takes:** `scores float32[?,?,?] (one item)`
+- **Gives:** `float32[...] (one item)`
+- **Items in order:** no
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/outputs/write.py`](../../src/components/outputs/write.py)
 
 ## Sources
 

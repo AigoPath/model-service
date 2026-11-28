@@ -166,6 +166,45 @@ required) and `reads()` (`tissue`).
 - An output's `open(destination, value, run, grid)`, `add(items)` and
   `close()` write one file in `destination`; the count of its `takes` says
   whether it takes one item or many.
+- A gather leaves on its result the metadata its value type names (`fields` in
+  `src/model_service/value_types/`): `stitch` the `scored` mask, the cell size
+  in level pixels and the level's `level_mpp`; `stack` the `grid`, the rows'
+  `coordinates` and the producing model's `model_id` and `summary_names`. The
+  runner adds the model's two to every batch it gives a gather, an empty one
+  included, because an empty table still has a header.
+
+### How a final value becomes a file
+
+The value type writes its own items. `ValueType.write(path, item)` takes one
+item of the type with the metadata above and writes the type's data format
+(`file_format()` names it, with its extension and media type); a type without
+a file format (`slide`, `image`, `embedding`) refuses. The code is the `write`
+function of the type's module in `src/model_service/value_types/`, next to the
+format's own reader and writer in `formats/`, so a new type with a format is
+one module and the runner and the `write` output stay unchanged. A gather named
+under `outputs:` is written by closing it, calling `get(value.type).write` on
+its result and releasing it; the `write` output does the same for any one-item
+value and refuses a type with no format when the pipeline loads. Outputs that
+compute a new value from the final one, such as `region_fraction`, write their
+own format directly.
+
+The shared components and what they take:
+
+| Component | Kind | Takes, gives |
+| --- | --- | --- |
+| `tiles` | split | slide, regions or a map to tiles |
+| `stitch` | gather | score maps to one map; optional `mpp` pools each tile's map to a coarser resolution |
+| `stack` | gather | embeddings to a table, in key order |
+| `read_level` | step | the slide to one image at an `mpp` |
+| `threshold_regions` | step | one stitched map to the regions where it reaches a threshold |
+| `write` | output | any one-item value with a file format, in that format |
+| `region_fraction` | output | one stitched map to each region's share of tissue at or above a threshold |
+
+`region_fraction` measures on the finer of the map's cells and the run's tissue
+mask: a pixel counts for a region when its centre is inside the polygon, it is
+tissue when the mask says so, and it is positive when its map cell was scored
+and reaches the threshold. A positive pixel off the tissue is not counted, so a
+share never passes 1, and a region without tissue has no value.
 
 ## Test it
 
@@ -176,9 +215,10 @@ declared dimensions, then runs the component the way its kind is used:
 
 - a step keeps every item and gives the value it declares;
 - a split cuts an item into distinct keys in order under the item's key, and
-  loads items that fit what it gives; a gather collects no items and some
-  into one item that fits what it gives, and aborts cleanly; an output writes
-  an artifact in its destination with no items and with some;
+  loads items that fit what it gives; a gather collects an empty batch and
+  some batches into one item that fits what it gives, and aborts cleanly; an
+  output writes an artifact in its destination with some items, and with none
+  unless it takes one item;
 - a source gives its frame fields and loads its declared value and context
   from a fake slide; a sink reads only context and frame fields a slide
   source gives, and writes a file with no items and with some;
