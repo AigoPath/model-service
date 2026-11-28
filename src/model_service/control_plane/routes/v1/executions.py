@@ -8,20 +8,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import Field
 
 from model_service.control_plane.http.auth import Access, Action
 from model_service.control_plane.http.errors import (
     ERRORS,
-    ApiErrorCode,
-    http_error,
-    unavailable,
 )
 from model_service.control_plane.scheduler.public import (
     ExecutionView,
-    SchedulingUnavailableError,
-    UnknownExecutionError,
 )
 
 
@@ -70,16 +65,10 @@ def create_router(scheduler: Scheduler, access: Access) -> APIRouter:
             The execution as callers see it.
 
         Raises:
-            HTTPException: 404 for an unknown execution, 503 when the repository
-                is unavailable.
+            UnknownExecutionError: Answered as 404 by the app's error handlers.
+            SchedulingUnavailableError: Answered as a retryable 503.
         """
-        try:
-            execution = await scheduler.get(execution_id)
-        except SchedulingUnavailableError as error:
-            raise unavailable(error) from error
-        except UnknownExecutionError as error:
-            raise _unknown_execution() from error
-        return execution
+        return await scheduler.get(execution_id)
 
     @router.post(
         "/lookup",
@@ -88,10 +77,7 @@ def create_router(scheduler: Scheduler, access: Access) -> APIRouter:
     )
     async def lookup_executions(body: ExecutionLookup) -> list[ExecutionView]:
         """Views of the listed executions that exist; unknown IDs are left out."""
-        try:
-            return await scheduler.get_many(body.ids)
-        except SchedulingUnavailableError as error:
-            raise unavailable(error) from error
+        return await scheduler.get_many(body.ids)
 
     @router.post(
         "/{execution_id}/cancel",
@@ -108,23 +94,9 @@ def create_router(scheduler: Scheduler, access: Access) -> APIRouter:
             The execution after cancellation.
 
         Raises:
-            HTTPException: 404 for an unknown execution, 503 when the repository
-                is unavailable.
+            UnknownExecutionError: Answered as 404 by the app's error handlers.
+            SchedulingUnavailableError: Answered as a retryable 503.
         """
-        try:
-            return await scheduler.cancel(execution_id)
-        except SchedulingUnavailableError as error:
-            raise unavailable(error) from error
-        except UnknownExecutionError as error:
-            raise _unknown_execution() from error
+        return await scheduler.cancel(execution_id)
 
     return router
-
-
-def _unknown_execution() -> HTTPException:
-    """Build the 404 for an execution that does not exist.
-
-    Returns:
-        The HTTP error to raise.
-    """
-    return http_error(404, ApiErrorCode.UNKNOWN_EXECUTION, "execution does not exist")

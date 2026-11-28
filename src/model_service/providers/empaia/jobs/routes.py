@@ -23,13 +23,10 @@ from model_service.control_plane.http.errors import (
     ERRORS,
     ApiErrorCode,
     http_error,
-    unavailable,
 )
 from model_service.control_plane.http.scheduling import submit
 from model_service.control_plane.scheduler.public import (
     PipelineScheduleRequest,
-    SchedulingUnavailableError,
-    UnknownExecutionError,
 )
 from model_service.control_plane.scheduler.status import ExecutionStatus
 from model_service.providers.empaia.app_service.gateway import PROVIDER_NAME
@@ -164,16 +161,10 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
             The status as JES reads it.
 
         Raises:
-            HTTPException: 404 for an unknown execution, 503 when the repository
-                is unavailable.
+            UnknownExecutionError: Answered as 404 by the app's error handlers.
+            SchedulingUnavailableError: Answered as a retryable 503.
         """
-        try:
-            execution = await scheduler.get(execution_id)
-        except SchedulingUnavailableError as error:
-            raise unavailable(error) from error
-        except UnknownExecutionError as error:
-            raise _unknown_execution() from error
-        return remote_status(execution)
+        return remote_status(await scheduler.get(execution_id))
 
     @router.delete(
         "/executions/{execution_id}",
@@ -190,15 +181,10 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
             The status after cancellation.
 
         Raises:
-            HTTPException: 404 for an unknown execution, 503 when the repository
-                is unavailable.
+            UnknownExecutionError: Answered as 404 by the app's error handlers.
+            SchedulingUnavailableError: Answered as a retryable 503.
         """
-        try:
-            return remote_status(await scheduler.cancel(execution_id))
-        except SchedulingUnavailableError as error:
-            raise unavailable(error) from error
-        except UnknownExecutionError as error:
-            raise _unknown_execution() from error
+        return remote_status(await scheduler.cancel(execution_id))
 
     return router
 
@@ -242,12 +228,3 @@ def remote_status(execution: ExecutionView) -> EmpaiaExecutionStatus:
         message = execution.error.message if execution.error is not None else None
         return EmpaiaExecutionStatus(ExecutionStatus.FAILED, message)
     return EmpaiaExecutionStatus(execution.status)
-
-
-def _unknown_execution() -> Exception:
-    """Build the 404 error for an execution that does not exist.
-
-    Returns:
-        The HTTP error to raise.
-    """
-    return http_error(404, ApiErrorCode.UNKNOWN_EXECUTION, "execution does not exist")

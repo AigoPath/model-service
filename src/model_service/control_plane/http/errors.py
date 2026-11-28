@@ -6,13 +6,18 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 
 from model_service.contracts.failures import UnknownModelError
+from model_service.control_plane.scheduler.public import (
+    SchedulingUnavailableError,
+    UnknownExecutionError,
+)
 
 
 if TYPE_CHECKING:
-    from model_service.control_plane.scheduler.public import SchedulingUnavailableError
+    from starlette.responses import Response
 
 
 class ApiErrorCode(StrEnum):
@@ -61,11 +66,11 @@ ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-def unavailable(error: SchedulingUnavailableError) -> HTTPException:
+def unavailable(error: Exception) -> HTTPException:
     """Map a storage outage to a retryable 503.
 
     Args:
-        error: The scheduling outage.
+        error: The scheduling outage, whose message is safe to show.
 
     Returns:
         The HTTP error to raise.
@@ -73,6 +78,47 @@ def unavailable(error: SchedulingUnavailableError) -> HTTPException:
     return http_error(
         503, ApiErrorCode.SCHEDULING_UNAVAILABLE, str(error), retryable=True
     )
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    """Answer the scheduler's errors in the envelope wherever a route raises them.
+
+    A storage outage is a retryable 503 and an unknown execution a 404, so
+    routes call the scheduler without translating either.
+
+    Args:
+        app: The application whose routes call the scheduler.
+    """
+
+    async def scheduling_unavailable(request: Request, error: Exception) -> Response:
+        """Answer a storage outage.
+
+        Args:
+            request: The request.
+            error: The `SchedulingUnavailableError`.
+
+        Returns:
+            The 503 response.
+        """
+        return await http_exception_handler(request, unavailable(error))
+
+    async def unknown_execution(request: Request, _error: Exception) -> Response:
+        """Answer a request for an execution that does not exist.
+
+        Args:
+            request: The request.
+            _error: The `UnknownExecutionError`.
+
+        Returns:
+            The 404 response.
+        """
+        return await http_exception_handler(
+            request,
+            http_error(404, ApiErrorCode.UNKNOWN_EXECUTION, "execution does not exist"),
+        )
+
+    app.add_exception_handler(SchedulingUnavailableError, scheduling_unavailable)
+    app.add_exception_handler(UnknownExecutionError, unknown_execution)
 
 
 def lookup_error(error: Exception) -> HTTPException:

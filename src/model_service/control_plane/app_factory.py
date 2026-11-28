@@ -28,7 +28,11 @@ from model_service.control_plane.health import (
     DeploymentStatus,
 )
 from model_service.control_plane.http.auth import Access
-from model_service.control_plane.http.errors import ApiErrorCode, http_error
+from model_service.control_plane.http.errors import (
+    ApiErrorCode,
+    http_error,
+    install_error_handlers,
+)
 from model_service.control_plane.routes.v1 import executions, models, pipelines
 from model_service.control_plane.scheduler.dispatch import HTTPPipelineDispatch
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
@@ -160,6 +164,7 @@ def create_app(
     # Reads `X-Request-ID` or makes one, returns it, and names it in log lines.
     # Any caller's ID is kept: it only labels the request.
     app.add_middleware(CorrelationIdMiddleware, validator=None)
+    install_error_handlers(app)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(
