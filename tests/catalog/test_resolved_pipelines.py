@@ -120,3 +120,29 @@ def test_settings_the_pipeline_does_not_take_are_refused_by_name(
 def test_an_unknown_pipeline_is_its_own_error(catalog: Catalog) -> None:
     with pytest.raises(UnknownPipelineError):
         resolve_run(catalog, "missing")
+
+
+def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
+    root = tmp_path / "catalog"
+    write(
+        root,
+        "models/encoder.yaml",
+        model_file(output="kind: embedding, summaries: [a]"),
+    )
+    write(root, "models/head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+        source: {use: slide_tiles}
+        steps: [{model: encoder}, {model: head}]
+        sinks: [{use: score_grid, output: heatmap}]
+        """,
+    )
+    resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")
+
+    loaded = load_resolved(copy.deepcopy(resolved.document), registry=REGISTRY)
+
+    assert (
+        loaded.pipeline.models["head"].takes == resolved.pipeline.models["head"].takes
+    )

@@ -157,8 +157,14 @@ def load_resolved(
             )
         pipeline_id = body["id"]
         served: dict[str, Model] = {}
+        # Models are in step order, so a head comes after the model it takes from.
         for model_id, item in body["models"].items():
-            model = resolve_model(model_id, item["declaration"], registry)
+            model = resolve_model(
+                model_id,
+                item["declaration"],
+                registry,
+                gives={i: m.gives for i, m in served.items()},
+            )
             if model.digest != item[DIGEST]:
                 raise ResolvedPipelineInvalid(
                     f"model {model_id!r} resolves to another digest here"
