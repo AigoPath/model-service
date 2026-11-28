@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from components import TileGeometryOptions
 from model_service.catalog.pipelines import FOLDER
 from model_service.catalog.pipelines.document import Fields
 from model_service.formats.known import get_format
@@ -114,10 +115,9 @@ def _tiles(pipeline: Pipeline) -> str:
         `<size> px at <mpp> µm/px`, or a note that the source decides.
     """
     options = pipeline.source.options
-    size, mpp = getattr(options, "tile_size", None), getattr(options, "mpp", None)
-    if size is None or mpp is None:
+    if not isinstance(options, TileGeometryOptions):
         return "as the source reads them"
-    return f"{size} px at {mpp} µm/px"
+    return f"{options.tile_size} px at {options.mpp} µm/px"
 
 
 def _step(step: PipelineStep, written: object) -> str:
