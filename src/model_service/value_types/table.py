@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from model_service.value_types.declaration import ValueType, array_problem
+from model_service.value_types.raw import RawEncoding
 
 
 def check(data: object) -> str | None:
@@ -26,4 +27,5 @@ VALUE_TYPE = ValueType(
     check=check,
     fields=("model_id", "summary_names"),
     format="embedding_table",
+    raw_encoding=RawEncoding(),
 )

@@ -9,14 +9,26 @@ models a deployment serves is in `GET /v1/models` on the control plane, and
 
 ## Request
 
-The body is one tile, uint8 RGB in `(height, width, 3)` order (channels
-last), compressed with LZ4's frame format. The size is the model's
-`input.shape` (`[3, height, width]`), which `GET /v1/models/<id>` returns
-under `declaration.input`.
+The body is one input, compressed with LZ4's frame format. The declared
+`input.type` says how it is laid out, and `GET /v1/models/<id>` returns the
+declaration under `declaration.input`:
+
+- an `image` (a tile model) is uint8 RGB in `(height, width, 3)` order
+  (channels last); the size is `input.shape`, `[3, height, width]`;
+- any other type (`embedding`, `scores`, `table`) is the array's bytes in
+  `input.dtype`, C order, in `input.shape`.
+
+One unknown size in `input.shape` is inferred from the body's length. A model
+with several, or one that wants to be explicit, takes the whole shape as the
+model declares it (channels first, even for an image) in `x-input-shape`,
+e.g. `x-input-shape: (3, 480, 640)`. The header must keep every size the file
+fixes, and no axis may exceed `input.max_shape`; a model with a variable shape
+runs such an input alone, in a worker thread, so it never waits for a batch.
 
 ## Reply
 
-The format follows from the model's `output:`:
+The format follows from the value type of the model's `output:` (each type
+reads and writes its own bodies in `src/model_service/value_types/`):
 
 | `output:` | Reply |
 | --- | --- |
@@ -29,9 +41,10 @@ An embedding request may send two headers:
 - `x-output-dtype: float16` casts the features (default `float32`);
 - `x-pool-tokens: false` skips the model's `post:` steps. Virchow2 then
   returns its class token and patch tokens instead of the two pooled
-  vectors, without its register tokens.
+  vectors, without its register tokens: each `post:` step says what an
+  unreduced reply leaves out of what it reduces (`Step.unreduced`).
 
-A tile of the wrong size, or an output that breaks the declaration (wrong
+An input of the wrong size or above `max_shape`, or an output that breaks the declaration (wrong
 shape, NaN, a score outside the declared `range`), fails the request with the
 reason.
 

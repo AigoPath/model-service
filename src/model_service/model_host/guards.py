@@ -34,16 +34,39 @@ def check_input(model: Model, value: object) -> None:
         value: One item's value, e.g. uint8 `(3, 512, 512)`.
 
     Raises:
-        ModelInputError: For another type, dtype or shape.
+        ModelInputError: For another type, dtype or shape, or a size above
+            the declared `max_shape`.
     """
     if isinstance(value, np.ndarray):
         given = Value(None, str(value.dtype), tuple(value.shape))
         if model.takes.fits(given):
+            _check_size(model, value)
             return
         got = str(given)
     else:
         got = type(value).__name__
     raise ModelInputError(f"{model.id} takes {model.takes} per tile, got {got}")
+
+
+def _check_size(model: Model, value: np.ndarray) -> None:
+    """Refuse a value larger than the declared `max_shape` along any axis.
+
+    Args:
+        model: The model.
+        value: A value whose rank and fixed sizes the model takes.
+
+    Raises:
+        ModelInputError: If an axis is longer than its maximum.
+    """
+    if model.input.max_shape is None:
+        return
+    for axis, (size, most) in enumerate(
+        zip(value.shape, model.input.max_shape, strict=True)
+    ):
+        if most is not None and size > most:
+            raise ModelInputError(
+                f"{model.id} takes at most {most} along axis {axis}, got {size}"
+            )
 
 
 def check_rows(model: Model, output: np.ndarray, rows: int) -> None:

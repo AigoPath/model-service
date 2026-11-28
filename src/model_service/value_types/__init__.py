@@ -10,6 +10,15 @@ name, because components must not import this package.
 
 from model_service.value_types.declaration import ValueType, ValueTypeError
 from model_service.value_types.known import VALUE_TYPES, get, scan
+from model_service.value_types.raw import RawEncoding, RawReply
 
 
-__all__ = ["VALUE_TYPES", "ValueType", "ValueTypeError", "get", "scan"]
+__all__ = [
+    "VALUE_TYPES",
+    "RawEncoding",
+    "RawReply",
+    "ValueType",
+    "ValueTypeError",
+    "get",
+    "scan",
+]

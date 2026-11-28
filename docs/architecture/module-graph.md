@@ -97,8 +97,9 @@ A few arrows cross into packages of another process at module level only:
   loads OpenSlide;
 - `pipeline_runner` imports `model.guards` to check each model's
   output against its declaration;
-- `model.replies` imports the `cls_mean_pool` step to drop register
-  tokens from the raw route's unpooled reply.
+- `model_host.replies` reads and writes raw bodies through the value types
+  (`value_types.get(...).raw_encoding`) and asks each `post:` step for its
+  `unreduced` output, so it imports no step.
 
 Between the two top-level packages, `components._kinds` imports nothing from
 `model_service` at run time (`tests/test_process_boundaries.py` checks it).

@@ -11,6 +11,8 @@ import numpy as np
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from model_service.value_types.raw import RawEncoding
+
 
 class ValueTypeError(ValueError):
     """A value type that is unknown, or declared twice."""
@@ -41,9 +43,8 @@ class ValueType:
             its data, e.g. `model_id` on an embedding.
         format: The name of the data format a value of this type is written
             in (`formats/`), or None if it has no file form.
-        raw_encoding: How the raw inference route sends it, or None if it
-            never goes over that route. Phase 3 of the split-gather rewrite
-            moves the host's encoding here.
+        raw_encoding: How the raw inference route reads and writes it, or
+            None if it never goes over that route.
         module: The module that declares it, filled in by the scan.
     """
 
@@ -52,7 +53,7 @@ class ValueType:
     check: Callable[[object], str | None] = accept_anything
     fields: tuple[str, ...] = ()
     format: str | None = None
-    raw_encoding: str | None = None
+    raw_encoding: RawEncoding | None = None
     module: str = field(default="", compare=False)
 
 

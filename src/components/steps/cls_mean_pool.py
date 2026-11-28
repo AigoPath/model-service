@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
+import numpy as np
 from pydantic import Field
 
 from components import Options, Step, Value
-
-
-if TYPE_CHECKING:
-    import numpy as np
 
 
 class ClsMeanPoolOptions(Options):
@@ -42,7 +39,7 @@ class ClsMeanPool(Step):
     The mean is computed with PyTorch, the way the encoder's own code pools,
     so the features match it bit for bit; PyTorch must be installed where
     the step runs. A raw-inference caller that asks for unpooled tokens gets
-    the class token and the patch tokens, without the registers.
+    the class token and the patch tokens, without the registers (`unreduced`).
     """
 
     name = "cls_mean_pool"
@@ -67,3 +64,15 @@ class ClsMeanPool(Step):
         patches = tokens[:, 1 + self.options.registers :]
         pooled = torch.stack([tokens[:, 0], patches.mean(dim=1)], dim=1)
         return pooled.numpy()
+
+    def unreduced(self, output: np.ndarray) -> np.ndarray:
+        """Drop the register tokens, which pooling leaves out.
+
+        Args:
+            output: The runtime's tokens for one item, `(tokens, dim)`.
+
+        Returns:
+            The class token and the patch tokens.
+        """
+        registers = np.arange(1, 1 + self.options.registers)
+        return np.delete(output, registers, axis=0)

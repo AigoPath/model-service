@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from model_service.value_types.declaration import ValueType
+from model_service.value_types.raw import JsonEncoding
 
 
 def check(data: object) -> str | None:
@@ -26,5 +27,5 @@ VALUE_TYPE = ValueType(
     description="One scalar: a bool, a number or a string.",
     check=check,
     format="value",
-    raw_encoding="json",
+    raw_encoding=JsonEncoding(),
 )

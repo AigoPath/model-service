@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated, Literal
 
-import numpy as np
 from pydantic import Field, StrictInt, model_validator
 
 from components import Value
@@ -162,20 +161,6 @@ class ImageInput(_Input):
             return height, self.mpp
         return None
 
-    def from_body(self, data: bytes) -> np.ndarray:
-        """Read a raw-inference body: channels last, as clients send tiles.
-
-        Args:
-            data: The decompressed body, `(height, width, 3)`.
-
-        Returns:
-            The pixels as `shape`, channels first.
-        """
-        _, height, width = self.shape
-        sizes = [d if isinstance(d, int) else -1 for d in (height, width)]
-        pixels = np.frombuffer(data, dtype=self.dtype).reshape(*sizes, 3)
-        return pixels.transpose(2, 0, 1)
-
 
 class ArrayInput(_Input):
     """A score map, an embedding or a table, taken as one array.
@@ -199,18 +184,6 @@ class ArrayInput(_Input):
             None.
         """
         return None
-
-    def from_body(self, data: bytes) -> np.ndarray:
-        """Read a raw-inference body: the array's bytes in its dtype and shape.
-
-        Args:
-            data: The decompressed body.
-
-        Returns:
-            The array, one varying size inferred.
-        """
-        shape = [d if isinstance(d, int) else -1 for d in self.shape]
-        return np.frombuffer(data, dtype=self.dtype).reshape(shape)
 
 
 type Input = Annotated[ImageInput | ArrayInput, Field(discriminator="type")]

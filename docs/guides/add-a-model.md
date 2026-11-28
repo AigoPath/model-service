@@ -54,7 +54,9 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   name), and `max_shape` then gives the largest size of each such axis, e.g.
   `shape: [null, 1280]` with `max_shape: [4096, 1280]`; the file is refused
   without it. The runtime must take variable shapes: `timm` does, `onnx` does
-  unless `tensorrt: true`, which needs every size fixed.
+  unless `tensorrt: true`, which needs every size fixed. The host runs such an
+  input alone, in a worker thread, and refuses one above `max_shape`; raw
+  callers send the shape in `x-input-shape` ([raw inference](../available-models.md)).
 - `output` is `{type: scores, shape: [channels, height, width]}` for a score
   map per tile (`[1, 1, 1]` is one score), or `{type: embedding, summaries:
   [...]}` for an encoder; an embedding may add `shape`, `[dim]` for one summary

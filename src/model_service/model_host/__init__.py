@@ -4,8 +4,9 @@ A model is a file in `catalog/models/`; this package serves it.
 
 - `host.py`: `ModelHost`, a plain class built from a resolved
   `Model`. It fetches the weights, loads the runtime, and owns batching,
-  `infer(value)`, the raw-inference reply, the input and output guards and
-  `describe()`. Tests and tools use it without Serve.
+  `infer(value)` (variable-shape inputs alone, in a thread), the raw-inference
+  reply (read and written by the value types' `RawEncoding`), the input and
+  output guards and `describe()`. Tests and tools use it without Serve.
 - `serve.py`: the thin Ray Serve wrapper, `app`, with the HTTP routes
   (`POST /`, `GET /describe`) and the handle methods.
 - `deployment.py`: `host_config`, which reads the `user_config` Helm renders.
