@@ -42,9 +42,9 @@ from model_service.providers.provider import ProviderAdapter
 from model_service.providers.standalone.provider import STANDALONE_PROVIDER
 from model_service.providers.standalone.shared_storage import (
     ATTEMPTS_DIR,
-    ATTEMPTS_KEY,
     SharedStorageAccess,
     SharedStorageAccessFactory,
+    StandaloneContext,
 )
 
 
@@ -155,7 +155,9 @@ class StandaloneProviderAdapter(ProviderAdapter):
             raise InvalidScheduleRequestError(str(error)) from error
         return PreparedInvocation(
             invocation=invocation,
-            protected_context={"root": str(root), ATTEMPTS_KEY: uuid4().hex},
+            protected_context=StandaloneContext(
+                root=str(root), attempts=uuid4().hex
+            ).model_dump(),
         )
 
     async def finish(
@@ -181,12 +183,9 @@ class StandaloneProviderAdapter(ProviderAdapter):
             ProviderFinishFailureError: An artifact could not be moved; retryable.
         """
         del before_mutation
-        root, group = protected_context["root"], protected_context[ATTEMPTS_KEY]
-        if not isinstance(root, str) or not isinstance(group, str):
-            raise TypeError(
-                "standalone context must name its root and attempts directory"
-            )
-        attempts = Path(root, ATTEMPTS_DIR, group)
+        stored = StandaloneContext.model_validate(protected_context)
+        root = stored.root
+        attempts = Path(root, ATTEMPTS_DIR, stored.attempts)
         result = None
         if isinstance(outcome, ProviderSuccess):
             try:

@@ -30,8 +30,20 @@ if TYPE_CHECKING:
 
 
 ATTEMPTS_DIR = ".attempts"
-# Protected-context key naming the execution's directory below ATTEMPTS_DIR.
-ATTEMPTS_KEY = "attempts"
+
+
+class StandaloneContext(BaseModel):
+    """What a standalone execution stores as its protected context.
+
+    Attributes:
+        root: The caller's shared-storage root.
+        attempts: The execution's directory below `ATTEMPTS_DIR`.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    root: str
+    attempts: str
 
 
 class SharedStorageState(BaseModel):
@@ -218,11 +230,15 @@ class SharedStorageAccessFactory(InputAccessFactory):
         attempt = execution_context.processing_attempt_id
         prefix = ""
         if attempt is not None:
-            group = execution_context.protected_context.get(ATTEMPTS_KEY)
-            if not isinstance(group, str):
+            try:
+                stored = StandaloneContext.model_validate(
+                    execution_context.protected_context
+                )
+            except ValidationError as error:
                 raise InvalidInvocation(
                     "a scheduled attempt needs its attempts directory"
-                )
+                ) from error
+            group = stored.attempts
             digest = hashlib.sha256(attempt.encode()).hexdigest()
             prefix = f"{ATTEMPTS_DIR}/{group}/{digest}"
         return SharedStorageAccess(

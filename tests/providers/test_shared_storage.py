@@ -148,7 +148,10 @@ class SharedStorageTests(unittest.IsolatedAsyncioTestCase):
                 shared(self.allowed),
                 ExecutionContext(
                     processing_attempt_id=attempt,
-                    protected_context={"attempts": "execution"},
+                    protected_context={
+                        "root": str(self.allowed),
+                        "attempts": "execution",
+                    },
                 ),
             )
 

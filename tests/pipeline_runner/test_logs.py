@@ -88,7 +88,7 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
                     resolved.document,
                     ExecutionContext(
                         processing_attempt_id="attempt",
-                        protected_context={"attempts": "execution"},
+                        protected_context={"root": str(root), "attempts": "execution"},
                         execution_id="e-1",
                     ),
                 )
