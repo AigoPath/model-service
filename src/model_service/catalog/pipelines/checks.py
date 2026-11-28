@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 from components import (
     Problem,
@@ -265,7 +265,11 @@ def _check_fields(
 
 
 def _report(
-    ctx: ResolveContext, path: YamlPath, component: Any, problem: Problem, hint: str
+    ctx: ResolveContext,
+    path: YamlPath,
+    component: Component,
+    problem: Problem,
+    hint: str,
 ) -> None:
     """Record a problem with the component's own hint, else `hint`.
 
@@ -276,5 +280,4 @@ def _report(
         problem: The failed check.
         hint: The fallback hint.
     """
-    own = component.hint(problem) if hasattr(component, "hint") else None
-    ctx.error(path, problem.message, problem.fits, own or hint)
+    ctx.error(path, problem.message, problem.fits, component.hint(problem) or hint)
