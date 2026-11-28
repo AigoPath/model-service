@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
-from components import Value
+from components import Contract, Value
 
 
 if TYPE_CHECKING:
@@ -61,6 +61,23 @@ class Model:
         value = declared(self.id, self.output, "float32")
         mpp = self.output.resolution(self.input.mpp, self.input.shape)
         return replace(value, resolution=mpp)
+
+    def link(self, incoming: Value) -> Contract:
+        """What the model takes and gives after the value `incoming`.
+
+        A model maps, so it keeps the item count of what it follows: tiles
+        one by one, or the one stitched map, table or whole-slide image.
+
+        Args:
+            incoming: The value at the end of the chain so far.
+
+        Returns:
+            The contract, with `incoming`'s count on both sides.
+        """
+        return Contract(
+            replace(self.takes, count=incoming.count),
+            replace(self.gives, count=incoming.count),
+        )
 
     @cached_property
     def digest(self) -> str:

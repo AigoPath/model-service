@@ -9,7 +9,8 @@ model with the same `infer`.
 """
 
 from model_service.pipeline_runner.models import ModelHandle
-from model_service.pipeline_runner.run import Concurrency, run_pipeline
+from model_service.pipeline_runner.run import run_pipeline
+from model_service.pipeline_runner.streaming import Concurrency
 
 
 __all__ = ["Concurrency", "ModelHandle", "run_pipeline"]

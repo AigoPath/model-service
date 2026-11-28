@@ -22,7 +22,7 @@ Nothing here imports `model_service` at run time, so a component module can
 import its kind without loading the service.
 """
 
-from components._kinds.chained import Chained, Contract
+from components._kinds.chained import Chained, ChainVisitor, Contract
 from components._kinds.component import Component
 from components._kinds.converter import EmpaiaInput, InputConverter
 from components._kinds.gather import Gather
@@ -70,6 +70,7 @@ __all__ = [
     "KINDS",
     "Batch",
     "BatchFunction",
+    "ChainVisitor",
     "Chained",
     "Commit",
     "Component",

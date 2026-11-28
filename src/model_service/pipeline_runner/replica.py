@@ -39,7 +39,8 @@ from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.formats.known import get_format
 from model_service.pipeline_runner.models import RayModel
 from model_service.pipeline_runner.progress import reporting_progress
-from model_service.pipeline_runner.run import Concurrency, run_pipeline
+from model_service.pipeline_runner.run import run_pipeline
+from model_service.pipeline_runner.streaming import Concurrency
 from model_service.providers.input_access import close_resource
 
 

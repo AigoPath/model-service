@@ -13,6 +13,7 @@ from components._kinds.slot import Slot
 if TYPE_CHECKING:
     import numpy as np
 
+    from components._kinds.chained import ChainVisitor
     from components._kinds.items import Items
     from components._kinds.run_context import RunContext
     from components._kinds.values import Value
@@ -45,6 +46,14 @@ class Step(Chained):
         Returns:
             One value per item, in order, as declared in `gives`.
         """
+
+    def accept(self, visitor: ChainVisitor) -> None:
+        """Hand this step to the visitor.
+
+        Args:
+            visitor: What walks the chain.
+        """
+        visitor.step(self)
 
     def link(self, incoming: Value) -> Contract:
         """The declared values with the item count of `incoming`.

@@ -9,6 +9,7 @@ from components._kinds.chained import OUTPUTS, STEPS, Chained
 
 
 if TYPE_CHECKING:
+    from components._kinds.chained import ChainVisitor
     from components._kinds.items import Grid, Items
     from components._kinds.run_context import RunContext
     from components._kinds.values import Value
@@ -50,6 +51,14 @@ class Gather(Chained):
                 f"{cls.__qualname__} is a gather: `takes` must be many items and "
                 '`gives` one, e.g. `Value("scores", "float32", (1, 1, 1), "one")`'
             )
+
+    def accept(self, visitor: ChainVisitor) -> None:
+        """Hand this gather to the visitor.
+
+        Args:
+            visitor: What walks the chain.
+        """
+        visitor.gather(self)
 
     @abstractmethod
     def open(self, grid: Grid, value: Value, run: RunContext) -> None:

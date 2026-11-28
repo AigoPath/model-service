@@ -14,10 +14,8 @@ import asyncio
 import logging
 import tempfile
 import time
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -29,6 +27,7 @@ from model_service.contracts.failures import (
 )
 from model_service.pipeline_runner.models import model_call
 from model_service.pipeline_runner.outputs import Staging, check_destinations
+from model_service.pipeline_runner.streaming import Concurrency, stream_keys
 from model_service.pipeline_runner.timing import Timings
 
 
@@ -47,29 +46,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 PROGRESS_LOG_SECONDS = 60
-
-
-@dataclass(frozen=True)
-class Concurrency:
-    """How much of one run happens at once; the defaults are the replica settings'.
-
-    Attributes:
-        read_threads: Threads for source loads and component steps.
-        in_flight: Keys being processed at once, at least; a run raises it
-            to its largest model batch.
-    """
-
-    read_threads: int = 2
-    in_flight: int = 4
-
-    def __post_init__(self) -> None:
-        """Refuse limits below one.
-
-        Raises:
-            ValueError: If a limit is below one.
-        """
-        if self.read_threads < 1 or self.in_flight < 1:
-            raise ValueError("read_threads and in_flight must be at least 1")
 
 
 def _ignore(_: float) -> None:
@@ -334,39 +310,15 @@ class _Run:
                 began = time.perf_counter()
                 batch = batch.with_values(await step(batch.values))
                 self.timings.add(label, time.perf_counter() - began)
-            if not self.ordered:
-                deliver(1, batch)
             return 1, batch
 
-        in_flight: deque[asyncio.Task[tuple[int, Batch]]] = deque()
-
-        async def settle_one() -> None:
-            """Wait for one task: the oldest when ordered, else any."""
-            if self.ordered:
-                # The head stays registered until it is done, so cancelling
-                # the run reaches it.
-                result = await in_flight[0]
-                in_flight.popleft()
-                deliver(*result)
-                return
-            finished, _ = await asyncio.wait(
-                in_flight, return_when=asyncio.FIRST_COMPLETED
-            )
-            for task in finished:
-                in_flight.remove(task)
-                task.result()
-
-        try:
-            for key in keys:
-                if len(in_flight) >= self.in_flight:
-                    await settle_one()
-                in_flight.append(asyncio.create_task(process(key)))
-            while in_flight:
-                await settle_one()
-        finally:
-            for task in in_flight:
-                task.cancel()
-            await asyncio.gather(*in_flight, return_exceptions=True)
+        await stream_keys(
+            keys,
+            process,
+            lambda result: deliver(*result),
+            in_flight=self.in_flight,
+            ordered=self.ordered,
+        )
 
 
 class _OpenSinks:

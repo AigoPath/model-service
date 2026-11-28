@@ -12,6 +12,7 @@ from components._kinds.chained import OUTPUTS, Chained
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from components._kinds.chained import ChainVisitor
     from components._kinds.items import Grid, Items
     from components._kinds.run_context import RunContext
     from components._kinds.values import Value
@@ -58,6 +59,14 @@ class Output(Chained):
     kind: ClassVar[str] = "output"
     folder: ClassVar[str] = "outputs"
     ordered: ClassVar[bool] = False
+
+    def accept(self, visitor: ChainVisitor) -> None:
+        """Hand this output to the visitor.
+
+        Args:
+            visitor: What walks the chain.
+        """
+        visitor.output(self)
 
     @abstractmethod
     def open(

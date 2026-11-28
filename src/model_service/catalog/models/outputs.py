@@ -114,6 +114,27 @@ class ScoresOutput(Block):
             return None
         return mpp * width / self.shape[-1]
 
+    @property
+    def summary_names(self) -> tuple[str, ...]:
+        """Scores have no summaries."""
+        return ()
+
+    def scaled(
+        self, scale: float, taken: tuple[int, ...], given: tuple[int, ...]
+    ) -> float:
+        """The placement scale of the scores, from the input's.
+
+        Args:
+            scale: Data pixels per level pixel of the input.
+            taken: The shape of one item the model took.
+            given: The shape of one item it gave.
+
+        Returns:
+            `scale` times output width over input width: a score map covers
+            what its input covered.
+        """
+        return scale * given[-1] / taken[-1]
+
     def conform(self, output: np.ndarray) -> np.ndarray:
         """Give one tile's output the declared shape.
 
@@ -218,6 +239,26 @@ class EmbeddingOutput(Block):
                 f"summaries give a tile {wanted}"
             )
         return self
+
+    @property
+    def summary_names(self) -> tuple[str, ...]:
+        """The summary names, one vector each."""
+        return self.summaries
+
+    def scaled(
+        self, scale: float, taken: tuple[int, ...], given: tuple[int, ...]
+    ) -> float:
+        """An embedding has no extent on the slide, so the scale stays.
+
+        Args:
+            scale: Data pixels per level pixel of the input.
+            taken: Unused.
+            given: Unused.
+
+        Returns:
+            `scale`.
+        """
+        return scale
 
     def tile_shape(self) -> tuple[int | None, ...]:
         """The shape of one tile's embedding.

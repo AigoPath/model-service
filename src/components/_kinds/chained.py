@@ -10,14 +10,19 @@ kind is which.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from components._kinds.component import Component
 from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
+    from components._kinds.gather import Gather
+    from components._kinds.output import Output
+    from components._kinds.split import Split
+    from components._kinds.step import Step
     from components._kinds.values import Value
 
 
@@ -37,6 +42,46 @@ class Contract:
     refusal: str | None = None
 
 
+class ChainVisitor(Protocol):
+    """What walks a chain and treats each kind of link in its own way.
+
+    A link calls the method of its own kind, so the walker never asks which
+    kind it holds; a stage compiler is one.
+    """
+
+    def step(self, step: Step) -> None:
+        """Take a map step.
+
+        Args:
+            step: The step.
+        """
+        ...
+
+    def split(self, split: Split) -> None:
+        """Take a split.
+
+        Args:
+            split: The split.
+        """
+        ...
+
+    def gather(self, gather: Gather) -> None:
+        """Take a gather.
+
+        Args:
+            gather: The gather.
+        """
+        ...
+
+    def output(self, output: Output) -> None:
+        """Take an output.
+
+        Args:
+            output: The output.
+        """
+        ...
+
+
 class Chained(Component):
     """A component in a pipeline's chain: it takes a value and gives one.
 
@@ -48,6 +93,14 @@ class Chained(Component):
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
     takes: ClassVar[Value]
     gives: ClassVar[Value]
+
+    @abstractmethod
+    def accept(self, visitor: ChainVisitor) -> None:
+        """Hand this link to the visitor's method for its kind.
+
+        Args:
+            visitor: What walks the chain.
+        """
 
     def link(self, incoming: Value) -> Contract:
         """What this component takes and gives after the value `incoming`.
