@@ -15,7 +15,7 @@ before anything is reported, so one load lists every mistake.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -36,6 +36,9 @@ if TYPE_CHECKING:
     from model_service.catalog.models import Model
     from model_service.registry import Registry
 
+
+type Document = tuple[dict[str, Any], Callable[[YamlPath], str]]
+"""A merged document and the file each of its YAML paths came from."""
 
 ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 MAPPING = "A mapping of keys to values"
@@ -146,65 +149,80 @@ class _Loader:
             The catalog; `self.errors` holds what failed.
         """
         bases, patches = self._files(environment)
-        folder = model_files.FOLDER
-        models = self._folder(
-            folder, model_files.build_model, bases, patches, {}, set()
-        )
-        failed = {path.stem for path in bases[folder]} - models.keys()
-        found = self._folder(
-            pipelines.FOLDER, pipelines.build_pipeline, bases, patches, models, failed
-        )
+        model_ids = {path.stem for path in bases[model_files.FOLDER]}
+        documents = self._documents(model_files.FOLDER, bases, patches)
+        models = self._models(documents, model_ids - documents.keys())
+        failed = model_ids - models.keys()
+        found = {
+            stem: pipeline
+            for stem, (merged, file_of) in self._documents(
+                pipelines.FOLDER, bases, patches
+            ).items()
+            if (
+                pipeline := self._build(
+                    pipelines.build_pipeline, stem, merged, file_of, models, failed
+                )
+            )
+            is not None
+        }
         return Catalog(models, found)
 
-    def _folder[T](
-        self,
-        folder: str,
-        build: Callable[[dict[str, Any], ResolveContext], T | None],
-        bases: dict[str, list[Path]],
-        patches: dict[tuple[str, str], Path],
-        models: Mapping[str, Model],
-        failed: set[str],
-    ) -> dict[str, T]:
-        """Resolve every document of one folder and report stray patches.
+    def _models(
+        self, documents: dict[str, Document], unreadable: set[str]
+    ) -> dict[str, Model]:
+        """Resolve the model documents, each head after the model it takes from.
+
+        Models without a head's reference go first, then each head once the
+        model it takes from is done; in a cycle, all resolve and report their
+        references.
 
         Args:
-            folder: `models` or `pipelines`.
-            build: Resolves one merged document through a context.
-            bases: Base files by folder.
-            patches: This environment's patches by (folder, file stem).
-            models: The models a pipeline may call.
-            failed: IDs of model files that failed to resolve.
+            documents: The readable model documents by ID.
+            unreadable: IDs of model files that could not be read, which a
+                head's reference reports no second time.
 
         Returns:
-            The resolved documents by ID.
+            The models that resolved, by ID.
         """
-        resolved: dict[str, T] = {}
-        pending = {
-            path.stem: document
-            for path in bases[folder]
-            if (document := self._document(path, patches.get((folder, path.stem))))
-        }
-        is_models = folder == model_files.FOLDER
-        known = dict(models)
-        tried = set(failed)
-        if is_models:
-            tried |= {path.stem for path in bases[folder]} - pending.keys()
+        models: dict[str, Model] = {}
+        failed = set(unreadable)
+        pending = dict(documents)
         while pending:
-            # Documents without a head's reference go first, then each head once
-            # the model it takes from is done; in a cycle, all resolve and
-            # report their references.
             ready = [s for s, (d, _) in pending.items() if _takes_from(d) is None] or [
                 s for s, (d, _) in pending.items() if _takes_from(d) not in pending
             ]
             for stem in ready or list(pending):
                 merged, file_of = pending.pop(stem)
-                value = self._build(build, stem, merged, file_of, known, tried)
-                if value is not None:
-                    resolved[stem] = value
-                if is_models and value is None:
-                    tried.add(stem)
-                elif is_models:
-                    known[stem] = cast("Model", value)
+                model = self._build(
+                    model_files.build_model, stem, merged, file_of, models, failed
+                )
+                if model is None:
+                    failed.add(stem)
+                else:
+                    models[stem] = model
+        return models
+
+    def _documents(
+        self,
+        folder: str,
+        bases: dict[str, list[Path]],
+        patches: dict[tuple[str, str], Path],
+    ) -> dict[str, Document]:
+        """Read and patch every document of one folder; report stray patches.
+
+        Args:
+            folder: `models` or `pipelines`.
+            bases: Base files by folder.
+            patches: This environment's patches by (folder, file stem).
+
+        Returns:
+            The readable documents by ID, in file order.
+        """
+        documents = {
+            path.stem: document
+            for path in bases[folder]
+            if (document := self._document(path, patches.get((folder, path.stem))))
+        }
         for (patched_folder, stem), path in sorted(patches.items()):
             if patched_folder == folder and stem not in {p.stem for p in bases[folder]}:
                 names = ", ".join(p.name for p in bases[folder]) or "none"
@@ -214,7 +232,7 @@ class _Loader:
                     f"Base files in {folder}/: {names}",
                     "name the patch after the file it changes",
                 )
-        return resolved
+        return documents
 
     def _files(
         self, environment: Path | None
@@ -263,9 +281,7 @@ class _Loader:
                     )
         return bases, patches
 
-    def _document(
-        self, path: Path, patch_path: Path | None
-    ) -> tuple[dict[str, Any], Callable[[YamlPath], str]] | None:
+    def _document(self, path: Path, patch_path: Path | None) -> Document | None:
         """Read and patch one document, recording why it can't be.
 
         Args:
