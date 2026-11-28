@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 
@@ -53,6 +55,100 @@ def fake_slide(
         yres=1000 / mpp,
         pyramid=pyramid,
     )
+    return path
+
+
+def positional_pixels(width: int, height: int) -> np.ndarray:
+    """Pixels that spell their own position: a level of `positional_slide`.
+
+    The pixel at (x, y) is `(x % 256, y % 256, x // 256 + 16 * (y // 256))`,
+    so a position below 4096 along each axis reads back from its three
+    channels alone.
+
+    Args:
+        width: Level width in pixels.
+        height: Level height in pixels.
+
+    Returns:
+        uint8 pixels (height, width, 3).
+    """
+    y, x = np.mgrid[:height, :width]
+    return np.stack([x % 256, y % 256, x // 256 + 16 * (y // 256)], axis=-1).astype(
+        np.uint8
+    )
+
+
+def position_of(pixels: np.ndarray) -> np.ndarray:
+    """Read positions back from `positional_pixels`.
+
+    Args:
+        pixels: uint8 (..., 3) pixels, channels last.
+
+    Returns:
+        int64 (..., 2) of x and y, as the pixels' level counts them.
+    """
+    r, g, b = (pixels[..., i].astype(np.int64) for i in range(3))
+    return np.stack([r + 256 * (b % 16), g + 256 * (b // 16)], axis=-1)
+
+
+def positional_slide(
+    path: Path,
+    *,
+    size: tuple[int, int] = (3040, 2280),
+    downsamples: Sequence[float] = (1, 1.9, 4, 16, 32),
+    mpp: float = 0.25,
+    glass: Sequence[tuple[int, int, int, int]] = (),
+    tile: int = 256,
+) -> Path:
+    """Write a pyramidal Aperio-style TIFF whose pixels spell their position.
+
+    Every level is `positional_pixels` of its own size, so a tile read at any
+    level says where it came from, in that level's pixels. Level sizes are
+    `round(size / downsample)`, so most downsamples are not whole numbers.
+
+    Args:
+        path: Where to write the slide.
+        size: Level-0 width and height.
+        downsamples: Each level's downsample from level 0, finest first; the
+            first must be 1.
+        mpp: Microns per pixel at level 0.
+        glass: Rectangles `(x0, y0, x1, y1)` in level-0 pixels painted white on
+            every level, so tissue detection has background to skip; their
+            pixels no longer spell a position.
+        tile: The TIFF tile edge in pixels.
+
+    Returns:
+        The path written.
+    """
+    import tifffile
+
+    width, height = size
+    description = (
+        f"Aperio Image Library v12.0.0\n{width}x{height} |AppMag = 20|MPP = {mpp}"
+    )
+    with tifffile.TiffWriter(path) as writer:
+        for index, downsample in enumerate(downsamples):
+            level_width = round(width / downsample)
+            level_height = round(height / downsample)
+            pixels = positional_pixels(level_width, level_height)
+            for x0, y0, x1, y1 in glass:
+                pixels[
+                    int(y0 / downsample) : math.ceil(y1 / downsample),
+                    int(x0 / downsample) : math.ceil(x1 / downsample),
+                ] = 255
+            # Pixels per centimetre, as OpenSlide reads this level's mpp.
+            per_cm = 10_000 / (mpp * downsample)
+            writer.write(
+                pixels,
+                tile=(tile, tile),
+                compression="deflate",
+                predictor=True,
+                photometric="rgb",
+                description=description if index == 0 else "",
+                subfiletype=0 if index == 0 else 1,
+                resolution=(per_cm, per_cm),
+                resolutionunit="CENTIMETER",
+            )
     return path
 
 
