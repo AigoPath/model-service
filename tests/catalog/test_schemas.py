@@ -72,3 +72,36 @@ def test_every_catalog_file_fits_the_schema_it_names(path: Path) -> None:
 )
 def test_a_misspelt_option_is_flagged(schema: str, document: dict[str, Any]) -> None:
     assert list(SCHEMAS[schema].iter_errors(document)) != []
+
+
+def pipeline_document(**source: Any) -> dict[str, Any]:
+    return {
+        "parameters": {"stride": {"default": 0.5}},
+        "source": {"use": "slide_tiles", **source},
+        "sinks": [{"use": "score_grid", "output": "heatmap"}],
+    }
+
+
+@pytest.mark.parametrize(
+    "schema", ["pipelines.schema.json", "pipelines.patch.schema.json"]
+)
+def test_a_scalar_option_may_bind_a_parameter(schema: str) -> None:
+    document = pipeline_document(stride_fraction={"parameter": "stride"})
+
+    assert list(SCHEMAS[schema].iter_errors(document)) == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"source": {"use": "slide_tiles", "stride_fraction": {"parameter": 1}}},
+        {"source": {"use": "slide_tiles", "stride_fraction": {"name": "stride"}}},
+        {"parameters": {"stride": {}}},
+        {"parameters": {"stride": {"default": 0.5, "min": 0}}},
+    ],
+    ids=["number", "wrong key", "no default", "extra key"],
+)
+def test_a_malformed_parameter_or_binding_is_flagged(change: dict[str, Any]) -> None:
+    document = pipeline_document() | change
+
+    assert list(SCHEMAS["pipelines.schema.json"].iter_errors(document)) != []

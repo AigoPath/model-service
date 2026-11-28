@@ -21,16 +21,16 @@ class EmpaiaInput:
     """One input of an EMPAIA app, as a converter sees it.
 
     Attributes:
-        name: The EAD io key, the pipeline's input or setting name.
+        name: The EAD io key, the pipeline's input or parameter name.
         slide: The io key of the app's `wsi` input, which other entries
             reference; None if the app has none.
-        setting: For a standalone parameter, the JSON Schema of the setting
+        parameter: For a standalone parameter, the JSON Schema of the parameter
             (its `type` and `description`).
     """
 
     name: str
     slide: str | None = None
-    setting: dict[str, Any] = field(default_factory=dict)
+    parameter: dict[str, Any] = field(default_factory=dict)
 
 
 class InputConverter(Component):

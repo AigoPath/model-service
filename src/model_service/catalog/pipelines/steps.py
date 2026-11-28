@@ -2,8 +2,8 @@
 
 Both kinds take a value and give one, and the catalog checks them the same way.
 They differ in where they run. A component step (`{use: <step>, …}`) is
-code the runner calls in its own process, with options a caller may tune per
-run. A model step (`{model: <id>}`) is a request to the model's own Serve
+code the runner calls in its own process, with options a pipeline parameter
+may set. A model step (`{model: <id>}`) is a request to the model's own Serve
 application, which batches tiles across runs on its own hardware and is
 pinned by its digest. Each class answers for its kind, so nothing else asks
 which kind a step is.
@@ -31,8 +31,8 @@ class PipelineStep(ABC):
 
     Attributes:
         model: The model it calls, or None for a component step.
-        component: The component whose per-run options are settings, or None
-            for a model step, whose options live in its model file.
+        component: The component, or None for a model step, whose options
+            live in its model file.
     """
 
     model: Model | None
@@ -59,10 +59,10 @@ class PipelineStep(ABC):
 
     @abstractmethod
     def tuned(self, tune: Callable[[Step], Step]) -> PipelineStep:
-        """The step with a caller's per-run settings applied.
+        """The step with its component rebuilt for new parameter values.
 
         Args:
-            tune: Applies the settings to a component.
+            tune: Rebuilds a component.
 
         Returns:
             The tuned step; a model step is returned as it is.
@@ -88,7 +88,7 @@ class ComponentStep(PipelineStep):
     """A component the runner calls in its own process, `{use: <step>, …}`.
 
     Attributes:
-        component: The component; its per-run options are pipeline settings.
+        component: The component.
     """
 
     component: Step
@@ -124,7 +124,7 @@ class ComponentStep(PipelineStep):
         """The step with its component tuned.
 
         Args:
-            tune: Applies the settings to the component.
+            tune: Rebuilds the component.
 
         Returns:
             A new step.
@@ -187,7 +187,7 @@ class ModelStep(PipelineStep):
         return {"model": self.model.id}
 
     def tuned(self, tune: Callable[[Step], Step]) -> ModelStep:
-        """The step as it is: a model has no per-run settings.
+        """The step as it is: a model has no parameters.
 
         Args:
             tune: Unused.

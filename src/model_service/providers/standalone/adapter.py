@@ -119,7 +119,7 @@ class StandaloneProviderAdapter(ProviderAdapter):
     ) -> PreparedInvocation:
         """Check the request's access and shared inputs.
 
-        The invocation keeps the caller's settings: the scheduler resolves
+        The invocation keeps the caller's parameters: the scheduler resolves
         the pipeline with them and checks the inputs against it.
 
         Args:

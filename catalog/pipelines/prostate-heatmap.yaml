@@ -2,7 +2,15 @@
 # Tiles at the model's 512 px and 0.468 µm/px, half a tile apart, an
 # optional region of interest.
 summary: Scores each tile of a prostate slide into a heatmap.
-source: {use: slide_tiles, stride_fraction: 0.5, skip_background: true, min_tissue_fraction: 0.0}
+parameters:
+  stride_fraction: {default: 0.5}
+  skip_background: {default: true}
+  min_tissue_fraction: {default: 0.0}
+source:
+  use: slide_tiles
+  stride_fraction: {parameter: stride_fraction}
+  skip_background: {parameter: skip_background}
+  min_tissue_fraction: {parameter: min_tissue_fraction}
 steps:
   - {model: prostate-classifier-1}
 sinks:

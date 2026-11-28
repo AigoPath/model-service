@@ -2,11 +2,15 @@
 
 A pipeline file names a source, steps (which may call models) and
 sinks. One value flows through it: the source gives each tile, each step
-takes the value the one before gives, and every sink takes the last:
+takes the value the one before gives, and every sink takes the last. The
+`parameters` block lists what callers may change; options bind to a
+parameter with `{parameter: <name>}`:
 
 ```yaml
 summary: Scores each tile of a prostate slide into a heatmap.
-source: {use: slide_tiles, stride_fraction: 0.5}
+parameters:
+  stride_fraction: {default: 0.5}
+source: {use: slide_tiles, stride_fraction: {parameter: stride_fraction}}
 steps:
   - {model: prostate-classifier-1}
 sinks:
@@ -22,17 +26,18 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from components import slots
-from model_service.catalog.pipelines import checks
+from model_service.catalog.pipelines import checks, parameters
 from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.providers import (
     providers_schema,
     resolve_providers,
 )
 from model_service.catalog.pipelines.steps import ComponentStep, ModelStep
-from model_service.catalog.schema import usable
+from model_service.catalog.schema import usable, with_bindings, with_use
 
 
 if TYPE_CHECKING:
+    from components import Component
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.steps import PipelineStep
@@ -51,6 +56,7 @@ class Fields(BaseModel):
 
     Attributes:
         summary: One line saying what the pipeline does.
+        parameters: What callers may change: `{<name>: {default: …}}`.
         source: The source.
         steps: Steps, in order.
         sinks: Sinks.
@@ -60,6 +66,11 @@ class Fields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     summary: str = Field("", description="One line saying what the pipeline does.")
+    parameters: Any = Field(
+        None,
+        description="What callers may change: `{<name>: {default: <value>}}`. "
+        "An option binds to one with `{parameter: <name>}`.",
+    )
     source: Any = Field(None, description="A source: `{use: slide_tiles, …}`.")
     steps: Any = Field(
         None, description="Steps in order: `{model: <id>}` or `{use: <step>, …}`."
@@ -89,22 +100,32 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         The `Pipeline`, or None if anything failed.
     """
     fields = ctx.fields(Fields, document)
+    defaults, failed = parameters.declared(ctx, document.get("parameters"))
+    binder = parameters.Binder(ctx, defaults, failed)
+    ctx.binder = binder
     source = ctx.component(slots.SOURCE, document.get("source"), ("source",))
     steps = _steps(ctx, document.get("steps"))
     sinks = ctx.components(
         slots.SINKS, document.get("sinks"), ("sinks",), required=True
     )
-    if fields is None or source is None or steps is None or ctx.errors:
+    declared = binder.parameters()
+    if (
+        fields is None
+        or declared is None
+        or source is None
+        or steps is None
+        or ctx.errors
+    ):
         return None
     filled = checks.fill_geometry(ctx, source, steps)
     end = checks.check_chain(ctx, filled, steps, sinks)
-    checks.check_settings(ctx, filled, steps, sinks)
     checks.check_outputs(ctx, sinks)
     if ctx.errors or end is None:
         return None
     pipeline = Pipeline(
         id=ctx.document_id,
         summary=fields.summary,
+        parameters=declared,
         source=filled,
         steps=tuple(steps),
         sinks=tuple(sinks),
@@ -128,15 +149,19 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
     Returns:
         The file's model, for its JSON Schema.
     """
-    step = usable(registry, slots.STEPS) | ModelStepFields
-    sink = usable(registry, slots.SINKS)
+    step = usable(registry, slots.STEPS, bindable) | ModelStepFields
+    sink = usable(registry, slots.SINKS, bindable)
     info = Fields.model_fields
     return create_model(
         "pipeline",
         __base__=Fields,
         __doc__=SUMMARY,
+        parameters=(
+            dict[str, parameters.ParameterFields],
+            Field(None, description=info["parameters"].description),
+        ),
         source=(
-            usable(registry, slots.SOURCE),
+            usable(registry, slots.SOURCE, bindable),
             Field(description=info["source"].description),
         ),
         steps=(
@@ -152,6 +177,18 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
             Field(None, description=info["providers"].description),
         ),
     )
+
+
+def bindable(component: type[Component]) -> type[BaseModel]:
+    """A component's schema model, its scalar options open to parameter bindings.
+
+    Args:
+        component: A component usable in a pipeline file.
+
+    Returns:
+        The model.
+    """
+    return with_bindings(with_use(component))
 
 
 def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:

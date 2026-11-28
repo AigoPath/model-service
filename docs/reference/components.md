@@ -286,9 +286,9 @@ than a tile.
 | `tile_size` | integer > 0 | not set | Tile edge in pixels; the first model step's when left out. |
 | `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the first model step's when left out. |
 | `region_of_interest` | `required` or `optional` or `ignored` | `optional` | Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles that overlap a region are read. |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | **Per run.** How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | **Per run.** Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | **Per run.** How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `skip_background` | boolean | `true` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
+| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
 
 ## Sinks
 
@@ -341,7 +341,7 @@ grid. Without regions the whole slide is one region, `slide`.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `output` | string | required | The output name callers and providers refer to. |
-| `threshold` | number ≥ 0, ≤ 1 | `0.5` | **Per run.** The score at or above which a pixel counts, from 0 to 1. |
+| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a pixel counts, from 0 to 1. |
 
 ### `score_grid` (sink)
 
@@ -422,9 +422,9 @@ annotation's ID.
 
 ### `primitive` (converter)
 
-A pipeline setting offered as an EMPAIA primitive input in standalone mode.
+A pipeline parameter offered as an EMPAIA primitive input in standalone mode.
 
-Its type and description come from the setting; the user's value is
+Its type and description come from the parameter; the user's value is
 read when the job is admitted and overrides the file's.
 
 - **Usable in:** EMPAIA provider settings `inputs:`

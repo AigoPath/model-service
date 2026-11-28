@@ -15,7 +15,9 @@ from tests.support.pipeline_catalog import REGISTRY, model_file, write
 CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 
 APP = """
-    source: {use: slide_tiles}
+    parameters:
+      stride_fraction: {default: 0.5}
+    source: {use: slide_tiles, stride_fraction: {parameter: stride_fraction}}
     steps: [{model: m1}]
     sinks: [{use: score_grid, output: heatmap}]
     providers:
@@ -57,7 +59,7 @@ def test_the_prostate_heatmap_is_the_prostate_app(environment: Path | None) -> N
     assert app.slide == "slide"
 
 
-def test_standalone_parameters_are_per_run_settings(root: Path) -> None:
+def test_standalone_parameters_name_pipeline_parameters(root: Path) -> None:
     write(
         root,
         "pipelines/a1.yaml",
@@ -84,7 +86,10 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
     ("change", "expected"),
     [
         pytest.param(
-            ("{use: slide_tiles}", "{use: slide_tiles, region_of_interest: required}"),
+            (
+                "{use: slide_tiles,",
+                "{use: slide_tiles, region_of_interest: required,",
+            ),
             [
                 f"{PREFIX}.modes.preprocessing: preprocessing starts a job with "
                 "the slide alone, but a1 requires region_of_interest. Standalone "
@@ -125,11 +130,10 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
             ("standalone:", "standalone: {parameters: [tile_size]}"),
             [
                 f"{PREFIX}.modes.standalone.parameters[0]: `tile_size` is not a "
-                "setting of a1. Settings: min_tissue_fraction, skip_background, "
-                "stride_fraction. Hint: list per-run settings (`PerRun` options) "
-                "only"
+                "parameter of a1. Parameters: stride_fraction. Hint: list "
+                "parameters declared under `parameters:` only"
             ],
-            id="a parameter that is no setting",
+            id="a parameter the pipeline does not declare",
         ),
         pytest.param(
             (

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from components import TileGeometryOptions
+from model_service.catalog.errors import render_path
 from model_service.catalog.pipelines import FOLDER
 from model_service.catalog.pipelines.document import Fields
 from model_service.formats.known import get_format
@@ -39,7 +40,7 @@ def pipelines_page(catalog: Catalog) -> str:
         "Each file in `catalog/pipelines/` is one slide-in, results-out job. The "
         "file name is its ID: `POST /v1/pipelines/<id>/run` runs it and waits, "
         "`POST /v1/pipelines/<id>/schedule` runs it durably, and "
-        "`GET /v1/pipelines` lists the deployed ones with their settings. To add "
+        "`GET /v1/pipelines` lists the deployed ones with their parameters. To add "
         "one, see [Add a pipeline](../guides/add-a-pipeline.md).",
         "## Keys of a pipeline file",
         table(
@@ -82,26 +83,28 @@ def _pipeline(pipeline: Pipeline) -> list[str]:
         ["EMPAIA", _empaia(pipeline.empaia) if pipeline.empaia else "not offered"],
         ["File", f"[`{file}`](../../{file})"],
     ]
-    schema = pipeline.settings_schema()
-    defs = schema.get("$defs", {})
-    settings = table(
-        ["Setting", "Type", "Default", "Description"],
+    parameters = table(
+        ["Parameter", "Type", "Default", "Sets", "Description"],
         [
             [
                 code(name),
-                schema_type(prop, defs),
-                default(prop.get("default"), "default" not in prop),
-                prop.get("description", ""),
+                schema_type(parameter.schema, {}),
+                default(parameter.default, False),
+                ", ".join(
+                    code(f"{render_path(b.path)}.{b.option}")
+                    for b in parameter.bindings
+                ),
+                parameter.schema.get("description", ""),
             ]
-            for name, prop in schema.get("properties", {}).items()
+            for name, parameter in pipeline.parameters.items()
         ],
     )
     return [
         f"## `{pipeline.id}`",
         pipeline.summary,
         facts(rows),
-        "Per-run settings:" if settings else "",
-        settings,
+        "Parameters:" if parameters else "",
+        parameters,
     ]
 
 

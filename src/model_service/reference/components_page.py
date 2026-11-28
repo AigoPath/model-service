@@ -13,7 +13,6 @@ from components import (
     Publisher,
     Sink,
     Source,
-    per_run_fields,
 )
 from model_service.reference.markdown import (
     GENERATED,
@@ -94,7 +93,7 @@ def _component(component: type[Component], used: list[str]) -> str:
         ["Used in", ", ".join(used) or "no catalog file yet"],
         ["Code", _source_link(component)],
     ]
-    options = options_table(component.Options, per_run_fields(component.Options))
+    options = options_table(component.Options)
     return "\n\n".join(
         p
         for p in (

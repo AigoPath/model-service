@@ -60,7 +60,15 @@ def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
         root,
         "pipelines/a1.yaml",
         """
-        source: {use: slide_tiles}
+        parameters:
+          stride_fraction: {default: 0.5}
+          skip_background: {default: true}
+          min_tissue_fraction: {default: 0.0}
+        source:
+          use: slide_tiles
+          stride_fraction: {parameter: stride_fraction}
+          skip_background: {parameter: skip_background}
+          min_tissue_fraction: {parameter: min_tissue_fraction}
         steps: [{model: m1}]
         sinks: [{use: score_grid, output: heatmap}]
         providers:
@@ -144,7 +152,7 @@ def test_a_preprocessing_only_app_leaves_out_the_region_of_interest(
     assert "configuration" not in app.ead
 
 
-def test_parameters_become_standalone_inputs_described_by_their_settings(
+def test_parameters_become_standalone_inputs_described_by_their_options(
     tmp_path: Path,
 ) -> None:
     app = tmp_app(

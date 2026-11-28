@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 import numpy as np
 from pydantic import Field
 
-from components import Batch, Opened, Options, PerRun, Source, Value
+from components import Batch, Opened, Options, Source, Value
 
 
 if TYPE_CHECKING:
@@ -19,7 +19,7 @@ class GridOptions(Options):
     region_of_interest: Literal["required", "optional", "ignored"] = Field(
         "ignored", description="Whether a run must, may or may not give a ROI."
     )
-    skip_background: PerRun[bool] = Field(
+    skip_background: bool = Field(
         False, description="Drop tiles whose pixels are all white."
     )
 

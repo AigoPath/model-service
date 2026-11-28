@@ -57,7 +57,9 @@ pytestmark = pytest.mark.anyio
 
 API_URL = "https://empaia.invalid/app-api"
 PIPELINE = """
-    source: {use: slide_tiles}
+    parameters:
+      stride_fraction: {default: 0.5}
+    source: {use: slide_tiles, stride_fraction: {parameter: stride_fraction}}
     steps: [{model: m1}]
     sinks: [{use: score_grid, output: heatmap}]
     providers:
@@ -307,11 +309,44 @@ async def test_a_preprocessing_job_gets_the_slide_alone(
         stored = await deployment.repository.get(execution_id)
 
     assert list(stored.invocation.inputs) == ["slide"]
-    # No parameters: EMPAIA starts preprocessing alone, on the file's settings.
+    # No parameters: EMPAIA starts preprocessing alone, on the file's defaults.
     assert stored.target.pipeline is not None
     assert stored.target.pipeline["source"]["stride_fraction"] == 0.5
     assert stored.priority == Priority.NORMAL
     assert service.reads == []
+
+
+async def test_a_form_field_overrides_the_app_configuration(
+    tmp_path: Path, catalog: Catalog, slide: Path
+) -> None:
+    service = AppService(slide, EmpaiaJobMode.STANDALONE)
+    service.configuration["stride_fraction"] = 0.25
+    deployment = Deployment(tmp_path, catalog, service)
+    async for client in deployment.client():
+        posted = await client.post("/v1/empaia/pipelines/a1", json=job())
+        stored = await deployment.repository.get(
+            posted.headers["location"].rsplit("/", 1)[1]
+        )
+
+    assert stored.target.pipeline is not None
+    assert stored.target.pipeline["parameters"] == {"stride_fraction": 1.0}
+
+
+async def test_the_app_configuration_overrides_the_default(
+    tmp_path: Path, catalog: Catalog, slide: Path
+) -> None:
+    service = AppService(slide, EmpaiaJobMode.PREPROCESSING)
+    service.configuration["stride_fraction"] = 0.25
+    deployment = Deployment(tmp_path, catalog, service)
+    async for client in deployment.client():
+        posted = await client.post("/v1/empaia/pipelines/a1", json=job())
+        stored = await deployment.repository.get(
+            posted.headers["location"].rsplit("/", 1)[1]
+        )
+
+    assert stored.target.pipeline is not None
+    assert stored.target.pipeline["parameters"] == {"stride_fraction": 0.25}
+    assert stored.target.pipeline["source"]["stride_fraction"] == 0.25
 
 
 async def test_the_same_job_posted_twice_runs_once(

@@ -17,7 +17,6 @@ from pydantic import Field
 from components import (
     Batch,
     Opened,
-    PerRun,
     Problem,
     Source,
     TileGeometryOptions,
@@ -37,8 +36,8 @@ if TYPE_CHECKING:
 SLIDE = "slide"
 REGION_OF_INTEREST = "region_of_interest"
 
-# The per-run settings. Their descriptions are what users read: in the public
-# control plane's settings schema, and in EMPAIA's job form when an app offers them.
+# Their descriptions are what users read: in a pipeline's parameter schema when
+# a parameter is bound to the option, and in EMPAIA's job form when an app offers it.
 # The run time grows with 1 / stride_fraction**2: 0.05 already reads 400 times
 # the tiles of a side-by-side grid, and anything finer is a typo, not a request.
 MIN_STRIDE_FRACTION = 0.05
@@ -90,9 +89,9 @@ class SlideTilesOptions(TileGeometryOptions):
             "tiles that overlap a region are read."
         ),
     )
-    stride_fraction: PerRun[StrideFraction] = 0.5
-    skip_background: PerRun[SkipBackground] = True
-    min_tissue_fraction: PerRun[TissueFraction] = 0.0
+    stride_fraction: StrideFraction = 0.5
+    skip_background: SkipBackground = True
+    min_tissue_fraction: TissueFraction = 0.0
 
 
 class SlideTiles(Source):

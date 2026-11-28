@@ -113,10 +113,15 @@ an ordinary model file that names no other model, so it fits behind any step
 that gives the value it takes.
 _Avoid_: Probe, adapter model
 
-**Setting**:
-An option of a pipeline's components that a caller may change for one run,
-such as the stride between tiles. EMPAIA offers settings as job parameters.
-_Avoid_: Builder configuration, parameter (outside EMPAIA)
+**Parameter**:
+A value a pipeline file declares that callers may change for one run, with
+a default, such as the stride between tiles. An option binds to it with
+`{parameter: <name>}`, and one parameter can set options of several
+components; its type, bounds and description come from those options. A
+caller sets parameters in `configuration`, and EMPAIA offers them as job
+parameters or app configuration. A component author does not choose which
+options are parameters; the pipeline author does.
+_Avoid_: Setting, per-run option, builder configuration
 
 **Provider settings**:
 How a pipeline is offered beyond the public API, under its file's
@@ -125,7 +130,7 @@ standalone provider needs no settings and is always available.
 _Avoid_: Exposure, registration, publishing (for the app itself)
 
 **Run**:
-One request to execute a pipeline with concrete inputs, settings and an
+One request to execute a pipeline with concrete inputs, parameter values and an
 output path. It executes the pipeline as it was resolved when the run was
 admitted.
 _Avoid_: Job, inside model-service

@@ -23,26 +23,26 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def known_settings(
+def known_parameters(
     known: Collection[str],
     runs: str,
     configuration: dict[str, JsonValue],
     job_id: str,
 ) -> dict[str, JsonValue]:
-    """Take the settings of a job's app configuration that what it runs knows.
+    """Take the parameters of a job's app configuration that what it runs has.
 
     Installation admins may configure an app with keys meant for something
-    else; only known ones are taken, and the rest are logged. The viewer's
-    settings are expected and meant for the case browser.
+    else; unknown names are logged and ignored. The viewer's configuration is
+    expected and meant for the case browser.
 
     Args:
-        known: The setting names of the pipeline.
+        known: The parameter names of the pipeline.
         runs: What the job runs, for the log, e.g. `pipeline prostate-heatmap`.
         configuration: The app configuration EMPAIA gave the job.
         job_id: The job, for the log.
 
     Returns:
-        The known settings, as given.
+        The known parameters, as given.
     """
     if ignored := sorted(configuration.keys() - set(known) - {VIEWER_CONFIG_KEY}):
         logger.warning(

@@ -66,7 +66,7 @@ from model_service.providers.empaia.jobs.gateways import (
 from model_service.providers.empaia.jobs.inputs import job_workspace
 from model_service.providers.empaia.jobs.mapping import (
     job_inputs,
-    known_settings,
+    known_parameters,
     raise_preparation_error,
 )
 from model_service.providers.empaia.jobs.payload import (
@@ -427,9 +427,10 @@ async def _admit_pipeline(
     gateway: EmpaiaGateway,
     job_id: str,
 ) -> _Admitted:
-    """Admit a job of a pipeline's app: its settings, parameters, inputs and publications.
+    """Admit a job of a pipeline's app: its parameters, inputs and publications.
 
-    The scheduler resolves the pipeline with the settings, so a bad value
+    The parameters take the app configuration's values, then the job's form
+    fields. The scheduler resolves the pipeline with them, so a bad value
     refuses the job.
 
     Args:
@@ -440,27 +441,27 @@ async def _admit_pipeline(
         job_id: The EMPAIA job.
 
     Returns:
-        The settings, inputs with their EAD types, and publications.
+        The parameter values, inputs with their EAD types, and publications.
 
     Raises:
         EmpaiaGatewayError: A parameter or input lookup failed.
     """
     app = pipeline.empaia
     assert app is not None
-    settings = known_settings(
-        pipeline.settings(), f"pipeline {pipeline.id}", configuration, job_id
+    values = known_parameters(
+        pipeline.parameters, f"pipeline {pipeline.id}", configuration, job_id
     )
     if mode is EmpaiaJobMode.STANDALONE:
-        schema = pipeline.settings_schema()["properties"]
+        schema = pipeline.parameters_schema()["properties"]
         primitive = converter({"type": "primitive"})
         for name in app.parameters:
             item = EmpaiaInput(name, app.slide, schema[name])
-            settings[name] = await primitive.materialize(gateway, item, Path())  # type: ignore[assignment]
+            values[name] = await primitive.materialize(gateway, item, Path())  # type: ignore[assignment]
     names = await job_inputs(
         {name: pipeline.inputs[name] for name in app.inputs}, gateway
     )
     return _Admitted(
-        configuration=settings,
+        configuration=values,
         inputs={name: _use(app.inputs[name]) for name in names},
         publications=Publications(
             slide=app.slide,

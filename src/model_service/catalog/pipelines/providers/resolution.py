@@ -39,7 +39,7 @@ class EmpaiaPipelineSettings:
         name_short: Its short name.
         description: What it finds, without the modes' sentences.
         modes: The offered modes, standalone first.
-        parameters: The settings users fill in per standalone job.
+        parameters: The pipeline parameters users fill in per standalone job.
         triggers: The slides EMPAIA preprocesses with it.
         inputs: The converter of each input, in the pipeline's input order.
         slide: The input that is the slide, which other entries reference.
@@ -222,7 +222,7 @@ def _slide(
 def _parameters(
     ctx: ResolveContext, fields: EmpaiaFields, pipeline: Pipeline
 ) -> tuple[str, ...] | None:
-    """Check the standalone parameters are plain per-run settings.
+    """Check the standalone parameters are pipeline parameters of one plain type.
 
     Args:
         ctx: Collects errors.
@@ -235,7 +235,7 @@ def _parameters(
     standalone = fields.modes.standalone
     if standalone is None:
         return ()
-    schema = pipeline.settings_schema()["properties"]
+    schema = pipeline.parameters_schema()["properties"]
     ok = True
     names = standalone.parameters
     for i, name in enumerate(names):
@@ -243,16 +243,16 @@ def _parameters(
         if name not in schema:
             ctx.error(
                 path,
-                f"`{name}` is not a setting of {pipeline.id}",
-                f"Settings: {', '.join(schema) or 'none'}",
-                "list per-run settings (`PerRun` options) only",
+                f"`{name}` is not a parameter of {pipeline.id}",
+                f"Parameters: {', '.join(schema) or 'none'}",
+                "list parameters declared under `parameters:` only",
             )
             ok = False
         elif primitive_of(schema[name]) is None:
             ctx.error(
                 path,
-                f"setting `{name}` is not a bool, number or string",
-                "A setting of one plain scalar type",
+                f"parameter `{name}` is not a bool, number or string",
+                "A parameter of one plain scalar type",
                 "leave it out of the parameters",
             )
             ok = False
@@ -260,7 +260,7 @@ def _parameters(
             ctx.error(
                 path,
                 f"`{name}` is listed twice or is also an input",
-                "Each setting once",
+                "Each parameter once",
                 "remove the repeat",
             )
             ok = False

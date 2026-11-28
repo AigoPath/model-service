@@ -104,9 +104,10 @@ What each part is for:
   kind can't share a name.
 - `Options` lists what a file may set. Unknown keys are errors, and every
   field needs a `description`, which becomes the option's line in the
-  reference docs and the editor's hover text. Mark an option `PerRun[...]`
-  if callers may change it for one run; it then becomes a pipeline setting
-  and an EMPAIA job parameter.
+  reference docs and the editor's hover text. An option a pipeline file may
+  tie to one of its parameters needs nothing more: a scalar option (boolean,
+  number, string or enumeration) accepts `{parameter: <name>}`, and the
+  parameter takes its type, bounds and description from your field.
 - `takes` and `gives` declare the value, as a `Value(type, dtype, shape,
   count, resolution)`: the name of a value type (`image`, `scores`,
   `embedding`, ...; `None` for any, which `gives` turns into the type taken),

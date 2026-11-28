@@ -86,7 +86,7 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
 ) -> None:
     heatmap = load_catalog(CATALOG, environment).pipelines[pipeline_id]
 
-    assert heatmap.settings() == {
+    assert heatmap.parameter_values() == {
         "stride_fraction": 0.5,
         "skip_background": True,
         "min_tissue_fraction": 0.0,
@@ -120,20 +120,6 @@ def test_inputs_follow_from_the_source_options(
     )
 
     assert pipeline(root).inputs == inputs
-
-
-def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> None:
-    write(root, "pipelines/a1.yaml", HEATMAP)
-    resolved = pipeline(root)
-
-    tuned = resolved.with_settings({"stride_fraction": 1.0})
-
-    assert tuned.settings()["stride_fraction"] == 1.0
-    assert resolved.settings()["stride_fraction"] == 0.5
-    with pytest.raises(ValueError, match="settings: min_tissue_fraction, "):
-        resolved.with_settings({"tile_size": 128})
-    with pytest.raises(ValueError, match="stride_fraction"):
-        resolved.with_settings({"stride_fraction": 2})
 
 
 @pytest.mark.parametrize(
@@ -268,12 +254,8 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 "float32[1,1,1] (channels: 1). A value image uint8[3,?,?]. Hint: "
                 "pick a component that takes scores float32[1,1,1], or put a step "
                 "before it that gives image uint8[3,?,?]",
-                "catalog/pipelines/a1.yaml:steps[1]: per-run setting `scale` of "
-                "`mean_intensity` is also a setting of `mean_intensity` at "
-                "steps[0]. Settings are flat names, one per pipeline. Hint: drop "
-                "one of the two components or use another in its place",
             ],
-            id="per-run setting collision",
+            id="a step after one that gives scores",
         ),
         pytest.param(
             {

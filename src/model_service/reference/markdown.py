@@ -136,12 +136,11 @@ def _plain(value: Any) -> Any:
     return json.loads(json.dumps(value))
 
 
-def options_table(options: type[BaseModel], per_run: frozenset[str]) -> str:
+def options_table(options: type[BaseModel]) -> str:
     """A table of a model's fields: name, type, default and description.
 
     Args:
         options: A pydantic model, e.g. a component's `Options`.
-        per_run: Field names a caller may override per run.
 
     Returns:
         The table, or an empty string for a model without fields.
@@ -151,15 +150,12 @@ def options_table(options: type[BaseModel], per_run: frozenset[str]) -> str:
     defs = schema.get("$defs", {})
     rows = []
     for name, info in options.model_fields.items():
-        description = info.description or ""
-        if name in per_run:
-            description = f"**Per run.** {description}"
         rows.append(
             [
                 code(name),
                 schema_type(properties.get(name, {}), defs),
                 default(info.default, info.is_required()),
-                description,
+                info.description or "",
             ]
         )
     return table(["Option", "Type", "Default", "Description"], rows)

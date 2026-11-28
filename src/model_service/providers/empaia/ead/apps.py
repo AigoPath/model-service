@@ -194,18 +194,18 @@ def pipeline_app(pipeline: Pipeline) -> PipelineApp:
     ead = generate_ead(pipeline)
     configuration = {}
     if VIEWER_CONFIG_KEY in ead.get("configuration", {}).get("global", {}):
-        settings = pipeline.settings()
-        schema = pipeline.settings_schema()["properties"]
+        parameters = pipeline.parameters
         viewer = viewer_config(
             empaia.viewer,
             ead["io"],
-            {name: (schema[name], settings[name]) for name in empaia.parameters},
+            {
+                name: (parameters[name].schema, parameters[name].default)
+                for name in empaia.parameters
+            },
         )
         VIEWER_SCHEMA.validate(viewer)
         configuration[VIEWER_CONFIG_KEY] = json.dumps(viewer)
-    return PipelineApp(
-        pipeline.id, empaia.modes, ead, configuration, empaia.triggers
-    )
+    return PipelineApp(pipeline.id, empaia.modes, ead, configuration, empaia.triggers)
 
 
 def generate_ead(pipeline: Pipeline) -> dict[str, Any]:
@@ -243,10 +243,10 @@ def generate_ead(pipeline: Pipeline) -> dict[str, Any]:
             Primitive,
         )
 
-        schema = pipeline.settings_schema()["properties"]
+        schema = pipeline.parameters_schema()["properties"]
         primitive = Primitive(Primitive.Options())
         io |= {
-            name: primitive.io_fragment(EmpaiaInput(name, setting=schema[name]))
+            name: primitive.io_fragment(EmpaiaInput(name, parameter=schema[name]))
             for name in parameters
         }
     ead: dict[str, Any] = {

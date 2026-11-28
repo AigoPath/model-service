@@ -70,10 +70,10 @@ def scheduling_catalog() -> Catalog:
 
 
 def resolve_test_pipeline(
-    pipeline_id: str, settings: JsonObject | None
+    pipeline_id: str, parameters: JsonObject | None
 ) -> ResolvedPipeline:
     """Resolve one of `PIPELINES` as the control plane's resolver would."""
-    return resolve_run(scheduling_catalog(), pipeline_id, settings)
+    return resolve_run(scheduling_catalog(), pipeline_id, parameters)
 
 
 class StandaloneProvider(ProviderAdapter):

@@ -5,12 +5,12 @@ from typing import ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Options, PerRun, Problem, Step, Value
+from components import Options, Problem, Step, Value
 
 
 class MeanIntensityOptions(Options):
     channels: int = Field(1, ge=1, le=3, description="Colour channels to score.")
-    scale: PerRun[float] = Field(1.0, gt=0, description="Multiplies every score.")
+    scale: float = Field(1.0, gt=0, description="Multiplies every score.")
 
 
 class MeanIntensity(Step):

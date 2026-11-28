@@ -29,7 +29,7 @@ def failure_status(retryable: bool) -> int:
 
 
 class InvalidInvocation(ValueError):
-    """Inputs, access, settings or deadline don't fit what is run."""
+    """Inputs, access, parameters or deadline don't fit what is run."""
 
 
 class UnknownModelError(KeyError):

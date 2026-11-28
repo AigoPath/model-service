@@ -63,7 +63,7 @@ class ExecutionTarget:
         """The target of a pipeline resolved at admission.
 
         Args:
-            resolved: The pipeline with the run's settings, and its document.
+            resolved: The pipeline with the run's parameters, and its document.
 
         Returns:
             The target carrying the document and its digest.

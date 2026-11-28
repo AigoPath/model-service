@@ -99,6 +99,19 @@ class PipelineOutputView:
 
 
 @dataclass(frozen=True, slots=True)
+class PipelineParameterView:
+    """A pipeline parameter, as the catalog lists it.
+
+    Attributes:
+        schema: The JSON Schema of its values: type, limits, description.
+        default: The value a run uses unless the caller sets one.
+    """
+
+    schema: dict[str, JsonValue]
+    default: JsonValue
+
+
+@dataclass(frozen=True, slots=True)
 class PipelineView:
     """A pipeline, as the catalog lists it.
 
@@ -107,8 +120,7 @@ class PipelineView:
         summary: What it does.
         inputs: What the components read, by name.
         outputs: What the sinks write, by name.
-        settings: The per-run settings with the file's values.
-        settings_schema: The JSON Schema of the `configuration` a run may send.
+        parameters: What a run's `configuration` may set, by name.
         models: The models it calls, in step order.
         providers: Where else it is offered (the file's `providers`); empty for none.
     """
@@ -117,8 +129,7 @@ class PipelineView:
     summary: str
     inputs: dict[str, PipelineInputView]
     outputs: dict[str, PipelineOutputView]
-    settings: dict[str, JsonValue]
-    settings_schema: dict[str, JsonValue]
+    parameters: dict[str, PipelineParameterView]
     models: list[str]
     providers: dict[str, JsonValue]
 
@@ -130,7 +141,7 @@ def pipeline_view(pipeline: Pipeline) -> PipelineView:
         pipeline: The resolved pipeline.
 
     Returns:
-        Its inputs, outputs with formats, settings, models and providers.
+        Its inputs, outputs with formats, parameters, models and providers.
     """
     outputs = {}
     for sink in pipeline.sinks:
@@ -146,8 +157,10 @@ def pipeline_view(pipeline: Pipeline) -> PipelineView:
             for name, required in pipeline.inputs.items()
         },
         outputs=outputs,
-        settings=pipeline.settings(),
-        settings_schema=pipeline.settings_schema(),
+        parameters={
+            name: PipelineParameterView(p.schema, p.default)
+            for name, p in pipeline.parameters.items()
+        },
         models=list(pipeline.models),
         providers=deepcopy(pipeline.declaration.get("providers") or {}),
     )

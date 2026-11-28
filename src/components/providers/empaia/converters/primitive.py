@@ -1,4 +1,4 @@
-"""`primitive`: a standalone parameter, a setting the user fills in per job."""
+"""`primitive`: a standalone parameter, a pipeline parameter the user fills in per job."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
 
 
-# The EMPAIA primitive of each JSON Schema type a setting may have.
+# The EMPAIA primitive of each JSON Schema type a parameter may have.
 PRIMITIVES = {
     "boolean": PrimitiveType.BOOL,
     "integer": PrimitiveType.INTEGER,
@@ -27,22 +27,22 @@ PRIMITIVES = {
 }
 
 
-def primitive_of(setting: dict[str, Any]) -> PrimitiveType | None:
-    """The EMPAIA primitive a setting is offered as.
+def primitive_of(schema: dict[str, Any]) -> PrimitiveType | None:
+    """The EMPAIA primitive a parameter is offered as.
 
     Args:
-        setting: The setting's JSON Schema.
+        schema: The parameter's JSON Schema.
 
     Returns:
-        The primitive, or None for a setting that is not one plain scalar.
+        The primitive, or None for a parameter that is not one plain scalar.
     """
-    return PRIMITIVES.get(setting.get("type", ""))
+    return PRIMITIVES.get(schema.get("type", ""))
 
 
 class Primitive(InputConverter):
-    """A pipeline setting offered as an EMPAIA primitive input in standalone mode.
+    """A pipeline parameter offered as an EMPAIA primitive input in standalone mode.
 
-    Its type and description come from the setting; the user's value is
+    Its type and description come from the parameter; the user's value is
     read when the job is admitted and overrides the file's.
     """
 
@@ -51,21 +51,21 @@ class Primitive(InputConverter):
     gives_file = False
 
     def io_fragment(self, item: EmpaiaInput) -> dict[str, Any]:
-        """Declare the setting as a primitive of its type.
+        """Declare the parameter as a primitive of its type.
 
         Args:
-            item: The input; `setting` is the setting's JSON Schema.
+            item: The input; `parameter` is the parameter's JSON Schema.
 
         Returns:
-            The primitive entry with the setting's description.
+            The primitive entry with the parameter's description.
 
         Raises:
-            ValueError: If the setting is not one plain scalar.
+            ValueError: If the parameter is not one plain scalar.
         """
-        primitive = primitive_of(item.setting)
+        primitive = primitive_of(item.parameter)
         if primitive is None:
-            raise ValueError(f"setting {item.name!r} is not a bool, number or string")
-        return {"type": str(primitive), "description": item.setting["description"]}
+            raise ValueError(f"parameter {item.name!r} is not a bool, number or string")
+        return {"type": str(primitive), "description": item.parameter["description"]}
 
     async def materialize(
         self, gateway: EmpaiaGateway, item: EmpaiaInput, directory: Path

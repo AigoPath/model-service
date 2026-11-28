@@ -18,7 +18,7 @@ class PipelineRunRequest:
 
     Attributes:
         invocation: Inputs, their access, deadline and output path. Its
-            `configuration` is only a record: the settings are already in
+            `configuration` is only a record: the parameters are already in
             `pipeline`.
         pipeline: The document `catalog.pipelines.resolve_run` made at admission.
         execution_context: Attempt identity and protected provider state.

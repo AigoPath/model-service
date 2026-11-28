@@ -17,7 +17,15 @@ whole heatmap job:
 ```yaml
 # yaml-language-server: $schema=../.schemas/pipelines.schema.json
 summary: Scores each tile of a prostate slide into a heatmap.
-source: {use: slide_tiles, stride_fraction: 0.5, skip_background: true, min_tissue_fraction: 0.0}
+parameters:
+  stride_fraction: {default: 0.5}
+  skip_background: {default: true}
+  min_tissue_fraction: {default: 0.0}
+source:
+  use: slide_tiles
+  stride_fraction: {parameter: stride_fraction}
+  skip_background: {parameter: skip_background}
+  min_tissue_fraction: {parameter: min_tissue_fraction}
 steps:
   - {model: prostate-classifier-1}
 sinks:
@@ -34,11 +42,21 @@ change what differs:
   geometry can't drift from what the model expects. A model after another
   needs only that the value before it fits what it takes:
   `[{model: virchow2}, {model: tissue-head}]`.
-- `source` options set the defaults of the run's settings.
-  `stride_fraction: 1.0` places tiles side by side, 0.5 overlaps them by half.
+- `source` options are written as values (`stride_fraction: 1.0` places tiles
+  side by side, 0.5 overlaps them by half) or bound to a parameter.
+  Options you neither write nor bind keep the component's default.
   `region_of_interest: required` makes callers send regions: a
   [`regions`](../reference/formats.md#regions) GeoJSON file of polygons
   with IDs. The source reads only tiles that overlap one.
+- `parameters` is the pipeline's interface: what a caller may change, each
+  with its default. Bind an option with `option: {parameter: <name>}`; a
+  bound option holds no value of its own. Several options, in one component
+  or in two, can share a parameter, as long as they take one type. The
+  parameter's JSON Schema, bounds and description come from the options
+  bound to it (the tightest bounds win), so a parameter that is bound
+  nowhere, a binding to a parameter the file doesn't declare, a default a
+  bound option refuses and options of different types bound together are
+  load errors. Write a parameter name in `snake_case`; callers and EMPAIA use it.
 - `sinks` names what the run writes. `score_grid` averages each tile's
   scores into a grid over the slide; `embedding_table` writes one feature row
   per tile and needs an encoder, a model with `output: {type: embedding}`.
@@ -115,10 +133,13 @@ grid = formats.read(result.outputs["heatmap"].path, result.outputs["heatmap"].me
 ```
 
 `client.pipelines.schedule` takes the same request and runs it as a durable
-execution you can poll and cancel. `configuration` overrides settings for one
-run. The settings are the source's and steps' per-run options, and
-[Pipelines](../reference/pipelines.md) lists each pipeline's settings with
-their defaults.
+execution you can poll and cancel. `configuration` sets parameters by name for
+one run; a name the pipeline doesn't declare is refused.
+`GET /v1/pipelines` lists each pipeline's `parameters` as `{name: {schema,
+default}}`, and [Pipelines](../reference/pipelines.md) shows the same with the
+options each one sets. The resolved document of a run records every
+parameter's value under `parameters`, beside each component's options with
+the values filled in.
 
 ## 5. Offer it in EMPAIA
 
@@ -141,7 +162,10 @@ providers:
 ```
 
 Each output's `type` picks the publisher that carries it to EMPAIA.
-`parameters` are the settings a pathologist may change in a standalone job.
+`parameters` name pipeline parameters a pathologist may change in a standalone
+job. The value of a parameter is the file's default, then the app's
+configuration in EMPAIA (names the pipeline doesn't declare are logged and
+ignored), then the job's form field.
 The loader checks what EMPAIA would refuse later. A continuous pixelmap needs
 one score channel, preprocessing can't start a pipeline that requires a
 region of interest, and the app name has at most 30 characters.
@@ -149,5 +173,5 @@ A region input is `rectangle` by default; `{type: collection, items: polygon}`
 lets users draw several polygons (or `rectangle`, `circle`), as in
 `tumor-purity.yaml`. `viewer:` holds the case browser's display settings
 (labels, shaders, a parameter's `step` and `unit`); a parameter's default and
-bounds come from its setting. `prostate-heatmap.yaml` shows them, and
+bounds come from the parameter. `prostate-heatmap.yaml` shows them, and
 [EMPAIA integration](../architecture/empaia.md) explains how jobs flow.

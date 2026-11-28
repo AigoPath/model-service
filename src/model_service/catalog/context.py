@@ -9,7 +9,7 @@ file that supplied the value (the base file or the environment's patch).
 from __future__ import annotations
 
 import difflib
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from pydantic import ValidationError
 
@@ -30,8 +30,31 @@ if TYPE_CHECKING:
     from model_service.registry import Registry
 
 
+class OptionBinder(Protocol):
+    """Fills in options a document binds to values declared elsewhere in it."""
+
+    def bind(
+        self, component: type[Component], options: dict[str, Any], path: YamlPath
+    ) -> dict[str, Any] | None:
+        """Replace each bound option with its value.
+
+        Args:
+            component: The component the options are for.
+            options: The options as the file wrote them.
+            path: Where the component sits in the document.
+
+        Returns:
+            The options, or None after recording what's wrong.
+        """
+
+
 class ResolveContext:
-    """Resolves the parts of one document and collects its errors."""
+    """Resolves the parts of one document and collects its errors.
+
+    Attributes:
+        binder: Binds options to values declared in the document; None when
+            the document has none, as in a model file.
+    """
 
     def __init__(
         self,
@@ -56,6 +79,7 @@ class ResolveContext:
         self.failed_models = failed_models
         self.file_of = file_of
         self.errors: list[CatalogError] = []
+        self.binder: OptionBinder | None = None
 
     def error(self, path: YamlPath, what: str, fits: str, hint: str) -> None:
         """Record one mistake at `path`.
@@ -101,6 +125,11 @@ class ResolveContext:
             self._unknown(slot, name, (*path, "use"), usable)
             return None
         options = {k: v for k, v in value.items() if k != "use"}
+        if self.binder is not None:
+            bound = self.binder.bind(component, options, path)
+            if bound is None:
+                return None
+            options = bound
         return self.build(component, options, path, slot)
 
     def components[K: Component](

@@ -1,14 +1,16 @@
 """A pipeline resolved for one run: the document the control plane admits and the runner executes.
 
-At admission the control plane resolves the pipeline with the caller's settings into one
-JSON document. Every component appears with all of its options (defaults,
-filled-in geometry and the caller's overrides included), each model it
-calls with its declaration and digest, and a digest over all of it:
+At admission the control plane resolves the pipeline with the caller's parameters into one
+JSON document. It records the value of every parameter, every component with
+all of its options (defaults, filled-in geometry and the parameters' values
+included, bindings replaced by values), each model it calls with its
+declaration and digest, and a digest over all of it:
 
 ```json
 {
   "id": "prostate-heatmap",
   "summary": "...",
+  "parameters": {"stride_fraction": 0.5, "skip_background": true, ...},
   "source": {"use": "slide_tiles", "tile_size": 512, "stride_fraction": 0.5, ...},
   "steps": [{"model": "prostate-classifier-1"}],
   "sinks": [{"use": "score_grid", "output": "heatmap"}],
@@ -30,12 +32,11 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-from pydantic import ValidationError
-
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models import resolve_model
 from model_service.catalog.pipelines.document import FOLDER, build_pipeline
+from model_service.catalog.pipelines.parameters import InvalidParameters
 from model_service.contracts.failures import InvalidInvocation, UnknownPipelineError
 from model_service.registry import default_registry
 
@@ -58,10 +59,10 @@ class ResolvedPipelineInvalid(ValueError):
 
 @dataclass(frozen=True)
 class ResolvedPipeline:
-    """A pipeline with one run's settings, and its document.
+    """A pipeline with one run's parameter values, and its document.
 
     Attributes:
-        pipeline: The pipeline, settings applied, ready for `run_pipeline`.
+        pipeline: The pipeline, parameters applied, ready for `run_pipeline`.
         document: The JSON document, digest included.
     """
 
@@ -83,38 +84,34 @@ class ResolvedPipeline:
 
 
 def resolve_run(
-    catalog: Catalog, pipeline_id: str, settings: Mapping[str, Any] | None = None
+    catalog: Catalog, pipeline_id: str, parameters: Mapping[str, Any] | None = None
 ) -> ResolvedPipeline:
-    """Resolve a pipeline of the catalog with a caller's per-run settings.
+    """Resolve a pipeline of the catalog with a caller's parameter values.
 
     Args:
         catalog: The deployed catalog.
         pipeline_id: The pipeline to run.
-        settings: Per-run settings by flat name; None keeps the file's.
+        parameters: Parameter values by name; None keeps the defaults.
 
     Returns:
         The pipeline and its document.
 
     Raises:
         UnknownPipelineError: If the catalog has no such pipeline.
-        InvalidInvocation: For a setting the pipeline doesn't take or an
-            invalid value; the message names the settings.
+        InvalidInvocation: For a parameter the pipeline doesn't have or an
+            invalid value; the message names the parameters.
     """
     pipeline = catalog.pipelines.get(pipeline_id)
     if pipeline is None:
         raise UnknownPipelineError(pipeline_id)
     try:
-        pipeline = pipeline.with_settings(settings or {})
-    except ValidationError as error:
-        names = sorted({str(e["loc"][0]) for e in error.errors() if e["loc"]})
-        raise InvalidInvocation(
-            f"invalid settings of {pipeline_id}: {', '.join(names)}"
-        ) from error
-    except ValueError as error:
+        pipeline = pipeline.with_parameters(parameters or {})
+    except InvalidParameters as error:
         raise InvalidInvocation(str(error)) from error
     document: dict[str, Any] = {
         "id": pipeline.id,
         "summary": pipeline.summary,
+        "parameters": pipeline.parameter_values(),
         "source": pipeline.source.spelled_out(),
         "steps": [s.spelled_out() for s in pipeline.steps],
         "sinks": [s.spelled_out() for s in pipeline.sinks],

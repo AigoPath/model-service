@@ -184,7 +184,7 @@ class ExecutionScheduler:
 
         A replayed submission returns the existing execution without preparing again.
         The deadline is the requested timeout, shortened to the provider's deadline cap.
-        A pipeline is resolved with the prepared invocation's settings, and
+        A pipeline is resolved with the prepared invocation's parameters, and
         the execution stores the resolved document every attempt sends.
 
         Args:
@@ -195,7 +195,7 @@ class ExecutionScheduler:
 
         Raises:
             UnknownPipelineError: No deployed pipeline has the ID.
-            InvalidScheduleRequestError: The provider is unknown, the timeout is not positive, the effective deadline has already passed, or the pipeline refuses the settings or inputs.
+            InvalidScheduleRequestError: The provider is unknown, the timeout is not positive, the effective deadline has already passed, or the pipeline refuses the parameters or inputs.
             ScheduleConflictError: The idempotency key was used for a different request.
             SchedulingUnavailableError: The execution repository is unavailable.
         """
@@ -236,7 +236,7 @@ class ExecutionScheduler:
     def _resolved(
         self, pipeline_id: str, invocation: Invocation
     ) -> tuple[ExecutionTarget, Invocation]:
-        """Resolve the pipeline with the invocation's settings and check the invocation.
+        """Resolve the pipeline with the invocation's parameters and check the invocation.
 
         Args:
             pipeline_id: The pipeline to run.
@@ -245,11 +245,11 @@ class ExecutionScheduler:
 
         Returns:
             The target with the resolved document, and the invocation
-            recording every setting the run uses.
+            recording every parameter the run uses.
 
         Raises:
             UnknownPipelineError: The pipeline is no longer deployed.
-            InvalidScheduleRequestError: The pipeline refuses the settings,
+            InvalidScheduleRequestError: The pipeline refuses the parameters,
                 inputs or output path.
         """
         try:

@@ -35,7 +35,13 @@ def catalog(tmp_path: Path) -> Catalog:
         "pipelines/a1.yaml",
         """
         summary: Scores tiles.
-        source: {use: slide_tiles}
+        parameters:
+          stride_fraction: {default: 0.5}
+          skip_background: {default: true}
+        source:
+          use: slide_tiles
+          stride_fraction: {parameter: stride_fraction}
+          skip_background: {parameter: skip_background}
         steps: [{model: m1}]
         sinks: [{use: score_grid, output: heatmap}]
         """,
@@ -49,6 +55,10 @@ def test_a_run_resolves_every_option_and_names_its_models(
     resolved = resolve_run(catalog, "a1", {"stride_fraction": 0.25})
     m1 = catalog.models["m1"]
 
+    assert resolved.document["parameters"] == {
+        "stride_fraction": 0.25,
+        "skip_background": True,
+    }
     assert resolved.document["source"] == {
         "use": "slide_tiles",
         "tile_size": 64,
@@ -63,7 +73,7 @@ def test_a_run_resolves_every_option_and_names_its_models(
     assert resolved.document["models"] == {
         "m1": {"digest": m1.digest, "declaration": m1.declaration}
     }
-    assert resolved.pipeline.settings()["stride_fraction"] == 0.25
+    assert resolved.pipeline.parameter_values()["stride_fraction"] == 0.25
 
 
 def test_the_runner_reads_back_exactly_what_was_resolved(catalog: Catalog) -> None:
@@ -73,7 +83,10 @@ def test_the_runner_reads_back_exactly_what_was_resolved(catalog: Catalog) -> No
 
     assert loaded.document == resolved.document
     assert loaded.digest == resolved.digest
-    assert loaded.pipeline.settings() == resolved.pipeline.settings()
+    assert loaded.document["parameters"] == {
+        "stride_fraction": 0.5,
+        "skip_background": False,
+    }
     assert loaded.model_digests == {"m1": catalog.models["m1"].digest}
 
 
@@ -86,7 +99,7 @@ def test_the_repo_pipelines_read_back(environment: Path | None) -> None:
         assert load_resolved(resolved.document).document == resolved.document
 
 
-def test_the_digest_follows_settings_and_models(
+def test_the_digest_follows_parameters_and_models(
     catalog: Catalog, tmp_path: Path
 ) -> None:
     default = resolve_run(catalog, "a1")
@@ -108,7 +121,7 @@ def test_a_changed_document_is_refused(catalog: Catalog) -> None:
         load_resolved(document, registry=REGISTRY)
 
 
-def test_settings_the_pipeline_does_not_take_are_refused_by_name(
+def test_parameters_the_pipeline_does_not_have_are_refused_by_name(
     catalog: Catalog,
 ) -> None:
     with pytest.raises(InvalidInvocation, match="stride"):

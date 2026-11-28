@@ -4,8 +4,7 @@
   (runtime.py), `Step` (step.py), `Source` (source.py), `Sink` (sink.py),
   `InputConverter` (converter.py), `Publisher` (publisher.py). They share
   `Component` (component.py).
-- options.py: `Options`, the base of a component's options, and `PerRun[...]`
-  for a field a caller may override for one run.
+- options.py: `Options`, the base of a component's options.
 - values.py: `Value` and `Dim`, what a component takes and gives, and `Batch`,
   some items' values with the context the source adds.
 - run.py: `Run`, what a source or sink is told about its run.
@@ -20,7 +19,7 @@ import its kind without loading the service.
 from components._kinds.component import Component
 from components._kinds.converter import EmpaiaInput, InputConverter
 from components._kinds.loader import Loader
-from components._kinds.options import Options, PerRun, per_run_fields, with_overrides
+from components._kinds.options import Options
 from components._kinds.problems import Problem
 from components._kinds.publisher import (
     Commit,
@@ -57,7 +56,6 @@ __all__ = [
     "Loader",
     "Opened",
     "Options",
-    "PerRun",
     "Problem",
     "Publisher",
     "PublisherOptions",
@@ -71,6 +69,4 @@ __all__ = [
     "Step",
     "TileGeometryOptions",
     "Value",
-    "per_run_fields",
-    "with_overrides",
 ]

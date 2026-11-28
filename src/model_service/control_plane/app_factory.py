@@ -68,7 +68,7 @@ if TYPE_CHECKING:
 
 
 def pipeline_resolver(catalog: Callable[[], Catalog]) -> PipelineResolver:
-    """Make the scheduler's resolver of a deployed pipeline with a run's settings.
+    """Make the scheduler's resolver of a deployed pipeline with a run's parameters.
 
     Args:
         catalog: Gives the catalog in use; it may reload between admissions.
@@ -78,17 +78,17 @@ def pipeline_resolver(catalog: Callable[[], Catalog]) -> PipelineResolver:
         or `InvalidInvocation`.
     """
 
-    def resolve(pipeline_id: str, settings: JsonObject | None) -> ResolvedPipeline:
+    def resolve(pipeline_id: str, parameters: JsonObject | None) -> ResolvedPipeline:
         """Resolve a pipeline of the current catalog.
 
         Args:
             pipeline_id: The pipeline.
-            settings: Per-run settings; None keeps the file's.
+            parameters: Parameter values; None keeps the defaults.
 
         Returns:
             The pipeline and its document.
         """
-        return resolve_run(catalog(), pipeline_id, settings)
+        return resolve_run(catalog(), pipeline_id, parameters)
 
     return resolve
 

@@ -1,4 +1,4 @@
-"""A request to run a pipeline: inputs, their access, settings and output path."""
+"""A request to run a pipeline: inputs, their access, parameters and output path."""
 
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ from model_service.contracts.json_values import JsonObject
 
 
 class RunRequest(BaseModel):
-    """Inputs and their access, settings, and an optional output path.
+    """Inputs and their access, parameters, and an optional output path.
 
     Attributes:
         inputs: The pipeline's inputs, by name.
         input_access: How the runner reaches them.
-        configuration: Settings that differ from the pipeline's; see its
-            settings schema for the names, types and limits.
+        configuration: Parameter values that differ from the pipeline's defaults;
+            see its parameters for the names, types and limits.
         output_path: Where the single artifact output is written.
     """
 
@@ -33,14 +33,15 @@ class RunRequest(BaseModel):
     configuration: Annotated[
         JsonObject | None,
         Field(
-            description="Settings that differ from the pipeline's, by name; "
-            "GET /v1/pipelines gives each pipeline's settings_schema."
+            description="Parameter values that differ from the pipeline's "
+            "defaults, by name; GET /v1/pipelines gives each pipeline's "
+            "parameters with their schemas."
         ),
     ] = None
     output_path: Annotated[str, Field(strict=True, min_length=1)] | None = None
 
     def invocation(self, deadline_at: Deadline) -> Invocation:
-        """Build the invocation of this request; each attempt applies its settings.
+        """Build the invocation of this request; each attempt applies its parameters.
 
         Args:
             deadline_at: When the execution must finish.

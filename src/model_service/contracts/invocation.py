@@ -117,8 +117,8 @@ class Invocation:
 
     Attributes:
         inputs: The pipeline's inputs, by name.
-        configuration: The settings: a caller's or an EMPAIA job's, and once
-            admitted, every setting the run uses, defaults included, so the
+        configuration: The parameter values: a caller's or an EMPAIA job's, and
+            once admitted, every parameter the run uses, defaults included, so the
             record shows what ran. The resolved pipeline carries them too.
         input_access: How the runner reaches its inputs.
         deadline_at: When the execution must finish.

@@ -51,6 +51,12 @@ sequenceDiagram
   parameters; the job gets every input and runs at high priority.
 - **PREPROCESSING:** the job gets the required inputs (the slide) only and
   runs at normal priority.
+- **Parameters:** `modes.standalone.parameters` lists pipeline parameters
+  (declared in the pipeline's `parameters:`) as form fields. A job's value
+  of a parameter is the pipeline's default, then the app's configuration
+  (names the pipeline doesn't declare are logged and ignored), then, in
+  standalone mode, the job's form field. The result is recorded in the
+  resolved document.
 - **Types:** inputs `wsi`, primitive parameters, and drawn `rectangle`,
   `polygon` and `circle` shapes or a `collection` of one of them, which all
   reach the pipeline as one [`regions`](../reference/formats.md#regions)

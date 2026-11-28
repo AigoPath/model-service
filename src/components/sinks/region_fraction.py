@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from pydantic import Field
 
-from components import PerRun, Sink, SinkOptions, Value
+from components import Sink, SinkOptions, Value
 from model_service.formats import region_values
 
 
@@ -29,16 +29,14 @@ WHOLE_SLIDE = "slide"
 class RegionFractionOptions(SinkOptions):
     """Options of `region_fraction`."""
 
-    threshold: PerRun[
-        Annotated[
-            float,
-            Field(
-                ge=0,
-                le=1,
-                allow_inf_nan=False,
-                description="The score at or above which a pixel counts, from 0 to 1.",
-            ),
-        ]
+    threshold: Annotated[
+        float,
+        Field(
+            ge=0,
+            le=1,
+            allow_inf_nan=False,
+            description="The score at or above which a pixel counts, from 0 to 1.",
+        ),
     ] = 0.5
 
 

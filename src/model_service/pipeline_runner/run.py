@@ -95,7 +95,7 @@ async def run_pipeline(
     output and no staging file behind, and every destination as it was.
 
     Args:
-        pipeline: The resolved pipeline, with the run's settings applied.
+        pipeline: The resolved pipeline, with the run's parameters applied.
         inputs: Input name to local path.
         outputs: Output name (a sink's `output:`) to the path to write.
         models: Model ID to its handle, for every model step.

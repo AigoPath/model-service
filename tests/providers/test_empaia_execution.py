@@ -72,7 +72,15 @@ if TYPE_CHECKING:
 
 
 PIPELINE = """
-    source: {use: slide_tiles}
+    parameters:
+      stride_fraction: {default: 0.5}
+      skip_background: {default: true}
+      min_tissue_fraction: {default: 0.0}
+    source:
+      use: slide_tiles
+      stride_fraction: {parameter: stride_fraction}
+      skip_background: {parameter: skip_background}
+      min_tissue_fraction: {parameter: min_tissue_fraction}
     steps: [{model: m1}]
     sinks: [{use: score_grid, output: heatmap}]
     providers:
@@ -86,7 +94,7 @@ PIPELINE = """
         outputs:
           heatmap: {type: continuous_pixelmap}
 """
-# The pipeline's settings: what a job without configuration runs with.
+# The pipeline's parameters: what a job without configuration runs with.
 DEFAULT_CONFIGURATION: dict[str, JsonValue] = {
     "stride_fraction": 0.5,
     "skip_background": True,
@@ -332,14 +340,14 @@ class FakeGateway(StrictGateway):
             raise self._service.close_failures.pop(0)
 
 
-# Eight settings errors, more than EMPAIA's 255 characters can name.
+# Eight parameter errors, more than EMPAIA's 255 characters can name.
 SETTINGS_ERRORS = [f"setting_{i}: Input should be greater than 0" for i in range(1, 9)]
 
 
 class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
     """Exercise EMPAIA admission, publication retry boundaries, and credential-limited deadlines."""
 
-    async def test_a_job_records_every_setting_it_runs_with(self) -> None:
+    async def test_a_job_records_every_parameter_it_runs_with(self) -> None:
         now = datetime.now(UTC)
         service = ControlledEmpaiaService()
         service.configuration = {}
@@ -350,7 +358,7 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
         scheduled = await scheduler.schedule(self._request(now, "credential"))
         execution = await repository.get(scheduled.execution.id)
 
-        # Provenance: the pipeline's settings, fixed when the job is accepted.
+        # Provenance: the pipeline's parameters, fixed when the job is accepted.
         self.assertEqual(execution.invocation.configuration, DEFAULT_CONFIGURATION)
         self.assertEqual(
             (execution.target.pipeline_id, execution.target.models), ("a1", ("m1",))
@@ -559,7 +567,7 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
                 )
             )
 
-    async def test_an_invalid_setting_refuses_the_job_naming_it(self) -> None:
+    async def test_an_invalid_parameter_refuses_the_job_naming_it(self) -> None:
         now = datetime.now(UTC)
         service = ControlledEmpaiaService()
         service.configuration["stride_fraction"] = 0

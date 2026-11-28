@@ -27,7 +27,7 @@ class SynchronousPipelineService:
 
         Args:
             resolve_pipeline: Gives a deployed pipeline resolved with a run's
-                settings, from the catalog in use.
+                parameters, from the catalog in use.
             dispatch: The HTTP client to the pipeline runner.
         """
         self._resolve_pipeline = resolve_pipeline
@@ -36,22 +36,22 @@ class SynchronousPipelineService:
     async def run(
         self, pipeline_id: str, request: ImmediatePipelineRequest
     ) -> RunResult:
-        """Resolve the pipeline with the request's settings, check the request, run it.
+        """Resolve the pipeline with the request's parameters, check the request, run it.
 
         The runner gets the resolved document, so it executes what was
         checked here even if the catalog changes meanwhile. The invocation's
-        `configuration` records every setting the run uses.
+        `configuration` records every parameter the run uses.
 
         Args:
             pipeline_id: The pipeline to run.
-            request: Inputs, settings (`configuration`), output path and deadline.
+            request: Inputs, parameters (`configuration`), output path and deadline.
 
         Returns:
             Each output's file and media type.
 
         Raises:
             UnknownPipelineError: If no deployed pipeline has this ID.
-            InvalidInvocation: For an invalid setting, unknown or missing
+            InvalidInvocation: For an invalid parameter, unknown or missing
                 inputs, a deadline that has passed, or `output_path` for a
                 pipeline with several outputs.
             ConfirmedRejectionError: If the runner refused for lack of capacity.

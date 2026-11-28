@@ -398,7 +398,7 @@ def _converter(converter: InputConverter, work_dir: Path) -> list[str]:
     item = EmpaiaInput(
         "input",
         slide="slide",
-        setting={"type": "number", "description": "A setting."},
+        parameter={"type": "number", "description": "A parameter."},
     )
     failures = []
     fragment = converter.io_fragment(item)

@@ -24,7 +24,8 @@ class StandaloneFields(_Strict):
 
     parameters: tuple[str, ...] = Field(
         (),
-        description="Per-run settings users fill in per job; the rest keep the file's values.",
+        description="Pipeline parameters users fill in per job; the rest keep their "
+        "defaults and the app configuration's values.",
     )
 
 

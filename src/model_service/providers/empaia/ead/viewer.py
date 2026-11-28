@@ -5,7 +5,7 @@ The case browser reads them from the app's global configuration key
 block named after its kind (`number`, `annotation`, `pixelmap`, ...), which
 the EAD type decides; `aigopath-viewer.schema.json` is the case browser's
 schema, vendored unchanged, and says which types each kind covers
-(`x-eadTypes`). A parameter's block gets its setting's default and inclusive
+(`x-eadTypes`). A parameter's block gets its parameter's default and inclusive
 bounds, so the pipeline file states them once.
 """
 
@@ -85,23 +85,23 @@ def _kind(kinds: Mapping[str, str], io_entry: Mapping[str, Any]) -> str:
     return kinds.get(ead_type, ead_type)
 
 
-def _parameter_block(setting: Mapping[str, Any], value: JsonValue) -> dict[str, Any]:
-    """A parameter's default, inclusive bounds and choices, from its setting.
+def _parameter_block(schema: Mapping[str, Any], value: JsonValue) -> dict[str, Any]:
+    """A parameter's default, inclusive bounds and choices, from its schema.
 
     Args:
-        setting: The setting's JSON Schema.
+        schema: The parameter's JSON Schema.
         value: Its value in the pipeline file.
 
     Returns:
-        `value`, and `min`, `max` or `options` where the setting has them.
+        `value`, and `min`, `max` or `options` where the schema has them.
     """
     block: dict[str, Any] = {"value": value}
-    if "minimum" in setting:
-        block["min"] = setting["minimum"]
-    if "maximum" in setting:
-        block["max"] = setting["maximum"]
-    if "enum" in setting:
-        block["options"] = [{"value": choice} for choice in setting["enum"]]
+    if "minimum" in schema:
+        block["min"] = schema["minimum"]
+    if "maximum" in schema:
+        block["max"] = schema["maximum"]
+    if "enum" in schema:
+        block["options"] = [{"value": choice} for choice in schema["enum"]]
     return block
 
 
@@ -139,7 +139,7 @@ def viewer_config(
     Args:
         viewer: The pipeline file's `viewer:` settings.
         io: The app's EAD io entries.
-        parameters: Each parameter's setting schema and value, by io key.
+        parameters: Each parameter's schema and default, by io key.
 
     Returns:
         The settings; `VIEWER_SCHEMA` validates them.
@@ -148,8 +148,8 @@ def viewer_config(
     for key in [*viewer.inputs, *(p for p in parameters if p not in viewer.inputs)]:
         if key not in io:
             continue
-        setting, value = parameters.get(key, ({}, None))
-        block = _parameter_block(setting, value) if key in parameters else {}
+        schema, value = parameters.get(key, ({}, None))
+        block = _parameter_block(schema, value) if key in parameters else {}
         kind = _kind(INPUT_KINDS, io[key])
         inputs[key] = _entry(viewer.inputs.get(key), kind, block)
     outputs = {

@@ -19,7 +19,7 @@ are stale.
 | --- | --- |
 | [Components](reference/components.md) | Every component: where it may be used, its options, the value it takes and gives |
 | [Models](reference/models.md) | Every model file in `catalog/` |
-| [Pipelines](reference/pipelines.md) | Every pipeline file, with its inputs, outputs, settings and EMPAIA app |
+| [Pipelines](reference/pipelines.md) | Every pipeline file, with its inputs, outputs, parameters and EMPAIA app |
 | [Data formats](reference/formats.md) | The files pipelines read and write, by media type and version |
 
 ## Design

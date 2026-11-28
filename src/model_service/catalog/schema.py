@@ -12,15 +12,26 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Union, cast
 
-from pydantic import ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
 if TYPE_CHECKING:
-    from pydantic import BaseModel
+    from collections.abc import Callable
 
     from components._kinds.component import Component
     from components._kinds.slots import Slot
     from model_service.registry import Registry
+
+
+SCALARS = frozenset({"boolean", "integer", "number", "string"})
+
+
+class ParameterRef(BaseModel):
+    """An option bound to a pipeline parameter: `{parameter: <name>}`."""
+
+    model_config = ConfigDict(extra="forbid", title="parameter binding")
+
+    parameter: str = Field(description="A parameter declared under `parameters:`.")
 
 
 def with_use(component: type[Component]) -> type[BaseModel]:
@@ -44,23 +55,82 @@ def with_use(component: type[Component]) -> type[BaseModel]:
     return cast("type[BaseModel]", type(name, (component.Options,), namespace))
 
 
-def usable(registry: Registry, slot: Slot[Any]) -> Any:
+def with_bindings(model: type[BaseModel]) -> type[BaseModel]:
+    """A component's schema model whose scalar options also take `{parameter: <name>}`.
+
+    Args:
+        model: What `with_use` gave.
+
+    Returns:
+        A subclass in which each scalar option other than `use` is that
+        option's type or a `ParameterRef`; the other options are unchanged.
+    """
+    schema = model.model_json_schema()
+    defs = schema.get("$defs", {})
+    fields: dict[str, Any] = {}
+    for name, info in model.model_fields.items():
+        if name == "use" or not _scalar(schema["properties"][name], defs):
+            continue
+        spec: dict[str, Any] = {"description": info.description}
+        if not info.is_required():
+            spec["default"] = info.default
+        kind = (
+            Annotated[info.annotation, *info.metadata]
+            if info.metadata
+            else info.annotation
+        )
+        fields[name] = (Union[kind, ParameterRef], Field(**spec))  # noqa: UP007
+    return create_model(
+        model.__name__,
+        __base__=model,
+        __module__=model.__module__,
+        __doc__=model.__doc__,
+        **fields,
+    )
+
+
+def usable(
+    registry: Registry,
+    slot: Slot[Any],
+    shape: Callable[[type[Component]], type[BaseModel]] = with_use,
+) -> Any:
     """The type of one `{use: …}` value in a slot: any component usable there.
 
     Args:
         registry: The components.
         slot: The slot.
+        shape: Gives the schema model of one component.
 
     Returns:
         A type for a pydantic field: one model, a union told apart by `use`,
         or `Any` when no component fits the slot yet.
     """
-    models = [with_use(c) for c in registry.usable_in(slot)]
+    models = [shape(c) for c in registry.usable_in(slot)]
     if not models:
         return Any
     if len(models) == 1:
         return models[0]
     return Annotated[Union[tuple(models)], Field(discriminator="use")]  # noqa: UP007
+
+
+def _scalar(prop: dict[str, Any], defs: dict[str, Any]) -> bool:
+    """Whether a JSON Schema property is one plain value, or that or null.
+
+    Args:
+        prop: The property's schema.
+        defs: The schema's `$defs`, for references.
+
+    Returns:
+        True for a boolean, number, string or enumeration, optionally nullable.
+    """
+    if "$ref" in prop:
+        return _scalar(defs[prop["$ref"].rsplit("/", 1)[-1]], defs)
+    if "anyOf" in prop:
+        return all(
+            _scalar(branch, defs) or branch.get("type") == "null"
+            for branch in prop["anyOf"]
+        )
+    return prop.get("type") in SCALARS or "enum" in prop or "const" in prop
 
 
 def file_schema(model: type[BaseModel]) -> dict[str, Any]:

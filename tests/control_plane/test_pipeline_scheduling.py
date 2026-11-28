@@ -35,7 +35,11 @@ pytestmark = pytest.mark.anyio
 
 CATALOG = load_catalog(CATALOG_DIR, RATIONAI_TEST)
 SCHEDULE = "/v1/pipelines/prostate-heatmap/schedule"
-SETTINGS = {"min_tissue_fraction": 0.0, "skip_background": True, "stride_fraction": 1.0}
+PARAMETERS = {
+    "min_tissue_fraction": 0.0,
+    "skip_background": True,
+    "stride_fraction": 1.0,
+}
 RAN = ModelRun(
     digest="d" * 64,
     weights_revision="file:///weights/prostate.onnx@sha256:" + "a" * 64,
@@ -150,7 +154,7 @@ async def test_admission_records_the_resolved_pipeline(root: Path) -> None:
         "models": ["prostate-classifier-1"],
         "pipeline_digest": expected.digest,
         "status": "queued",
-        "configuration": SETTINGS,
+        "configuration": PARAMETERS,
         "result": None,
         "error": None,
         "provider_pending": False,
@@ -182,7 +186,7 @@ async def test_every_attempt_sends_the_document_admitted(root: Path) -> None:
     expected = resolve_run(CATALOG, "prostate-heatmap", {"stride_fraction": 1.0})
     first, retry = deployment.runner.requests
     assert first.pipeline == retry.pipeline == expected.document
-    assert retry.invocation.configuration == SETTINGS
+    assert retry.invocation.configuration == PARAMETERS
     assert first.execution_context.processing_attempt_id != (
         retry.execution_context.processing_attempt_id
     )

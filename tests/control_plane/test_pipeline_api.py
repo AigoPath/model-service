@@ -92,7 +92,7 @@ async def post(
     return response.status_code, response.json()
 
 
-async def test_pipelines_list_inputs_outputs_settings_and_models() -> None:
+async def test_pipelines_list_inputs_outputs_parameters_and_models() -> None:
     async with AsyncClient(
         transport=ASGITransport(app=app(FakeRunner())), base_url="http://model-service"
     ) as client:
@@ -100,7 +100,7 @@ async def test_pipelines_list_inputs_outputs_settings_and_models() -> None:
 
     assert response.status_code == 200
     (listed,) = [a for a in response.json() if a["id"] == "prostate-heatmap"]
-    schema = listed.pop("settings_schema")
+    parameters = listed.pop("parameters")
     providers = listed.pop("providers")
     assert listed == {
         "id": "prostate-heatmap",
@@ -116,23 +116,22 @@ async def test_pipelines_list_inputs_outputs_settings_and_models() -> None:
                 "media_type": "application/vnd.rationai.score-grid+npz; version=1",
             }
         },
-        "settings": {
-            "min_tissue_fraction": 0.0,
-            "skip_background": True,
-            "stride_fraction": 0.5,
-        },
         "models": ["prostate-classifier-1"],
     }
     assert providers["empaia"]["name"] == "Prostate cancer heatmap"
     assert providers["empaia"]["outputs"] == {
         "heatmap": {"type": "continuous_pixelmap"}
     }
-    assert schema["additionalProperties"] is False
-    assert {k: v["default"] for k, v in schema["properties"].items()} == {
+    assert {name: p["default"] for name, p in parameters.items()} == {
         "min_tissue_fraction": 0.0,
         "skip_background": True,
         "stride_fraction": 0.5,
     }
+    stride = parameters["stride_fraction"]["schema"]
+    assert stride["type"] == "number"
+    assert (stride["minimum"], stride["maximum"]) == (0.05, 1)
+    assert stride["description"].startswith("How far apart tiles are")
+    assert "default" not in stride
 
 
 async def test_the_embeddings_pipelines_list_an_embedding_table() -> None:
@@ -155,10 +154,10 @@ async def test_the_embeddings_pipelines_list_an_embedding_table() -> None:
                 "version=2",
             }
         }
-        assert listed[pipeline]["settings"]["stride_fraction"] == 1.0
+        assert listed[pipeline]["parameters"]["stride_fraction"]["default"] == 1.0
 
 
-async def test_a_run_sends_the_pipeline_resolved_with_its_settings() -> None:
+async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     runner = FakeRunner()
 
     status, body = await post(runner, configuration={"stride_fraction": 1.0})

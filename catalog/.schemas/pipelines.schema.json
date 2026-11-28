@@ -160,6 +160,37 @@
       "title": "ModesFields",
       "type": "object"
     },
+    "ParameterFields": {
+      "additionalProperties": false,
+      "description": "One entry of `parameters:`.",
+      "properties": {
+        "default": {
+          "description": "The value a run uses unless a caller or a provider sets one.",
+          "title": "Default"
+        }
+      },
+      "required": [
+        "default"
+      ],
+      "title": "parameter",
+      "type": "object"
+    },
+    "ParameterRef": {
+      "additionalProperties": false,
+      "description": "An option bound to a pipeline parameter: `{parameter: <name>}`.",
+      "properties": {
+        "parameter": {
+          "description": "A parameter declared under `parameters:`.",
+          "title": "Parameter",
+          "type": "string"
+        }
+      },
+      "required": [
+        "parameter"
+      ],
+      "title": "parameter binding",
+      "type": "object"
+    },
     "PreprocessingFields": {
       "additionalProperties": false,
       "description": "Preprocessing mode: EMPAIA runs the app on new slides.",
@@ -203,7 +234,7 @@
       "properties": {
         "parameters": {
           "default": [],
-          "description": "Per-run settings users fill in per job; the rest keep the file's values.",
+          "description": "Pipeline parameters users fill in per job; the rest keep their defaults and the app configuration's values.",
           "items": {
             "type": "string"
           },
@@ -512,9 +543,16 @@
       "description": "Writes each tile's features and position as a row of an embedding table.",
       "properties": {
         "output": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "description": "The output name callers and providers refer to.",
-          "title": "Output",
-          "type": "string"
+          "title": "Output"
         },
         "use": {
           "const": "embedding_table",
@@ -535,17 +573,31 @@
       "description": "The share of each region's scored pixels whose score reaches the threshold.",
       "properties": {
         "output": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "description": "The output name callers and providers refer to.",
-          "title": "Output",
-          "type": "string"
+          "title": "Output"
         },
         "threshold": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": 0.5,
           "description": "The score at or above which a pixel counts, from 0 to 1.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Threshold",
-          "type": "number"
+          "title": "Threshold"
         },
         "use": {
           "const": "region_fraction",
@@ -566,9 +618,16 @@
       "description": "Averages each tile's scores over the cells the tile covers into a score grid.",
       "properties": {
         "output": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "description": "The output name callers and providers refer to.",
-          "title": "Output",
-          "type": "string"
+          "title": "Output"
         },
         "use": {
           "const": "score_grid",
@@ -596,6 +655,9 @@
             },
             {
               "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
             }
           ],
           "default": null,
@@ -610,6 +672,9 @@
             },
             {
               "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
             }
           ],
           "default": null,
@@ -617,37 +682,65 @@
           "title": "Mpp"
         },
         "region_of_interest": {
+          "anyOf": [
+            {
+              "enum": [
+                "required",
+                "optional",
+                "ignored"
+              ],
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": "optional",
           "description": "Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles that overlap a region are read.",
-          "enum": [
-            "required",
-            "optional",
-            "ignored"
-          ],
-          "title": "Region Of Interest",
-          "type": "string"
+          "title": "Region Of Interest"
         },
         "stride_fraction": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": 0.5,
           "description": "How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long.",
-          "maximum": 1,
-          "minimum": 0.05,
-          "title": "Stride Fraction",
-          "type": "number"
+          "title": "Stride Fraction"
         },
         "skip_background": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": true,
           "description": "Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default.",
-          "title": "Skip Background",
-          "type": "boolean"
+          "title": "Skip Background"
         },
         "min_tissue_fraction": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": 0.0,
           "description": "How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half.",
-          "exclusiveMaximum": 1,
-          "minimum": 0,
-          "title": "Min Tissue Fraction",
-          "type": "number"
+          "title": "Min Tissue Fraction"
         },
         "use": {
           "const": "slide_tiles",
@@ -667,10 +760,17 @@
       "description": "Keeps the centre square of each uint8 tile, as torchvision's `CenterCrop`.",
       "properties": {
         "size": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "description": "The edge of the centre square kept, in pixels.",
-          "exclusiveMinimum": 0,
-          "title": "Size",
-          "type": "integer"
+          "title": "Size"
         },
         "use": {
           "const": "center_crop",
@@ -691,11 +791,18 @@
       "description": "Pools a ViT's tokens into two vectors: the class token and the patch mean.",
       "properties": {
         "registers": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": 0,
           "description": "Register tokens after the class token, left out of the mean and of unpooled tokens (Virchow2 has 4).",
-          "minimum": 0,
-          "title": "Registers",
-          "type": "integer"
+          "title": "Registers"
         },
         "use": {
           "const": "cls_mean_pool",
@@ -719,6 +826,9 @@
             {
               "const": "imagenet",
               "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
             },
             {
               "type": "null"
@@ -770,21 +880,35 @@
       "description": "Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.",
       "properties": {
         "size": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "description": "The shorter edge after resizing, in pixels; the longer edge keeps the aspect ratio, so a square tile becomes `size` x `size`.",
-          "exclusiveMinimum": 0,
-          "title": "Size",
-          "type": "integer"
+          "title": "Size"
         },
         "interpolation": {
+          "anyOf": [
+            {
+              "enum": [
+                "bilinear",
+                "bicubic",
+                "nearest"
+              ],
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
           "default": "bilinear",
           "description": "The resampling filter: `bilinear`, `bicubic` or `nearest`.",
-          "enum": [
-            "bilinear",
-            "bicubic",
-            "nearest"
-          ],
-          "title": "Interpolation",
-          "type": "string"
+          "title": "Interpolation"
         },
         "use": {
           "const": "resize",
@@ -843,6 +967,15 @@
       "description": "One line saying what the pipeline does.",
       "title": "Summary",
       "type": "string"
+    },
+    "parameters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ParameterFields"
+      },
+      "default": null,
+      "description": "What callers may change: `{<name>: {default: <value>}}`. An option binds to one with `{parameter: <name>}`.",
+      "title": "Parameters",
+      "type": "object"
     },
     "source": {
       "$ref": "#/$defs/source_slide_tiles",

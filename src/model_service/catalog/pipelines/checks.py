@@ -5,7 +5,6 @@
 - the chain: each step takes the value the one before it gives, and each sink
   the last one;
 - the context and frame fields sinks read;
-- per-run settings, one flat name each;
 - one sink per output name.
 """
 
@@ -17,11 +16,9 @@ from components import (
     Problem,
     Source,
     TileGeometryOptions,
-    per_run_fields,
     slots,
 )
 from model_service.catalog import chain
-from model_service.catalog.errors import render_path
 
 
 if TYPE_CHECKING:
@@ -135,44 +132,6 @@ def check_chain(
             and ok
         )
     return end if ok else None
-
-
-def check_settings(
-    ctx: ResolveContext,
-    source: Source,
-    steps: Sequence[PipelineStep],
-    sinks: Sequence[Sink],
-) -> None:
-    """Refuse two components offering a per-run setting of the same name.
-
-    Args:
-        ctx: Collects errors.
-        source: The source.
-        steps: The resolved steps.
-        sinks: The resolved sinks.
-    """
-    placed: list[tuple[YamlPath, Component]] = [(("source",), source)]
-    placed += [
-        (("steps", i), s.component)
-        for i, s in enumerate(steps)
-        if s.component is not None
-    ]
-    placed += [(("sinks", i), s) for i, s in enumerate(sinks)]
-    owners: dict[str, tuple[YamlPath, Component]] = {}
-    for path, component in placed:
-        for name in sorted(per_run_fields(type(component.options))):
-            if name in owners:
-                first_path, first = owners[name]
-                where = render_path(first_path)
-                ctx.error(
-                    path,
-                    f"per-run setting `{name}` of `{component.name}` is also a "
-                    f"setting of `{first.name}` at {where}",
-                    "Settings are flat names, one per pipeline",
-                    "drop one of the two components or use another in its place",
-                )
-            else:
-                owners[name] = (path, component)
 
 
 def check_outputs(ctx: ResolveContext, sinks: Sequence[Sink]) -> None:

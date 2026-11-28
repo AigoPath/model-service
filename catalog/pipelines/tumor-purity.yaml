@@ -3,11 +3,21 @@
 # user drew. Each region's share of epithelium is measured on EPISeg's
 # per-pixel scores, before any averaging into the heatmap's grid.
 summary: Measures the share of epithelium in each region a user draws.
-source: {use: slide_tiles, stride_fraction: 0.5, skip_background: true, min_tissue_fraction: 0.0, region_of_interest: required}
+parameters:
+  stride_fraction: {default: 0.5}
+  skip_background: {default: true}
+  min_tissue_fraction: {default: 0.0}
+  threshold: {default: 0.5}
+source:
+  use: slide_tiles
+  stride_fraction: {parameter: stride_fraction}
+  skip_background: {parameter: skip_background}
+  min_tissue_fraction: {parameter: min_tissue_fraction}
+  region_of_interest: required
 steps:
   - {model: episeg-1}
 sinks:
-  - {use: region_fraction, output: purity, threshold: 0.5}
+  - {use: region_fraction, output: purity, threshold: {parameter: threshold}}
   - {use: score_grid, output: heatmap}
 # The per-region numbers stay on the public API for now: the EMPAIA SDK cannot
 # post a collection of floats yet, so the app publishes the heatmap only.

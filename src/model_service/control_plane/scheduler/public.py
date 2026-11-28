@@ -34,7 +34,7 @@ class PipelineScheduleRequest:
     """A pipeline run; `body` is provider-specific, a `RunRequest` for standalone.
 
     The provider prepares the invocation; its `configuration` holds the
-    caller's settings, which the scheduler resolves the pipeline with.
+    caller's parameters, which the scheduler resolves the pipeline with.
 
     Attributes:
         pipeline_id: The pipeline to run.
@@ -52,7 +52,7 @@ class PipelineScheduleRequest:
 
 
 type PipelineResolver = Callable[[str, JsonObject | None], ResolvedPipeline]
-"""Resolve a deployed pipeline with per-run settings (None keeps the file's),
+"""Resolve a deployed pipeline with parameter values (None keeps the defaults),
 raising UnknownPipelineError or InvalidInvocation."""
 
 
@@ -80,7 +80,7 @@ class ExecutionView:
         pipeline_digest: The digest of the pipeline as resolved at
             admission.
         status: Its status.
-        configuration: Every setting it runs with, fixed at admission.
+        configuration: Every parameter it runs with, fixed at admission.
         result: Its result, once succeeded.
         error: Why it failed, once failed.
         provider_pending: A failure or cancellation not yet reported to the

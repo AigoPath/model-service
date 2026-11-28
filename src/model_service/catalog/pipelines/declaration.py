@@ -1,21 +1,19 @@
-"""A resolved pipeline: its components, models, inputs, settings and final value."""
+"""A resolved pipeline: its components, models, inputs, parameters and final value."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from pydantic import ConfigDict, create_model
-from pydantic.fields import FieldInfo
-
-from components import per_run_fields, with_overrides
+from model_service.catalog.pipelines import tuning
 
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from components import Component, Sink, Source, Value
+    from components import Sink, Source, Value
     from model_service.catalog.models import Model
+    from model_service.catalog.pipelines.parameters import Parameter
     from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
     from model_service.catalog.pipelines.steps import PipelineStep
 
@@ -27,6 +25,7 @@ class Pipeline:
     Attributes:
         id: The pipeline ID, the file name.
         summary: One line saying what it does.
+        parameters: What callers may change, by name.
         source: The source, with its tile geometry filled in.
         steps: Component steps and model steps, in order.
         sinks: The sinks.
@@ -41,6 +40,7 @@ class Pipeline:
 
     id: str
     summary: str
+    parameters: Mapping[str, Parameter]
     source: Source
     steps: tuple[PipelineStep, ...]
     sinks: tuple[Sink, ...]
@@ -55,92 +55,45 @@ class Pipeline:
         """The models the model steps call, by ID, in step order."""
         return {s.model.id: s.model for s in self.steps if s.model is not None}
 
-    def settings(self) -> dict[str, Any]:
-        """The per-run settings and their values from the file.
+    def parameter_values(self) -> dict[str, Any]:
+        """The value each parameter has in this pipeline.
 
         Returns:
-            Setting name to value: the `PerRun` options of every component,
-            under their own names.
+            Parameter name to value: the file's defaults, or what
+            `with_parameters` set.
+        """
+        return {name: p.value for name, p in self.parameters.items()}
+
+    def parameters_schema(self) -> dict[str, Any]:
+        """The JSON Schema of the parameters a run may send.
+
+        Returns:
+            An object schema with one property per parameter: the schema
+            merged from its bound options, with the file's default.
         """
         return {
-            name: getattr(component.options, name)
-            for component in self._components()
-            for name in sorted(per_run_fields(type(component.options)))
+            "title": f"{self.id} parameters",
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                name: {**p.schema, "default": p.default}
+                for name, p in self.parameters.items()
+            },
         }
 
-    def settings_schema(self) -> dict[str, Any]:
-        """The JSON Schema of the settings a run may send.
-
-        Returns:
-            An object schema with one property per setting: the option's
-            type, limits and description, and the file's value as default.
-        """
-        fields: dict[str, Any] = {}
-        for component in self._components():
-            options = type(component.options)
-            for name in sorted(per_run_fields(options)):
-                info = options.model_fields[name]
-                fields[name] = (
-                    info.annotation,
-                    FieldInfo.merge_field_infos(
-                        info, default=getattr(component.options, name)
-                    ),
-                )
-        model = create_model(
-            f"{self.id} settings", __config__=ConfigDict(extra="forbid"), **fields
-        )
-        return model.model_json_schema()
-
-    def with_settings(self, values: Mapping[str, Any]) -> Pipeline:
-        """The pipeline with a caller's per-run settings applied.
+    def with_parameters(self, values: Mapping[str, Any]) -> Pipeline:
+        """The pipeline with a caller's parameter values applied.
 
         Args:
-            values: Setting name to value.
+            values: Parameter name to value.
 
         Returns:
-            A new pipeline; this one is unchanged.
+            A new pipeline whose bound options hold the values; this one is
+            unchanged.
 
         Raises:
-            ValueError: For a name that is not a setting.
-            pydantic.ValidationError: For an invalid value.
+            InvalidParameters: For a name that is not a parameter, a value a
+                bound option refuses, or one that changes what a component
+                takes or gives; the message names the parameters.
         """
-        unknown = sorted(set(values) - set(self.settings()))
-        if unknown:
-            raise ValueError(
-                f"{', '.join(unknown)}: not settings of {self.id}; settings: "
-                f"{', '.join(sorted(self.settings())) or 'none'}"
-            )
-
-        def tuned[C: Component](component: C) -> C:
-            """The component with the settings meant for its per-run options.
-
-            Args:
-                component: A source, step or sink.
-
-            Returns:
-                A copy with the overrides, or the component itself if none apply.
-            """
-            mine = {
-                k: v
-                for k, v in values.items()
-                if k in per_run_fields(type(component.options))
-            }
-            if not mine:
-                return component
-            return type(component)(with_overrides(component.options, mine))
-
-        return replace(
-            self,
-            source=tuned(self.source),
-            steps=tuple(s.tuned(tuned) for s in self.steps),
-            sinks=tuple(tuned(s) for s in self.sinks),
-        )
-
-    def _components(self) -> list[Component]:
-        """The source, the component steps and the sinks, in file order.
-
-        Returns:
-            The components whose per-run options become settings.
-        """
-        steps = [s.component for s in self.steps if s.component is not None]
-        return [self.source, *steps, *self.sinks]
+        return tuning.apply(self, values)

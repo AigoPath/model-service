@@ -2,7 +2,15 @@
 # Tiles at the model's 224 px and 0.5 µm/px side by side, an optional region
 # of interest. Each row is the class token.
 summary: Embeds each tissue tile of a slide with Prov-GigaPath into an HDF5 table.
-source: {use: slide_tiles, stride_fraction: 1.0, skip_background: true, min_tissue_fraction: 0.0}
+parameters:
+  stride_fraction: {default: 1.0}
+  skip_background: {default: true}
+  min_tissue_fraction: {default: 0.0}
+source:
+  use: slide_tiles
+  stride_fraction: {parameter: stride_fraction}
+  skip_background: {parameter: skip_background}
+  min_tissue_fraction: {parameter: min_tissue_fraction}
 steps:
   - {model: prov-gigapath}
 sinks:
