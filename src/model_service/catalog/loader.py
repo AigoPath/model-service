@@ -7,8 +7,8 @@ its own (in this repo `deploy/helm/environments/<env>/`) whose
 cluster, deep-merged over the base file; its other files (Helm values, worker
 groups, manifests) are not the loader's.
 
-Models resolve first, so pipelines can call them, and a head resolves
-after the model it takes from. Every file is read and every document resolved
+Models resolve first, so pipelines can call them; a model names no other, so
+they resolve in any order. Every file is read and every document resolved
 before anything is reported, so one load lists every mistake.
 """
 
@@ -151,7 +151,7 @@ class _Loader:
         bases, patches = self._files(environment)
         model_ids = {path.stem for path in bases[model_files.FOLDER]}
         documents = self._documents(model_files.FOLDER, bases, patches)
-        models = self._models(documents, model_ids - documents.keys())
+        models = self._models(documents)
         failed = model_ids - models.keys()
         found = {
             stem: pipeline
@@ -167,39 +167,22 @@ class _Loader:
         }
         return Catalog(models, found)
 
-    def _models(
-        self, documents: dict[str, Document], unreadable: set[str]
-    ) -> dict[str, Model]:
-        """Resolve the model documents, each head after the model it takes from.
-
-        Models without a head's reference go first, then each head once the
-        model it takes from is done; in a cycle, all resolve and report their
-        references.
+    def _models(self, documents: dict[str, Document]) -> dict[str, Model]:
+        """Resolve the model documents.
 
         Args:
             documents: The readable model documents by ID.
-            unreadable: IDs of model files that could not be read, which a
-                head's reference reports no second time.
 
         Returns:
             The models that resolved, by ID.
         """
         models: dict[str, Model] = {}
-        failed = set(unreadable)
-        pending = dict(documents)
-        while pending:
-            ready = [s for s, (d, _) in pending.items() if _takes_from(d) is None] or [
-                s for s, (d, _) in pending.items() if _takes_from(d) not in pending
-            ]
-            for stem in ready or list(pending):
-                merged, file_of = pending.pop(stem)
-                model = self._build(
-                    model_files.build_model, stem, merged, file_of, models, failed
-                )
-                if model is None:
-                    failed.add(stem)
-                else:
-                    models[stem] = model
+        for stem, (merged, file_of) in documents.items():
+            model = self._build(
+                model_files.build_model, stem, merged, file_of, {}, set()
+            )
+            if model is not None:
+                models[stem] = model
         return models
 
     def _documents(
@@ -400,19 +383,6 @@ class _Loader:
             )
             return None
         return document
-
-
-def _takes_from(document: dict[str, Any]) -> object:
-    """The model a head's `input: {model: <id>}` names, if the document has one.
-
-    Args:
-        document: A merged document.
-
-    Returns:
-        The ID as written, or None.
-    """
-    given = document.get("input")
-    return given.get("model") if isinstance(given, dict) else None
 
 
 def _yaml_type(value: object) -> str:

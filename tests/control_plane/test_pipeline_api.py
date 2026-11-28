@@ -305,7 +305,11 @@ async def test_models_list_models_with_declarations_and_pipelines() -> None:
         "unknown_model",
     )
     assert "prostate-heatmap" in prostate["pipelines"]
-    assert prostate["declaration"]["input"] == {"tile_size": 512, "mpp": 0.468}
+    assert prostate["declaration"]["input"] == {
+        "type": "image",
+        "shape": [3, 512, 512],
+        "mpp": 0.468,
+    }
     # The environment's patch is part of the declaration.
     assert prostate["declaration"]["loader"]["uri"].startswith("mlflow-artifacts:/169/")
     assert prostate["digest"] == served["prostate-classifier-1"].digest

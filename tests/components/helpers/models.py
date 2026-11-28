@@ -26,14 +26,14 @@ class FakeOutput:
     """What the fake model returns.
 
     Attributes:
-        kind: `scores` (channels x size x size per tile) or `embedding`.
+        type: `scores` (channels x size x size per tile) or `embedding`.
         channels: Score channels.
         size: Score map edge.
         dim: Embedding length.
         summaries: Embedding summary names; one vector each per tile.
     """
 
-    kind: str = "scores"
+    type: str = "scores"
     channels: int = 1
     size: int = 1
     dim: int = 8
@@ -67,7 +67,7 @@ class FakeModel:
         """
         mean = tiles.reshape(len(tiles), -1).mean(axis=1).astype(np.float32) / 255
         out = self.output
-        if out.kind == "embedding":
+        if out.type == "embedding":
             vectors = np.repeat(mean[:, None], out.dim, axis=1) * np.linspace(
                 0, 1, out.dim, dtype=np.float32
             )
@@ -96,7 +96,7 @@ def fake_model(output: dict[str, Any] | None = None, **input_: Any) -> FakeModel
     """Build a fake model.
 
     Args:
-        output: Output fields (`kind`, `channels`, `size`, `dim`,
+        output: Output fields (`type`, `channels`, `size`, `dim`,
             `summaries`), as in a model file's `output:`.
         **input_: Input fields (`tile_size`, `mpp`).
 

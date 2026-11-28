@@ -127,9 +127,13 @@ def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
     write(
         root,
         "models/encoder.yaml",
-        model_file(output="kind: embedding, summaries: [a]"),
+        model_file(output="type: embedding, summaries: [a], shape: [4]"),
     )
-    write(root, "models/head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "models/head.yaml",
+        model_file(input="type: embedding, shape: [4]"),
+    )
     write(
         root,
         "pipelines/a1.yaml",

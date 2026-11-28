@@ -64,12 +64,14 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
 
     assert heatmap.source.name == "slide_tiles"
     assert (heatmap.source.options.tile_size, heatmap.source.options.mpp) == (
-        served.input.tile_size,
+        served.input.shape[-1],
         served.input.mpp,
     )
-    output = served.output
     assert heatmap.value == Value(
-        "scores", "float32", (output.channels, output.size, output.size)
+        "scores",
+        "float32",
+        served.output.shape,
+        resolution=served.gives.resolution,
     )
     assert heatmap.model == served
 
@@ -90,7 +92,9 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
         "min_tissue_fraction": 0.0,
     }
     assert heatmap.inputs == {"slide": True, "region_of_interest": False}
-    assert heatmap.value == Value("scores", "float32", score_map)
+    assert heatmap.value == Value(
+        "scores", "float32", score_map, resolution=heatmap.model.gives.resolution
+    )
     assert [(s.name, s.options.output) for s in heatmap.sinks] == [
         ("score_grid", "heatmap")
     ]
@@ -167,10 +171,11 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
             },
             [
                 "catalog/pipelines/a1.yaml:steps[1]: model `m2` takes image "
-                "uint8[3,64,64] (model m2), but model `m1` at steps[0] gives scores "
-                "float32[1,1,1] (model m1). A value image uint8[3,64,64]. Hint: "
-                "pick a component that takes scores float32[1,1,1], or put a step "
-                "before it that gives image uint8[3,64,64]"
+                "uint8[3,64,64] at 1 mpp (model m2), but model `m1` at steps[0] "
+                "gives scores float32[1,1,1] at 32 mpp (model m1). A value image "
+                "uint8[3,64,64] at 1 mpp. Hint: pick a component that takes "
+                "scores float32[1,1,1] at 32 mpp, or put a step before it that "
+                "gives image uint8[3,64,64] at 1 mpp"
             ],
             id="a model after a model takes what it gives",
         ),
@@ -197,7 +202,7 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
         ),
         pytest.param(
             {
-                "models/m1.yaml": model_file(output="kind: scores, size: 4"),
+                "models/m1.yaml": model_file(output="type: scores, shape: [1, 4, 4]"),
                 "pipelines/a1.yaml": HEATMAP.replace(
                     "use: score_grid, output: heatmap", "use: score_table, output: t"
                 ),
@@ -205,9 +210,10 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
             [
                 "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes "
                 "scores float32[?,1,1], but model `m1` at steps[0] gives scores "
-                "float32[1,4,4] (model m1). A value scores float32[?,1,1]. Hint: "
-                "pick a component that takes scores float32[1,4,4], or put a step "
-                "before it that gives scores float32[?,1,1]",
+                "float32[1,4,4] at 8 mpp (model m1). A value scores "
+                "float32[?,1,1]. Hint: pick a component that takes scores "
+                "float32[1,4,4] at 8 mpp, or put a step before it that gives "
+                "scores float32[?,1,1]",
             ],
             id="sink takes another shape",
         ),
@@ -221,8 +227,9 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
             [
                 "catalog/pipelines/a1.yaml:sinks[0]: `embedding_table` takes "
                 "embedding float32[...], but model `m1` at steps[0] gives scores "
-                "float32[1,1,1] (model m1). A value embedding float32[...]. Hint: "
-                "put a model step with `output: {kind: embedding, …}` before it",
+                "float32[1,1,1] at 32 mpp (model m1). A value embedding "
+                "float32[...]. Hint: "
+                "put a model step with `output: {type: embedding, …}` before it",
             ],
             id="a sink takes another value type of the same dtype",
         ),
@@ -304,69 +311,6 @@ def test_a_source_option_of_the_wrong_kind_is_refused(root: Path, source: str) -
     assert error.startswith("catalog/pipelines/a1.yaml:source.")
 
 
-ENCODER = model_file(output="kind: embedding, summaries: [global, local_mean]")
-
-
-def test_a_head_takes_its_models_value_and_resolves_after_it(root: Path) -> None:
-    # "a-head" sorts before "encoder", so the loader must wait for its model.
-    write(root, "models/encoder.yaml", ENCODER)
-    write(root, "models/a-head.yaml", model_file(takes_from="encoder"))
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-            source: {use: slide_tiles}
-            steps: [{model: encoder}, {model: a-head}, {use: sigmoid}]
-            sinks: [{use: score_grid, output: heatmap}]
-        """,
-    )
-
-    catalog = load_catalog(root, registry=REGISTRY)
-    head = catalog.models["a-head"]
-    resolved = catalog.pipelines["a1"]
-
-    assert head.takes == Value("embedding", "float32", (2, None))
-    assert resolved.value == Value("scores", "float32", (1, 1, 1))
-    assert resolved.model == head
-    assert (resolved.source.options.tile_size, resolved.source.options.mpp) == (
-        64,
-        0.5,
-    )
-
-
-def test_a_head_refuses_a_value_of_the_same_shape_from_another_model(
-    root: Path,
-) -> None:
-    write(root, "models/encoder.yaml", ENCODER)
-    write(root, "models/other.yaml", ENCODER)
-    write(root, "models/head.yaml", model_file(takes_from="encoder"))
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-            source: {use: slide_tiles}
-            steps: [{model: other}, {model: head}]
-            sinks: [{use: score_grid, output: heatmap}]
-        """,
-    )
-
-    assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[1]: model `head` takes embedding float32[2,?] from "
-        "`encoder`, but model `other` at steps[0] gives embedding float32[2,?]. "
-        "`{model: encoder}` right before it. Hint: put `{model: encoder}` right "
-        "before it"
-    ]
-
-
-def test_a_head_of_a_missing_model_names_it(root: Path) -> None:
-    write(root, "models/head.yaml", model_file(takes_from="nothing"))
-
-    assert errors(root) == [
-        "catalog/models/head.yaml:input.model: no model `nothing`. Models: m1. "
-        "Hint: add catalog/models/nothing.yaml or fix the name"
-    ]
-
-
 def test_a_step_that_gives_one_item_does_not_feed_a_sink_taking_many(
     root: Path,
 ) -> None:
@@ -397,9 +341,9 @@ def test_a_step_that_gives_one_item_does_not_feed_a_sink_taking_many(
     assert [str(e) for e in raised.value.errors] == [
         "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes scores "
         "float32[?,1,1], but `slide_score` at steps[1] gives scores float32[1,1,1] "
-        "(one item). A value scores float32[?,1,1]. Hint: pick a component that "
-        "takes scores float32[1,1,1] (one item), or put a step before it that "
-        "gives scores float32[?,1,1]"
+        "(one item) at 32 mpp. A value scores float32[?,1,1]. Hint: pick a component "
+        "that takes scores float32[1,1,1] (one item) at 32 mpp, or put a step "
+        "before it that gives scores float32[?,1,1]"
     ]
 
 
@@ -433,30 +377,7 @@ def test_a_value_of_another_type_is_refused_though_dtype_and_shape_fit(
     assert [str(e) for e in raised.value.errors] == [
         "catalog/pipelines/a1.yaml:steps[1]: `needs_embedding` takes embedding "
         "float32[1,1,1], but model `m1` at steps[0] gives scores float32[1,1,1] "
-        "(model m1). A value embedding float32[1,1,1]. Hint: pick a component "
-        "that takes scores float32[1,1,1], or put a step before it that gives "
-        "embedding float32[1,1,1]"
-    ]
-
-
-def test_a_head_comes_right_after_its_model_not_after_a_step_between(
-    root: Path,
-) -> None:
-    write(root, "models/encoder.yaml", ENCODER)
-    write(root, "models/head.yaml", model_file(takes_from="encoder"))
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-            source: {use: slide_tiles}
-            steps: [{model: encoder}, {use: softmax}, {model: head}]
-            sinks: [{use: score_grid, output: heatmap}]
-        """,
-    )
-
-    assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[2]: model `head` takes embedding float32[2,?] from "
-        "`encoder`, but `softmax` at steps[1] gives embedding float32[2,?]. "
-        "`{model: encoder}` right before it. Hint: put `{model: encoder}` right "
-        "before it"
+        "at 32 mpp (model m1). A value embedding float32[1,1,1]. Hint: pick a "
+        "component that takes scores float32[1,1,1] at 32 mpp, or put a step "
+        "before it that gives embedding float32[1,1,1]"
     ]

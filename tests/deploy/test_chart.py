@@ -158,7 +158,7 @@ def test_the_control_plane_reads_the_rendered_catalog(tmp_path: Path) -> None:
 
     served = catalog.resolved.models
     assert sorted(served) == ["prostate-classifier-1", "prov-gigapath", "virchow2"]
-    assert served["prostate-classifier-1"].input.tile_size == 512
+    assert served["prostate-classifier-1"].takes.shape == (3, 512, 512)
     prostate = catalog.resolved.pipelines["prostate-heatmap"]
     assert prostate.empaia is not None
     assert sorted(catalog.resolved.pipelines) == sorted(TEST_PIPELINES)
@@ -298,8 +298,8 @@ def test_a_model_without_a_gpu_is_placed_on_cpu_workers(tmp_path: Path) -> None:
     (chart / "catalog" / "models" / "cpu-head.yaml").write_text(
         "loader: {use: local, path: /w/head.onnx}\n"
         "runtime: {use: onnx, tensorrt: false}\n"
-        "input: {tile_size: 224, mpp: 0.5}\n"
-        "output: {kind: scores}\n"
+        "input: {type: image, shape: [3, 224, 224], mpp: 0.5}\n"
+        "output: {type: scores, shape: [1, 1, 1]}\n"
         "batching: {max_size: 64, wait_s: 0.01}\n"
         "resources: {cpus: 1, memory_gib: 1}\n",
         encoding="utf-8",
@@ -356,40 +356,42 @@ def test_generated_database_values_fit_what_the_control_plane_reads() -> None:
     )
 
 
-def test_a_head_learns_the_output_of_the_model_it_takes_from(tmp_path: Path) -> None:
+def test_a_head_deploys_without_the_model_it_reads(tmp_path: Path) -> None:
     chart = tmp_path / "helm"
     shutil.copytree(CHART, chart)
     (chart / "catalog" / "models" / "tissue-head.yaml").write_text(
         "loader: {use: local, path: /w/head.onnx}\n"
         "runtime: {use: onnx, tensorrt: false}\n"
-        "input: {model: virchow2}\n"
-        "output: {kind: scores, channels: 7}\n"
+        "input: {type: embedding, shape: [2, 1280]}\n"
+        "output: {type: scores, shape: [7, 1, 1]}\n"
         "batching: {max_size: 64, wait_s: 0.01}\n"
         "resources: {cpus: 1, memory_gib: 1}\n",
         encoding="utf-8",
     )
 
-    def user_config(models: list[str]) -> dict[str, Any]:
-        apps = applications(
-            render(
-                SENSITIVE_VALUES,
-                chart=chart,
-                **SENSITIVE_PLACEHOLDERS,
-                models=models,
-                pipelines=[],
-            )
+    apps = applications(
+        render(
+            SENSITIVE_VALUES,
+            chart=chart,
+            **SENSITIVE_PLACEHOLDERS,
+            models=["tissue-head"],
+            pipelines=[],
         )
-        return dict(apps["tissue-head"]["deployments"][0]["user_config"])
+    )
 
-    head = user_config(["tissue-head", "virchow2"])
-    virchow2 = load_catalog(CATALOG).models["virchow2"]
+    user_config = apps["tissue-head"]["deployments"][0]["user_config"]
+    assert set(user_config) == {"id", "declaration", "cache_root"}
 
-    assert head["takes_from"] == {
-        "id": "virchow2",
-        "output": virchow2.declaration["output"],
-    }
+
+def test_a_pipeline_naming_an_undeployed_model_fails_the_render() -> None:
     with pytest.raises(subprocess.CalledProcessError) as failed:
-        user_config(["tissue-head"])
-    assert "takes from model virchow2, which this release does not deploy" in (
-        failed.value.stderr
+        render(
+            TEST_VALUES,
+            models=["virchow2"],
+            pipelines=["prostate-heatmap"],
+        )
+
+    assert (
+        "pipeline prostate-heatmap calls model prostate-classifier-1, which this"
+        in (failed.value.stderr)
     )

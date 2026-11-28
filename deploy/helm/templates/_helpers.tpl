@@ -194,10 +194,8 @@ deploy fails the render, naming both.
 One model's Serve application (the contract in
 model_service/model_host/__init__.py), plus the environment's env vars (modelSettings.env) as the replica's runtime_env.
 modelSettings.setupTimeoutSeconds, when set, goes to the application's
-runtime_env.config. A model without a GPU requests cpuWorkerResource. A head
-(input: {model: <id>}) gets that model's id and output block as takes_from.
-Takes dict "id", "document", "models" (every deployed model), "settings" and
-"cpuWorkerResource".
+runtime_env.config. A model without a GPU requests cpuWorkerResource.
+Takes dict "id", "document", "settings" and "cpuWorkerResource".
 */}}
 {{- define "model-service.modelApplication" -}}
 {{- $id := .id }}
@@ -220,13 +218,6 @@ Takes dict "id", "document", "models" (every deployed model), "settings" and
 {{- $_ := set $autoscaling "downscale_delay_s" $serving.downscale_delay_s }}
 {{- end }}
 {{- $userConfig := dict "id" $id "declaration" $model "cache_root" (required "modelSettings.cacheRoot is required" .settings.cacheRoot) }}
-{{- with dig "input" "model" nil $model }}
-{{- $from := get $.models (toString .) }}
-{{- if not $from }}
-{{- fail (printf "model %s takes from model %s, which this release does not deploy: add it to models" $id .) }}
-{{- end }}
-{{- $_ := set $userConfig "takes_from" (dict "id" (toString .) "output" $from.output) }}
-{{- end }}
 {{- $deployment := dict "name" "Model" "max_ongoing_requests" ($serving.max_ongoing_requests | default (mul 2 $batch)) "max_queued_requests" ($serving.max_queued_requests | default (mul 16 $batch)) "autoscaling_config" $autoscaling "ray_actor_options" $actor "user_config" $userConfig }}
 {{- $application := dict "name" $id "route_prefix" (printf "/%s" $id) "import_path" "model_service.model_host.serve:app" "deployments" (list $deployment) }}
 {{- with .settings.setupTimeoutSeconds }}

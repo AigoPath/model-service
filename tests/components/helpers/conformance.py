@@ -217,7 +217,7 @@ def _sink(component: type[Component], work_dir: Path) -> list[str]:
     # embeddings), so it conforms if it works with either.
     first: list[str] = []
     for kind in ("scores", "embedding"):
-        failures = _sink_with(component, work_dir / kind, fake_model({"kind": kind}))
+        failures = _sink_with(component, work_dir / kind, fake_model({"type": kind}))
         if not failures:
             return []
         first = first or failures

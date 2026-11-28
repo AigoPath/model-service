@@ -53,8 +53,8 @@ _Avoid_: Override file, copy
 
 **Model**:
 One trained model deployed behind the generic host, assembled from a loader,
-a runtime and optional steps, and declaring what it takes (tiles, or for a
-head another model's output) and what it returns: a file in `catalog/models/`, whose name is its model ID. Its trained
+a runtime and optional steps, and declaring what it takes and returns (value
+type, dtype, shape and resolution): a file in `catalog/models/`, whose name is its model ID. Its trained
 parameters are its weights.
 _Avoid_: Served model, model deployment, inference implementation, model class
 
@@ -108,9 +108,9 @@ component runs per tile today, so every declaration says `many`; a value of
 the wrong count is an ordinary mismatch in the chain check.
 
 **Head**:
-A model whose input is another model's output, `input: {model: <id>}`. It
-takes exactly the value that model gives and comes right after it in a
-pipeline.
+A model whose input is an embedding or a score map rather than tiles. It is
+an ordinary model file that names no other model, so it fits behind any step
+that gives the value it takes.
 _Avoid_: Probe, adapter model
 
 **Setting**:

@@ -84,6 +84,15 @@ class Onnx(Runtime):
     Options = OnnxOptions
     options: OnnxOptions
 
+    @property
+    def variable_shapes(self) -> bool:
+        """ONNX Runtime takes any shape the graph allows; TensorRT needs a fixed one.
+
+        Returns:
+            True unless TensorRT builds the engine.
+        """
+        return not self.options.tensorrt
+
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
         """Open an inference session on the graph.
 

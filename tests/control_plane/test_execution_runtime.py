@@ -196,9 +196,7 @@ class ExecutionRuntimeTests(RuntimeTestCase):
         )
         self.assertEqual(deployments.json()["missing_routes"], ["/small"])
         self.assertEqual(failed.json()["status"], "reload_failed")
-        self.assertIn(
-            "catalog/models/small.yaml:input.tile_size", failed.json()["error"]
-        )
+        self.assertIn("catalog/models/small.yaml:input", failed.json()["error"])
         self.assertEqual(ids(kept), ids(added))
 
     async def test_health_expects_every_deployed_model(self) -> None:

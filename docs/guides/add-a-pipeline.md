@@ -30,9 +30,10 @@ change what differs:
 - `steps` names your model. One value flows down the list: the source
   gives each tile, every step takes what the step before it gives, and the
   sinks take the last value. The source reads tiles at the first model
-  step's `tile_size` and `mpp`, so the geometry can't drift from what the
-  model expects. A head (a model with `input: {model: <id>}`) goes right
-  after the model it takes from: `[{model: virchow2}, {model: tissue-head}]`.
+  step's tile size and `mpp` (its `input.shape` and `input.mpp`), so the
+  geometry can't drift from what the model expects. A model after another
+  needs only that the value before it fits what it takes:
+  `[{model: virchow2}, {model: tissue-head}]`.
 - `source` options set the defaults of the run's settings.
   `stride_fraction: 1.0` places tiles side by side, 0.5 overlaps them by half.
   `region_of_interest: required` makes callers send regions: a
@@ -40,7 +41,7 @@ change what differs:
   with IDs. The source reads only tiles that overlap one.
 - `sinks` names what the run writes. `score_grid` averages each tile's
   scores into a grid over the slide; `embedding_table` writes one feature row
-  per tile and needs an encoder, a model with `output: {kind: embedding}`.
+  per tile and needs an encoder, a model with `output: {type: embedding}`.
 
 [Components](../reference/components.md) lists every source, step and sink
 with its options and the value it takes and gives.

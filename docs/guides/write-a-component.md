@@ -184,7 +184,7 @@ The other helpers cover the rest of the kinds:
 - `run_component(MySink, batches, work_dir=tmp_path)` feeds a sink batches
   (`Batch(values, {"tile_x": …, "tile_y": …})`; `fake_batch` makes one) and
   a `fake_frame()` and returns the artifact it wrote.
-- `fake_model(output={"kind": "embedding", "summaries": ["global"]})` stands
+- `fake_model(output={"type": "embedding", "summaries": ["global"]})` stands
   in for a model, for a sink's `run.model` and model calls.
 
 Regenerate the reference docs so they list your component, then run the

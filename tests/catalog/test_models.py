@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 MODEL = """
     loader: {use: local, path: /weights/model.onnx}
     runtime: {use: onnx}
-    input: {tile_size: 64, mpp: 0.5}
-    output: {kind: scores, channels: 1, size: 1, range: [0, 1]}
+    input: {type: image, shape: [3, 64, 64], mpp: 0.5}
+    output: {type: scores, shape: [1, 1, 1], range: [0, 1]}
     batching: {max_size: 8, wait_s: 0.01}
     resources: {cpus: 1, memory_gib: 2}
 """
@@ -64,16 +64,17 @@ def test_a_wrong_value_and_an_unknown_key_are_refused_with_what_fits(
     write(
         root,
         "models/m1.yaml",
-        MODEL.replace("kind: scores", "kind: score") + "    contract: spatial-scores\n",
+        MODEL.replace("type: scores", "type: score") + "    contract: spatial-scores\n",
     )
 
     with pytest.raises(CatalogInvalid) as raised:
         load_catalog(root)
 
     assert [str(e) for e in raised.value.errors] == [
-        "catalog/models/m1.yaml:output.kind: `score` is invalid: input "
-        "should be 'scores' or 'embedding'. output: `{kind: scores, …}` or "
-        "`{kind: embedding, summaries: […]}`. Hint: change `kind`",
+        "catalog/models/m1.yaml:output.type: `score` is invalid: input "
+        "should be 'scores' or 'embedding'. output: `{type: scores, shape: "
+        "[1, 1, 1], …}` or `{type: embedding, summaries: […]}`. Hint: change "
+        "`type`",
         "catalog/models/m1.yaml:contract: unknown key `contract`. Keys of "
         "this file: batching, input, loader, output, post, pre, resources, runtime, "
         "serving. Hint: remove it",
@@ -121,7 +122,8 @@ def test_a_hugging_face_revision_must_be_a_commit(root: Path) -> None:
         ("wait_s: 0.01", "wait_s: .inf", "batching.wait_s"),
         ("memory_gib: 2", "memory_gib: .nan", "resources.memory_gib"),
         ("cpus: 1", "cpus: .inf", "resources.cpus"),
-        ("tile_size: 64", "tile_size: true", "input.tile_size"),
+        ("mpp: 0.5", "mpp: .nan", "input.mpp"),
+        ("shape: [1, 1, 1]", "shape: [1, true, 1]", "output.shape[1]"),
         ("max_size: 8", "max_size: 8.0", "batching.max_size"),
     ],
 )
@@ -156,7 +158,7 @@ def test_an_unknown_nested_key_is_named_by_its_full_path(root: Path) -> None:
         root,
         "models/m1.yaml",
         MODEL.replace("wait_s: 0.01", "wait_s: 0.01, wait: 1").replace(
-            "range: [0, 1]", "range: [0, 1], chanels: 2"
+            "range: [0, 1]", "range: [0, 1], shpe: [1]"
         ),
     )
 
@@ -166,7 +168,6 @@ def test_an_unknown_nested_key_is_named_by_its_full_path(root: Path) -> None:
     assert sorted(str(e) for e in raised.value.errors) == [
         "catalog/models/m1.yaml:batching.wait: unknown key `batching.wait`. "
         "Keys of batching: max_size, wait_s. Hint: did you mean `wait_s`?",
-        "catalog/models/m1.yaml:output.chanels: unknown key "
-        "`output.chanels`. Keys of output: channels, dtype, kind, range, size. "
-        "Hint: did you mean `channels`?",
+        "catalog/models/m1.yaml:output.shpe: unknown key `output.shpe`. Keys of "
+        "output: dtype, range, shape, type. Hint: did you mean `shape`?",
     ]

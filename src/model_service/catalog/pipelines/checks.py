@@ -3,7 +3,7 @@
 - geometry: the source takes `tile_size`/`mpp` from the first model step that
   takes tiles;
 - the chain: each step takes the value the one before it gives, and each sink
-  the last one; a head comes right after the model it takes from;
+  the last one;
 - the context and frame fields sinks read;
 - per-run settings, one flat name each;
 - one sink per output name.
@@ -22,7 +22,6 @@ from components import (
 )
 from model_service.catalog import chain
 from model_service.catalog.errors import render_path
-from model_service.catalog.models import TileInput
 
 
 if TYPE_CHECKING:
@@ -39,6 +38,9 @@ def fill_geometry(
 ) -> Source:
     """Give the source the tile geometry of the first model step that takes tiles.
 
+    A model takes tiles when its input is a square image of fixed size at a
+    known resolution.
+
     A conflicting value is reported and replaced by the model's, so the
     chain check doesn't report the same mistake again.
 
@@ -52,9 +54,10 @@ def fill_geometry(
         options aren't `TileGeometryOptions` or no model step takes tiles.
     """
     models = [
-        (s.model.id, s.model.input)
+        (s.model.id, geometry)
         for s in steps
-        if s.model is not None and isinstance(s.model.input, TileInput)
+        if s.model is not None
+        and (geometry := s.model.input.tile_geometry()) is not None
     ]
     if not isinstance(source.options, TileGeometryOptions):
         return source
@@ -69,8 +72,8 @@ def fill_geometry(
             )
             _report(ctx, ("source",), source, problem, "set `tile_size` and `mpp`")
         return source
-    model_id, tiles = models[0]
-    wanted = {"tile_size": tiles.tile_size, "mpp": tiles.mpp}
+    model_id, (tile_size, mpp) = models[0]
+    wanted = {"tile_size": tile_size, "mpp": mpp}
     for key, value in given.items():
         if value is not None and value != wanted[key]:
             problem = Problem(

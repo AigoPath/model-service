@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
@@ -13,13 +13,9 @@ from components import Value
 
 if TYPE_CHECKING:
     from components import Loader, Runtime, Step
-    from model_service.catalog.models.fields import (
-        Batching,
-        Input,
-        Output,
-        Resources,
-        Serving,
-    )
+    from model_service.catalog.models.fields import Batching, Resources, Serving
+    from model_service.catalog.models.inputs import Input
+    from model_service.catalog.models.outputs import Output
 
 
 @dataclass(frozen=True)
@@ -32,9 +28,8 @@ class Model:
         runtime: The runtime.
         pre: Steps run on each tile before the runtime.
         post: Steps run on each output after the runtime.
-        input: What the model takes: tiles, or another model's output.
-        takes: The value it takes, resolved from `input`: uint8
-            `[3,tile_size,tile_size]` tiles, or what the model it reads gives.
+        input: What the model takes.
+        takes: The value it takes, resolved from `input`.
         output: What the model returns.
         batching: How requests are batched.
         resources: What a replica reserves.
@@ -58,8 +53,14 @@ class Model:
 
     @property
     def gives(self) -> Value:
-        """The value a model step gives in a pipeline."""
-        return gives(self.id, self.output)
+        """The value a model step gives in a pipeline.
+
+        The output as float32, which the runner casts to, at the resolution
+        the input's scales to: input mpp times input size over output size.
+        """
+        value = declared(self.id, self.output, "float32")
+        mpp = self.output.resolution(self.input.mpp, self.input.shape)
+        return replace(value, resolution=mpp)
 
     @cached_property
     def digest(self) -> str:
@@ -90,19 +91,6 @@ class Model:
         return hashlib.sha256(text.encode()).hexdigest()
 
 
-def gives(model_id: str, output: Output) -> Value:
-    """The value a model step gives: its output as float32, which the runner casts to.
-
-    Args:
-        model_id: The model.
-        output: Its `output:` block.
-
-    Returns:
-        The value; a head over the model takes exactly this.
-    """
-    return declared(model_id, output, "float32")
-
-
 def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
     """The value an `output:` block declares for each tile.
 
@@ -112,11 +100,11 @@ def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
         dtype: The dtype to give it; the block's own by default.
 
     Returns:
-        Scores as `[channels,size,size]`; an embedding as `[?]` for one
-        summary, else `[summaries,?]`.
+        Scores as their shape; an embedding as `[?]` for one summary, else
+        `[summaries,?]`, unless it declares its length.
     """
     return Value(
-        output.kind,
+        output.type,
         dtype or output.dtype,
         output.tile_shape(),
         origin=f"model {model_id}",

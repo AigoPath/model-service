@@ -2,8 +2,8 @@
 
 Per request, in order:
 
-1. the value is checked against what the model takes (a uint8 `(3,
-   tile_size, tile_size)` tile, or for a head the value its model gives);
+1. the value is checked against what the model takes (`input:`, e.g. a uint8
+   `(3, 512, 512)` tile);
 2. `pre:` steps run on the value alone, as a batch of one;
 3. values are batched (`batching.max_size`, `batching.wait_s`) and the runtime
    runs on the stacked batch;
@@ -89,10 +89,10 @@ class ModelHost:
         """Infer one tile's value, batched with concurrent calls.
 
         Args:
-            value: What the model takes, e.g. uint8 RGB `(3, tile_size, tile_size)`.
+            value: What the model takes, e.g. uint8 RGB `(3, 512, 512)`.
 
         Returns:
-            Scores `(channels, size, size)`, or the embedding: `(dim,)` for one
+            Scores in the declared shape, or the embedding: `(dim,)` for one
             summary, else `(len(summaries), dim)`.
 
         Raises:
@@ -105,7 +105,7 @@ class ModelHost:
         """Answer a raw-inference request in the reply format of this output.
 
         Args:
-            body: The LZ4-compressed uint8 tile, `(tile_size, tile_size, 3)`.
+            body: The LZ4-compressed input, e.g. a uint8 tile `(height, width, 3)`.
             headers: The request headers.
 
         Returns:

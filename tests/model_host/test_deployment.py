@@ -23,20 +23,15 @@ def test_the_host_reads_back_the_model_the_catalog_resolved() -> None:
     assert (cache_root, default_root) == (Path("/cache"), Path(DEFAULT_CACHE_ROOT))
 
 
-def test_a_head_takes_the_value_its_model_gives() -> None:
+def test_a_head_needs_nothing_but_its_own_declaration() -> None:
     encoder = load_catalog(CATALOG).models["virchow2"]
     document = {
         **encoder.declaration,
-        "input": {"model": "virchow2"},
-        "output": {"kind": "scores", "channels": 7},
+        "input": {"type": "embedding", "shape": [2, 1280]},
+        "output": {"type": "scores", "shape": [7, 1, 1]},
         "post": [{"use": "softmax"}],
     }
-    user_config = {
-        "id": "tissue-head",
-        "declaration": document,
-        "takes_from": {"id": "virchow2", "output": encoder.declaration["output"]},
-    }
 
-    model, _ = host_config(user_config)
+    model, _ = host_config({"id": "tissue-head", "declaration": document})
 
-    assert model.takes == encoder.gives
+    assert model.takes.shape == (2, 1280)

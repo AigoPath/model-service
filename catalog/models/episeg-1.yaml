@@ -11,7 +11,7 @@ runtime:
   workspace_gib: 6
   optimization_level: 3
   output_dtype: float16
-input: {tile_size: 1024, mpp: 0.468}
-output: {kind: scores, channels: 1, size: 1024, dtype: float16, range: [0, 1]}
+input: {type: image, shape: [3, 1024, 1024], mpp: 0.468}
+output: {type: scores, shape: [1, 1024, 1024], dtype: float16, range: [0, 1]}
 batching: {max_size: 8, wait_s: 0.1}
 resources: {gpus: 1, cpus: 4, memory_gib: 12}

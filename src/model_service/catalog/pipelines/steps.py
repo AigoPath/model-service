@@ -150,8 +150,8 @@ class ComponentStep(PipelineStep):
 class ModelStep(PipelineStep):
     """A request to a model's Serve application per tile, `{model: <id>}`.
 
-    It takes `model.takes` and gives `model.gives`; a head must come right
-    after the model it takes from.
+    It takes `model.takes` and gives `model.gives`; any step that gives the
+    value `model.takes` can come before it.
 
     Attributes:
         model: The model.
@@ -161,7 +161,7 @@ class ModelStep(PipelineStep):
     component: None = None
 
     def link(self, path: YamlPath) -> chain.Link:
-        """The model's values, and the model a head must follow.
+        """The model's values.
 
         Args:
             path: Where it is in the file.
@@ -176,7 +176,6 @@ class ModelStep(PipelineStep):
             model.takes,
             model.gives,
             model=model,
-            after=model.input.takes_from,
         )
 
     def spelled_out(self) -> dict[str, Any]:

@@ -32,8 +32,8 @@ extension, for one) completes keys and underlines mistakes as you type.
 # yaml-language-server: $schema=../.schemas/models.schema.json
 loader: {use: mlflow, uri: "mlflow-artifacts:/65/<run>/artifacts/model.onnx"}
 runtime: {use: onnx, tensorrt: true, workspace_gib: 8, optimization_level: 3, threads: 4}
-input: {tile_size: 512, mpp: 0.468}
-output: {kind: scores, channels: 1, size: 1, range: [0, 1]}
+input: {type: image, shape: [3, 512, 512], mpp: 0.468}
+output: {type: scores, shape: [1, 1, 1], range: [0, 1]}
 batching: {max_size: 256, wait_s: 0.05}
 resources: {gpus: 1, cpus: 4, memory_gib: 12}
 ```
@@ -42,11 +42,25 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   file; add `sha256:` (the file's `sha256sum`) so overwritten weights are
   refused instead of served. A Hugging Face repository needs the full commit
   hash as `revision`, so the weights can't change under the same file.
-- `input` is the tile edge in pixels and the microns per pixel the model was
-  trained at. Get `mpp` right: pipelines read the slide level closest to it.
-- `output` is `{kind: scores, channels, size}` for a score map of
-  `channels × size × size` per tile, or `{kind: embedding, summaries: [...]}`
-  for an encoder. Declare `range` whenever you know it. A model that returns
+- `input` declares what one item given to the model is: its value type
+  (`image`, `scores`, `embedding` or `table`), `dtype`, `shape` without the
+  batch axis, and `mpp`, the microns per pixel of data that sits on a slide.
+  `dtype` defaults to `uint8` for an image and `float32` otherwise. For a
+  tile model the shape is `[3, edge, edge]` and `mpp` is what it was trained
+  at; get it right, because pipelines read the slide level closest to it.
+  A model names no other model, so any step that gives this value can come
+  before it.
+- A size of `shape` that varies from item to item is written `null` (or a
+  name), and `max_shape` then gives the largest size of each such axis, e.g.
+  `shape: [null, 1280]` with `max_shape: [4096, 1280]`; the file is refused
+  without it. The runtime must take variable shapes: `timm` does, `onnx` does
+  unless `tensorrt: true`, which needs every size fixed.
+- `output` is `{type: scores, shape: [channels, height, width]}` for a score
+  map per tile (`[1, 1, 1]` is one score), or `{type: embedding, summaries:
+  [...]}` for an encoder; an embedding may add `shape`, `[dim]` for one summary
+  and `[summaries, dim]` for several. Its resolution is not declared: a
+  pipeline computes it as the input's `mpp` times the input size over the
+  output size. Declare `range` whenever you know it. A model that returns
   logits instead of probabilities then fails on its first tile, instead of
   drawing a heatmap that looks fine and means nothing.
 - `pre` and `post` are steps run on each tile before and after the runtime,
@@ -58,27 +72,34 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   deployment. [Models](../reference/models.md) shows what every
   key means and what the four existing models use.
 
-### A head over another model's output
+### Reusing a model after any compatible one
 
-A head is a model whose input is another model's output, e.g. a linear
-classifier over Virchow2's embeddings:
+A head is an ordinary model whose input is an embedding, e.g. a linear
+classifier over Virchow2's embeddings. It names no encoder:
 
 ```yaml
 loader: {use: mlflow, uri: "mlflow-artifacts:/…/tissue-head.onnx", sha256: …}
 runtime: {use: onnx, tensorrt: false}
 post: [{use: softmax}]
-input: {model: virchow2}
-output: {kind: scores, channels: 7, range: [0, 1]}
+input: {type: embedding, shape: [2, 1280]}
+output: {type: scores, shape: [7, 1, 1], range: [0, 1]}
 batching: {max_size: 512, wait_s: 0.01}
 resources: {cpus: 1, memory_gib: 1}
 ```
 
-It takes exactly the value that model gives, here `embedding float32[2,?]`: Virchow2's
-two summaries per tile. Flattening and the order of the summaries belong in
-the ONNX graph. In a pipeline it comes right after that model, and the check
-refuses it after any other model, even one whose value has the same shape.
-TensorRT needs every size of the input, so a head over an embedding sets
-`tensorrt: false`. Without `gpus` the replica runs on a CPU worker.
+It takes `embedding float32[2,1280]`: two summaries of 1280 values, as
+Virchow2 gives. Flattening and the order of the summaries belong in the ONNX
+graph. In a pipeline it can follow any step that gives that value, so it fits
+every compatible encoder; the pipeline author chooses which one, and an
+embedding of the same shape from the wrong encoder is not refused. A
+mismatch in type, dtype, shape or resolution is, naming both ends and where
+each size came from. It loads and deploys like any other model, alone and in
+any file order. Without `gpus` the replica runs on a CPU worker.
+
+Changing `input` or `output` changes the model's digest, as does the loader,
+runtime, `pre`, `post` and `batching.max_size`; `resources`, `serving` and
+`batching.wait_s` don't. A run refuses a replica whose digest differs from the
+one recorded for it, and a changed digest rebuilds the TensorRT engine.
 
 ## 3. Check it
 

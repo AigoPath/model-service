@@ -48,7 +48,7 @@ def pipeline(root: Path, *, stride: float = 0.5, size: int = 1) -> Pipeline:
     write(
         catalog,
         "models/landmark.yaml",
-        model_file(tile_size=32, output=f"kind: scores, size: {size}"),
+        model_file(tile_size=32, output=f"type: scores, shape: [1, {size}, {size}]"),
     )
     write(
         catalog,
@@ -325,7 +325,7 @@ def test_the_regions_reach_the_sinks_with_their_ids(tmp_path: Path) -> None:
     write(
         catalog,
         "models/landmark.yaml",
-        model_file(tile_size=32, output="kind: scores, size: 2"),
+        model_file(tile_size=32, output="type: scores, shape: [1, 2, 2]"),
     )
     write(
         catalog,

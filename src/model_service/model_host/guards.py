@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from components import Value
-from model_service.catalog.models.fields import OutputMismatch
+from model_service.catalog.models.outputs import OutputMismatch
 
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ def check_input(model: Model, value: object) -> None:
 
     Args:
         model: The model.
-        value: One tile's value, e.g. uint8 `(3, tile_size, tile_size)`.
+        value: One item's value, e.g. uint8 `(3, 512, 512)`.
 
     Raises:
         ModelInputError: For another type, dtype or shape.
@@ -67,16 +67,16 @@ def check_rows(model: Model, output: np.ndarray, rows: int) -> None:
 def check_output(model: Model, output: np.ndarray) -> np.ndarray:
     """Check one tile's output against `output:` and give it the declared shape.
 
-    Scores may come in any shape holding `channels x size x size` values; they
-    are returned as `(channels, size, size)`. An embedding is one vector for
-    one summary, else one row per summary.
+    Scores may come in any shape holding as many values as the declared
+    `shape`; they are returned in it. An embedding is one vector for one
+    summary, else one row per summary.
 
     Args:
         model: The model.
         output: One tile's output after `post:`.
 
     Returns:
-        The output, scores reshaped to `(channels, size, size)`.
+        The output, scores reshaped to the declared shape.
 
     Raises:
         ModelOutputError: For a wrong shape, dtype, a non-finite value or a

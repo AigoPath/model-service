@@ -36,11 +36,10 @@ each, in `deploy/helm/templates/_helpers.tpl`):
         id: <id>
         declaration: <the model document after the environment's patch>
         cache_root: <the environment's cache root; /mnt/cache/trt_cache by default>
-        takes_from: {id: <model>, output: <its output block>}   # a head only
 ```
 
-A head (`input: {model: <id>}`) learns the value it takes from `takes_from`.
-The host resolves `declaration` with the same loader code as the catalog, so
+A model names no other model, so a head (a model taking an embedding)
+deploys like any other. The host resolves `declaration` with the same loader code as the catalog, so
 `describe()["digest"]` equals the catalog's digest. A changed `user_config`
 reconfigures the replica in place. Runtime caches (TensorRT engines) go to
 `<cache_root>/<id>/<first 12 hex digits of the digest>`.

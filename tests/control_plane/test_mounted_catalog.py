@@ -79,8 +79,8 @@ def test_an_invalid_catalog_keeps_the_old_one_and_reports_why(
 
     assert failed.status == "reload_failed"
     assert failed.error is not None
-    assert "catalog/models/small.yaml:input.tile_size" in failed.error
-    assert "catalog/models/small.yaml:input.tile_size" in caplog.text
+    assert "catalog/models/small.yaml:input" in failed.error
+    assert "catalog/models/small.yaml:input" in caplog.text
     assert model_ids(catalog) == ["other"]
     assert catalog.status().status == "loaded"
 

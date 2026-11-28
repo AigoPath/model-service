@@ -12,8 +12,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 | `runtime` | A runtime: `{use: onnx, …}`. |
 | `pre` | Steps run on each tile before the runtime. |
 | `post` | Steps run on each output after the runtime. |
-| `input` | `{tile_size: …, mpp: …}` for tiles, or `{model: <id>}` for a head that takes another model's output. |
-| `output` | `{kind: scores, …}` or `{kind: embedding, summaries: […]}`. |
+| `input` | `{type: image, shape: [3, 512, 512], mpp: 0.468}`: the value type, dtype, shape and resolution the model takes. |
+| `output` | `{type: scores, shape: [1, 1, 1], …}` or `{type: embedding, summaries: […]}`. |
 | `batching` | `{max_size: …, wait_s: …}`. |
 | `resources` | `{gpus: …, cpus: …, memory_gib: …}`. |
 | `serving` | Scaling and queue limits. |
@@ -24,9 +24,9 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 6, optimization_level: 3, output_dtype: float16}`
 - **Pre:** none
 - **Post:** none
-- **Input:** `{tile_size: 1024, mpp: 0.468}`
-- **Takes:** `image uint8[3,1024,1024]`
-- **Gives:** `scores float32[1,1024,1024]`
+- **Input:** `{type: image, shape: [3, 1024, 1024], mpp: 0.468}`
+- **Takes:** `image uint8[3,1024,1024] at 0.468 mpp`
+- **Gives:** `scores float32[1,1024,1024] at 0.468 mpp`
 - **Output:** scores, float16 (1, 1024, 1024) per tile, in [0, 1]
 - **Raw reply:** LZ4-compressed float16 bytes
 - **Batching:** up to 8 tiles, waiting 0.1 s to fill
@@ -41,9 +41,9 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 8, optimization_level: 3, threads: 4}`
 - **Pre:** none
 - **Post:** none
-- **Input:** `{tile_size: 512, mpp: 0.468}`
-- **Takes:** `image uint8[3,512,512]`
-- **Gives:** `scores float32[1,1,1]`
+- **Input:** `{type: image, shape: [3, 512, 512], mpp: 0.468}`
+- **Takes:** `image uint8[3,512,512] at 0.468 mpp`
+- **Gives:** `scores float32[1,1,1] at 239.616 mpp`
 - **Output:** scores, float32 (1, 1, 1) per tile, in [0, 1]
 - **Raw reply:** the score as a JSON float
 - **Batching:** up to 256 tiles, waiting 0.05 s to fill
@@ -58,8 +58,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Runtime:** `{use: timm, transform: none}`
 - **Pre:** `{use: resize, size: 256, interpolation: bicubic}`, `{use: center_crop, size: 224}`, `{use: normalize, preset: imagenet}`
 - **Post:** none
-- **Input:** `{tile_size: 224, mpp: 0.5}`
-- **Takes:** `image uint8[3,224,224]`
+- **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
+- **Takes:** `image uint8[3,224,224] at 0.5 mpp`
 - **Gives:** `embedding float32[?]`
 - **Output:** embedding, float32: tile
 - **Raw reply:** LZ4-compressed features with an `x-output-shape` header
@@ -75,8 +75,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Runtime:** `{use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer: silu, autocast: fp16, transform: pretrained}`
 - **Pre:** none
 - **Post:** `{use: cls_mean_pool, registers: 4}`
-- **Input:** `{tile_size: 224, mpp: 0.5}`
-- **Takes:** `image uint8[3,224,224]`
+- **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
+- **Takes:** `image uint8[3,224,224] at 0.5 mpp`
 - **Gives:** `embedding float32[2,?]`
 - **Output:** embedding, float32: global, local_mean
 - **Raw reply:** LZ4-compressed features with an `x-output-shape` header

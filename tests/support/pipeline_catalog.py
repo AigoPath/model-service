@@ -27,14 +27,15 @@ REGISTRY = Registry(
 def model_file(
     tile_size: int = 64,
     mpp: float = 0.5,
-    output: str = "kind: scores",
-    takes_from: str | None = None,
+    output: str = "type: scores, shape: [1, 1, 1]",
+    input: str | None = None,
     post: str = "[]",
 ) -> str:
-    """A model file that resolves without weights on disk; a head with `takes_from`."""
-    given = (
-        f"model: {takes_from}" if takes_from else f"tile_size: {tile_size}, mpp: {mpp}"
-    )
+    """A model file that resolves without weights on disk.
+
+    `input` is the whole `input:` block; by default RGB tiles of `tile_size` at `mpp`.
+    """
+    given = input or f"type: image, shape: [3, {tile_size}, {tile_size}], mpp: {mpp}"
     return f"""
         loader: {{use: local, path: /weights/model.onnx}}
         runtime: {{use: onnx}}

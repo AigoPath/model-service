@@ -89,7 +89,7 @@ def _reply(model: Model) -> str:
     """
     output = model.output
     if isinstance(output, ScoresOutput):
-        if output.channels == 1 and output.size == 1:
+        if output.one_per_tile:
             return "the score as a JSON float"
         return f"LZ4-compressed {output.dtype} bytes"
     return "LZ4-compressed features with an `x-output-shape` header"

@@ -8,7 +8,7 @@
 loader: {use: huggingface, repo: prov-gigapath/prov-gigapath, revision: 64f9e26c15019f2d4f6d9113c6822f88bb16b01b, files: [config.json, pytorch_model.bin]}
 runtime: {use: timm, transform: none}
 pre: [{use: resize, size: 256, interpolation: bicubic}, {use: center_crop, size: 224}, {use: normalize, preset: imagenet}]
-input: {tile_size: 224, mpp: 0.5}
-output: {kind: embedding, summaries: [tile]}
+input: {type: image, shape: [3, 224, 224], mpp: 0.5}
+output: {type: embedding, summaries: [tile]}
 batching: {max_size: 512, wait_s: 0.1}
 resources: {gpus: 1, cpus: 4, memory_gib: 8}

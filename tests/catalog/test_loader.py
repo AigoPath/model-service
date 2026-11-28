@@ -26,8 +26,8 @@ MODEL = """
     loader: {use: local_file, path: w.onnx}
     runtime: {use: constant, value: 0.5, threads: 4}
     post: [{use: mean_intensity, channels: 2}]
-    input: {tile_size: 8, mpp: 0.5}
-    output: {kind: scores, channels: 2}
+    input: {type: image, shape: [3, 8, 8], mpp: 0.5}
+    output: {type: scores, shape: [2, 1, 1]}
     batching: {max_size: 8, wait_s: 0}
     resources: {memory_gib: 1}
 """
@@ -71,7 +71,7 @@ def test_a_document_resolves_its_components_with_their_options(root: Path) -> No
 
     resolved = model(load(root))
 
-    assert resolved.input.tile_size == 8
+    assert resolved.input.shape == (3, 8, 8)
     assert resolved.runtime.name == "constant"
     assert resolved.runtime.options.value == 0.5  # type: ignore[attr-defined]
     assert resolved.post[0].options.channels == 2  # type: ignore[attr-defined]
@@ -86,7 +86,7 @@ def test_every_mistake_in_every_file_is_reported_in_one_load(root: Path) -> None
     write(
         root,
         "models/b.yaml",
-        MODEL.replace("tile_size: 8", "tile_size: -1")
+        MODEL.replace("mpp: 0.5", "mpp: -1")
         .replace("value: 0.5", "value: 1.5")
         .replace("channels: 2", "channels: 5"),
     )
@@ -97,9 +97,9 @@ def test_every_mistake_in_every_file_is_reported_in_one_load(root: Path) -> None
         "Hint: add `path: …` under `loader:`",
         "catalog/models/a.yaml:runtime.valu: unknown option `valu`. "
         "Options of `constant`: threads, value. Hint: did you mean `value`?",
-        "catalog/models/b.yaml:input.tile_size: `-1` is invalid: input "
-        "should be greater than 0. tile_size: Tile edge in pixels. "
-        "Hint: change `tile_size`",
+        "catalog/models/b.yaml:input.mpp: `-1` is invalid: input "
+        "should be greater than 0. mpp: Microns per pixel of the data, where it "
+        "sits on a slide. Hint: change `mpp`",
         "catalog/models/b.yaml:runtime.value: `1.5` is invalid: input "
         "should be less than or equal to 1. value: The score every tile gets. "
         "Hint: change `value`",
@@ -228,7 +228,7 @@ def test_an_unknown_environment_is_an_error(root: Path) -> None:
     [
         (
             "models/m1.yaml",
-            "input: {tile_size: 8}\nruntime: use: constant\n",
+            "input: {type: image, shape: [3, 8, 8]}\nruntime: use: constant\n",
             "catalog/models/m1.yaml: not valid YAML at line 2, column 13: "
             "mapping values are not allowed here. A mapping of keys to values. "
             "Hint: fix the syntax near line 2",
@@ -265,7 +265,7 @@ def test_files_that_cannot_be_read_as_documents_are_errors(
 
 def test_an_pipeline_calling_a_broken_model_gets_no_second_error(root: Path) -> None:
     write(root, "models/m1.yaml", MODEL)
-    write(root, "models/broken.yaml", "input: {tile_size: 8}\n")
+    write(root, "models/broken.yaml", "input: {type: image, shape: [3, 8, 8]}\n")
     pipeline = """
         source: {{use: grid}}
         steps: [{{model: {model}}}]

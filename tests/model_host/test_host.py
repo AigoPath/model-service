@@ -15,7 +15,7 @@ import lz4.frame
 import numpy as np
 import pytest
 
-from components import Runtime, Value
+from components import Runtime
 from model_service.catalog.models import resolve_model
 from model_service.model_host.guards import ModelInputError, ModelOutputError
 from model_service.model_host.host import ModelHost
@@ -54,8 +54,8 @@ def declaration(weights: Path, **blocks: Any) -> dict[str, Any]:
     return {
         "loader": {"use": "local", "path": str(weights)},
         "runtime": {"use": "onnx"},
-        "input": {"tile_size": TILE, "mpp": 0.5},
-        "output": {"kind": "scores", "channels": 1, "size": 1, "range": [0, 1]},
+        "input": {"type": "image", "shape": [3, TILE, TILE], "mpp": 0.5},
+        "output": {"type": "scores", "shape": [1, 1, 1], "range": [0, 1]},
         "batching": {"max_size": 4, "wait_s": 0.01},
         "resources": {"memory_gib": 1},
     } | blocks
@@ -191,9 +191,7 @@ def test_a_single_score_replies_as_a_json_float(tmp_path: Path) -> None:
 
 def test_a_score_map_replies_as_lz4_bytes(tmp_path: Path) -> None:
     graph = onnx_graphs.scores(tmp_path / "m.onnx", per_pixel=True)
-    document = declaration(
-        graph, output={"kind": "scores", "channels": 1, "size": TILE}
-    )
+    document = declaration(graph, output={"type": "scores", "shape": [1, TILE, TILE]})
     tile = tiles(1)[0]
 
     reply = raw(host(document, tmp_path), tile)
@@ -208,7 +206,11 @@ def test_the_onnx_runtime_casts_its_output_to_the_asked_dtype(
     tmp_path: Path,
 ) -> None:
     graph = onnx_graphs.scores(tmp_path / "m.onnx", per_pixel=True)
-    output = {"kind": "scores", "channels": 1, "size": TILE, "dtype": "float16"}
+    output = {
+        "type": "scores",
+        "shape": [1, TILE, TILE],
+        "dtype": "float16",
+    }
     document = declaration(
         graph, runtime={"use": "onnx", "output_dtype": "float16"}, output=output
     )
@@ -227,7 +229,7 @@ def test_an_embedding_replies_pooled_or_as_tokens_without_registers(
     document = declaration(
         onnx_graphs.tokens(tmp_path / "m.onnx"),
         post=[{"use": "cls_mean_pool", "registers": 2}],
-        output={"kind": "embedding", "summaries": ["global", "local_mean"]},
+        output={"type": "embedding", "summaries": ["global", "local_mean"]},
     )
     tile = tiles(1)[0]
     tokens = tile.mean(axis=2).T / 255
@@ -270,7 +272,11 @@ def test_an_embedding_replies_pooled_or_as_tokens_without_registers(
             {},
             "returned a value that is not finite",
         ),
-        ({}, {"size": 2}, r"returned \(1,\) scores per tile, declared \(1, 2, 2\)"),
+        (
+            {},
+            {"shape": [1, 2, 2]},
+            r"returned \(1,\) scores per tile, declared \(1, 2, 2\)",
+        ),
         ({}, {"dtype": "float16"}, "returned float32, declared float16"),
     ],
     ids=["logits", "infinite", "shape", "dtype"],
@@ -298,7 +304,8 @@ def test_a_tile_of_another_dtype_or_shape_is_refused(tmp_path: Path, tile: Any) 
     served = host(declaration(onnx_graphs.scores(tmp_path / "m.onnx")), tmp_path)
 
     with pytest.raises(
-        ModelInputError, match=r"^m1 takes image uint8\[3,8,8\] per tile, got "
+        ModelInputError,
+        match=r"^m1 takes image uint8\[3,8,8\] at 0.5 mpp per tile, got ",
     ):
         run(served, lambda s: s.infer(tile))
 
@@ -308,16 +315,10 @@ def head(tmp_path: Path) -> ModelHost:
     graph = onnx_graphs.linear_head(tmp_path / "head.onnx", weight, np.zeros(2))
     document = declaration(
         graph,
-        input={"model": "encoder"},
-        output={"kind": "scores", "channels": 2, "range": [0, 1]},
+        input={"type": "embedding", "shape": [3]},
+        output={"type": "scores", "shape": [2, 1, 1], "range": [0, 1]},
     )
-    model = resolve_model(
-        "head",
-        document,
-        REGISTRY,
-        gives={"encoder": Value("embedding", "float32", (None,))},
-    )
-    return ModelHost(model, cache_root=tmp_path)
+    return ModelHost(resolve_model("head", document, REGISTRY), cache_root=tmp_path)
 
 
 def test_a_head_infers_the_value_its_model_gives(tmp_path: Path) -> None:
@@ -332,7 +333,7 @@ def test_a_head_infers_the_value_its_model_gives(tmp_path: Path) -> None:
 
 def test_a_head_refuses_a_tile(tmp_path: Path) -> None:
     with pytest.raises(
-        ModelInputError, match=r"^head takes embedding float32\[\?\] per tile"
+        ModelInputError, match=r"^head takes embedding float32\[3\] per tile"
     ):
         run(head(tmp_path), lambda s: s.infer(tiles(1)[0]))
 

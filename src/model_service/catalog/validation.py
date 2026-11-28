@@ -146,7 +146,7 @@ def _models(annotation: object) -> dict[str, type[BaseModel]]:
             return {tags[0]: inner}
         return _models(inner)
     if isinstance(value, type) and issubclass(value, BaseModel):
-        return {_tag(value): value}
+        return dict.fromkeys(_tags(value), value)
     if typing.get_origin(value) is dict:
         return {}
     found: dict[str, type[BaseModel]] = {}
@@ -167,18 +167,22 @@ def _unalias(annotation: object) -> object:
     return getattr(annotation, "__value__", annotation)
 
 
-def _tag(model: type[BaseModel]) -> str:
-    """The literal of a block's `kind` field, or its class name.
+def _tags(model: type[BaseModel]) -> tuple[str, ...]:
+    """The literals of a block's `kind` or `type` field, or its class name.
 
     Args:
         model: A block model.
 
     Returns:
-        The tag pydantic uses for it in a tagged union.
+        The tags pydantic uses for it in a tagged union; a variant for
+        several types has one per type.
     """
-    kind = model.model_fields.get("kind")
-    args = typing.get_args(kind.annotation) if kind is not None else ()
-    return str(args[0]) if args else model.__name__
+    for key in ("kind", "type"):
+        field = model.model_fields.get(key)
+        args = typing.get_args(field.annotation) if field is not None else ()
+        if args and all(isinstance(a, str) for a in args):
+            return tuple(args)
+    return (model.__name__,)
 
 
 def _fits(model: type[BaseModel], key: str) -> str:

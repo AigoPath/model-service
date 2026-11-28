@@ -41,8 +41,7 @@ class ModelDeployment:
         """Build the host for the model in `user_config`.
 
         Args:
-            user_config: `id`, `declaration`, and optionally `cache_root` and
-                a head's `takes_from`.
+            user_config: `id`, `declaration`, and optionally `cache_root`.
         """
         model, cache_root = host_config(user_config)
         self.host = ModelHost(model, cache_root=cache_root)
@@ -75,7 +74,7 @@ class ModelDeployment:
         """The raw-inference route.
 
         Args:
-            request: An LZ4-compressed uint8 tile, `(tile_size, tile_size, 3)`.
+            request: An LZ4-compressed input, e.g. a uint8 tile `(height, width, 3)`.
 
         Returns:
             The reply in the declared output's format.

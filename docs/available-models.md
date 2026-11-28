@@ -9,10 +9,10 @@ models a deployment serves is in `GET /v1/models` on the control plane, and
 
 ## Request
 
-The body is one tile, uint8 RGB in `(tile_size, tile_size, 3)` order
-(channels last), compressed with LZ4's frame format. `tile_size` is the
-model's `input.tile_size`, which `GET /v1/models/<id>` returns under
-`declaration.input`.
+The body is one tile, uint8 RGB in `(height, width, 3)` order (channels
+last), compressed with LZ4's frame format. The size is the model's
+`input.shape` (`[3, height, width]`), which `GET /v1/models/<id>` returns
+under `declaration.input`.
 
 ## Reply
 
@@ -20,8 +20,8 @@ The format follows from the model's `output:`:
 
 | `output:` | Reply |
 | --- | --- |
-| `scores`, one channel of size 1 (`prostate-classifier-1`) | The score as a JSON float. |
-| `scores` with a larger map (`episeg-1`) | The scores' raw bytes in the declared `dtype`, LZ4-compressed, shaped `(channels, size, size)`. |
+| `scores` of shape `[1, 1, 1]` (`prostate-classifier-1`) | The score as a JSON float. |
+| `scores` with a larger map (`episeg-1`) | The scores' raw bytes in the declared `dtype`, LZ4-compressed, shaped as the declared `output.shape`. |
 | `embedding` (`virchow2`, `prov-gigapath`) | The features' raw bytes, LZ4-compressed, with their shape in the `x-output-shape` header. |
 
 An embedding request may send two headers:

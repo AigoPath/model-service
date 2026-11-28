@@ -39,7 +39,7 @@ def pipeline(
     *,
     source: str = "{use: slide_tiles}",
     steps: str = "[{model: m1}]",
-    model_output: str = "kind: scores",
+    model_output: str = "type: scores, shape: [1, 1, 1]",
 ) -> Pipeline:
     root = tmp_path / "catalog"
     write(root, "models/m1.yaml", model_file(output=model_output))
@@ -214,7 +214,7 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
         tmp_path,
         "[{use: embedding_table, output: embeddings}]",
         source=ALL_TILES,
-        model_output="kind: embedding, summaries: [tile]",
+        model_output="type: embedding, summaries: [tile]",
     )
 
     class Growing(FakeModel):
@@ -430,9 +430,13 @@ def test_a_head_takes_the_value_the_model_before_it_gives(
     write(
         root,
         "models/encoder.yaml",
-        model_file(output="kind: embedding, summaries: [a, b]"),
+        model_file(output="type: embedding, summaries: [a, b], shape: [2, 4]"),
     )
-    write(root, "models/head.yaml", model_file(takes_from="encoder"))
+    write(
+        root,
+        "models/head.yaml",
+        model_file(input="type: embedding, shape: [2, 4]"),
+    )
     write(
         root,
         "pipelines/a1.yaml",

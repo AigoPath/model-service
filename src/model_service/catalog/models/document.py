@@ -2,14 +2,14 @@
 
 A model file names a loader, a runtime and steps, and says what goes
 in and out. It is a chain too: `input:` gives the value `pre:` takes, and
-`post:` must end in the value `output:` declares. A head's input is another
-model's output, `input: {model: virchow2}`.
+`post:` must end in the value `output:` declares. A model names no other
+model: a head is a model whose `input:` happens to be an embedding.
 
 ```yaml
 loader: {use: mlflow, uri: "mlflow-artifacts:/…/model.onnx"}
 runtime: {use: onnx, tensorrt: true, threads: 4}
-input: {tile_size: 512, mpp: 0.468}
-output: {kind: scores, channels: 1, size: 1, range: [0, 1]}
+input: {type: image, shape: [3, 512, 512], mpp: 0.468}
+output: {type: scores, shape: [1, 1, 1], range: [0, 1]}
 batching: {max_size: 256, wait_s: 0.05}
 resources: {gpus: 1, cpus: 4, memory_gib: 12}
 ```
@@ -21,22 +21,23 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field, create_model
 
-from components import Step, Value, slots
+from components import Runtime, Step, slots
 from model_service.catalog import chain
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models.declaration import Model, declared
-from model_service.catalog.models.fields import Fields, TileInput
+from model_service.catalog.models.fields import Fields
 from model_service.catalog.schema import usable
 from model_service.registry import default_registry
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
     from pydantic import BaseModel
 
-    from model_service.catalog.models.fields import Input, Output
+    from components import Value
+    from model_service.catalog.models.outputs import Output
     from model_service.registry import Registry
 
 
@@ -61,8 +62,10 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
     post = ctx.components(slots.POST, document.get("post"), ("post",))
     if fields is None or loader is None or runtime is None or ctx.errors:
         return None
-    takes = _takes(ctx, fields.input)
-    if takes is None or not _chain(ctx, takes, pre, post, fields.output):
+    takes = fields.input.value(ctx.document_id)
+    if not _runs(ctx, fields, runtime) or not _chain(
+        ctx, takes, pre, post, fields.output
+    ):
         return None
     return Model(
         id=ctx.document_id,
@@ -80,22 +83,28 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
     )
 
 
-def _takes(ctx: ResolveContext, given: Input) -> Value | None:
-    """The value a model takes: tiles, or what the model it reads gives.
+def _runs(ctx: ResolveContext, fields: Fields, runtime: Runtime) -> bool:
+    """Check the runtime can take the input's shape.
 
     Args:
-        ctx: Knows the models resolved before and collects errors.
-        given: The `input:` block.
+        ctx: Collects errors.
+        fields: The validated blocks.
+        runtime: The runtime.
 
     Returns:
-        The value, or None after an error.
+        True unless the input's shape varies and the runtime needs it fixed.
     """
-    if isinstance(given, TileInput):
-        size = given.tile_size
-        return Value(
-            "image", "uint8", (3, size, size), origin=f"model {ctx.document_id}"
-        )
-    return ctx.model_gives(given.model, ("input", "model"))
+    if not fields.input.varies or runtime.variable_shapes:
+        return True
+    ctx.error(
+        ("runtime",),
+        f"`{runtime.name}` cannot take a variable shape, but `input:` declares "
+        f"{fields.input.value(ctx.document_id)}",
+        "A runtime that takes variable shapes, e.g. `timm`",
+        "fix every size of `input.shape`, or turn off what fixes the shape "
+        "(`tensorrt: false` for `onnx`)",
+    )
+    return False
 
 
 def _chain(
@@ -203,8 +212,6 @@ def resolve_model(
     model_id: str,
     document: dict[str, Any],
     registry: Registry | None = None,
-    *,
-    gives: Mapping[str, Value] | None = None,
 ) -> Model:
     """Resolve one model document, as the host does from its user_config.
 
@@ -215,7 +222,6 @@ def resolve_model(
         model_id: The model ID.
         document: The model document.
         registry: The components it may name; this repo's by default.
-        gives: For a head, the value of the model it takes from, by ID.
 
     Returns:
         The model.
@@ -228,7 +234,6 @@ def resolve_model(
         registry or default_registry(),
         lambda _: f"{FOLDER}/{model_id}.yaml",
         model_id,
-        gives=gives,
     )
     model = build_model(document, ctx)
     if ctx.errors or model is None:

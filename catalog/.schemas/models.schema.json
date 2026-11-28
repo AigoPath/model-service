@@ -1,6 +1,94 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "ArrayInput": {
+      "additionalProperties": false,
+      "description": "A score map, an embedding or a table, taken as one array.",
+      "properties": {
+        "type": {
+          "description": "The value type of the input.",
+          "enum": [
+            "scores",
+            "embedding",
+            "table"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "dtype": {
+          "default": "float32",
+          "description": "The NumPy dtype of the data; `float32` by default.",
+          "enum": [
+            "float16",
+            "float32"
+          ],
+          "title": "Dtype",
+          "type": "string"
+        },
+        "shape": {
+          "description": "One item's shape without the batch axis, e.g. `[3, 512, 512]`; `null` or a name for a size that varies.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Shape",
+          "type": "array"
+        },
+        "max_shape": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The largest size of each varying axis, `null` for the fixed ones; required if `shape` has a size that varies.",
+          "title": "Max Shape"
+        },
+        "mpp": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Microns per pixel of the data, where it sits on a slide.",
+          "title": "Mpp"
+        }
+      },
+      "required": [
+        "type",
+        "shape"
+      ],
+      "title": "ArrayInput",
+      "type": "object"
+    },
     "Batching": {
       "additionalProperties": false,
       "description": "How requests are batched for the runtime.",
@@ -29,10 +117,10 @@
       "additionalProperties": false,
       "description": "One feature vector per summary for each tile.",
       "properties": {
-        "kind": {
+        "type": {
           "const": "embedding",
           "description": "`scores` or `embedding`.",
-          "title": "Kind",
+          "title": "Type",
           "type": "string"
         },
         "summaries": {
@@ -45,6 +133,30 @@
           "title": "Summaries",
           "type": "array"
         },
+        "shape": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A tile's shape: `[dim]` for one summary, else `[summaries, dim]`; `null` for the vector length if unknown. Left out, the length is unknown.",
+          "title": "Shape"
+        },
         "dtype": {
           "const": "float32",
           "default": "float32",
@@ -54,38 +166,114 @@
         }
       },
       "required": [
-        "kind",
+        "type",
         "summaries"
       ],
       "title": "EmbeddingOutput",
       "type": "object"
     },
-    "Input": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/TileInput"
-        },
-        {
-          "$ref": "#/$defs/ModelInput"
-        }
-      ]
-    },
-    "ModelInput": {
+    "ImageInput": {
       "additionalProperties": false,
-      "description": "A head: a model that takes exactly the value another model gives.",
+      "description": "RGB pixels `(3, height, width)`, e.g. the tiles a pipeline cuts.",
       "properties": {
-        "model": {
-          "description": "The model whose output it takes, by ID.",
-          "minLength": 1,
-          "title": "Model",
+        "type": {
+          "const": "image",
+          "description": "The value type of the input.",
+          "title": "Type",
           "type": "string"
+        },
+        "dtype": {
+          "default": "uint8",
+          "description": "The NumPy dtype of the pixels; `uint8` by default.",
+          "enum": [
+            "uint8",
+            "float32"
+          ],
+          "title": "Dtype",
+          "type": "string"
+        },
+        "shape": {
+          "description": "One item's shape without the batch axis, e.g. `[3, 512, 512]`; `null` or a name for a size that varies.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Shape",
+          "type": "array"
+        },
+        "max_shape": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The largest size of each varying axis, `null` for the fixed ones; required if `shape` has a size that varies.",
+          "title": "Max Shape"
+        },
+        "mpp": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Microns per pixel of the data, where it sits on a slide.",
+          "title": "Mpp"
         }
       },
       "required": [
-        "model"
+        "type",
+        "shape"
       ],
-      "title": "ModelInput",
+      "title": "ImageInput",
       "type": "object"
+    },
+    "Input": {
+      "discriminator": {
+        "mapping": {
+          "embedding": "#/$defs/ArrayInput",
+          "image": "#/$defs/ImageInput",
+          "scores": "#/$defs/ArrayInput",
+          "table": "#/$defs/ArrayInput"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ImageInput"
+        },
+        {
+          "$ref": "#/$defs/ArrayInput"
+        }
+      ]
     },
     "Output": {
       "discriminator": {
@@ -93,7 +281,7 @@
           "embedding": "#/$defs/EmbeddingOutput",
           "scores": "#/$defs/ScoresOutput"
         },
-        "propertyName": "kind"
+        "propertyName": "type"
       },
       "oneOf": [
         {
@@ -137,27 +325,34 @@
     },
     "ScoresOutput": {
       "additionalProperties": false,
-      "description": "A score map per tile: `(channels, size, size)`.",
+      "description": "A score map per tile: `(channels, height, width)`.",
       "properties": {
-        "kind": {
+        "type": {
           "const": "scores",
           "description": "`scores` or `embedding`.",
-          "title": "Kind",
+          "title": "Type",
           "type": "string"
         },
-        "channels": {
-          "default": 1,
-          "description": "Score channels.",
-          "exclusiveMinimum": 0,
-          "title": "Channels",
-          "type": "integer"
-        },
-        "size": {
-          "default": 1,
-          "description": "Edge of the score map; 1 for one score per tile.",
-          "exclusiveMinimum": 0,
-          "title": "Size",
-          "type": "integer"
+        "shape": {
+          "description": "`[channels, height, width]` of a tile's scores; `[1, 1, 1]` is one score per tile.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            }
+          ],
+          "title": "Shape",
+          "type": "array"
         },
         "dtype": {
           "default": "float32",
@@ -194,7 +389,8 @@
         }
       },
       "required": [
-        "kind"
+        "type",
+        "shape"
       ],
       "title": "ScoresOutput",
       "type": "object"
@@ -289,30 +485,6 @@
         }
       },
       "title": "Serving",
-      "type": "object"
-    },
-    "TileInput": {
-      "additionalProperties": false,
-      "description": "A model that takes RGB uint8 tiles, `(3, tile_size, tile_size)` per tile.",
-      "properties": {
-        "tile_size": {
-          "description": "Tile edge in pixels.",
-          "exclusiveMinimum": 0,
-          "title": "Tile Size",
-          "type": "integer"
-        },
-        "mpp": {
-          "description": "Microns per pixel of the tiles.",
-          "exclusiveMinimum": 0,
-          "title": "Mpp",
-          "type": "number"
-        }
-      },
-      "required": [
-        "tile_size",
-        "mpp"
-      ],
-      "title": "TileInput",
       "type": "object"
     },
     "Triple": {
@@ -886,11 +1058,11 @@
     },
     "input": {
       "$ref": "#/$defs/Input",
-      "description": "`{tile_size: …, mpp: …}` for tiles, or `{model: <id>}` for a head that takes another model's output."
+      "description": "`{type: image, shape: [3, 512, 512], mpp: 0.468}`: the value type, dtype, shape and resolution the model takes."
     },
     "output": {
       "$ref": "#/$defs/Output",
-      "description": "`{kind: scores, …}` or `{kind: embedding, summaries: […]}`."
+      "description": "`{type: scores, shape: [1, 1, 1], …}` or `{type: embedding, summaries: […]}`."
     },
     "batching": {
       "$ref": "#/$defs/Batching",

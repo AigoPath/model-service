@@ -63,7 +63,7 @@ class EmbeddingTableSink(Sink):
             How to get an embedding, or None.
         """
         if problem.code == "value_mismatch":
-            return "put a model step with `output: {kind: embedding, …}` before it"
+            return "put a model step with `output: {type: embedding, …}` before it"
         return None
 
     def open(self, frame: dict[str, Any], run: Run) -> None:
@@ -75,7 +75,7 @@ class EmbeddingTableSink(Sink):
                 features the rows hold, as `check` ensured at load.
         """
         model = run.model
-        assert model is not None and model.output.kind == "embedding"
+        assert model is not None and model.output.type == "embedding"
         header = embedding_table.Header(
             model_id=model.id,
             summary_names=tuple(model.output.summaries),

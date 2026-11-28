@@ -189,7 +189,7 @@ def test_a_mistake_is_reported_where_it_is(
 
 
 def test_a_multi_channel_grid_is_no_continuous_pixelmap(root: Path) -> None:
-    write(root, "models/m1.yaml", model_file(output="kind: scores, channels: 2"))
+    write(root, "models/m1.yaml", model_file(output="type: scores, shape: [2, 1, 1]"))
     write(root, "pipelines/a1.yaml", APP)
 
     assert errors(root) == [
