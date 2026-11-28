@@ -1,0 +1,15 @@
+"""Value types: what kind of data a pipeline's value is.
+
+A value type names a kind of data (`image`, `scores`, `embedding`, ...), checks
+that data, lists the metadata its items carry, and links to the data format and
+the raw-route encoding that go with it. One light module per type declares a
+`VALUE_TYPE`; the scan in `known.py` finds them, like formats and components,
+so adding a type is adding a module. `Value` in `components` carries only the
+name, because components must not import this package.
+"""
+
+from model_service.value_types.declaration import ValueType, ValueTypeError
+from model_service.value_types.known import VALUE_TYPES, get, scan
+
+
+__all__ = ["VALUE_TYPES", "ValueType", "ValueTypeError", "get", "scan"]

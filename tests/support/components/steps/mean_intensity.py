@@ -18,8 +18,8 @@ class MeanIntensity(Step):
 
     name = "mean_intensity"
     Options = MeanIntensityOptions
-    takes: ClassVar[Value] = Value("uint8", (3, None, None))
-    gives: ClassVar[Value] = Value("float32", ("channels", 1, 1))
+    takes: ClassVar[Value] = Value("image", "uint8", (3, None, None))
+    gives: ClassVar[Value] = Value("scores", "float32", ("channels", 1, 1))
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         """Score each tile: one value per channel."""

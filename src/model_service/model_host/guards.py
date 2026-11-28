@@ -37,7 +37,7 @@ def check_input(model: Model, value: object) -> None:
         ModelInputError: For another type, dtype or shape.
     """
     if isinstance(value, np.ndarray):
-        given = Value(str(value.dtype), tuple(value.shape))
+        given = Value(None, str(value.dtype), tuple(value.shape))
         if model.takes.fits(given):
             return
         got = str(given)

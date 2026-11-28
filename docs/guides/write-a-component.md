@@ -78,8 +78,8 @@ class Threshold(Step):
     name = "threshold"
     Options = ThresholdOptions
     example_options: ClassVar[dict[str, Any]] = {"at": 0.5}
-    takes: ClassVar[Value] = Value("float32", None)
-    gives: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value(None, "float32", None)
+    gives: ClassVar[Value] = Value(None, "float32", None)
     options: ThresholdOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
@@ -107,11 +107,14 @@ What each part is for:
   reference docs and the editor's hover text. Mark an option `PerRun[...]`
   if callers may change it for one run; it then becomes a pipeline setting
   and an EMPAIA job parameter.
-- `takes` and `gives` declare the value, as a `Value`: dtype, shape without
-  the batch axis, and granularity (`tile`, the default; `slide` is not run
-  yet). A size is a number, `None` for any size, the name of one of your
+- `takes` and `gives` declare the value, as a `Value(type, dtype, shape,
+  count, resolution)`: the name of a value type (`image`, `scores`,
+  `embedding`, ...; `None` for any, which `gives` turns into the type taken),
+  the dtype, the shape without the batch axis, `many` items (the default; `one`
+  is a single item) and a resolution in microns per pixel if known (`None`
+  is unknown, and `gives` then keeps the one taken). A size is a number, `None` for any size, the name of one of your
   options, or a name that `takes` binds and `gives` reuses (`normalize`
-  takes `uint8[3,height,width]` and gives `float32[3,height,width]`). A
+  takes `image uint8[3,height,width]` and gives `float32[3,height,width]`). A
   shape of `None` is any rank; in `gives` it keeps the shape taken. The
   catalog check uses them to tell a file author that your step doesn't fit
   before anything runs. A step sees only the values, never the tile

@@ -15,10 +15,8 @@ from components._kinds.slot import Slot
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components._kinds.problems import Problem
     from components._kinds.run import Run
     from components._kinds.values import Batch, Value
-    from model_service.catalog.models.declaration import Model
 
 
 class SinkOptions(Options):
@@ -52,18 +50,6 @@ class Sink(Component):
     frame_reads: ClassVar[frozenset[str]] = frozenset()
     ordered: ClassVar[bool] = False
     options: SinkOptions
-
-    def check(self, value: Value, model: Model | None) -> Problem | None:
-        """Check, at load, what `takes` can't say about the value it gets.
-
-        Args:
-            value: The value reaching the sinks, every size the catalog knows.
-            model: The model that produced it, or None.
-
-        Returns:
-            What doesn't fit, or None.
-        """
-        return None
 
     @abstractmethod
     def open(self, frame: dict[str, Any], run: Run) -> None:

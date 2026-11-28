@@ -121,9 +121,6 @@ def check_chain(
         takes = sink.takes.resolve(sink.options)
         link = chain.Link(path, f"`{sink.name}`", takes, takes, sink)
         ok = chain.takes(ctx, link, end) and ok
-        if (problem := sink.check(end.value, end.model)) is not None:
-            _report(ctx, path, sink, problem, "use a sink that fits the value")
-            ok = False
         ok = (
             _check_fields(
                 ctx, path, sink, source, "context", sink.context_reads, _context

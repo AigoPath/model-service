@@ -34,8 +34,8 @@ class CenterCrop(Step):
     name = "center_crop"
     Options = CenterCropOptions
     example_options: ClassVar[dict[str, Any]] = {"size": 224}
-    takes: ClassVar[Value] = Value("uint8", (3, None, None))
-    gives: ClassVar[Value] = Value("uint8", (3, "size", "size"))
+    takes: ClassVar[Value] = Value("image", "uint8", (3, None, None))
+    gives: ClassVar[Value] = Value("image", "uint8", (3, "size", "size"))
     options: CenterCropOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:

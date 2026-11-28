@@ -18,8 +18,8 @@ class Softmax(Step):
     """
 
     name = "softmax"
-    takes: ClassVar[Value] = Value("float32", None)
-    gives: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value(None, "float32", None)
+    gives: ClassVar[Value] = Value(None, "float32", None)
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         """Replace each item's logits with its probabilities.

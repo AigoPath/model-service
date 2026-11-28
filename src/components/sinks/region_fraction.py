@@ -57,7 +57,7 @@ class RegionFraction(Sink):
     Options = RegionFractionOptions
     format = region_values.FORMAT.name
     example_options: ClassVar[dict[str, Any]] = {"output": "purity"}
-    takes: ClassVar[Value] = Value("float32", (1, None, None))
+    takes: ClassVar[Value] = Value("scores", "float32", (1, None, None))
     context_reads = frozenset({"tile_x", "tile_y"})
     frame_reads = frozenset({"regions", "tile_extent_x", "tile_extent_y", "downsample"})
     options: RegionFractionOptions

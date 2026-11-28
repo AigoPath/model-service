@@ -56,11 +56,12 @@ sinks, with the real shapes of your models, and reports the first step that
 takes something else. A score map sink after an encoder, for example:
 
 ```text
-catalog/pipelines/my-heatmap.yaml:sinks[0]: `score_grid` takes float32[?,?,?], but model `virchow2` at steps[0] gives float32[2,?] (model virchow2). A value float32[?,?,?]. Hint: pick a component that takes float32[2,?], or put a step before it that gives float32[?,?,?]
+catalog/pipelines/my-heatmap.yaml:sinks[0]: `score_grid` takes scores float32[?,?,?], but model `virchow2` at steps[0] gives embedding float32[2,?] (model virchow2). A value scores float32[?,?,?]. Hint: pick a component that takes embedding float32[2,?], or put a step before it that gives scores float32[?,?,?]
 ```
 
-Steps run per tile today; a step that takes or gives one value per slide is
-refused as not supported yet.
+A value is compared by its type, dtype, shape, item count and resolution; one
+that is a single item where the next step takes many (or the other way round)
+is an ordinary mismatch, named at both ends like any other.
 
 A misspelt model ID gets the list of models that exist. Once the
 check passes, regenerate the reference docs and commit them with the file:

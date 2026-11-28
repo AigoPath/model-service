@@ -31,7 +31,7 @@ class MyComponent(Sink):
     name = "my_component"
     format = value.FORMAT.name
     example_options: ClassVar[dict[str, Any]] = {"output": "mean_score"}
-    takes: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value("scores", "float32", None)
 
     def open(self, frame: dict[str, Any], run: Run) -> None:
         """Start collecting; called once, before any batch.

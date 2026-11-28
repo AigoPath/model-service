@@ -92,7 +92,9 @@ def _takes(ctx: ResolveContext, given: Input) -> Value | None:
     """
     if isinstance(given, TileInput):
         size = given.tile_size
-        return Value("uint8", (3, size, size), origin=f"model {ctx.document_id}")
+        return Value(
+            "image", "uint8", (3, size, size), origin=f"model {ctx.document_id}"
+        )
     return ctx.model_gives(given.model, ("input", "model"))
 
 

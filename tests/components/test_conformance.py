@@ -60,8 +60,8 @@ class DropsItems(Step):
     """Broken step: loses the last item."""
 
     name = "drops_items"
-    takes: ClassVar[Value] = Value("float32", (1, 1, 1))
-    gives: ClassVar[Value] = Value("float32", (1, 1, 1))
+    takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+    gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values[:-1]
@@ -72,8 +72,30 @@ class IgnoresItsOption(Step):
 
     name = "ignores_its_option"
     Options = _ChannelsOptions
-    takes: ClassVar[Value] = Value("float32", (1, 1, 1))
-    gives: ClassVar[Value] = Value("float32", ("channels", 1, 1))
+    takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+    gives: ClassVar[Value] = Value("scores", "float32", ("channels", 1, 1))
+
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values
+
+
+class DeclaresUnknownType(Step):
+    """Broken step: takes a value type no module declares."""
+
+    name = "declares_unknown_type"
+    takes: ClassVar[Value] = Value("sparkle", "float32", None)
+    gives: ClassVar[Value] = Value(None, "float32", None)
+
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values
+
+
+class GivesGrayImages(Step):
+    """Broken step: declares `image` values of one channel."""
+
+    name = "gives_gray_images"
+    takes: ClassVar[Value] = Value(None, "uint8", (1, 1, 1))
+    gives: ClassVar[Value] = Value("image", "uint8", (1, 1, 1))
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values
@@ -84,7 +106,7 @@ class FailsWhenEmpty(Sink):
 
     name = "fails_when_empty"
     format = "none"
-    takes: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value(None, "float32", None)
     example_options: ClassVar[dict[str, Any]] = {"output": "x"}
 
     def open(self, frame: dict[str, Any], run: Any) -> None:
@@ -107,8 +129,8 @@ class _UndescribedOptions(Options):
 class Undocumented(Step):
     name = "undocumented"
     Options = _UndescribedOptions
-    takes: ClassVar[Value] = Value("float32", None)
-    gives: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value(None, "float32", None)
+    gives: ClassVar[Value] = Value(None, "float32", None)
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values
@@ -200,8 +222,17 @@ class PostsTooEarly(Publisher):
         ),
         (
             IgnoresItsOption,
-            "step `ignores_its_option`: gives is declared as float32[2,1,1], but "
+            "step `ignores_its_option`: gives is declared as scores float32[2,1,1], but "
             "the values are float32[1,1,1]",
+        ),
+        (
+            DeclaresUnknownType,
+            "step `declares_unknown_type`: `takes` is the value type `sparkle`, "
+            "which no module of model_service/value_types declares",
+        ),
+        (
+            GivesGrayImages,
+            "step `gives_gray_images`: gives: image data has 3 channels, got 1",
         ),
         (
             FailsWhenEmpty,
@@ -226,7 +257,7 @@ def test_a_step_must_declare_what_it_takes_and_gives() -> None:
             """Broken step: declares what it takes but not what it gives."""
 
             name = "silent"
-            takes: ClassVar[Value] = Value("float32", None)
+            takes: ClassVar[Value] = Value(None, "float32", None)
 
             def __call__(self, values: np.ndarray) -> np.ndarray:
                 return values

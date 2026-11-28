@@ -115,4 +115,9 @@ def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
         Scores as `[channels,size,size]`; an embedding as `[?]` for one
         summary, else `[summaries,?]`.
     """
-    return Value(dtype or output.dtype, output.tile_shape(), origin=f"model {model_id}")
+    return Value(
+        output.kind,
+        dtype or output.dtype,
+        output.tile_shape(),
+        origin=f"model {model_id}",
+    )

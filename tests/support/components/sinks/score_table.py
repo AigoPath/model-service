@@ -26,7 +26,7 @@ class ScoreTable(Sink):
     name = "score_table"
     format = "test_score_table"
     Options = ScoreTableOptions
-    takes: ClassVar[Value] = Value("float32", (None, 1, 1))
+    takes: ClassVar[Value] = Value("scores", "float32", (None, 1, 1))
     frame_reads = frozenset({"extent_x", "extent_y"})
     example_options: ClassVar[dict[str, Any]] = {"output": "scores"}
 

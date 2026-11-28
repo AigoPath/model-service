@@ -36,7 +36,7 @@ class SourceRun:
 def fake_values(value: Value, items: int, seed: int = 0) -> np.ndarray:
     """Random values as declared; unknown sizes become 1.
 
-    A value of any rank (`Value(dtype, None)`) gets one dimension.
+    A value of any rank (`Value(None, dtype, None)`) gets one dimension.
 
     Args:
         value: A resolved declaration.
@@ -169,6 +169,7 @@ def _known(takes: Value, batch: Batch | None) -> Value:
     sample = tuple(batch.values.shape[1:]) if batch is not None else None
     shape = takes.shape if takes.shape is not None else sample or (None,)
     return Value(
+        takes.type,
         takes.dtype,
         tuple(
             d if isinstance(d, int) else (sample[i] if sample else 1)

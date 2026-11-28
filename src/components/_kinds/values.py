@@ -2,12 +2,16 @@
 
 One value flows through a pipeline: the source gives it, each step takes it
 and gives the next, the sinks take the last. A component declares what it
-takes and gives as a `Value`: a dtype, a shape without the batch axis, and a
-granularity (`tile`: one per tile; `slide`: one per slide). A dimension is a
-fixed size, `None` for any size, or a name: the name of one of the
-component's options, filled in from its value, or else a name bound to the
-size of the value taken, so `takes: float32[3,h,w]` and `gives: uint8[3,h,w]`
-keep the height and width.
+takes and gives as a `Value`: a value type (`image`, `scores`, `embedding`,
+...), a dtype, a shape without the batch axis, a count (`one` item or `many`)
+and optionally a resolution. A dimension is a fixed size, `None` for any
+size, or a name: the name of one of the component's options, filled in from
+its value, or else a name bound to the size of the value taken, so
+`takes: float32[3,h,w]` and `gives: uint8[3,h,w]` keep the height and width.
+
+The type is the name of a value type, which the `model_service.value_types`
+package declares; this module only carries the name, because `components`
+must not import `model_service`.
 
 Beside the value rides the context the source adds per tile, e.g. its
 position; steps never see it, sinks use it to place values.
@@ -15,6 +19,7 @@ position; steps never see it, sinks use it to place values.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Literal
 
@@ -25,28 +30,39 @@ if TYPE_CHECKING:
 
 
 type Dim = int | str | None
-type Granularity = Literal["tile", "slide"]
+type Count = Literal["one", "many"]
 
 
 @dataclass(frozen=True)
 class Value:
-    """A value's dtype, shape and granularity.
+    """A value's type, dtype, shape, count and resolution.
 
     Attributes:
+        type: The name of the value type, e.g. `image`. `None` means any
+            type; in what a step gives, it means the type the step took.
         dtype: The NumPy dtype name, e.g. `uint8` or `float32`.
         shape: The dimensions without the batch axis; `None` means any rank.
             In what a step gives, `None` means the shape it took.
-        granularity: `tile` for one value per tile, `slide` for one per slide.
+        count: `one` if the value is a single item, `many` for a set of them.
+        resolution: Microns per pixel of the data, where it sits on a slide;
+            `None` means not known. In what a step gives, `None` means the
+            resolution it took.
         origin: Where resolved dimensions came from, for error messages.
     """
 
+    type: str | None
     dtype: str
     shape: tuple[Dim, ...] | None = ()
-    granularity: Granularity = "tile"
+    count: Count = "many"
+    resolution: float | None = None
     origin: str = field(default="", compare=False)
 
     def __str__(self) -> str:
-        """Render as `dtype[d0,d1,...]`, `?` for unknown dimensions, ` per slide` if so."""
+        """Render as `type dtype[d0,d1,...]`, with the count and resolution if known.
+
+        Unknown dimensions show as `?`, any rank as `...`; the type is left
+        out when any is accepted, the count when it is `many`.
+        """
         if self.shape is None:
             text = f"{self.dtype}[...]"
         elif self.shape:
@@ -54,7 +70,13 @@ class Value:
             text = f"{self.dtype}[{dims}]"
         else:
             text = self.dtype
-        return text + (" per slide" if self.granularity == "slide" else "")
+        if self.type is not None:
+            text = f"{self.type} {text}"
+        if self.count == "one":
+            text += " (one item)"
+        if self.resolution is not None:
+            text += f" at {self.resolution:g} mpp"
+        return text
 
     def fits(self, other: Value) -> bool:
         """Whether a value declared as `other` satisfies this declaration.
@@ -63,10 +85,19 @@ class Value:
             other: The value on offer.
 
         Returns:
-            True when granularities, dtypes and ranks match and every dimension
-            that is a number on both sides is equal.
+            True when counts and dtypes are equal, the types and resolutions
+            are equal where both are known, and ranks match with every
+            dimension that is a number on both sides equal.
         """
-        if self.granularity != other.granularity or self.dtype != other.dtype:
+        if self.count != other.count or self.dtype != other.dtype:
+            return False
+        if self.type is not None and other.type not in (None, self.type):
+            return False
+        if (
+            self.resolution is not None
+            and other.resolution is not None
+            and not math.isclose(self.resolution, other.resolution, rel_tol=1e-6)
+        ):
             return False
         if self.shape is None or other.shape is None:
             return True
@@ -104,7 +135,8 @@ class Value:
         """What a step declaring `takes` and this `gives` gives for `value`.
 
         Named dimensions take the size `value` has where `takes` names them;
-        a `gives` of any rank keeps `value`'s shape.
+        a `gives` of any rank keeps `value`'s shape, one without a type its
+        type and one without a resolution its resolution.
 
         Args:
             takes: The step's resolved `takes`, which `value` fits.
@@ -113,8 +145,15 @@ class Value:
         Returns:
             The value the step gives, with every size it can know.
         """
+        carried = replace(
+            self,
+            type=self.type if self.type is not None else value.type,
+            resolution=(
+                self.resolution if self.resolution is not None else value.resolution
+            ),
+        )
         if self.shape is None:
-            return replace(self, shape=value.shape, origin=value.origin)
+            return replace(carried, shape=value.shape, origin=value.origin)
         bound: dict[str, Dim] = {}
         if takes.shape is not None and value.shape is not None:
             bound = {
@@ -124,7 +163,7 @@ class Value:
             }
         dims = tuple(bound.get(d) if isinstance(d, str) else d for d in self.shape)
         origin = value.origin if bound else self.origin
-        return replace(self, shape=dims, origin=origin)
+        return replace(carried, shape=dims, origin=origin)
 
 
 @dataclass(frozen=True, eq=False)

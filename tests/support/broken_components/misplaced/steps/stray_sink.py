@@ -9,7 +9,7 @@ class StraySink(Sink):
 
     name = "stray_sink"
     format = "none"
-    takes: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value("scores", "float32", None)
 
     def open(self, frame: dict[str, Any], run: Any) -> None:
         """Do nothing."""

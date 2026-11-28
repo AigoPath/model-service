@@ -4,8 +4,7 @@ A pipeline is a chain (source, steps, sinks) and so is a model (`input:`,
 `pre:`, the weights, `post:`, `output:`). Each link declares the value it
 takes and gives; the check follows the value from the start, fills in the
 sizes it learns, and reports the first link that takes something else, naming
-both ends. Only tile granularity runs today, so a link that takes or gives
-one value per slide is refused as not supported yet.
+both ends: type, dtype, shape, item count and resolution.
 """
 
 from __future__ import annotations
@@ -24,9 +23,6 @@ if TYPE_CHECKING:
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.models import Model
-
-
-SUPPORTED = "tile"
 
 
 @dataclass(frozen=True)
@@ -112,17 +108,6 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
     Returns:
         True if it fits; False after reporting why not.
     """
-    for what, value in (("takes", link.takes), ("gives", link.gives)):
-        if value.granularity != SUPPORTED:
-            ctx.error(
-                link.path,
-                f"{link.label} {what} {value}: only values per tile are supported yet",
-                "A component that takes and gives one value per tile",
-                "use a tile component; steps that gather tiles into a slide "
-                "value, slide-level models and tiling from a slide value are "
-                "future work",
-            )
-            return False
     after = end.last_model
     if link.after is not None and (after is None or after.id != link.after):
         ctx.error(

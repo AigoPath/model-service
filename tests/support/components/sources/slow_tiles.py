@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-
 class SlowTilesOptions(Options):
     load_s: float = Field(0.5, ge=0, description="Seconds each load takes.")
 
@@ -30,10 +29,10 @@ class SlowTiles(Source):
 
     name = "slow_tiles"
     Options = SlowTilesOptions
-    gives: ClassVar[Value] = Value("uint8", (3, 64, 64))
+    gives: ClassVar[Value] = Value("image", "uint8", (3, 64, 64))
     frame: ClassVar[dict[str, Value]] = {
-        "extent_x": Value("int64"),
-        "extent_y": Value("int64"),
+        "extent_x": Value(None, "int64"),
+        "extent_y": Value(None, "int64"),
     }
 
     def inputs(self) -> dict[str, bool]:

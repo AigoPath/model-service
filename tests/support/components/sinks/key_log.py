@@ -19,7 +19,7 @@ class KeyLog(Sink):
     name = "key_log"
     format = "test_key_log"
     ordered = True
-    takes: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value("scores", "float32", None)
     context_reads = frozenset({"tile_x", "tile_y"})
     example_options: ClassVar[dict[str, Any]] = {"output": "keys"}
 

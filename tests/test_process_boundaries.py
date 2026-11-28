@@ -2,7 +2,7 @@
 
 The processes: the control plane (`control_plane/`), the generic model host
 (`model_host/`) and the pipeline runner (`pipeline_runner/`); `catalog/`,
-`registry/`, `formats/` and `contracts/` are shared and stay light, and so
+`registry/`, `formats/`, `value_types/` and `contracts/` are shared and stay light, and so
 does the top-level `components` package every process scans.
 """
 
@@ -105,6 +105,28 @@ class ProcessBoundaryTests(unittest.TestCase):
         modules = loaded_modules("components")
 
         self.assertEqual(under(modules, "model_service"), [])
+
+    def test_the_value_types_load_without_heavy_libraries(self) -> None:
+        """The catalog checks values by type name, so the scan must stay light."""
+        modules = loaded_modules("model_service.value_types")
+
+        self.assertEqual(
+            under(
+                modules,
+                "ray",
+                "onnxruntime",
+                "torch",
+                "timm",
+                "mlflow",
+                "openslide",
+                "pyvips",
+                "ratiopath",
+                "h5py",
+                "shapely",
+                "model_service.control_plane",
+            ),
+            [],
+        )
 
     def test_the_replicas_load_no_control_plane_code(self) -> None:
         for serve in ("pipeline_runner", "model_host"):

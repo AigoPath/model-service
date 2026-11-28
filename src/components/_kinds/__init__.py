@@ -38,7 +38,7 @@ from components._kinds.sink import Sink, SinkOptions
 from components._kinds.slots import Slot
 from components._kinds.source import Opened, Source, TileGeometryOptions
 from components._kinds.step import Step
-from components._kinds.values import Batch, Dim, Granularity, Value
+from components._kinds.values import Batch, Count, Dim, Value
 
 
 KINDS = (Loader, Runtime, Step, Source, Sink, InputConverter, Publisher)
@@ -49,10 +49,10 @@ __all__ = [
     "BatchFunction",
     "Commit",
     "Component",
+    "Count",
     "Dim",
     "EmpaiaInput",
     "EmpaiaOutput",
-    "Granularity",
     "InputConverter",
     "Loader",
     "Opened",

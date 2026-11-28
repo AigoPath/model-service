@@ -73,7 +73,7 @@ batching: {max_size: 512, wait_s: 0.01}
 resources: {cpus: 1, memory_gib: 1}
 ```
 
-It takes exactly the value that model gives, here `float32[2,?]`: Virchow2's
+It takes exactly the value that model gives, here `embedding float32[2,?]`: Virchow2's
 two summaries per tile. Flattening and the order of the summaries belong in
 the ONNX graph. In a pipeline it comes right after that model, and the check
 refuses it after any other model, even one whose value has the same shape.

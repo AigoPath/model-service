@@ -47,8 +47,8 @@ class Resize(Step):
         "size": 256,
         "interpolation": "bicubic",
     }
-    takes: ClassVar[Value] = Value("uint8", (3, None, None))
-    gives: ClassVar[Value] = Value("uint8", (3, None, None))
+    takes: ClassVar[Value] = Value("image", "uint8", (3, None, None))
+    gives: ClassVar[Value] = Value("image", "uint8", (3, None, None))
     options: ResizeOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:

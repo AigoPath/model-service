@@ -41,14 +41,14 @@ class MyComponent(Source):
     name = "my_component"
     Options = MyComponentOptions
     options: MyComponentOptions
-    gives: ClassVar[Value] = Value("uint8", (3, "tile_size", "tile_size"))
+    gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
     context: ClassVar[dict[str, Value]] = {
-        "tile_x": Value("int64"),
-        "tile_y": Value("int64"),
+        "tile_x": Value(None, "int64"),
+        "tile_y": Value(None, "int64"),
     }
     frame: ClassVar[dict[str, Value]] = {
-        "extent_x": Value("int64"),
-        "extent_y": Value("int64"),
+        "extent_x": Value(None, "int64"),
+        "extent_y": Value(None, "int64"),
     }
 
     def inputs(self) -> dict[str, bool]:

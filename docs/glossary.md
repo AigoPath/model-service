@@ -83,8 +83,8 @@ _Avoid_: Analysis, builder, workflow, scenario
 **Value**:
 The one thing flowing down a pipeline's chain: the source gives it per tile,
 each step takes it and gives the next, the sinks take the last. Every
-component declares the value it takes and gives: a dtype, a shape and a
-granularity. A model's chain (input, `pre:`, weights, `post:`, output) is
+component declares the value it takes and gives: a value type, a dtype, a
+shape, a count and optionally a resolution. A model's chain (input, `pre:`, weights, `post:`, output) is
 checked the same way.
 _Avoid_: Column, field (for the value itself)
 
@@ -93,9 +93,19 @@ What rides beside each tile's value untouched, such as its position: the
 source adds it, steps never see it, sinks use it to place values.
 _Avoid_: Metadata, extra columns
 
-**Granularity**:
-Whether a value is one per tile (`tile`) or one per slide (`slide`). Only
-tile steps run today; slide-level steps are future work.
+**Value type**:
+The kind of data a value is, named in `Value.type`: `slide`, `image`,
+`scores`, `embedding`, `table`, `regions`, `region_values` or `value`. A
+module in `src/model_service/value_types/` declares each, with a check of its
+data, the metadata its items carry and the data format and raw-route encoding
+that go with it. A step that names no type takes any and gives the type it
+took.
+_Avoid_: Kind (a component's kind is another thing), data type
+
+**Count**:
+Whether a value is one item (`one`) or a set of them (`many`). Every
+component runs per tile today, so every declaration says `many`; a value of
+the wrong count is an ordinary mismatch in the chain check.
 
 **Head**:
 A model whose input is another model's output, `input: {model: <id>}`. It

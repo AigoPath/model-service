@@ -48,8 +48,8 @@ class ClsMeanPool(Step):
     name = "cls_mean_pool"
     Options = ClsMeanPoolOptions
     example_options: ClassVar[dict[str, Any]] = {"registers": 4}
-    takes: ClassVar[Value] = Value("float32", ("tokens", "dim"))
-    gives: ClassVar[Value] = Value("float32", (2, "dim"))
+    takes: ClassVar[Value] = Value(None, "float32", ("tokens", "dim"))
+    gives: ClassVar[Value] = Value("embedding", "float32", (2, "dim"))
     options: ClsMeanPoolOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:

@@ -50,6 +50,7 @@ from components import (
     Value,
 )
 from components._kinds.problems import Problem
+from model_service.value_types import VALUE_TYPES
 from tests.components.helpers import offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
 from tests.components.helpers.models import fake_model
@@ -135,10 +136,13 @@ def _declaration(component: type[Component]) -> list[str]:
         failures.append(f"example_options do not validate: {error}")
     options = set(component.Options.model_fields)
     declared = {name: getattr(component, name) for name in component.declares}
+    failures += _unknown_types(component, declared)
     taken = {
-        d for d in (declared.get("takes", Value("")).shape or ()) if isinstance(d, str)
+        d
+        for d in (declared.get("takes", Value(None, "")).shape or ())
+        if isinstance(d, str)
     }
-    for dim in declared.get("gives", Value("")).shape or ():
+    for dim in declared.get("gives", Value(None, "")).shape or ():
         if isinstance(dim, str) and dim not in options | taken:
             failures.append(
                 f"`gives` has size `{dim}`, which is neither an option nor a size "
@@ -148,6 +152,24 @@ def _declaration(component: type[Component]) -> list[str]:
     if hint is not None and not isinstance(hint, str):
         failures.append("hint() must return a string or None")
     return failures
+
+
+def _unknown_types(component: type[Component], declared: dict[str, Value]) -> list[str]:
+    """Check every value type a component declares is one a module declares.
+
+    Args:
+        component: The component class.
+        declared: Its declared values by attribute name, e.g. `takes`.
+
+    Returns:
+        What failed.
+    """
+    return [
+        f"`{what}` is the value type `{value.type}`, which no module of "
+        "model_service/value_types declares"
+        for what, value in declared.items()
+        if value.type is not None and value.type not in VALUE_TYPES
+    ]
 
 
 def _step(step: Step) -> list[str]:
@@ -168,7 +190,7 @@ def _step(step: Step) -> list[str]:
             got = 0 if out.ndim == 0 else len(out)
             failures.append(f"gave {got} values for {n}; a step keeps every item")
             continue
-        taken = Value(str(values.dtype), tuple(values.shape[1:]))
+        taken = Value(None, str(values.dtype), tuple(values.shape[1:]))
         want = step.gives.resolve(step.options).given(takes, taken)
         failures += _value_matches(want, out, "gives")
     return failures
@@ -270,10 +292,13 @@ def _value_matches(declared: Value, values: np.ndarray, what: str) -> list[str]:
     Returns:
         What failed.
     """
-    have = Value(str(values.dtype), tuple(values.shape[1:]))
-    if declared.fits(have):
+    have = Value(None, str(values.dtype), tuple(values.shape[1:]))
+    if not declared.fits(have):
+        return [f"{what} is declared as {declared}, but the values are {have}"]
+    if declared.type is None or declared.type not in VALUE_TYPES:
         return []
-    return [f"{what} is declared as {declared}, but the values are {have}"]
+    check = VALUE_TYPES[declared.type].check
+    return [f"{what}: {problem}" for item in values if (problem := check(item))][:1]
 
 
 def _text(value: object) -> bool:
@@ -340,7 +365,7 @@ def _runtime(runtime: Runtime, work_dir: Path) -> list[str]:
         tiny.weights,
         RuntimeContext(
             cache_dir=work_dir / "cache",
-            takes=Value(str(batch.dtype), tuple(batch.shape[1:])),
+            takes=Value(None, str(batch.dtype), tuple(batch.shape[1:])),
             max_batch_size=len(batch),
         ),
     )

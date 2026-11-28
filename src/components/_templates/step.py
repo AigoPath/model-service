@@ -36,9 +36,10 @@ class MyComponent(Step):
     name = "my_component"
     Options = MyComponentOptions
     example_options: ClassVar[dict[str, Any]] = {"factor": 1.0}
-    # Any shape in, the same shape out; a name such as "dim" in both keeps that size.
-    takes: ClassVar[Value] = Value("float32", None)
-    gives: ClassVar[Value] = Value("float32", None)
+    # Any type and shape in, the same out; a name such as "dim" in both keeps that
+    # size, and a `None` type in `gives` keeps the type taken.
+    takes: ClassVar[Value] = Value(None, "float32", None)
+    gives: ClassVar[Value] = Value(None, "float32", None)
     options: MyComponentOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:

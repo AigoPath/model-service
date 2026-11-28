@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from components import Batch, Run
-    from model_service.catalog.models import Model
 
 
 class EmbeddingTableSink(Sink):
@@ -37,7 +36,7 @@ class EmbeddingTableSink(Sink):
     format = embedding_table.FORMAT.name
     ordered = True
     example_options: ClassVar[dict[str, Any]] = {"output": "embeddings"}
-    takes: ClassVar[Value] = Value("float32", None)
+    takes: ClassVar[Value] = Value("embedding", "float32", None)
     context_reads = frozenset({"tile_x", "tile_y"})
     frame_reads = frozenset(
         {
@@ -53,24 +52,19 @@ class EmbeddingTableSink(Sink):
         }
     )
 
-    def check(self, value: Value, model: Model | None) -> Problem | None:
-        """Refuse a value no encoder produced: the header names its summaries.
+    @classmethod
+    def hint(cls, problem: Problem) -> str | None:
+        """Point a value that is not an embedding at the model that gives one.
 
         Args:
-            value: The value reaching the sink.
-            model: The model that produced it.
+            problem: The failed check.
 
         Returns:
-            The problem, or None after a model with `output: {kind: embedding}`.
+            How to get an embedding, or None.
         """
-        if model is not None and model.output.kind == "embedding":
-            return None
-        what = f"model `{model.id}` returns scores" if model else "no model step"
-        return Problem(
-            "not_an_embedding",
-            f"`embedding_table` writes an encoder's embeddings, but {what}",
-            "A model step with `output: {kind: embedding, …}` before it",
-        )
+        if problem.code == "value_mismatch":
+            return "put a model step with `output: {kind: embedding, …}` before it"
+        return None
 
     def open(self, frame: dict[str, Any], run: Run) -> None:
         """Start the writer thread and create the table with its header.

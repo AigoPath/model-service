@@ -110,26 +110,26 @@ class SlideTiles(Source):
         "mpp": 0.5,
         "skip_background": False,
     }
-    gives: ClassVar[Value] = Value("uint8", (3, "tile_size", "tile_size"))
+    gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
     context: ClassVar[dict[str, Value]] = {
-        "tile_x": Value("int64"),
-        "tile_y": Value("int64"),
+        "tile_x": Value(None, "int64"),
+        "tile_y": Value(None, "int64"),
     }
     frame: ClassVar[dict[str, Value]] = {
-        "extent_x": Value("int64"),
-        "extent_y": Value("int64"),
-        "tile_extent_x": Value("int64"),
-        "tile_extent_y": Value("int64"),
-        "stride_x": Value("int64"),
-        "stride_y": Value("int64"),
-        "level": Value("int64"),
-        "mpp_x": Value("float64"),
-        "mpp_y": Value("float64"),
-        "downsample": Value("float64"),
+        "extent_x": Value(None, "int64"),
+        "extent_y": Value(None, "int64"),
+        "tile_extent_x": Value(None, "int64"),
+        "tile_extent_y": Value(None, "int64"),
+        "stride_x": Value(None, "int64"),
+        "stride_y": Value(None, "int64"),
+        "level": Value(None, "int64"),
+        "mpp_x": Value(None, "float64"),
+        "mpp_y": Value(None, "float64"),
+        "downsample": Value(None, "float64"),
         # The microns per pixel asked for, which picked the level.
-        "mpp": Value("float64"),
+        "mpp": Value(None, "float64"),
         # The run's regions of interest in level-0 pixels, or None for the whole slide.
-        "regions": Value("object"),
+        "regions": Value(None, "object"),
     }
     options: SlideTilesOptions
 

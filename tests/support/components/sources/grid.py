@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-
 class GridOptions(Options):
     tile_size: int = Field(8, ge=1, description="Tile edge in pixels at level 0.")
     region_of_interest: Literal["required", "optional", "ignored"] = Field(
@@ -30,13 +29,16 @@ class Grid(Source):
 
     name = "grid"
     Options = GridOptions
-    gives: ClassVar[Value] = Value("uint8", (3, "tile_size", "tile_size"))
-    context: ClassVar[dict[str, Value]] = {"x": Value("int64"), "y": Value("int64")}
+    gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
+    context: ClassVar[dict[str, Value]] = {
+        "x": Value(None, "int64"),
+        "y": Value(None, "int64"),
+    }
     frame: ClassVar[dict[str, Value]] = {
-        "extent_x": Value("int64"),
-        "extent_y": Value("int64"),
-        "tile_extent_x": Value("int64"),
-        "tile_extent_y": Value("int64"),
+        "extent_x": Value(None, "int64"),
+        "extent_y": Value(None, "int64"),
+        "tile_extent_x": Value(None, "int64"),
+        "tile_extent_y": Value(None, "int64"),
     }
 
     def inputs(self) -> dict[str, bool]:

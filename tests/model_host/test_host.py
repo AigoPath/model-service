@@ -298,7 +298,7 @@ def test_a_tile_of_another_dtype_or_shape_is_refused(tmp_path: Path, tile: Any) 
     served = host(declaration(onnx_graphs.scores(tmp_path / "m.onnx")), tmp_path)
 
     with pytest.raises(
-        ModelInputError, match=r"^m1 takes uint8\[3,8,8\] per tile, got "
+        ModelInputError, match=r"^m1 takes image uint8\[3,8,8\] per tile, got "
     ):
         run(served, lambda s: s.infer(tile))
 
@@ -312,7 +312,10 @@ def head(tmp_path: Path) -> ModelHost:
         output={"kind": "scores", "channels": 2, "range": [0, 1]},
     )
     model = resolve_model(
-        "head", document, REGISTRY, gives={"encoder": Value("float32", (None,))}
+        "head",
+        document,
+        REGISTRY,
+        gives={"encoder": Value("embedding", "float32", (None,))},
     )
     return ModelHost(model, cache_root=tmp_path)
 
@@ -328,7 +331,9 @@ def test_a_head_infers_the_value_its_model_gives(tmp_path: Path) -> None:
 
 
 def test_a_head_refuses_a_tile(tmp_path: Path) -> None:
-    with pytest.raises(ModelInputError, match=r"^head takes float32\[\?\] per tile"):
+    with pytest.raises(
+        ModelInputError, match=r"^head takes embedding float32\[\?\] per tile"
+    ):
         run(head(tmp_path), lambda s: s.infer(tiles(1)[0]))
 
 

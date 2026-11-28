@@ -150,8 +150,8 @@ torchvision does.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: center_crop, size: 224}`
-- **Takes:** `uint8[3,?,?]`
-- **Gives:** `uint8[3,size,size]`
+- **Takes:** `image uint8[3,?,?]`
+- **Gives:** `image uint8[3,size,size]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/steps/center_crop.py`](../../src/components/steps/center_crop.py)
 
@@ -176,7 +176,7 @@ the class token and the patch tokens, without the registers.
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: cls_mean_pool, registers: 4}`
 - **Takes:** `float32[tokens,dim]`
-- **Gives:** `float32[2,dim]`
+- **Gives:** `embedding float32[2,dim]`
 - **Used in:** [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/steps/cls_mean_pool.py`](../../src/components/steps/cls_mean_pool.py)
 
@@ -195,7 +195,7 @@ the result matches it bit for bit.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: normalize, preset: imagenet}`
-- **Takes:** `uint8[3,height,width]`
+- **Takes:** `image uint8[3,height,width]`
 - **Gives:** `float32[3,height,width]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/steps/normalize.py`](../../src/components/steps/normalize.py)
@@ -217,8 +217,8 @@ for bit; Pillow must be installed where the step runs.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: resize, size: 256, interpolation: bicubic}`
-- **Takes:** `uint8[3,?,?]`
-- **Gives:** `uint8[3,?,?]`
+- **Takes:** `image uint8[3,?,?]`
+- **Gives:** `image uint8[3,?,?]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/steps/resize.py`](../../src/components/steps/resize.py)
 
@@ -274,7 +274,7 @@ than a tile.
 
 - **Usable in:** pipeline `source:`
 - **Example:** `{use: slide_tiles, tile_size: 64, mpp: 0.5, skip_background: false}`
-- **Gives:** `uint8[3,tile_size,tile_size]`
+- **Gives:** `image uint8[3,tile_size,tile_size]`
 - **Inputs (example options):** `slide` (required), `region_of_interest` (optional)
 - **Context:** `tile_x` `int64`, `tile_y` `int64`
 - **Frame:** `extent_x` `int64`, `extent_y` `int64`, `tile_extent_x` `int64`, `tile_extent_y` `int64`, `stride_x` `int64`, `stride_y` `int64`, `level` `int64`, `mpp_x` `float64`, `mpp_y` `float64`, `downsample` `float64`, `mpp` `float64`, `regions` `object`
@@ -305,7 +305,7 @@ skipped all of them, the table is empty.
 
 - **Usable in:** pipeline `sinks:`
 - **Example:** `{use: embedding_table, output: embeddings}`
-- **Takes:** `float32[...]`
+- **Takes:** `embedding float32[...]`
 - **Writes:** [`embedding_table`](formats.md#embedding_table)
 - **Context read:** `tile_x`, `tile_y`
 - **Frame fields read:** `downsample`, `extent_x`, `extent_y`, `level`, `mpp`, `mpp_x`, `mpp_y`, `stride_x`, `tile_extent_x`
@@ -330,7 +330,7 @@ grid. Without regions the whole slide is one region, `slide`.
 
 - **Usable in:** pipeline `sinks:`
 - **Example:** `{use: region_fraction, output: purity}`
-- **Takes:** `float32[1,?,?]`
+- **Takes:** `scores float32[1,?,?]`
 - **Writes:** [`region_values`](formats.md#region_values)
 - **Context read:** `tile_x`, `tile_y`
 - **Frame fields read:** `downsample`, `regions`, `tile_extent_x`, `tile_extent_y`
@@ -352,7 +352,7 @@ of shape (channels, rows, columns), with which cells any tile covered.
 
 - **Usable in:** pipeline `sinks:`
 - **Example:** `{use: score_grid, output: heatmap}`
-- **Takes:** `float32[?,?,?]`
+- **Takes:** `scores float32[?,?,?]`
 - **Writes:** [`score_grid`](formats.md#score_grid)
 - **Context read:** `tile_x`, `tile_y`
 - **Frame fields read:** `extent_x`, `extent_y`, `level`, `mpp_x`, `mpp_y`, `stride_x`, `stride_y`, `tile_extent_x`, `tile_extent_y`

@@ -25,8 +25,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Pre:** none
 - **Post:** none
 - **Input:** `{tile_size: 1024, mpp: 0.468}`
-- **Takes:** `uint8[3,1024,1024]`
-- **Gives:** `float32[1,1024,1024]`
+- **Takes:** `image uint8[3,1024,1024]`
+- **Gives:** `scores float32[1,1024,1024]`
 - **Output:** scores, float16 (1, 1024, 1024) per tile, in [0, 1]
 - **Raw reply:** LZ4-compressed float16 bytes
 - **Batching:** up to 8 tiles, waiting 0.1 s to fill
@@ -42,8 +42,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Pre:** none
 - **Post:** none
 - **Input:** `{tile_size: 512, mpp: 0.468}`
-- **Takes:** `uint8[3,512,512]`
-- **Gives:** `float32[1,1,1]`
+- **Takes:** `image uint8[3,512,512]`
+- **Gives:** `scores float32[1,1,1]`
 - **Output:** scores, float32 (1, 1, 1) per tile, in [0, 1]
 - **Raw reply:** the score as a JSON float
 - **Batching:** up to 256 tiles, waiting 0.05 s to fill
@@ -59,8 +59,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Pre:** `{use: resize, size: 256, interpolation: bicubic}`, `{use: center_crop, size: 224}`, `{use: normalize, preset: imagenet}`
 - **Post:** none
 - **Input:** `{tile_size: 224, mpp: 0.5}`
-- **Takes:** `uint8[3,224,224]`
-- **Gives:** `float32[?]`
+- **Takes:** `image uint8[3,224,224]`
+- **Gives:** `embedding float32[?]`
 - **Output:** embedding, float32: tile
 - **Raw reply:** LZ4-compressed features with an `x-output-shape` header
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill
@@ -76,8 +76,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Pre:** none
 - **Post:** `{use: cls_mean_pool, registers: 4}`
 - **Input:** `{tile_size: 224, mpp: 0.5}`
-- **Takes:** `uint8[3,224,224]`
-- **Gives:** `float32[2,?]`
+- **Takes:** `image uint8[3,224,224]`
+- **Gives:** `embedding float32[2,?]`
 - **Output:** embedding, float32: global, local_mean
 - **Raw reply:** LZ4-compressed features with an `x-output-shape` header
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill

@@ -69,7 +69,7 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
     )
     output = served.output
     assert heatmap.value == Value(
-        "float32", (output.channels, output.size, output.size)
+        "scores", "float32", (output.channels, output.size, output.size)
     )
     assert heatmap.model == served
 
@@ -90,7 +90,7 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
         "min_tissue_fraction": 0.0,
     }
     assert heatmap.inputs == {"slide": True, "region_of_interest": False}
-    assert heatmap.value == Value("float32", score_map)
+    assert heatmap.value == Value("scores", "float32", score_map)
     assert [(s.name, s.options.output) for s in heatmap.sinks] == [
         ("score_grid", "heatmap")
     ]
@@ -166,10 +166,11 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 ),
             },
             [
-                "catalog/pipelines/a1.yaml:steps[1]: model `m2` takes uint8[3,64,64] "
-                "(model m2), but model `m1` at steps[0] gives float32[1,1,1] (model "
-                "m1). A value uint8[3,64,64]. Hint: pick a component that takes "
-                "float32[1,1,1], or put a step before it that gives uint8[3,64,64]"
+                "catalog/pipelines/a1.yaml:steps[1]: model `m2` takes image "
+                "uint8[3,64,64] (model m2), but model `m1` at steps[0] gives scores "
+                "float32[1,1,1] (model m1). A value image uint8[3,64,64]. Hint: "
+                "pick a component that takes scores float32[1,1,1], or put a step "
+                "before it that gives image uint8[3,64,64]"
             ],
             id="a model after a model takes what it gives",
         ),
@@ -187,9 +188,10 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 "out so the first model step sets them; a model-free pipeline "
                 "sets both",
                 "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` takes "
-                "float32[?,?,?], but `slide_tiles` at source gives uint8[3,?,?]. "
-                "A value float32[?,?,?]. Hint: pick a component that takes "
-                "uint8[3,?,?], or put a step before it that gives float32[?,?,?]",
+                "scores float32[?,?,?], but `slide_tiles` at source gives image uint8[3,?,?]. "
+                "A value scores float32[?,?,?]. Hint: pick a component that takes "
+                "image uint8[3,?,?], or put a step before it that gives scores "
+                "float32[?,?,?]",
             ],
             id="model-free without geometry or scores",
         ),
@@ -202,10 +204,10 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
             },
             [
                 "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes "
-                "float32[?,1,1], but model `m1` at steps[0] gives float32[1,4,4] "
-                "(model m1). A value float32[?,1,1]. Hint: pick a component that "
-                "takes float32[1,4,4], or put a step before it that gives "
-                "float32[?,1,1]",
+                "scores float32[?,1,1], but model `m1` at steps[0] gives scores "
+                "float32[1,4,4] (model m1). A value scores float32[?,1,1]. Hint: "
+                "pick a component that takes scores float32[1,4,4], or put a step "
+                "before it that gives scores float32[?,1,1]",
             ],
             id="sink takes another shape",
         ),
@@ -217,12 +219,12 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 )
             },
             [
-                "catalog/pipelines/a1.yaml:sinks[0]: `embedding_table` writes an "
-                "encoder's embeddings, but model `m1` returns scores. A model step "
-                "with `output: {kind: embedding, …}` before it. Hint: use a sink "
-                "that fits the value",
+                "catalog/pipelines/a1.yaml:sinks[0]: `embedding_table` takes "
+                "embedding float32[...], but model `m1` at steps[0] gives scores "
+                "float32[1,1,1] (model m1). A value embedding float32[...]. Hint: "
+                "put a model step with `output: {kind: embedding, …}` before it",
             ],
-            id="a sink's own check of the value",
+            id="a sink takes another value type of the same dtype",
         ),
         pytest.param(
             {
@@ -254,11 +256,11 @@ def test_a_caller_overrides_per_run_settings_and_nothing_else(root: Path) -> Non
                 """
             },
             [
-                "catalog/pipelines/a1.yaml:steps[1]: `mean_intensity` takes "
-                "uint8[3,?,?], but `mean_intensity` at steps[0] gives float32[1,1,1] "
-                "(channels: 1). A value uint8[3,?,?]. Hint: pick a component that "
-                "takes float32[1,1,1], or put a step before it that gives "
-                "uint8[3,?,?]",
+                "catalog/pipelines/a1.yaml:steps[1]: `mean_intensity` takes image "
+                "uint8[3,?,?], but `mean_intensity` at steps[0] gives scores "
+                "float32[1,1,1] (channels: 1). A value image uint8[3,?,?]. Hint: "
+                "pick a component that takes scores float32[1,1,1], or put a step "
+                "before it that gives image uint8[3,?,?]",
                 "catalog/pipelines/a1.yaml:steps[1]: per-run setting `scale` of "
                 "`mean_intensity` is also a setting of `mean_intensity` at "
                 "steps[0]. Settings are flat names, one per pipeline. Hint: drop "
@@ -323,8 +325,8 @@ def test_a_head_takes_its_models_value_and_resolves_after_it(root: Path) -> None
     head = catalog.models["a-head"]
     resolved = catalog.pipelines["a1"]
 
-    assert head.takes == Value("float32", (2, None))
-    assert resolved.value == Value("float32", (1, 1, 1))
+    assert head.takes == Value("embedding", "float32", (2, None))
+    assert resolved.value == Value("scores", "float32", (1, 1, 1))
     assert resolved.model == head
     assert (resolved.source.options.tile_size, resolved.source.options.mpp) == (
         64,
@@ -349,8 +351,8 @@ def test_a_head_refuses_a_value_of_the_same_shape_from_another_model(
     )
 
     assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[1]: model `head` takes float32[2,?] from "
-        "`encoder`, but model `other` at steps[0] gives float32[2,?]. "
+        "catalog/pipelines/a1.yaml:steps[1]: model `head` takes embedding float32[2,?] from "
+        "`encoder`, but model `other` at steps[0] gives embedding float32[2,?]. "
         "`{model: encoder}` right before it. Hint: put `{model: encoder}` right "
         "before it"
     ]
@@ -365,13 +367,15 @@ def test_a_head_of_a_missing_model_names_it(root: Path) -> None:
     ]
 
 
-def test_a_step_per_slide_is_not_supported_yet(root: Path) -> None:
+def test_a_step_that_gives_one_item_does_not_feed_a_sink_taking_many(
+    root: Path,
+) -> None:
     class SlideScore(Step):
-        """Test step: one score per slide from every tile's score."""
+        """Test step: one score map for the whole slide."""
 
         name = "slide_score"
-        takes = Value("float32", (1, 1, 1))
-        gives = Value("float32", (1,), "slide")
+        takes = Value("scores", "float32", (1, 1, 1))
+        gives = Value("scores", "float32", (1, 1, 1), "one")
 
         def __call__(self, values: np.ndarray) -> np.ndarray:
             return values
@@ -383,7 +387,7 @@ def test_a_step_per_slide_is_not_supported_yet(root: Path) -> None:
         """
             source: {use: slide_tiles}
             steps: [{model: m1}, {use: slide_score}]
-            sinks: [{use: score_grid, output: heatmap}]
+            sinks: [{use: score_table, output: t}]
         """,
     )
 
@@ -391,11 +395,47 @@ def test_a_step_per_slide_is_not_supported_yet(root: Path) -> None:
         load_catalog(root, registry=registry)
 
     assert [str(e) for e in raised.value.errors] == [
-        "catalog/pipelines/a1.yaml:steps[1]: `slide_score` gives float32[1] per "
-        "slide: only values per tile are supported yet. A component that takes "
-        "and gives one value per tile. Hint: use a tile component; steps that "
-        "gather tiles into a slide value, slide-level models and tiling from a "
-        "slide value are future work"
+        "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes scores "
+        "float32[?,1,1], but `slide_score` at steps[1] gives scores float32[1,1,1] "
+        "(one item). A value scores float32[?,1,1]. Hint: pick a component that "
+        "takes scores float32[1,1,1] (one item), or put a step before it that "
+        "gives scores float32[?,1,1]"
+    ]
+
+
+def test_a_value_of_another_type_is_refused_though_dtype_and_shape_fit(
+    root: Path,
+) -> None:
+    class Needs(Step):
+        """Test step: takes embeddings of the shape a score map has."""
+
+        name = "needs_embedding"
+        takes = Value("embedding", "float32", (1, 1, 1))
+        gives = Value("embedding", "float32", (1, 1, 1))
+
+        def __call__(self, values: np.ndarray) -> np.ndarray:
+            return values
+
+    registry = Registry({(c.kind, c.name): c for c in [*REGISTRY, Needs]})
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            source: {use: slide_tiles}
+            steps: [{model: m1}, {use: needs_embedding}]
+            sinks: [{use: embedding_table, output: e}]
+        """,
+    )
+
+    with pytest.raises(CatalogInvalid) as raised:
+        load_catalog(root, registry=registry)
+
+    assert [str(e) for e in raised.value.errors] == [
+        "catalog/pipelines/a1.yaml:steps[1]: `needs_embedding` takes embedding "
+        "float32[1,1,1], but model `m1` at steps[0] gives scores float32[1,1,1] "
+        "(model m1). A value embedding float32[1,1,1]. Hint: pick a component "
+        "that takes scores float32[1,1,1], or put a step before it that gives "
+        "embedding float32[1,1,1]"
     ]
 
 
@@ -415,8 +455,8 @@ def test_a_head_comes_right_after_its_model_not_after_a_step_between(
     )
 
     assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[2]: model `head` takes float32[2,?] from "
-        "`encoder`, but `softmax` at steps[1] gives float32[2,?]. "
+        "catalog/pipelines/a1.yaml:steps[2]: model `head` takes embedding float32[2,?] from "
+        "`encoder`, but `softmax` at steps[1] gives embedding float32[2,?]. "
         "`{model: encoder}` right before it. Hint: put `{model: encoder}` right "
         "before it"
     ]
