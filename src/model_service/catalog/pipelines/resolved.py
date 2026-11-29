@@ -35,7 +35,9 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from components import InvalidInvocation
 from model_service.catalog.context import ResolveContext
@@ -56,7 +58,50 @@ if TYPE_CHECKING:
     from model_service.registry import Registry
 
 
-DIGEST = "digest"
+class ServedModel(BaseModel):
+    """A model the pipeline calls, as the document records it.
+
+    Attributes:
+        digest: The model's digest at admission.
+        declaration: The model's file after the environment's patch.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    digest: str
+    declaration: dict[str, Any]
+
+
+class ResolvedDocument(BaseModel):
+    """The stored document: what the runner reads back and the run's provenance.
+
+    Attributes:
+        id: The pipeline ID.
+        summary: The pipeline's summary.
+        parameters: The value of every parameter.
+        steps: Every step with all of its options.
+        output: The output's name.
+        models: The models the steps call, by ID.
+        digest: SHA-256 over the canonical JSON of the other fields.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    summary: str
+    parameters: dict[str, Any]
+    steps: list[dict[str, Any]]
+    output: str
+    models: dict[str, ServedModel]
+    digest: str
+
+    def body(self) -> dict[str, Any]:
+        """The document without its digest, which the digest covers.
+
+        Returns:
+            The fields as JSON values.
+        """
+        return self.model_dump(exclude={"digest"})
 
 
 class ResolvedPipelineInvalid(ValueError):
@@ -69,24 +114,26 @@ class ResolvedPipeline:
 
     Attributes:
         pipeline: The pipeline, parameters applied, ready for `run_pipeline`.
-        document: The JSON document, digest included.
+        record: The document, digest included.
     """
 
     pipeline: Pipeline
-    document: dict[str, Any]
+    record: ResolvedDocument
+
+    @property
+    def document(self) -> dict[str, Any]:
+        """The document as JSON values, as a run request carries it."""
+        return self.record.model_dump()
 
     @property
     def digest(self) -> str:
         """The digest over the whole document."""
-        return cast("str", self.document[DIGEST])
+        return self.record.digest
 
     @property
     def model_digests(self) -> dict[str, str]:
         """Each model's digest as the control plane resolved it, by ID."""
-        return {
-            model_id: served[DIGEST]
-            for model_id, served in self.document["models"].items()
-        }
+        return {model_id: m.digest for model_id, m in self.record.models.items()}
 
 
 def resolve_run(
@@ -114,18 +161,21 @@ def resolve_run(
         pipeline = pipeline.with_parameters(parameters or {})
     except InvalidParameters as error:
         raise InvalidInvocation(str(error)) from error
-    document: dict[str, Any] = {
-        "id": pipeline.id,
-        "summary": pipeline.summary,
-        "parameters": pipeline.parameter_values(),
-        "steps": [s.spelled_out() for s in pipeline.steps],
-        "output": pipeline.output.name,
-        "models": {
-            model_id: {DIGEST: model.digest, "declaration": model.declaration}
+    record = ResolvedDocument(
+        id=pipeline.id,
+        summary=pipeline.summary,
+        parameters=pipeline.parameter_values(),
+        steps=[s.spelled_out() for s in pipeline.steps],
+        output=pipeline.output.name,
+        models={
+            model_id: ServedModel(digest=model.digest, declaration=model.declaration)
             for model_id, model in pipeline.models.items()
         },
-    }
-    return ResolvedPipeline(pipeline, document | {DIGEST: _digest(document)})
+        digest="",
+    )
+    return ResolvedPipeline(
+        pipeline, record.model_copy(update={"digest": _digest(record.body())})
+    )
 
 
 def load_resolved(
@@ -146,33 +196,32 @@ def load_resolved(
             the document doesn't resolve.
     """
     registry = registry or default_registry()
-    document = dict(document)
-    body = {k: v for k, v in document.items() if k != DIGEST}
     try:
-        if document.get(DIGEST) != _digest(body):
-            raise ResolvedPipelineInvalid(
-                "the pipeline document does not match its digest"
-            )
-        pipeline_id = body["id"]
-        served: dict[str, Model] = {}
-        for model_id, item in body["models"].items():
-            model = resolve_model(model_id, item["declaration"], registry)
-            if model.digest != item[DIGEST]:
+        record = ResolvedDocument.model_validate(document)
+    except ValidationError as error:
+        raise ResolvedPipelineInvalid("the pipeline document is malformed") from error
+    if record.digest != _digest(record.body()):
+        raise ResolvedPipelineInvalid("the pipeline document does not match its digest")
+    served: dict[str, Model] = {}
+    try:
+        for model_id, item in record.models.items():
+            model = resolve_model(model_id, item.declaration, registry)
+            if model.digest != item.digest:
                 raise ResolvedPipelineInvalid(
                     f"model {model_id!r} resolves to another digest here"
                 )
             served[model_id] = model
-        fields = ("summary", "steps", "output")
         pipeline = _resolve_pipeline(
-            pipeline_id, {k: body[k] for k in fields}, served, registry
+            record.id,
+            {"summary": record.summary, "steps": record.steps, "output": record.output},
+            served,
+            registry,
         )
-    except (KeyError, TypeError, AttributeError) as error:
-        raise ResolvedPipelineInvalid("the pipeline document is malformed") from error
     except CatalogInvalid as error:
         raise ResolvedPipelineInvalid(
             f"the pipeline document does not resolve: {error}"
         ) from error
-    return ResolvedPipeline(pipeline, document)
+    return ResolvedPipeline(pipeline, record)
 
 
 def _resolve_pipeline(
