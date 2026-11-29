@@ -235,7 +235,7 @@ def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
                 200, 0.475, output="type: embedding, summaries: [tile], shape: [8]"
             ),
             "aggregator": model_file(
-                input="type: table, shape: [null, 8], max_shape: [100, null]",
+                input="type: table, shape: [48, 8]",
                 output="type: scores, shape: [1, 1, 1]",
             ),
         },
@@ -272,10 +272,7 @@ def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
         tmp_path / "catalog",
         {
             "whole": model_file(
-                input=(
-                    "type: image, shape: [3, null, null], "
-                    "max_shape: [null, 600, 800], mpp: 1.0"
-                ),
+                input="type: image, shape: [3, 570, 760], mpp: 1.0",
                 output="type: scores, shape: [1, 1, 1]",
             )
         },

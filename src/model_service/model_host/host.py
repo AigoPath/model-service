@@ -6,10 +6,7 @@ Per request, in order:
    `(3, 512, 512)` tile);
 2. `pre:` steps run on the value alone, as a batch of one;
 3. values are batched (`batching.max_size`, `batching.wait_s`) and the runtime
-   runs on the stacked batch. A value of a variable shape (`input.max_shape`)
-   is not batched: its `pre:` steps and the runtime run on it alone in a
-   worker thread, one such value at a time, so the event loop and `describe()`
-   stay responsive;
+   runs on the stacked batch;
 4. `post:` steps run on the tile's output alone, as a batch of one, so only
    reduced data leaves the replica;
 5. the output is checked against `output:` (shape, dtype, finite, range).
@@ -23,7 +20,6 @@ it arrived in.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import tempfile
 from pathlib import Path
@@ -80,7 +76,6 @@ class ModelHost:
             max_size=model.batching.max_size,
             wait_s=model.batching.wait_s,
         )
-        self._alone = asyncio.Lock()
         described = self.describe()
         logger.info(
             "model %s built: digest %s, weights %s, execution providers %s",
@@ -144,54 +139,10 @@ class ModelHost:
             The tile's output.
         """
         check_input(self.model, value)
-        if self.model.input.varies:
-            output = await self._infer_alone(value)
-        else:
-            output = await self._batcher.submit(_apply(self.model.pre, value))
+        output = await self._batcher.submit(_apply(self.model.pre, value))
         if not post:
             return output
         return check_output(self.model, _apply(self.model.post, output))
-
-    async def _infer_alone(self, value: np.ndarray) -> np.ndarray:
-        """Run one variable-shape value in a worker thread, apart from the others.
-
-        Values of different sizes cannot share a batch, and the runtime may
-        not take two calls at once, so they queue on a lock. The lock is
-        released when the thread ends, not when the caller leaves: a
-        cancelled request abandons its result, but its thread keeps running.
-
-        Args:
-            value: What the model takes, within `max_shape`.
-
-        Returns:
-            The runtime's output for the value after the pre steps.
-        """
-        await self._alone.acquire()
-        work = asyncio.ensure_future(asyncio.to_thread(self._run_alone, value))
-        work.add_done_callback(self._finish)
-        return await asyncio.shield(work)
-
-    def _finish(self, work: asyncio.Future[np.ndarray]) -> None:
-        """Free the lock of a worker thread that ended; drop its error if nobody waits.
-
-        Args:
-            work: The finished thread's future.
-        """
-        self._alone.release()
-        if not work.cancelled():
-            work.exception()
-
-    def _run_alone(self, value: np.ndarray) -> np.ndarray:
-        """Run the pre steps and the runtime on one value, as a batch of one.
-
-        Args:
-            value: What the model takes.
-
-        Returns:
-            The runtime's output for the value.
-        """
-        [output] = self._run_batch([_apply(self.model.pre, value)])
-        return output
 
     def _run_batch(self, tiles: list[np.ndarray]) -> list[np.ndarray]:
         """Run the runtime on one batch and split it back into tiles.

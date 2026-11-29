@@ -107,60 +107,12 @@ def test_a_models_output_resolution_follows_its_input_resolution(root: Path) -> 
     ]
 
 
-def test_a_variable_shape_needs_a_maximum(root: Path) -> None:
+def test_a_model_takes_one_fixed_shape(root: Path) -> None:
     write(root, "models/m1.yaml", model_file(input="type: embedding, shape: [null, 8]"))
 
     (error,) = errors(root)
 
-    assert error.startswith("catalog/models/m1.yaml:input:")
-    assert "max_shape" in error
-
-
-def test_a_variable_shape_with_a_maximum_loads(root: Path) -> None:
-    write(
-        root,
-        "models/m1.yaml",
-        model_file(input="type: embedding, shape: [null, 8], max_shape: [512, 8]"),
-    )
-
-    model = load_catalog(root, registry=REGISTRY).models["m1"]
-
-    assert model.takes.shape == (None, 8)
-
-
-@pytest.mark.parametrize(
-    "block",
-    [
-        "type: embedding, shape: [4, 8], max_shape: [4, 8]",
-        "type: embedding, shape: [null, 8], max_shape: [512]",
-        "type: embedding, shape: [null, 8], max_shape: [null, 8]",
-        "type: embedding, shape: [null, 8], max_shape: [512, 9]",
-    ],
-)
-def test_a_maximum_must_match_the_shape(root: Path, block: str) -> None:
-    write(root, "models/m1.yaml", model_file(input=block))
-
-    (error,) = errors(root)
-
-    assert error.startswith("catalog/models/m1.yaml:input:")
-    assert "max_shape" in error
-
-
-def test_a_variable_shape_is_refused_on_a_runtime_that_cannot_take_it(
-    root: Path,
-) -> None:
-    text = model_file(input="type: embedding, shape: [null, 8], max_shape: [512, 8]")
-    write(
-        root,
-        "models/m1.yaml",
-        text.replace("{use: onnx}", "{use: onnx, tensorrt: true}"),
-    )
-    write(root, "models/m2.yaml", text.replace("{use: onnx}", "{use: timm}"))
-
-    (error,) = errors(root)
-
-    assert error.startswith("catalog/models/m1.yaml:runtime:")
-    assert "variable" in error
+    assert error.startswith("catalog/models/m1.yaml:input.shape[0]:")
 
 
 def test_the_digest_covers_input_and_output(root: Path) -> None:

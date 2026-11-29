@@ -91,15 +91,6 @@ class Timm(Runtime):
     Options = TimmOptions
     options: TimmOptions
 
-    @property
-    def variable_shapes(self) -> bool:
-        """PyTorch runs whatever shape the model's layers accept.
-
-        Returns:
-            True.
-        """
-        return True
-
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
         """Build the model from the folder and load its weights.
 

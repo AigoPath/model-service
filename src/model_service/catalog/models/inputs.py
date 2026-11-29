@@ -2,8 +2,8 @@
 
 An input names a value type, a dtype, a shape and optionally a resolution
 (`mpp`), the same four things a value declares, so any step giving that data
-fits the model. A shape size is a number, or `null` or a name when it varies;
-a varying shape declares `max_shape`, the largest size each such axis takes.
+fits the model. Every size of the shape is a number: a model takes one fixed
+shape.
 """
 
 from __future__ import annotations
@@ -24,28 +24,15 @@ class _Input(Block):
     """What every input declares; the variants add their type and dtype default.
 
     Attributes:
-        shape: One item's shape without the batch axis; a size is a number,
-            or `null` or a name if it varies.
-        max_shape: The largest size of each varying axis; `null` for the
-            fixed ones. Required exactly when a size varies.
+        shape: One item's shape without the batch axis.
         mpp: Microns per pixel of the data, where it sits on a slide.
     """
 
     type: str
     dtype: str
-    shape: tuple[StrictInt | str | None, ...] = Field(
+    shape: tuple[Annotated[StrictInt, Field(gt=0)], ...] = Field(
         min_length=1,
-        description=(
-            "One item's shape without the batch axis, e.g. `[3, 512, 512]`; "
-            "`null` or a name for a size that varies."
-        ),
-    )
-    max_shape: tuple[StrictInt | None, ...] | None = Field(
-        None,
-        description=(
-            "The largest size of each varying axis, `null` for the fixed ones; "
-            "required if `shape` has a size that varies."
-        ),
+        description="One item's shape without the batch axis, e.g. `[3, 512, 512]`.",
     )
     mpp: float | None = Field(
         None,
@@ -53,53 +40,6 @@ class _Input(Block):
         allow_inf_nan=False,
         description="Microns per pixel of the data, where it sits on a slide.",
     )
-
-    @model_validator(mode="after")
-    def _bounded(self) -> _Input:
-        """Require a maximum for each size that varies, and for none that doesn't.
-
-        Returns:
-            The input.
-
-        Raises:
-            ValueError: If `max_shape` is missing, or does not match `shape`.
-        """
-        sizes = [
-            d for d in (*self.shape, *(self.max_shape or ())) if isinstance(d, int)
-        ]
-        if any(d <= 0 for d in sizes):
-            raise ValueError("sizes are positive numbers")
-        varying = [i for i, d in enumerate(self.shape) if not isinstance(d, int)]
-        if self.max_shape is None:
-            if varying:
-                raise ValueError(
-                    f"shape {list(self.shape)} varies at axes {varying}: "
-                    "declare the largest size of each in `max_shape`"
-                )
-            return self
-        if len(self.max_shape) != len(self.shape):
-            raise ValueError(
-                f"`max_shape` has {len(self.max_shape)} sizes, but `shape` has "
-                f"{len(self.shape)}"
-            )
-        if not varying:
-            raise ValueError("`max_shape` is for a `shape` with a size that varies")
-        for axis, (size, most) in enumerate(
-            zip(self.shape, self.max_shape, strict=True)
-        ):
-            if axis in varying and most is None:
-                raise ValueError(f"`max_shape` needs a size for axis {axis}")
-            if axis not in varying and most not in (None, size):
-                raise ValueError(
-                    f"`max_shape` says {most} for axis {axis}, which `shape` fixes "
-                    f"at {size}"
-                )
-        return self
-
-    @property
-    def varies(self) -> bool:
-        """Whether a size of the shape varies from item to item."""
-        return self.max_shape is not None
 
     def value(self, model_id: str) -> Value:
         """The value the model takes.
@@ -157,7 +97,7 @@ class ImageInput(_Input):
             resolution, else None.
         """
         _, height, width = self.shape
-        if isinstance(height, int) and height == width and self.mpp is not None:
+        if height == width and self.mpp is not None:
             return height, self.mpp
         return None
 

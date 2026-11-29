@@ -26,46 +26,14 @@
           "type": "string"
         },
         "shape": {
-          "description": "One item's shape without the batch axis, e.g. `[3, 512, 512]`; `null` or a name for a size that varies.",
+          "description": "One item's shape without the batch axis, e.g. `[3, 512, 512]`.",
           "items": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "exclusiveMinimum": 0,
+            "type": "integer"
           },
           "minItems": 1,
           "title": "Shape",
           "type": "array"
-        },
-        "max_shape": {
-          "anyOf": [
-            {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The largest size of each varying axis, `null` for the fixed ones; required if `shape` has a size that varies.",
-          "title": "Max Shape"
         },
         "mpp": {
           "anyOf": [
@@ -193,46 +161,14 @@
           "type": "string"
         },
         "shape": {
-          "description": "One item's shape without the batch axis, e.g. `[3, 512, 512]`; `null` or a name for a size that varies.",
+          "description": "One item's shape without the batch axis, e.g. `[3, 512, 512]`.",
           "items": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "exclusiveMinimum": 0,
+            "type": "integer"
           },
           "minItems": 1,
           "title": "Shape",
           "type": "array"
-        },
-        "max_shape": {
-          "anyOf": [
-            {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "The largest size of each varying axis, `null` for the fixed ones; required if `shape` has a size that varies.",
-          "title": "Max Shape"
         },
         "mpp": {
           "anyOf": [

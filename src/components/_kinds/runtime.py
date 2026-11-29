@@ -45,18 +45,6 @@ class Runtime(Component):
     kind: ClassVar[str] = "runtime"
     folder: ClassVar[str] = "runtimes"
 
-    @property
-    def variable_shapes(self) -> bool:
-        """Whether the runtime takes inputs whose sizes differ from item to item.
-
-        A model that declares a variable `input.shape` is refused at load on a
-        runtime that answers False, so it fails there, not on a request.
-
-        Returns:
-            False unless the runtime says otherwise.
-        """
-        return False
-
     @abstractmethod
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
         """Load the weights fetched by the model's loader.

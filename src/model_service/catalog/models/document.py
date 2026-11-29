@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field, create_model
 
-from components import Runtime, Step, slots
+from components import Step, slots
 from model_service.catalog import chain
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
@@ -63,9 +63,7 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
     if fields is None or loader is None or runtime is None or ctx.errors:
         return None
     takes = fields.input.value(ctx.document_id)
-    if not _runs(ctx, fields, runtime) or not _chain(
-        ctx, takes, pre, post, fields.output
-    ):
+    if not _chain(ctx, takes, pre, post, fields.output):
         return None
     return Model(
         id=ctx.document_id,
@@ -81,30 +79,6 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
         serving=fields.serving,
         declaration=document,
     )
-
-
-def _runs(ctx: ResolveContext, fields: Fields, runtime: Runtime) -> bool:
-    """Check the runtime can take the input's shape.
-
-    Args:
-        ctx: Collects errors.
-        fields: The validated blocks.
-        runtime: The runtime.
-
-    Returns:
-        True unless the input's shape varies and the runtime needs it fixed.
-    """
-    if not fields.input.varies or runtime.variable_shapes:
-        return True
-    ctx.error(
-        ("runtime",),
-        f"`{runtime.name}` cannot take a variable shape, but `input:` declares "
-        f"{fields.input.value(ctx.document_id)}",
-        "A runtime that takes variable shapes, e.g. `timm`",
-        "fix every size of `input.shape`, or turn off what fixes the shape "
-        "(`tensorrt: false` for `onnx`)",
-    )
-    return False
 
 
 def _chain(
