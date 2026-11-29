@@ -18,7 +18,7 @@ from model_service.contracts.scheduling import (
     UnknownExecutionError,
 )
 from model_service.control_plane.app_factory import create_app
-from model_service.control_plane.http.auth import (
+from model_service.http.auth import (
     Access,
     AuthenticationError,
     Authenticator,

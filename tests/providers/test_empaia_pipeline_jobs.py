@@ -21,6 +21,7 @@ from components import DirectAccess
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.scheduling import Priority
+from model_service.control_plane.http.handlers import install_error_handlers
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.worker import ExecutionWorker
@@ -205,6 +206,7 @@ class Deployment:
 
     async def client(self) -> AsyncIterator[AsyncClient]:
         app = FastAPI()
+        install_error_handlers(app)
         app.include_router(create_router(self.scheduler))
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://model-service"

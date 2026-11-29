@@ -17,7 +17,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Request, Response, status
 from pydantic import Field
 
 from model_service.contracts.caller_request import RunRequest
@@ -28,13 +28,12 @@ from model_service.contracts.scheduling import (
     PipelineScheduleRequest,
     ScheduleResult,
 )
-from model_service.control_plane.http.auth import Access, Action
-from model_service.control_plane.http.errors import ERRORS
-from model_service.control_plane.http.scheduling import require_idempotency_key, submit
 from model_service.control_plane.http.synchronous import (
     run_synchronously,
     runs_unavailable,
 )
+from model_service.http.auth import Access, Action
+from model_service.http.errors import ERRORS, ApiErrorCode, http_error
 
 
 if TYPE_CHECKING:
@@ -44,6 +43,27 @@ if TYPE_CHECKING:
     from model_service.catalog.pipelines import Pipeline
     from model_service.contracts.scheduling import ProviderName, Scheduler
     from model_service.control_plane.synchronous_runs import SynchronousPipelineService
+
+
+def require_idempotency_key(
+    idempotency_key: Annotated[str | None, Header(min_length=1)] = None,
+) -> str:
+    """Require the `Idempotency-Key` header that names a durable submission.
+
+    Args:
+        idempotency_key: The header value, or None if absent.
+
+    Returns:
+        The idempotency key.
+
+    Raises:
+        HTTPException: 422 if the header is missing.
+    """
+    if idempotency_key is None:
+        raise http_error(
+            422, ApiErrorCode.INVALID_REQUEST, "Idempotency-Key header is required"
+        )
+    return idempotency_key
 
 
 class ImmediatePipelineRequest(RunRequest):
@@ -249,17 +269,22 @@ def create_router(
 
         Returns:
             The execution's ID and status.
+
+        Raises:
+            UnknownPipelineError, ScheduleConflictError,
+            InvalidScheduleRequestError, SchedulingUnavailableError: Answered
+                as 404, 409, 422 and 503 by the app's error handlers.
         """
-        return await submit(
-            scheduler,
+        result = await scheduler.schedule(
             PipelineScheduleRequest(
                 pipeline_id=pipeline_id,
                 provider=provider,
                 body=body.stored_body(),
                 requested_timeout_seconds=body.requested_timeout_seconds,
                 idempotency_key=idempotency_key,
-            ),
-            response,
+            )
         )
+        response.status_code = 202 if result.created else 200
+        return result
 
     return router

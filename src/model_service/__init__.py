@@ -6,8 +6,7 @@ they subclass are the top-level `components` package, next to this one.
 
 One subpackage per process, plus what they share:
 
-- control_plane/: the control plane: HTTP routes (control_plane/http/ for what
-  provider routes share), the catalog read from the mounted ConfigMap, and the
+- control_plane/: the control plane: HTTP routes, the catalog read from the mounted ConfigMap, and the
   durable scheduler on PostgreSQL (control_plane/scheduler/), which calls the
   pipeline runner over HTTP. Raw tiles go straight to Ray Serve
   (`POST /<model-id>/`), not through the control plane.
@@ -20,5 +19,8 @@ One subpackage per process, plus what they share:
 - providers/: where inputs come from and results go (standalone, EMPAIA); they
   plug into both the control plane and the pipeline runner.
 - contracts/: data shapes processes hand each other (invocation, result,
-  failures, the pipeline runner's HTTP format).
+  failures, the pipeline runner's HTTP format), and the scheduler and
+  provider interfaces.
+- http/: auth and the error envelope, for the control plane's and the
+  providers' routes.
 """

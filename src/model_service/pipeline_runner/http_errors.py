@@ -1,7 +1,7 @@
 """Answer a run request and map exceptions to the runner's HTTP error envelope.
 
 The format is in contracts/pipeline_http.py; the control plane's is
-control_plane/http/errors.py.
+model_service/http/errors.py.
 """
 
 from __future__ import annotations

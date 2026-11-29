@@ -13,8 +13,8 @@ from model_service.contracts.invocation import INVOCATION, ExecutionContext, Inp
 from model_service.contracts.pipeline_http import PIPELINE_RUN_REQUEST
 from model_service.contracts.pipeline_http import ErrorCode as RunnerErrorCode
 from model_service.contracts.result import RESULT, OutputKind
-from model_service.control_plane.http.errors import ApiErrorCode
 from model_service.control_plane.scheduler.status import ExecutionErrorCode
+from model_service.http.errors import ApiErrorCode
 
 
 INVOCATION_BODY = {

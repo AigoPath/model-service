@@ -19,13 +19,8 @@ from fastapi import APIRouter, Header, Response, status
 from pydantic import Field
 
 from model_service.contracts.scheduling import ExecutionStatus, PipelineScheduleRequest
-from model_service.control_plane.http.auth import Access, Action
-from model_service.control_plane.http.errors import (
-    ERRORS,
-    ApiErrorCode,
-    http_error,
-)
-from model_service.control_plane.http.scheduling import submit
+from model_service.http.auth import Access, Action
+from model_service.http.errors import ERRORS, ApiErrorCode, http_error
 from model_service.providers.empaia.app_service.gateway import PROVIDER_NAME
 from model_service.providers.empaia.jobs.payload import EmpaiaSchedulePayload
 
@@ -105,7 +100,8 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
                 ApiErrorCode.INVALID_REQUEST,
                 "Idempotency-Key must be the job ID",
             )
-        result = await submit(scheduler, request, response)
+        result = await scheduler.schedule(request)
+        response.status_code = 202 if result.created else 200
         response.headers["Location"] = f"/v1/empaia/executions/{result.execution.id}"
         return remote_status(result.execution)
 
@@ -133,9 +129,12 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
             The execution's status.
 
         Raises:
-            HTTPException: The key differs from the job id, the pipeline is not
-                deployed or not offered in EMPAIA, or the job is invalid or
-                cannot be admitted.
+            HTTPException: 422 if the key differs from the job id.
+            UnknownPipelineError, ScheduleConflictError,
+            InvalidScheduleRequestError, SchedulingUnavailableError: The
+                pipeline is not deployed, or not offered in EMPAIA, or the job
+                is invalid or cannot be admitted; answered as 404, 409, 422
+                and 503 by the app's error handlers.
         """
         request = PipelineScheduleRequest(
             pipeline_id=pipeline_id, provider=PROVIDER_NAME, body=_payload(body)

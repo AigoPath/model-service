@@ -28,12 +28,7 @@ from model_service.control_plane.health import (
     DeploymentState,
     DeploymentStatus,
 )
-from model_service.control_plane.http.auth import Access
-from model_service.control_plane.http.errors import (
-    ApiErrorCode,
-    http_error,
-    install_error_handlers,
-)
+from model_service.control_plane.http.handlers import install_error_handlers
 from model_service.control_plane.routes.v1 import executions, models, pipelines
 from model_service.control_plane.scheduler.dispatch import HTTPPipelineDispatch
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
@@ -45,6 +40,8 @@ from model_service.control_plane.scheduler.store.protected_context import (
 from model_service.control_plane.scheduler.store.repository import ExecutionRepository
 from model_service.control_plane.scheduler.targets import CapacityKind
 from model_service.control_plane.synchronous_runs import SynchronousPipelineService
+from model_service.http.auth import Access
+from model_service.http.errors import ApiErrorCode, http_error
 from model_service.providers.registry import PROVIDERS
 
 

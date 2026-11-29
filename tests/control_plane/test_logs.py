@@ -104,7 +104,8 @@ class RequestIdTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(record["request_id"], "jes-1234")
         self.assertEqual(record["level"], "WARNING")
         self.assertEqual(
-            record["logger"], "model_service.control_plane.http.scheduling"
+            record["logger"],
+            "model_service.control_plane.scheduler.execution_scheduler",
         )
 
 

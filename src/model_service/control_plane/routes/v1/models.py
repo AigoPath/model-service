@@ -14,8 +14,8 @@ from fastapi import APIRouter
 
 from model_service.contracts.failures import UnknownModelError
 from model_service.contracts.json_values import JsonValue
-from model_service.control_plane.http.auth import Access, Action
-from model_service.control_plane.http.errors import ERRORS, lookup_error
+from model_service.http.auth import Access, Action
+from model_service.http.errors import ERRORS
 
 
 if TYPE_CHECKING:
@@ -109,11 +109,8 @@ def create_router(catalog: Callable[[], Catalog], access: Access) -> APIRouter:
             The model.
 
         Raises:
-            HTTPException: 404 for an unknown model.
+            UnknownModelError: Answered as 404 by the app's error handlers.
         """
-        try:
-            return model_view(model_id, catalog())
-        except UnknownModelError as error:
-            raise lookup_error(error) from error
+        return model_view(model_id, catalog())
 
     return router

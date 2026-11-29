@@ -4,7 +4,8 @@
 - app_factory.py: create_app assembles the FastAPI app from routes/v1/;
   build_control_plane wires the catalog, scheduler and providers into it.
 - routes/v1/: one module per /v1/ URL prefix, with its request bodies.
-- http/: auth, error mapping and scheduling calls the control plane and provider routes share.
+- http/: the handlers answering scheduler errors in the envelope, and
+  synchronous runs; auth and the envelope itself are model_service/http/.
 - catalog_files.py: reads the deployed models and pipelines from the
   mounted catalog ConfigMap; catalog_mount.py reloads it in place when kubelet
   updates the files.

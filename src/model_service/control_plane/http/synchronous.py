@@ -1,7 +1,8 @@
 """Synchronous runs over HTTP: wait while the caller stays connected, answer safe errors.
 
-Lookups and admission errors are answered before dispatch, and what the
-runner answered is mapped to the control plane's envelope.
+Admission errors are answered before dispatch (an unknown pipeline by the
+app's error handlers), and what the runner answered is mapped to the control
+plane's envelope.
 """
 
 from __future__ import annotations
@@ -10,17 +11,13 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from components import InvalidInvocation
-from model_service.contracts.failures import UnknownPipelineError, failure_status
-from model_service.control_plane.http.errors import (
-    ApiErrorCode,
-    http_error,
-    lookup_error,
-)
+from model_service.contracts.failures import failure_status
 from model_service.control_plane.scheduler.dispatch import (
     ConfirmedRejectionError,
     RemoteFailureError,
     UnknownOutcomeError,
 )
+from model_service.http.errors import ApiErrorCode, http_error
 
 
 if TYPE_CHECKING:
@@ -58,15 +55,14 @@ async def run_synchronously(
         The run's result.
 
     Raises:
-        HTTPException: 404 for an unknown pipeline; 422 for an invalid
-            request or a non-retryable failure; 429 when the runner has no
-            capacity; 503 for a retryable failure or an unknown outcome.
+        HTTPException: 422 for an invalid request or a non-retryable
+            failure; 429 when the runner has no capacity; 503 for a retryable
+            failure or an unknown outcome.
+        UnknownPipelineError: Answered as 404 by the app's error handlers.
         asyncio.CancelledError: If the client disconnects first.
     """
     try:
         return await _run_while_connected(request, operation)
-    except UnknownPipelineError as error:
-        raise lookup_error(error) from error
     except InvalidInvocation as error:
         raise http_error(422, ApiErrorCode.INVALID_REQUEST, str(error)) from error
     except ConfirmedRejectionError as error:

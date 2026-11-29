@@ -16,7 +16,7 @@ from typing import Any
 
 from fastapi import Depends, Request
 
-from model_service.control_plane.http.errors import ApiErrorCode, http_error
+from model_service.http.errors import ApiErrorCode, http_error
 
 
 class Action(StrEnum):

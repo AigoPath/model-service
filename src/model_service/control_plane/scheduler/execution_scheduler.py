@@ -7,6 +7,7 @@ ExecutionTransitions decides state changes; ExecutionWorker performs leased work
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -14,11 +15,13 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from components import InvalidInvocation
+from model_service.contracts.failures import UnknownPipelineError
 from model_service.contracts.log_context import EXECUTION_ID
 from model_service.contracts.scheduling import (
     ExecutionStatus,
     ExecutionView,
     InvalidScheduleRequestError,
+    ScheduleConflictError,
     ScheduleResult,
     SchedulingUnavailableError,
 )
@@ -54,6 +57,8 @@ if TYPE_CHECKING:
         ExecutionRepository,
     )
 
+
+logger = logging.getLogger(__name__)
 
 REPOSITORY_UNAVAILABLE = "execution repository is temporarily unavailable"
 SCHEDULING_UNAVAILABLE = "execution scheduling is temporarily unavailable"
@@ -184,6 +189,8 @@ class ExecutionScheduler:
     async def schedule(self, request: PipelineScheduleRequest) -> ScheduleResult:
         """Identify and replay a submission, prepare new inputs, then admit the complete execution.
 
+        A refusal is logged, since callers may not log the response body.
+
         A replayed submission returns the existing execution without preparing again.
         The deadline is the requested timeout, shortened to the provider's deadline cap.
         A pipeline is resolved with the prepared invocation's parameters, and
@@ -200,6 +207,29 @@ class ExecutionScheduler:
             InvalidScheduleRequestError: The provider is unknown, the timeout is not positive, the effective deadline has already passed, or the pipeline refuses the parameters or inputs.
             ScheduleConflictError: The idempotency key was used for a different request.
             SchedulingUnavailableError: The execution repository is unavailable.
+        """
+        try:
+            return await self._schedule(request)
+        except (
+            UnknownPipelineError,
+            InvalidScheduleRequestError,
+            ScheduleConflictError,
+            SchedulingUnavailableError,
+        ) as error:
+            # The messages are the safe public ones.
+            logger.warning(
+                "Refused %s %s: %s", request.provider, request.pipeline_id, error
+            )
+            raise
+
+    async def _schedule(self, request: PipelineScheduleRequest) -> ScheduleResult:
+        """Schedule the request; `schedule` documents it.
+
+        Args:
+            request: Provider schedule request.
+
+        Returns:
+            The execution view and whether this call created it.
         """
         self._resolve_pipeline(request.pipeline_id, None)
         try:

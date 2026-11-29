@@ -15,7 +15,7 @@ from model_service.contracts.scheduling import (
     ScheduleResult,
 )
 from model_service.control_plane.app_factory import create_app
-from model_service.control_plane.http.auth import (
+from model_service.http.auth import (
     Access,
     Action,
     AuthenticationError,

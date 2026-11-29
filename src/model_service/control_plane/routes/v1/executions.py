@@ -12,10 +12,8 @@ from fastapi import APIRouter
 from pydantic import Field
 
 from model_service.contracts.scheduling import ExecutionView
-from model_service.control_plane.http.auth import Access, Action
-from model_service.control_plane.http.errors import (
-    ERRORS,
-)
+from model_service.http.auth import Access, Action
+from model_service.http.errors import ERRORS
 
 
 if TYPE_CHECKING:
