@@ -123,8 +123,7 @@ def model_call(
         """Infer one tile's value and check the output against the declaration.
 
         Args:
-            value: What the model takes, or what reads as it with
-                `np.asarray`, such as a table's file.
+            value: What the model takes.
 
         Returns:
             The checked output.
@@ -136,7 +135,7 @@ def model_call(
         """
         nonlocal first
         try:
-            output = await handle.infer(np.asarray(value))
+            output = await handle.infer(value)
         except ModelOutputError as error:
             raise invalid() from error
         except Exception as error:

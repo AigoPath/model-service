@@ -45,55 +45,6 @@ def stripes(tile: np.ndarray) -> np.ndarray:
     return (tile[:1] >= 128).astype(np.float32)
 
 
-# ---- stack, then a model over the whole table -----------------------------
-
-
-def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
-    tmp_path: Path, positional: Path
-) -> None:
-    resolved = resolve(
-        tmp_path / "catalog",
-        "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 1.0},"
-        " {model: encoder}, {use: stack}, {model: aggregator}",
-        "score",
-        {
-            "encoder": model_file(
-                200, 0.475, output="type: embedding, summaries: [tile], shape: [2]"
-            ),
-            "aggregator": model_file(
-                input="type: table, shape: [48, 2]",
-                output="type: scores, shape: [1, 1, 1]",
-            ),
-        },
-    )
-    seen: list[np.ndarray] = []
-
-    def aggregate(table: np.ndarray) -> np.ndarray:
-        seen.append(np.array(table))
-        return np.full((1, 1, 1), table.sum(dtype=np.float64) / 1e6, np.float32)
-
-    written = run(
-        resolved,
-        {"slide": positional},
-        tmp_path / "score.npz",
-        {
-            "encoder": FakeHandle(corner, jitter=True),
-            "aggregator": FakeHandle(aggregate),
-        },
-    )
-
-    # Level 1 is 1600 x 1200: 8 x 6 tiles of 200, row by row.
-    table = np.array(
-        [(x, y) for y in range(0, 1200, 200) for x in range(0, 1600, 200)],
-        np.float32,
-    )
-    assert len(seen) == 1
-    np.testing.assert_array_equal(seen[0], table)
-    score = score_grid.read(written)
-    assert score.values.shape == (1, 1, 1)
-    assert score.values[0, 0, 0] == np.float32(table.sum(dtype=np.float64) / 1e6)
-
-
 # ---- an encoder, a model on its embeddings, then stitch --------------------
 
 

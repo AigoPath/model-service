@@ -3,14 +3,13 @@
   "$defs": {
     "ArrayInput": {
       "additionalProperties": false,
-      "description": "A score map, an embedding or a table, taken as one array.",
+      "description": "A score map or an embedding, taken as one array.",
       "properties": {
         "type": {
           "description": "The value type of the input.",
           "enum": [
             "scores",
-            "embedding",
-            "table"
+            "embedding"
           ],
           "title": "Type",
           "type": "string"
@@ -197,8 +196,7 @@
         "mapping": {
           "embedding": "#/$defs/ArrayInput",
           "image": "#/$defs/ImageInput",
-          "scores": "#/$defs/ArrayInput",
-          "table": "#/$defs/ArrayInput"
+          "scores": "#/$defs/ArrayInput"
         },
         "propertyName": "type"
       },

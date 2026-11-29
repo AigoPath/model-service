@@ -243,8 +243,8 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
 def _result(result: Items, gives: Value) -> list[str]:
     """Check a gather's result is one placed item that fits.
 
-    The data is checked as a model taking it reads it, with `np.asarray`; an
-    empty table has no sizes to check.
+    Array data is checked against what the gather gives; a file, such as a
+    table, is its value type's to check, and an empty array has no sizes.
 
     Args:
         result: What `close` returned.
@@ -260,7 +260,6 @@ def _result(result: Items, gives: Value) -> list[str]:
     failures = []
     if result.keys[0] != ():
         failures.append(f"the result's key is {result.keys[0]}, not ()")
-    data = np.asarray(result.values[0])
-    if data.size:
-        failures += _fits(gives, data[np.newaxis], "gives")
+    if result.values.dtype != object and result.values.size:
+        failures += _fits(gives, result.values, "gives")
     return failures

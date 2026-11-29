@@ -174,7 +174,7 @@ def test_a_slide_of_glass_gives_an_empty_table_with_its_header(
     assert table.header.tile_size == 64
 
 
-def test_the_result_is_one_table_file_placed_over_the_level_that_reads_as_its_rows(
+def test_the_result_is_one_table_file_placed_over_the_level_holding_its_rows(
     tmp_path: Path, pyramid: Path
 ) -> None:
     options = {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5}
@@ -199,8 +199,8 @@ def test_the_result_is_one_table_file_placed_over_the_level_that_reads_as_its_ro
             assert result.keys == ((),)
             assert result.placements[0] == cut.grid.source
             assert (cut.grid.source.width, cut.grid.source.height) == (1600, 1200)
-            np.testing.assert_array_equal(np.asarray(result.values[0]), features)
             table = embedding_table.read(result.values[0].path)
+            np.testing.assert_array_equal(table.features, features)
             assert table.coordinates.tolist() == [
                 [k[-1], k[-2]] for k in cut.items.keys
             ]

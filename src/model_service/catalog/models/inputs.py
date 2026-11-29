@@ -103,14 +103,14 @@ class ImageInput(_Input):
 
 
 class ArrayInput(_Input):
-    """A score map, an embedding or a table, taken as one array.
+    """A score map or an embedding, taken as one array.
 
     Attributes:
-        type: `scores`, `embedding` or `table`.
+        type: `scores` or `embedding`.
         dtype: The NumPy dtype of the data.
     """
 
-    type: Literal["scores", "embedding", "table"] = Field(
+    type: Literal["scores", "embedding"] = Field(
         description="The value type of the input."
     )
     dtype: Literal["float16", "float32"] = Field(

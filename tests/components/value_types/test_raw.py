@@ -20,7 +20,6 @@ def test_only_the_types_that_cross_the_raw_route_have_an_encoding() -> None:
         "embedding",
         "image",
         "scores",
-        "table",
         "value",
     }
 

@@ -48,7 +48,6 @@ from components.value_types.declaration import (
     ValueType,
     require,
 )
-from components.value_types.raw import RawEncoding
 
 
 if TYPE_CHECKING:
@@ -319,31 +318,13 @@ def _text(value: Any) -> str:
 class TableFile:
     """A finished embedding table file: the data of the one item `stack` gives.
 
-    A model that takes the table gets its features, since `np.asarray` reads
-    them; written as the pipeline's output, the file is moved into place.
+    Written as the pipeline's output, the file is moved into place.
 
     Attributes:
         path: The `.h5` file.
     """
 
     path: Path
-
-    def __array__(
-        self, dtype: np.dtype[Any] | None = None, copy: bool | None = None
-    ) -> NDArray[Any]:
-        """Read the features.
-
-        Args:
-            dtype: The dtype asked for; float32 when None.
-            copy: Unused; the features are always read anew.
-
-        Returns:
-            The features, (rows, dim) or (rows, summaries, dim).
-        """
-        import h5py
-
-        with h5py.File(self.path, "r") as file:
-            return np.asarray(file["features"][()], dtype=dtype)
 
 
 def write_item(path: Path, item: Items) -> None:
@@ -363,6 +344,5 @@ VALUE_TYPE = ValueType(
         "placement, in key order."
     ),
     format=FORMAT,
-    raw_encoding=RawEncoding(),
     writer=write_item,
 )
