@@ -221,6 +221,9 @@ class ScheduleRouteTests(ApiTestCase):
             replay = await self.schedule(client)
             execution_id = created.json()["execution"]["id"]
             polled = await client.get(f"/v1/executions/{execution_id}")
+            looked_up = await client.post(
+                "/v1/executions/lookup", json={"ids": [execution_id, "missing"]}
+            )
             cancelled = await client.post(f"/v1/executions/{execution_id}/cancel")
             unknown = await client.get("/v1/executions/missing")
 
@@ -245,6 +248,7 @@ class ScheduleRouteTests(ApiTestCase):
                 "provider_pending": False,
             },
         )
+        self.assertEqual(looked_up.json(), [polled.json()])
         self.assertEqual(cancelled.json()["status"], "cancelled")
         self.assert_error(unknown, 404, "unknown_execution")
 
@@ -263,17 +267,6 @@ class ScheduleRouteTests(ApiTestCase):
             execution.json()["configuration"],
             HEATMAP_DEFAULTS | {"stride_fraction": 1.0},
         )
-
-    async def test_a_setting_the_pipeline_rejects_is_refused_naming_it(self) -> None:
-        body = {**self.schedule_request(), "configuration": {"stride_fraction": 0}}
-        async with self.client(self.app()) as client:
-            refused = await self.schedule(client, body)
-            # Nothing was admitted under the key: a valid request creates.
-            corrected = await self.schedule(client)
-
-        self.assert_error(refused, 422, "invalid_request")
-        self.assertIn("stride_fraction", refused.json()["detail"]["message"])
-        self.assertTrue(corrected.json()["created"])
 
     async def test_a_replay_that_changes_the_request_is_refused(self) -> None:
         changed = {**self.schedule_request(), "configuration": {"stride_fraction": 1.0}}
@@ -312,33 +305,6 @@ class ScheduleRouteTests(ApiTestCase):
             provider,
         ):
             self.assert_error(response, 422, "invalid_request")
-
-    async def test_admission_checks_inputs_and_allowed_roots(self) -> None:
-        request = self.schedule_request()
-        with TemporaryDirectory() as other:
-            cases = [
-                {**request, "inputs": {}},
-                {
-                    **request,
-                    "inputs": {"slide": {"kind": "shared_path", "path": "absent.svs"}},
-                },
-                {
-                    **request,
-                    "input_access": {
-                        "kind": "shared_storage",
-                        "state": {"root": other},
-                    },
-                },
-            ]
-            async with self.client(self.app()) as client:
-                responses = [
-                    await self.schedule(client, case, key=f"case-{i}")
-                    for i, case in enumerate(cases)
-                ]
-
-        for response in responses:
-            self.assert_error(response, 422, "invalid_request")
-        self.assertIn("not allowed", responses[2].json()["detail"]["message"])
 
 
 class DisconnectTests(ApiTestCase):

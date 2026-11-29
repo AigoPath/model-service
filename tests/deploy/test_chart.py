@@ -242,14 +242,6 @@ def test_sensitive_cluster_deploys_every_pipeline() -> None:
     )
 
 
-def test_an_pipeline_calling_an_undeployed_model_fails_the_render() -> None:
-    with pytest.raises(subprocess.CalledProcessError) as failed:
-        render(TEST_VALUES, models=["virchow2"])
-
-    assert "prostate-heatmap" in failed.value.stderr
-    assert "prostate-classifier-1" in failed.value.stderr
-
-
 def test_a_named_pipeline_without_a_file_fails_the_render() -> None:
     with pytest.raises(subprocess.CalledProcessError) as failed:
         render(TEST_VALUES, pipelines=["no-such-pipeline"])

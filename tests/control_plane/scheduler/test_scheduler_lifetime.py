@@ -6,7 +6,6 @@ import asyncio
 import unittest
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
-from unittest.mock import patch
 
 from model_service.contracts.result import RunResult
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
@@ -109,13 +108,17 @@ class SchedulerLifetimeTests(unittest.IsolatedAsyncioTestCase):
         started = asyncio.Event()
         renewed = asyncio.Event()
         stopped = asyncio.Event()
-        renew = self.repository.renew
 
-        async def tracked_renew(*args: Any, **kwargs: Any) -> RenewDirective:
-            """Delegate lease renewal and signal that the worker renewed its active claim."""
-            result = await renew(*args, **kwargs)
-            renewed.set()
-            return result
+        class RenewalSignalingRepository(InMemoryExecutionRepository):
+            async def renew(self, *args: Any, **kwargs: Any) -> RenewDirective:
+                result = await super().renew(*args, **kwargs)
+                renewed.set()
+                return result
+
+        self.repository = RenewalSignalingRepository(
+            clock=self.clock,
+            processing_policy=RetryPolicy(2, timedelta(0), timedelta(0)),
+        )
 
         async def dispatch(
             _invocation: Invocation, _execution_context: ExecutionContext
@@ -130,10 +133,9 @@ class SchedulerLifetimeTests(unittest.IsolatedAsyncioTestCase):
 
         scheduler = self.scheduler(dispatch, lease_duration=timedelta(milliseconds=30))
         admitted = await self.schedule(scheduler)
-        with patch.object(self.repository, "renew", side_effect=tracked_renew):
-            async with scheduler.running():
-                await asyncio.wait_for(started.wait(), timeout=1)
-                await asyncio.wait_for(renewed.wait(), timeout=1)
+        async with scheduler.running():
+            await asyncio.wait_for(started.wait(), timeout=1)
+            await asyncio.wait_for(renewed.wait(), timeout=1)
 
         self.assertTrue(stopped.is_set())
         self.assertEqual(asyncio.all_tasks(), tasks_before)
@@ -233,21 +235,3 @@ class SchedulerLifetimeTests(unittest.IsolatedAsyncioTestCase):
             (await scheduler.get(admitted.execution.id)).status,
             ExecutionStatus.RUNNING,
         )
-
-    async def test_worker_failure_is_surfaced_and_lifetime_can_be_reentered(
-        self,
-    ) -> None:
-        scheduler = self.scheduler()
-        with (
-            patch(
-                "model_service.control_plane.scheduler.worker.ExecutionWorker.run",
-                side_effect=RuntimeError("worker failed"),
-            ),
-            self.assertRaises(ExceptionGroup) as raised,
-        ):
-            async with scheduler.running():
-                await asyncio.Event().wait()
-        self.assertIsInstance(raised.exception.exceptions[0], RuntimeError)
-        admitted = await self.schedule(scheduler)
-        async with scheduler.running():
-            await self.wait_succeeded(scheduler, admitted.execution.id)

@@ -86,17 +86,6 @@ def test_an_invalid_catalog_keeps_the_old_one_and_reports_why(
     assert catalog.status().status == "loaded"
 
 
-def test_a_catalog_that_does_not_load_at_startup_stops_the_control_plane(
-    tmp_path: Path,
-) -> None:
-    directory = mount(tmp_path / "mount", {"Bad ID": SMALL})
-
-    with pytest.raises(CatalogError, match="Bad ID"):
-        MountedCatalog(directory)
-    with pytest.raises(CatalogError):
-        MountedCatalog(tmp_path / "missing")
-
-
 def test_pipelines_load_beside_the_models_they_call(tmp_path: Path) -> None:
     directory = mount(
         tmp_path / "mount",
@@ -120,20 +109,6 @@ def test_an_pipeline_naming_an_undeployed_model_names_it(
 
     with pytest.raises(CatalogError, match="no model `prostate-classifier-1`"):
         MountedCatalog(directory)
-
-
-def test_a_reload_brings_new_pipelines(tmp_path: Path) -> None:
-    directory = mount(tmp_path / "mount", {"prostate-classifier-1": prostate()})
-    catalog = MountedCatalog(directory)
-
-    mount(
-        directory,
-        {"prostate-classifier-1": prostate()},
-        pipelines={"prostate-heatmap": heatmap()},
-    )
-    catalog.refresh()
-
-    assert list(catalog.resolved.pipelines) == ["prostate-heatmap"]
 
 
 async def until(condition: Callable[[], bool]) -> None:

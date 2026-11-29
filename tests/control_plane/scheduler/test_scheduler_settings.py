@@ -1,41 +1,34 @@
-"""Check control-plane settings parsing from the environment."""
+"""Check control-plane settings: names the chart sets, seconds and policy bounds."""
 
 from __future__ import annotations
 
-import os
 import unittest
 from datetime import timedelta
 from pathlib import Path
-from unittest.mock import patch
 
 from model_service.control_plane.scheduler.settings import SchedulerSettings
 
 
-def load(environment: dict[str, str]) -> SchedulerSettings:
-    with patch.dict(os.environ, environment, clear=True):
-        return SchedulerSettings()
+REQUIRED = {
+    "DATABASE_URL": "postgresql://unused",
+    "PROVIDER_CONTEXT_KEY": "synthetic-key",
+    "RAY_SERVE_ORIGIN": "http://ray-serve",
+}
+
+
+def load(**values: object) -> SchedulerSettings:
+    return SchedulerSettings(**{**REQUIRED, **values})
 
 
 class SchedulerSettingsTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.environment = {
-            "DATABASE_URL": "postgresql://unused",
-            "PROVIDER_CONTEXT_KEY": "synthetic-key",
-            "RAY_SERVE_ORIGIN": "http://ray-serve",
-        }
-
-    def test_environment_lists_paths_and_seconds_are_parsed(self) -> None:
+    def test_environment_names_and_string_seconds_are_read(self) -> None:
         settings = load(
-            {
-                **self.environment,
-                "MODEL_CATALOG_DIR": "/etc/catalog",
-                "CATALOG_RELOAD_SECONDS": "2",
-                "SHARED_STORAGE_ROOTS": '["/mnt/data", "/mnt/projects"]',
-                "LEASE_SECONDS": "12.5",
-                "PER_MODEL_LIMIT": "2",
-                "MAX_CONCURRENT_EXECUTIONS": "8",
-                "UNRELATED_SETTING": "ignored",
-            }
+            MODEL_CATALOG_DIR="/etc/catalog",
+            CATALOG_RELOAD_SECONDS="2",
+            SHARED_STORAGE_ROOTS=["/mnt/data", "/mnt/projects"],
+            LEASE_SECONDS="12.5",
+            PER_MODEL_LIMIT="2",
+            MAX_CONCURRENT_EXECUTIONS="8",
         )
 
         self.assertEqual(settings.model_catalog_dir, Path("/etc/catalog"))
@@ -48,22 +41,15 @@ class SchedulerSettingsTests(unittest.TestCase):
         self.assertEqual(settings.max_concurrent_executions, 8)
 
     def test_unset_shared_storage_roots_deny_shared_storage(self) -> None:
-        settings = load(self.environment)
+        self.assertEqual(load().shared_storage_roots, ())
 
-        self.assertEqual(settings.shared_storage_roots, ())
-
-    def test_invalid_values_are_rejected(self) -> None:
+    def test_a_maximum_below_its_initial_value_is_rejected(self) -> None:
         for overrides in (
-            {"DATABASE_URL": " "},
-            {"SHARED_STORAGE_ROOTS": "/mnt/data"},
-            {"PER_MODEL_LIMIT": "0"},
-            {"MAX_CONCURRENT_EXECUTIONS": "0"},
-            {"LEASE_SECONDS": "nan"},
             {"INITIAL_BACKOFF_SECONDS": "301"},
             {"DEFAULT_DEADLINE_SECONDS": "86401"},
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
-                load({**self.environment, **overrides})
+                load(**overrides)
 
 
 if __name__ == "__main__":

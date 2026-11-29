@@ -5,12 +5,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
-from unittest.mock import patch
 
 from httpx import ASGITransport, AsyncClient, MockTransport, Request, Response
 
@@ -80,16 +78,14 @@ class RuntimeTestCase(unittest.IsolatedAsyncioTestCase):
         )
 
     def settings(self, **environment: str) -> SchedulerSettings:
-        values = {
-            "DATABASE_URL": "postgresql://unused",
-            "PROVIDER_CONTEXT_KEY": base64.urlsafe_b64encode(b"x" * 32).decode(),
-            "RAY_SERVE_ORIGIN": "http://ray-serve",
-            "MODEL_CATALOG_DIR": str(self.catalog_dir),
-            "SHARED_STORAGE_ROOTS": json.dumps([str(self.directory)]),
+        return SchedulerSettings(
+            DATABASE_URL="postgresql://unused",
+            PROVIDER_CONTEXT_KEY=base64.urlsafe_b64encode(b"x" * 32).decode(),
+            RAY_SERVE_ORIGIN="http://ray-serve",
+            MODEL_CATALOG_DIR=str(self.catalog_dir),
+            SHARED_STORAGE_ROOTS=[str(self.directory)],
             **environment,
-        }
-        with patch.dict(os.environ, values, clear=True):
-            return SchedulerSettings()
+        )
 
     def control_plane(
         self,

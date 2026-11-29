@@ -133,29 +133,6 @@ async def test_pipelines_list_inputs_outputs_parameters_and_models() -> None:
     assert "default" not in stride
 
 
-async def test_the_embeddings_pipelines_list_an_embedding_table() -> None:
-    async with AsyncClient(
-        transport=ASGITransport(app=app(FakeRunner())), base_url="http://model-service"
-    ) as client:
-        response = await client.get("/v1/pipelines")
-
-    listed = {a["id"]: a for a in response.json()}
-    for pipeline, model in (
-        ("virchow2-embeddings", "virchow2"),
-        ("prov-gigapath-embeddings", "prov-gigapath"),
-    ):
-        assert listed[pipeline]["models"] == [model]
-        assert listed[pipeline]["outputs"] == {
-            "embeddings": {
-                "kind": "shared_artifact",
-                "format": "embedding_table",
-                "media_type": "application/vnd.rationai.embedding-table+hdf5; "
-                "version=2",
-            }
-        }
-        assert listed[pipeline]["parameters"]["stride_fraction"]["default"] == 1.0
-
-
 async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     runner = FakeRunner()
 

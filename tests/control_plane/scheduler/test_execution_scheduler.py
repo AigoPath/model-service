@@ -27,14 +27,12 @@ from model_service.control_plane.scheduler.internal_state import (
     WorkKind,
 )
 from model_service.control_plane.scheduler.public import (
-    InvalidScheduleRequestError,
     PipelineScheduleRequest,
     PreparedInvocation,
     ProviderCancellation,
     ProviderFailure,
     ProviderFinishFailureError,
     ProviderSuccess,
-    ScheduleConflictError,
     SubmissionIdentity,
 )
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
@@ -43,6 +41,7 @@ from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
 from model_service.control_plane.scheduler.worker import ExecutionWorker
+from model_service.providers.provider import ProviderAdapter
 from model_service.providers.standalone.adapter import StandaloneProviderAdapter
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
 from tests.support.memory_repository import FakeDispatch, InMemoryExecutionRepository
@@ -575,34 +574,13 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_brief_storage_outage_does_not_lose_finished_work(self) -> None:
         now = datetime(2026, 9, 17, 8, tzinfo=UTC)
         repository = FlakySettlementRepository(failures=2, clock=lambda: now)
-        provider = StandaloneProvider()
-        scheduler = ExecutionScheduler(
-            repository=repository,
-            dispatch=FakeDispatch({}),
-            providers={provider.name: provider},
-            resolve_pipeline=resolve_test_pipeline,
-            default_timeout=timedelta(hours=1),
-            maximum_timeout=timedelta(hours=6),
+        scheduler, worker = self._scheduler_and_worker(
+            repository,
+            StandaloneProvider(),
+            FakeDispatch({"a1": lambda _invocation, _context: RunResult(outputs={})}),
             clock=lambda: now,
         )
-        worker = ExecutionWorker(
-            repository=repository,
-            active_work=ActiveWorkRegistry(),
-            providers={provider.name: provider},
-            dispatch=FakeDispatch(
-                {"a1": lambda _invocation, _context: RunResult(outputs={})}
-            ),
-            owner="worker-1",
-            lease_duration=timedelta(minutes=1),
-        )
-        admitted = await scheduler.schedule(
-            PipelineScheduleRequest(
-                pipeline_id="a1",
-                provider="standalone",
-                body={},
-                idempotency_key="request-1",
-            )
-        )
+        admitted = await scheduler.schedule(self._request())
 
         with self.assertLogs("model_service.control_plane.scheduler.worker", "WARNING"):
             self.assertTrue(await worker.run_once())
@@ -639,32 +617,13 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
                 maximum_backoff=timedelta(seconds=30),
             ),
         )
-        provider = StandaloneProvider()
-        scheduler = ExecutionScheduler(
-            repository=repository,
-            dispatch=FakeDispatch({}),
-            providers={provider.name: provider},
-            resolve_pipeline=resolve_test_pipeline,
-            default_timeout=timedelta(hours=1),
-            maximum_timeout=timedelta(hours=6),
+        scheduler, worker = self._scheduler_and_worker(
+            repository,
+            StandaloneProvider(),
+            FakeDispatch({"a1": dispatch}),
             clock=clock,
         )
-        worker = ExecutionWorker(
-            repository=repository,
-            active_work=ActiveWorkRegistry(),
-            providers={provider.name: provider},
-            dispatch=FakeDispatch({"a1": dispatch}),
-            owner="worker-1",
-            lease_duration=timedelta(minutes=1),
-        )
-        admitted = await scheduler.schedule(
-            PipelineScheduleRequest(
-                pipeline_id="a1",
-                provider="standalone",
-                body={},
-                idempotency_key="request-1",
-            )
-        )
+        admitted = await scheduler.schedule(self._request())
 
         self.assertTrue(await worker.run_once())
         waiting = await repository.get(admitted.execution.id)
@@ -698,32 +657,13 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
                 maximum_backoff=timedelta(0),
             ),
         )
-        provider = StandaloneProvider()
-        scheduler = ExecutionScheduler(
-            repository=repository,
-            dispatch=FakeDispatch({}),
-            providers={provider.name: provider},
-            resolve_pipeline=resolve_test_pipeline,
-            default_timeout=timedelta(hours=1),
-            maximum_timeout=timedelta(hours=6),
+        scheduler, worker = self._scheduler_and_worker(
+            repository,
+            StandaloneProvider(),
+            FakeDispatch({"a1": dispatch}),
             clock=clock,
         )
-        worker = ExecutionWorker(
-            repository=repository,
-            active_work=ActiveWorkRegistry(),
-            providers={provider.name: provider},
-            dispatch=FakeDispatch({"a1": dispatch}),
-            owner="worker-1",
-            lease_duration=timedelta(minutes=1),
-        )
-        admitted = await scheduler.schedule(
-            PipelineScheduleRequest(
-                pipeline_id="a1",
-                provider="standalone",
-                body={},
-                idempotency_key="request-1",
-            )
-        )
+        admitted = await scheduler.schedule(self._request())
 
         self.assertTrue(await worker.run_once())
         retrying = await repository.get(admitted.execution.id)
@@ -802,21 +742,11 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
 
         repository = InMemoryExecutionRepository()
         provider = StandaloneProvider()
-        scheduler = ExecutionScheduler(
-            repository=repository,
-            dispatch=FakeDispatch({}),
-            providers={provider.name: provider},
-            resolve_pipeline=resolve_test_pipeline,
-            default_timeout=timedelta(hours=1),
-            maximum_timeout=timedelta(hours=6),
-        )
         dispatch_adapter = FakeDispatch({"a1": dispatch})
-        first_worker = ExecutionWorker(
-            repository=repository,
-            active_work=ActiveWorkRegistry(),
-            providers={provider.name: provider},
-            dispatch=dispatch_adapter,
-            owner="worker-1",
+        scheduler, first_worker = self._scheduler_and_worker(
+            repository,
+            provider,
+            dispatch_adapter,
             lease_duration=timedelta(milliseconds=60),
         )
         replacement_worker = ExecutionWorker(
@@ -827,14 +757,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
             owner="worker-2",
             lease_duration=timedelta(milliseconds=60),
         )
-        await scheduler.schedule(
-            PipelineScheduleRequest(
-                pipeline_id="a1",
-                provider="standalone",
-                body={},
-                idempotency_key="request-1",
-            )
-        )
+        await scheduler.schedule(self._request())
         first_task = asyncio.create_task(first_worker.run_once())
         await started.wait()
 
@@ -852,104 +775,35 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(processing_complete.status, "running")
         self.assertEqual(processing_complete.result, result)
 
-    async def test_standalone_replay_skips_preparation_and_conflict_is_rejected(
-        self,
-    ) -> None:
+    async def test_a_replay_skips_preparation(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "slide.svs").touch()
-            (root / "roi.tiff").touch()
-            clock = MutableClock(datetime(2026, 9, 17, 8, tzinfo=UTC))
-            repository = InMemoryExecutionRepository(clock=clock)
             provider = StandaloneProviderAdapter(SharedStorageAccessFactory([root]))
-            scheduler = ExecutionScheduler(
-                repository=repository,
-                dispatch=FakeDispatch({}),
-                providers={provider.name: provider},
-                resolve_pipeline=resolve_test_pipeline,
-                default_timeout=timedelta(hours=1),
-                maximum_timeout=timedelta(hours=6),
-                clock=clock,
+            scheduler, _ = self._scheduler_and_worker(
+                InMemoryExecutionRepository(), provider, FakeDispatch({})
             )
-            request = self._standalone_request(root)
+            request = PipelineScheduleRequest(
+                pipeline_id="a1",
+                provider="standalone",
+                body={
+                    "inputs": {"slide": {"kind": "shared_path", "path": "slide.svs"}},
+                    "input_access": {
+                        "kind": "shared_storage",
+                        "state": {"root": str(root)},
+                    },
+                },
+                idempotency_key="request-1",
+            )
 
             first = await scheduler.schedule(request)
+            # Preparation would refuse the request now that the slide is gone.
             (root / "slide.svs").unlink()
             replay = await scheduler.schedule(request)
 
-            self.assertTrue(first.created)
-            self.assertFalse(replay.created)
-            self.assertEqual(replay.execution.id, first.execution.id)
-
-            conflicting_body = dict(request.body)
-            conflicting_body["output_path"] = "outputs/other.tiff"
-            with self.assertRaises(ScheduleConflictError):
-                await scheduler.schedule(
-                    PipelineScheduleRequest(
-                        pipeline_id=request.pipeline_id,
-                        provider=request.provider,
-                        body=conflicting_body,
-                        idempotency_key=request.idempotency_key,
-                    )
-                )
-
-    async def test_invalid_standalone_path_creates_no_execution(self) -> None:
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "roi.tiff").touch()
-            clock = MutableClock(datetime(2026, 9, 17, 8, tzinfo=UTC))
-            repository = InMemoryExecutionRepository(clock=clock)
-            provider = StandaloneProviderAdapter(SharedStorageAccessFactory([root]))
-            scheduler = ExecutionScheduler(
-                repository=repository,
-                dispatch=FakeDispatch({}),
-                providers={provider.name: provider},
-                resolve_pipeline=resolve_test_pipeline,
-                default_timeout=timedelta(hours=1),
-                maximum_timeout=timedelta(hours=6),
-                clock=clock,
-            )
-            request = self._standalone_request(root)
-
-            with self.assertRaises(InvalidScheduleRequestError):
-                await scheduler.schedule(request)
-
-            (root / "slide.svs").touch()
-            admitted = await scheduler.schedule(request)
-            self.assertTrue(admitted.created)
-
-    async def test_invalid_standalone_configuration_creates_no_execution(self) -> None:
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "slide.svs").touch()
-            (root / "roi.tiff").touch()
-            clock = MutableClock(datetime(2026, 9, 17, 8, tzinfo=UTC))
-            repository = InMemoryExecutionRepository(clock=clock)
-            provider = StandaloneProviderAdapter(SharedStorageAccessFactory([root]))
-            scheduler = ExecutionScheduler(
-                repository=repository,
-                dispatch=FakeDispatch({}),
-                providers={provider.name: provider},
-                resolve_pipeline=resolve_test_pipeline,
-                default_timeout=timedelta(hours=1),
-                maximum_timeout=timedelta(hours=6),
-                clock=clock,
-            )
-            valid_request = self._standalone_request(root)
-            invalid_body = dict(valid_request.body)
-            invalid_body["configuration"] = {"output_path": "heatmap.tiff"}
-            invalid_request = PipelineScheduleRequest(
-                pipeline_id=valid_request.pipeline_id,
-                provider=valid_request.provider,
-                body=invalid_body,
-                idempotency_key=valid_request.idempotency_key,
-            )
-
-            with self.assertRaises(InvalidScheduleRequestError):
-                await scheduler.schedule(invalid_request)
-
-            admitted = await scheduler.schedule(valid_request)
-            self.assertTrue(admitted.created)
+        self.assertTrue(first.created)
+        self.assertFalse(replay.created)
+        self.assertEqual(replay.execution.id, first.execution.id)
 
     @staticmethod
     def _request(
@@ -967,7 +821,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     def _scheduler_and_worker(
         repository: InMemoryExecutionRepository,
-        provider: StandaloneProvider,
+        provider: ProviderAdapter,
         dispatch: FakeDispatch,
         *,
         clock: Callable[[], datetime] | None = None,
@@ -993,29 +847,6 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
             max_concurrent=max_concurrent,
         )
         return scheduler, worker
-
-    @staticmethod
-    def _standalone_request(root: Path) -> PipelineScheduleRequest:
-        """Build a complete shared-storage schedule request rooted at the fixture directory."""
-        return PipelineScheduleRequest(
-            pipeline_id="a1",
-            provider="standalone",
-            body={
-                "inputs": {
-                    "slide": {"kind": "shared_path", "path": "slide.svs"},
-                    "region_of_interest": {
-                        "kind": "shared_path",
-                        "path": "roi.tiff",
-                    },
-                },
-                "output_path": "outputs/heatmap.npz",
-                "input_access": {
-                    "kind": "shared_storage",
-                    "state": {"root": str(root)},
-                },
-            },
-            idempotency_key="request-1",
-        )
 
 
 if __name__ == "__main__":

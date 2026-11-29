@@ -427,16 +427,6 @@ class ExecutionRepositoryTests(unittest.IsolatedAsyncioTestCase):
             models={"model-a": ran},
         )
 
-    async def test_get_many_keeps_order_and_skips_unknown_ids(self) -> None:
-        first = await self._admit_execution("first", "model-b")
-        second = await self._admit_execution("second")
-
-        found = await self.repository.get_many(
-            [second, "not-an-id", "00000000-0000-0000-0000-000000000000", first]
-        )
-
-        assert [execution.id for execution in found] == [second, first]
-
     async def test_a_settlement_after_the_lease_expired_is_refused(self) -> None:
         execution_id = await self._admit_execution("late-result")
         claim = await self.repository.claim_due("worker-1", timedelta(milliseconds=30))

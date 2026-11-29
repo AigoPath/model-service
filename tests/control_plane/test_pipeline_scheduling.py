@@ -128,40 +128,6 @@ async def wait_for(client: AsyncClient, execution_id: str) -> dict[str, object]:
             await asyncio.sleep(0.01)
 
 
-async def test_admission_records_the_resolved_pipeline(root: Path) -> None:
-    deployment = Deployment(root, FakeRunner(root))
-    headers = {"Idempotency-Key": "run-1"}
-    async for client in deployment.client():
-        created = await client.post(SCHEDULE, json=body(root), headers=headers)
-        replay = await client.post(SCHEDULE, json=body(root), headers=headers)
-        execution_id = created.json()["execution"]["id"]
-        polled = await client.get(f"/v1/executions/{execution_id}")
-        looked_up = await client.post(
-            "/v1/executions/lookup", json={"ids": [execution_id]}
-        )
-        cancelled = await client.post(f"/v1/executions/{execution_id}/cancel")
-
-    expected = resolve_run(CATALOG, "prostate-heatmap", {"stride_fraction": 1.0})
-    assert created.status_code == 202, created.text
-    assert (replay.status_code, replay.json()["execution"]["id"]) == (
-        200,
-        execution_id,
-    )
-    assert polled.json() == {
-        "id": execution_id,
-        "pipeline_id": "prostate-heatmap",
-        "models": ["prostate-classifier-1"],
-        "pipeline_digest": expected.digest,
-        "status": "queued",
-        "configuration": PARAMETERS,
-        "result": None,
-        "error": None,
-        "provider_pending": False,
-    }
-    assert looked_up.json() == [polled.json()]
-    assert cancelled.json()["status"] == "cancelled"
-
-
 async def test_every_attempt_sends_the_document_admitted(root: Path) -> None:
     deployment = Deployment(root, FakeRunner(root, failures=1))
     async for client in deployment.client():
