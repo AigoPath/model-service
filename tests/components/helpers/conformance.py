@@ -149,10 +149,10 @@ def _declaration(component: type[Component]) -> list[str]:
     failures += _unknown_types(component, declared)
     taken = {
         d
-        for d in (declared.get("takes", Value(None, "")).shape or ())
+        for d in (declared.get("takes", Value(type=None, dtype="")).shape or ())
         if isinstance(d, str)
     }
-    for dim in declared.get("gives", Value(None, "")).shape or ():
+    for dim in declared.get("gives", Value(type=None, dtype="")).shape or ():
         if isinstance(dim, str) and dim not in options | taken:
             failures.append(
                 f"`gives` has size `{dim}`, which is neither an option nor a size "
@@ -205,7 +205,9 @@ def _step(step: Step, work_dir: Path) -> list[str]:
                 got = 0 if out.ndim == 0 else len(out)
                 failures.append(f"gave {got} values for {n}; a step keeps every item")
                 continue
-            taken = Value(None, str(values.dtype), tuple(values.shape[1:]))
+            taken = Value(
+                type=None, dtype=str(values.dtype), shape=tuple(values.shape[1:])
+            )
             want = step.gives.resolve(step.options).given(takes, taken)
             failures += _value_matches(want, out, "gives")
         if not failures:
@@ -241,7 +243,12 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
         failures.append(
             f"gave {len(out)} items with keys {out.keys}; a step keeps them"
         )
-    taken = Value(takes.type, takes.dtype, item.values.shape[1:], takes.count)
+    taken = Value(
+        type=takes.type,
+        dtype=takes.dtype,
+        shape=item.values.shape[1:],
+        count=takes.count,
+    )
     want = replace(contract.gives.given(contract.takes, taken), count="many")
     return failures + _value_matches(want, np.asarray(out.values), "gives")
 
@@ -276,7 +283,7 @@ def _value_matches(declared: Value, values: np.ndarray, what: str) -> list[str]:
     Returns:
         What failed.
     """
-    have = Value(None, str(values.dtype), tuple(values.shape[1:]))
+    have = Value(type=None, dtype=str(values.dtype), shape=tuple(values.shape[1:]))
     if not declared.fits(have):
         return [f"{what} is declared as {declared}, but the values are {have}"]
     return []

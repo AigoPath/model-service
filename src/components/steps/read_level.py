@@ -49,8 +49,10 @@ class ReadLevel(MapStep):
     name = "read_level"
     Options = ReadLevelOptions
     example_options: ClassVar[dict[str, Any]] = {"mpp": 0.5}
-    takes: ClassVar[Value] = Value("slide", "object", (), "one")
-    gives: ClassVar[Value] = Value("image", "uint8", (3, None, None), "one")
+    takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+    gives: ClassVar[Value] = Value(
+        type="image", dtype="uint8", shape=(3, None, None), count="one"
+    )
     options: ReadLevelOptions
 
     def link(self, incoming: Value) -> Contract:

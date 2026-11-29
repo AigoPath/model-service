@@ -30,8 +30,8 @@ class SlowTiles(Split):
 
     name = "slow_tiles"
     Options = SlowTilesOptions
-    takes: ClassVar[Value] = Value("slide", "object", (), "one")
-    gives: ClassVar[Value] = Value("image", "uint8", (3, 64, 64))
+    takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+    gives: ClassVar[Value] = Value(type="image", dtype="uint8", shape=(3, 64, 64))
     options: SlowTilesOptions
 
     @contextmanager

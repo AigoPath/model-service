@@ -99,8 +99,10 @@ class Tiles(Split):
     name = "tiles"
     Options = TilesOptions
     example_options: ClassVar[dict[str, Any]] = {"tile_size": 64, "mpp": 0.5}
-    takes: ClassVar[Value] = Value("slide", "object", (), "one")
-    gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
+    takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+    gives: ClassVar[Value] = Value(
+        type="image", dtype="uint8", shape=(3, "tile_size", "tile_size")
+    )
     options: TilesOptions
 
     def tile_geometry(self) -> TilesOptions:

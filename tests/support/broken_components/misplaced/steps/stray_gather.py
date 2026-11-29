@@ -7,8 +7,10 @@ class StrayGather(Gather):
     """Test gather placed in the steps folder."""
 
     name = "stray_gather"
-    takes: ClassVar[Value] = Value("scores", "float32", None)
-    gives: ClassVar[Value] = Value("scores", "float32", None, "one")
+    takes: ClassVar[Value] = Value(type="scores", dtype="float32", shape=None)
+    gives: ClassVar[Value] = Value(
+        type="scores", dtype="float32", shape=None, count="one"
+    )
 
     def open(self, grid: Any, value: Value, producer: Any) -> None:
         """Do nothing."""

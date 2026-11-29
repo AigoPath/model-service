@@ -31,8 +31,12 @@ class MyComponent(Gather):
 
     name = "my_component"
     # A name such as "c" in both keeps that size: one map as big as one tile's.
-    takes: ClassVar[Value] = Value("scores", "float32", ("c", "h", "w"))
-    gives: ClassVar[Value] = Value("scores", "float32", ("c", "h", "w"), "one")
+    takes: ClassVar[Value] = Value(
+        type="scores", dtype="float32", shape=("c", "h", "w")
+    )
+    gives: ClassVar[Value] = Value(
+        type="scores", dtype="float32", shape=("c", "h", "w"), count="one"
+    )
 
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Start collecting; called once, before any batch.

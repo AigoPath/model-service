@@ -55,8 +55,10 @@ class ScoreThreshold(MapStep):
 
     name = "score_threshold"
     Options = ScoreThresholdOptions
-    takes: ClassVar[Value] = Value("scores", "float32", (1, None, None), "one")
-    gives: ClassVar[Value] = Value("slide", "object", (), "one")
+    takes: ClassVar[Value] = Value(
+        type="scores", dtype="float32", shape=(1, None, None), count="one"
+    )
+    gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
     options: ScoreThresholdOptions
 
     def link(self, incoming: Value) -> Contract:

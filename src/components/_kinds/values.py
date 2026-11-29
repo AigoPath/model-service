@@ -29,7 +29,7 @@ type Dim = int | str | None
 type Count = Literal["one", "many"]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Value:
     """A value's type, dtype, shape, count and resolution.
 

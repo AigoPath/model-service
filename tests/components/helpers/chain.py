@@ -92,11 +92,11 @@ def known(value: Value) -> Value:
     """
     shape = value.shape if value.shape is not None else (None,)
     return Value(
-        value.type,
-        value.dtype,
-        tuple(d if isinstance(d, int) else 1 for d in shape),
-        value.count,
-        value.resolution,
+        type=value.type,
+        dtype=value.dtype,
+        shape=tuple(d if isinstance(d, int) else 1 for d in shape),
+        count=value.count,
+        resolution=value.resolution,
     )
 
 
@@ -188,8 +188,10 @@ def _fits(declared: Value, values: np.ndarray, what: str) -> list[str]:
     Returns:
         What failed.
     """
-    have = Value(None, str(values.dtype), tuple(values.shape[1:]))
-    loose = Value(declared.type, declared.dtype, declared.shape, "many")
+    have = Value(type=None, dtype=str(values.dtype), shape=tuple(values.shape[1:]))
+    loose = Value(
+        type=declared.type, dtype=declared.dtype, shape=declared.shape, count="many"
+    )
     if not loose.fits(have):
         return [f"{what} is declared as {loose}, but the values are {have}"]
     return []

@@ -51,7 +51,9 @@ def cut_and_stitch(
     scores = np.stack([score(tile) for tile in cut.items.values]).astype(np.float32)
     stitch = Stitch.from_options({})
     path = tmp_path / "heatmap.npz"
-    stitch.open(cut.grid, Value("scores", "float32", scores.shape[1:]), None)
+    stitch.open(
+        cut.grid, Value(type="scores", dtype="float32", shape=scores.shape[1:]), None
+    )
     items = cut.items
     for i in range(0, len(scores), chunk):
         part = slice(i, i + chunk)
@@ -259,7 +261,7 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
 
     stitch.open(
         cut.grid,
-        Value("scores", "float32", (1, 8, 8)),
+        Value(type="scores", dtype="float32", shape=(1, 8, 8)),
         None,
     )
     score_grid.write_item(path, stitch.close())
@@ -272,11 +274,15 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
 
 
 def test_stitch_gives_the_resolution_it_takes() -> None:
-    taken = Value("scores", "float32", (1, 8, 8), resolution=2.0)
+    taken = Value(type="scores", dtype="float32", shape=(1, 8, 8), resolution=2.0)
 
     kept = Stitch.from_options({}).link(taken)
 
     assert kept.takes.fits(taken)
     assert kept.gives.given(kept.takes, taken) == Value(
-        "scores", "float32", (1, None, None), "one", resolution=2.0
+        type="scores",
+        dtype="float32",
+        shape=(1, None, None),
+        count="one",
+        resolution=2.0,
     )

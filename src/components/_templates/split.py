@@ -41,8 +41,10 @@ class MyComponent(Split):
     name = "my_component"
     Options = MyComponentOptions
     options: MyComponentOptions
-    takes: ClassVar[Value] = Value("slide", "object", (), "one")
-    gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
+    takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+    gives: ClassVar[Value] = Value(
+        type="image", dtype="uint8", shape=(3, "tile_size", "tile_size")
+    )
 
     @contextmanager
     def cut(self, item: Items, run: RunContext) -> Iterator[Cut]:

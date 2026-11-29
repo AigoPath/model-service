@@ -52,9 +52,9 @@ class _Input(Block):
         """
         shape: tuple[Dim, ...] = self.shape
         return Value(
-            self.type,
-            self.dtype,
-            shape,
+            type=self.type,
+            dtype=self.dtype,
+            shape=shape,
             resolution=self.mpp,
             origin=f"model {model_id}",
         )

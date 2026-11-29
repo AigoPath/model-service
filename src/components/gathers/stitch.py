@@ -33,8 +33,12 @@ class Stitch(Gather):
     """
 
     name = "stitch"
-    takes: ClassVar[Value] = Value("scores", "float32", ("c", None, None))
-    gives: ClassVar[Value] = Value("scores", "float32", ("c", None, None), "one")
+    takes: ClassVar[Value] = Value(
+        type="scores", dtype="float32", shape=("c", None, None)
+    )
+    gives: ClassVar[Value] = Value(
+        type="scores", dtype="float32", shape=("c", None, None), count="one"
+    )
     _mask: MaskBuilder[np.float32, dict[str, np.ndarray]] | None = None
 
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:

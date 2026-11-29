@@ -67,8 +67,8 @@ class Chained(Component):
             takes, gives = (_items(count) for count in cls.counts)
             raise TypeError(
                 f"{cls.__qualname__} is a {cls.kind}: `takes` must be {takes} and "
-                f"`gives` {gives}; a Value's count is its fourth field, e.g. "
-                '`Value("slide", "object", (), "one")`'
+                f"`gives` {gives}; a Value states its count, e.g. "
+                '`Value(type="slide", dtype="object", count="one")`'
             )
 
     def link(self, incoming: Value) -> Contract:

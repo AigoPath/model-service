@@ -83,7 +83,7 @@ class Component(ABC):
             if not isinstance(getattr(cls, attr, None), Value):
                 raise TypeError(
                     f"{cls.__qualname__}.{attr} must be a Value, e.g. "
-                    f'{attr} = Value("float32", (1, 1, 1))'
+                    f'{attr} = Value(type="scores", dtype="float32", shape=(1, 1, 1))'
                 )
 
     def __init__(self, options: BaseOptions) -> None:

@@ -23,8 +23,8 @@ class PassSlide(MapStep):
 
     name = "pass_slide"
     Options = PassSlideOptions
-    takes: ClassVar[Value] = Value("slide", "object", (), "one")
-    gives: ClassVar[Value] = Value("slide", "object", (), "one")
+    takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+    gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
 
     def map(self, items: Items, run: RunContext) -> Items:
         return items

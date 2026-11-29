@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from model_service.catalog.errors import YamlPath
 
 
-SLIDE = Value("slide", "object", (), "one")
+SLIDE = Value(type="slide", dtype="object", count="one")
 """The value a pipeline starts from: the run's slide, one item."""
 
 

@@ -121,8 +121,8 @@ def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
         `[summaries,?]`, unless it declares its length.
     """
     return Value(
-        output.type,
-        dtype or output.dtype,
-        output.tile_shape(),
+        type=output.type,
+        dtype=dtype or output.dtype,
+        shape=output.tile_shape(),
         origin=f"model {model_id}",
     )

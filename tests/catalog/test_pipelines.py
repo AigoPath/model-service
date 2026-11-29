@@ -443,6 +443,10 @@ def test_the_resolved_output_is_the_final_value_in_its_format(root: Path) -> Non
 
     assert output.name == "heatmap"
     assert output.value == Value(
-        "scores", "float32", (1, None, None), "one", resolution=32.0
+        type="scores",
+        dtype="float32",
+        shape=(1, None, None),
+        count="one",
+        resolution=32.0,
     )
     assert output.format.name == "score_grid"

@@ -19,8 +19,8 @@ class SlideNarrowing(MapStep):
     the slide itself and everything else about the item carry on unchanged.
     """
 
-    takes: ClassVar[Value] = Value("slide", "object", (), "one")
-    gives: ClassVar[Value] = Value("slide", "object", (), "one")
+    takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+    gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
 
     @abstractmethod
     def narrowed(self, band: Validity, run: RunContext) -> Validity:

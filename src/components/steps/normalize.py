@@ -73,8 +73,12 @@ class Normalize(Step):
     name = "normalize"
     Options = NormalizeOptions
     example_options: ClassVar[dict[str, Any]] = {"preset": "imagenet"}
-    takes: ClassVar[Value] = Value("image", "uint8", (3, "height", "width"))
-    gives: ClassVar[Value] = Value(None, "float32", (3, "height", "width"))
+    takes: ClassVar[Value] = Value(
+        type="image", dtype="uint8", shape=(3, "height", "width")
+    )
+    gives: ClassVar[Value] = Value(
+        type=None, dtype="float32", shape=(3, "height", "width")
+    )
     options: NormalizeOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:

@@ -40,7 +40,7 @@ def tiles(**options: Any) -> Tiles:
     return built
 
 
-SLIDE = Value("slide", "object", (), "one")
+SLIDE = Value(type="slide", dtype="object", count="one")
 
 
 def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolution() -> (
@@ -49,7 +49,9 @@ def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolu
     contract = tiles().link(SLIDE)
 
     assert contract.takes == SLIDE
-    assert contract.gives == Value("image", "uint8", (3, 64, 64), resolution=0.5)
+    assert contract.gives == Value(
+        type="image", dtype="uint8", shape=(3, 64, 64), resolution=0.5
+    )
     assert contract.gives.origin == "tile_size: 64"
 
 
@@ -57,7 +59,7 @@ def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
     sigmoid = Sigmoid.from_options({})
     assert isinstance(sigmoid, Sigmoid)
     for count in ("one", "many"):
-        incoming = Value("scores", "float32", (1, 4, 4), count)  # type: ignore[arg-type]
+        incoming = Value(type="scores", dtype="float32", shape=(1, 4, 4), count=count)  # type: ignore[arg-type]
 
         contract = sigmoid.link(incoming)
 
@@ -112,8 +114,10 @@ def test_a_split_must_take_one_item_and_give_many() -> None:
 
         class Backwards(Split):
             name = "backwards"
-            takes: ClassVar[Value] = Value("slide", "object", (), "many")
-            gives: ClassVar[Value] = Value("image", "uint8", (3, 1, 1), "one")
+            takes: ClassVar[Value] = Value(type="slide", dtype="object", count="many")
+            gives: ClassVar[Value] = Value(
+                type="image", dtype="uint8", shape=(3, 1, 1), count="one"
+            )
 
             def cut(self, item: Items, run: RunContext) -> Cut:  # type: ignore[override]
                 raise NotImplementedError
@@ -124,8 +128,12 @@ def test_a_gather_must_take_many_items_and_give_one() -> None:
 
         class Backwards(Gather):
             name = "backwards"
-            takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
-            gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "many")
+            takes: ClassVar[Value] = Value(
+                type="scores", dtype="float32", shape=(1, 1, 1), count="one"
+            )
+            gives: ClassVar[Value] = Value(
+                type="scores", dtype="float32", shape=(1, 1, 1), count="many"
+            )
 
             def open(self, grid: Grid, value: Value, run: RunContext) -> None:
                 raise NotImplementedError
@@ -142,8 +150,12 @@ def test_a_step_on_arrays_must_define_call() -> None:
 
         class NoCall(Step):
             name = "no_call"
-            takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
-            gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+            takes: ClassVar[Value] = Value(
+                type="scores", dtype="float32", shape=(1, 1, 1)
+            )
+            gives: ClassVar[Value] = Value(
+                type="scores", dtype="float32", shape=(1, 1, 1)
+            )
 
 
 def test_a_step_must_declare_what_it_takes_and_gives() -> None:
@@ -153,7 +165,7 @@ def test_a_step_must_declare_what_it_takes_and_gives() -> None:
             """Broken step: declares what it takes but not what it gives."""
 
             name = "silent"
-            takes: ClassVar[Value] = Value(None, "float32", None)
+            takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
 
             def __call__(self, values: np.ndarray) -> np.ndarray:
                 return values

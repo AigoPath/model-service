@@ -17,8 +17,8 @@ class Sigmoid(Step):
     """
 
     name = "sigmoid"
-    takes: ClassVar[Value] = Value(None, "float32", None)
-    gives: ClassVar[Value] = Value(None, "float32", None)
+    takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
+    gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         """Replace each logit with its sigmoid.

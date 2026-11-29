@@ -50,7 +50,11 @@ def stacked(
     stack = a_stack()
     producer = Producer("fake-model", summaries)
     path = tmp_path / "embeddings.h5"
-    stack.open(grid, Value("embedding", "float32", features.shape[1:]), producer)
+    stack.open(
+        grid,
+        Value(type="embedding", dtype="float32", shape=features.shape[1:]),
+        producer,
+    )
     for i in range(0, len(features), chunk):
         stack.add(
             Items(
@@ -179,7 +183,11 @@ def test_the_result_is_one_table_file_placed_over_the_level_holding_its_rows(
     stack = a_stack()
     features = features_for(len(cut.items), (4,))
 
-    stack.open(cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)))
+    stack.open(
+        cut.grid,
+        Value(type="embedding", dtype="float32", shape=(4,)),
+        Producer("m", ("s",)),
+    )
     stack.add(
         Items(
             cut.items.keys,
@@ -205,7 +213,11 @@ def test_release_removes_the_table_file(tissue_slide: Path) -> None:
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
     stack = a_stack()
 
-    stack.open(cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)))
+    stack.open(
+        cut.grid,
+        Value(type="embedding", dtype="float32", shape=(4,)),
+        Producer("m", ("s",)),
+    )
     stack.add(
         Items(
             cut.items.keys,
@@ -231,7 +243,9 @@ def test_a_header_the_file_cannot_hold_leaves_no_file(tissue_slide: Path) -> Non
     before = tables_in_the_temp_folder()
 
     with pytest.raises(ValueError, match="NULL"):
-        a_stack().open(cut.grid, Value("embedding", "float32", (4,)), unstorable)
+        a_stack().open(
+            cut.grid, Value(type="embedding", dtype="float32", shape=(4,)), unstorable
+        )
 
     assert tables_in_the_temp_folder() <= before
 
@@ -244,7 +258,7 @@ def an_open_stack(
     stack = a_stack()
     stack.open(
         cut.grid,
-        Value("embedding", "float32", (4,)),
+        Value(type="embedding", dtype="float32", shape=(4,)),
         Producer("m", summaries),
     )
     return stack, cut.items
@@ -288,15 +302,17 @@ def test_a_stack_whose_embeddings_no_model_made_cannot_open(
     )  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="model that makes the embeddings"):
-        a_stack().open(cut.grid, Value("embedding", "float32", (4,)), None)
+        a_stack().open(
+            cut.grid, Value(type="embedding", dtype="float32", shape=(4,)), None
+        )
 
 
 def test_stack_gives_a_table_with_a_row_axis_and_no_resolution() -> None:
-    taken = Value("embedding", "float32", (2, 8), resolution=0.5)
+    taken = Value(type="embedding", dtype="float32", shape=(2, 8), resolution=0.5)
 
     contract = a_stack().link(taken)
 
     assert contract.takes.fits(taken)
     assert contract.gives.given(contract.takes, taken) == Value(
-        "table", "float32", (None, 2, 8), "one"
+        type="table", dtype="float32", shape=(None, 2, 8), count="one"
     )
