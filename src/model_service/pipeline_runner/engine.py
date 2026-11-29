@@ -231,7 +231,7 @@ async def _run_stage(
         result = run.timings.time(fan.gather.name, fan.gather.close)
     except BaseException:
         if opened:
-            fan.gather.release()
+            _release(fan.gather)
         raise
     return result.with_validity(items.validity)
 
