@@ -32,6 +32,7 @@ from model_service.catalog import chain
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.pipelines import checks, output, parameters, references
 from model_service.catalog.pipelines.declaration import Pipeline
+from model_service.catalog.pipelines.parameters import ParameterFields, ParameterName
 from model_service.catalog.pipelines.providers import (
     providers_schema,
     resolve_providers,
@@ -69,8 +70,8 @@ class Fields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     summary: str = Field("", description="One line saying what the pipeline does.")
-    parameters: Any = Field(
-        None,
+    parameters: dict[ParameterName, ParameterFields] = Field(
+        default_factory=dict,
         description="What callers may change: `{<name>: {default: <value>}}`. "
         "An option binds to one with `{parameter: <name>}`.",
     )
@@ -106,8 +107,7 @@ def build_pipeline(
         The `Pipeline`, or None if anything failed.
     """
     fields = ctx.fields(Fields, document)
-    defaults, failed = parameters.declared(ctx, document.get("parameters"))
-    binder = parameters.Binder(ctx, defaults, failed, values)
+    binder = parameters.Binder(ctx, fields.parameters if fields else None, values)
     steps = references.steps(ctx.binding(binder), document.get("steps"))
     declared = binder.parameters()
     if fields is None or declared is None or steps is None or ctx.errors:
@@ -175,10 +175,6 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
         "pipeline",
         __base__=Fields,
         __doc__=SUMMARY,
-        parameters=(
-            dict[str, parameters.ParameterFields],
-            Field(None, description=info["parameters"].description),
-        ),
         steps=(
             list[step],  # type: ignore[valid-type]
             Field(None, description=info["steps"].description),

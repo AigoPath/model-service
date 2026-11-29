@@ -113,7 +113,11 @@ def _walk(model: type[BaseModel], loc: YamlPath) -> tuple[YamlPath, type[BaseMod
         annotation = _unalias(field.annotation)
         if typing.get_origin(annotation) is dict and parts:
             # A mapping of blocks by name: the next part is a name, not a key.
-            path.append(parts.pop(0))
+            name = parts.pop(0)
+            if parts == ["[key]"]:
+                # The name itself is invalid: report it at the mapping.
+                break
+            path.append(name)
             annotation = _unalias(typing.get_args(annotation)[-1])
         variants = _models(annotation)
         tag = str(parts[0]) if parts else ""

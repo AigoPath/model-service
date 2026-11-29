@@ -127,7 +127,7 @@ class ResolveContext:
             hint: How to fix it.
         """
         self.errors.append(
-            CatalogError(self.file_of(path), render_path(path), what, fits, hint, path)
+            CatalogError(self.file_of(path), render_path(path), what, fits, hint)
         )
 
     def component[K: Component](

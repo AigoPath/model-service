@@ -1,4 +1,4 @@
-"""Pipeline parameters: declared with a default, bound to options, merged and checked."""
+"""Pipeline parameters: declared with a default, bound to options and checked."""
 
 from __future__ import annotations
 
@@ -24,18 +24,6 @@ STRIDE = """
       stride: {default: 0.5}
     steps:
       - {use: tiles, stride_fraction: {parameter: stride}}
-      - {model: m1}
-      - {use: stitch}
-    output: heatmap
-"""
-
-ONE_VALUE_FOR_TWO_FRACTIONS = """
-    parameters:
-      fraction: {default: 0.5}
-    steps:
-      - use: tiles
-        stride_fraction: {parameter: fraction}
-        min_valid_fraction: {parameter: fraction}
       - {model: m1}
       - {use: stitch}
     output: heatmap
@@ -117,27 +105,6 @@ def test_a_parameter_takes_its_schema_from_the_option_it_is_bound_to(
     assert stride.schema["type"] == "number"
     assert (stride.schema["minimum"], stride.schema["maximum"]) == (0.05, 1)
     assert stride.schema["description"].startswith("How far apart tiles are")
-
-
-def test_a_parameter_shared_by_two_options_keeps_the_tighter_bounds(
-    root: Path,
-) -> None:
-    (fraction,) = pipeline(root, ONE_VALUE_FOR_TWO_FRACTIONS).parameters.values()
-
-    assert fraction.schema["minimum"] == 0.05
-    assert fraction.schema["maximum"] == 1
-    assert fraction.schema["exclusiveMaximum"] == 1
-    assert "minimum" in fraction.schema
-
-
-def test_a_parameter_shared_by_two_options_reaches_both(root: Path) -> None:
-    tuned = pipeline(root, ONE_VALUE_FOR_TWO_FRACTIONS).with_parameters(
-        {"fraction": 0.75}
-    )
-
-    options = tuned.steps[0].components()[0].options
-    assert options.stride_fraction == 0.75
-    assert options.min_valid_fraction == 0.75
 
 
 def test_a_caller_sets_parameters_by_name_and_nothing_else(root: Path) -> None:
@@ -260,7 +227,7 @@ def test_an_enumeration_option_binds_and_its_default_is_checked(root: Path) -> N
     loaded = pipeline(root, MODE)
     assert loaded.steps[0].components()[0].options.mode == "a"  # type: ignore[attr-defined]
     assert errors(root, MODE.replace("{default: a}", "{default: maybe}"))[0].startswith(
-        f"{FILE}:parameters.choice.default: `maybe` is invalid"
+        f"{FILE}:steps[0].mode: `maybe` is invalid"
     )
 
 
@@ -307,13 +274,12 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
         pytest.param(
             STRIDE.replace("{default: 0.5}", "{default: 2}"),
             [
-                f"{FILE}:parameters.stride.default: `2` is invalid: input should "
-                "be less than or equal to 1; it is bound to option `stride_fraction` of "
-                "`tiles` at steps[0]. stride_fraction: How far apart tiles "
+                f"{FILE}:steps[0].stride_fraction: `2` is invalid: input should "
+                "be less than or equal to 1. stride_fraction: How far apart tiles "
                 "are, as a share of the tile size: from 0.05 up to 1. 1 places "
                 "tiles side by side; 0.5 overlaps them by half, for a finer "
                 "result that takes about four times as long. Hint: change "
-                "`default`"
+                "`stride_fraction`"
             ],
             id="a default that fails the bound option",
         ),
@@ -321,7 +287,7 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
             STRIDE.replace("{default: 0.5}", "{}"),
             [
                 f"{FILE}:parameters.stride.default: missing key "
-                "`default`. default: The value a run uses "
+                "`parameters.stride.default`. default: The value a run uses "
                 "unless a caller or a provider sets one. Hint: add `default: …`"
             ],
             id="a parameter without a default",
@@ -330,11 +296,11 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
             MEAN,
             [
                 f"{FILE}:steps[1].scale: parameter `p` is bound to option "
-                "`channels` of `mean_intensity` at steps[1], an integer, and to "
-                "option `scale`, a number. Options bound to one parameter must "
-                "take one type. Hint: bind them to separate parameters"
+                "`channels` at steps[1] and to option `scale`, whose schemas "
+                "differ. Options bound to one parameter must have equal JSON "
+                "schemas. Hint: bind them to separate parameters"
             ],
-            id="bound options of incompatible types",
+            id="bound options with different schemas",
         ),
         pytest.param(
             STRIDE.replace("{parameter: stride}", "{parameter: stride, default: 1}"),

@@ -994,11 +994,12 @@
       "type": "string"
     },
     "parameters": {
-      "additionalProperties": {
-        "$ref": "#/$defs/ParameterFields"
-      },
-      "default": null,
       "description": "What callers may change: `{<name>: {default: <value>}}`. An option binds to one with `{parameter: <name>}`.",
+      "patternProperties": {
+        "^[a-z][a-z0-9]*(_[a-z0-9]+)*$": {
+          "$ref": "#/$defs/ParameterFields"
+        }
+      },
       "title": "Parameters",
       "type": "object"
     },

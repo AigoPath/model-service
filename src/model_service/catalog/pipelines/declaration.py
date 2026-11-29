@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from model_service.catalog.errors import CatalogInvalid
-from model_service.catalog.pipelines.parameters import InvalidParameters, blamed
+from model_service.catalog.pipelines.parameters import InvalidParameters
 
 
 if TYPE_CHECKING:
@@ -73,7 +73,7 @@ class Pipeline:
 
         Returns:
             An object schema with one property per parameter: the schema
-            merged from its bound options, with the file's default.
+            its bound options share, with the file's default.
         """
         return {
             "title": f"{self.id} parameters",
@@ -99,8 +99,8 @@ class Pipeline:
 
         Raises:
             InvalidParameters: For a name that is not a parameter, or values
-                the load refuses; the message names the parameters and what
-                the load reported.
+                the load refuses; the message names the parameters sent and
+                what the load reported.
         """
         unknown = sorted(set(values) - set(self.parameters))
         if unknown:
@@ -111,8 +111,7 @@ class Pipeline:
         try:
             return self.reload({**self.parameter_values(), **values})
         except CatalogInvalid as error:
-            names = blamed(self.parameters, values, error.errors)
             raise InvalidParameters(
-                f"invalid parameters of {self.id}: {', '.join(names)}; "
+                f"invalid parameters of {self.id}: {', '.join(sorted(values))}; "
                 + "; ".join(map(str, error.errors))
             ) from error
