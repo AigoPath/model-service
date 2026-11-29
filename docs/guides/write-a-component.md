@@ -142,15 +142,14 @@ many and gives one, a step (a map) keeps the count. They share what a step
 declares (`takes`, `gives`, `link()`), and each fixes its own count: a class
 that declares a split taking many fails when it is created, and a step takes
 whatever count it follows. A split whose input decides what it does, as `tiles`
-does for a slide, regions or a map, overrides `link(incoming)`, which returns
+does for a slide or a map, overrides `link(incoming)`, which returns
 the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
 the value) for the value before it.
 
 Items are `Items` (keys, data, `Placement`s, metadata) and a split describes
 how it cut as a `Grid`. A component reads the run through `RunContext`: the
-lazy `slide()`, the `regions()` of interest and the memoised `tissue()`; it
-declares what it reads in `inputs()` (extra run inputs, with whether each is
-required) and `reads()` (`tissue`).
+lazy `slide()` and the `regions()` of interest; it declares what it reads in
+`inputs()` (extra run inputs, with whether each is required).
 
 Every `Items` also carries a `validity`: a `Validity` band of the places where
 the data means anything, everywhere by default. `passes(placement,
@@ -198,19 +197,37 @@ The shared components and what they take:
 
 | Component | Kind | Takes, gives |
 | --- | --- | --- |
-| `tiles` | split | slide, regions or a map to tiles |
+| `tiles` | split | the slide or a map to tiles, where the validity band lets them through; `min_valid_fraction` is the share of each mask a tile needs |
 | `stitch` | gather | score maps to one map; optional `mpp` pools each tile's map to a coarser resolution |
 | `stack` | gather | embeddings to a table, in key order |
 | `read_level` | step | the slide to one image at an `mpp` |
-| `threshold_regions` | step | one stitched map to the regions where it reaches a threshold |
+| `tissue_otsu` | step | the slide, with its band narrowed to the tissue multi-Otsu finds |
+| `mask_input` | step | the slide, with its band narrowed to the run input `tissue_mask` |
+| `roi` | step | the slide, with its band narrowed to the run's `region_of_interest`; `required` says whether the run must give it |
+| `score_threshold` | step | one stitched map to the slide, narrowed to where the map reaches a threshold (and the map's own band) |
 | `write` | output | any one-item value with a file format, in that format |
 | `region_fraction` | output | one stitched map to each region's share of tissue at or above a threshold |
 
-`region_fraction` measures on the finer of the map's cells and the run's tissue
-mask: a pixel counts for a region when its centre is inside the polygon, it is
-tissue when the mask says so, and it is positive when its map cell was scored
-and reaches the threshold. A positive pixel off the tissue is not counted, so a
-share never passes 1, and a region without tissue has no value.
+`region_fraction` measures on the finer of the map's cells and the finest
+raster of the map's band: a pixel counts for a region when its centre is inside
+the polygon, it is valid when the band says so (with no band, every pixel is),
+and it is positive when its map cell was scored and reaches the threshold. A
+positive pixel the band rules out is not counted, so a share never passes 1,
+and a region without a valid pixel has no value.
+
+### Narrowing the band
+
+A component that limits where later work runs is an ordinary map step from the
+slide to the slide that returns its input with a narrower band, so adding a
+way to make masks changes neither the runner nor the loader. Derive from
+`SlideNarrowing` (`components/steps/_narrowing.py`) and write
+`narrowed(band, run)`, which returns `band.narrow_raster(pixels, placement)` or
+`band.narrow_regions(polygons)`. Place a raster over the level it was made on:
+give its `Placement` the `level_size` of that level, so a window on another
+level maps through the levels' real sizes. A step reads the flowing value and
+the run's inputs and never an earlier step's output; the band is the only side
+channel, and it only narrows. A mask that arrives as a run input declares it in
+`inputs()` (`mask_input` does).
 
 ## Test it
 

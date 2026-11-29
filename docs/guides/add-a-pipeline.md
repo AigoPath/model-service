@@ -21,13 +21,13 @@ whole heatmap job:
 summary: Scores each tile of a prostate slide into a heatmap.
 parameters:
   stride_fraction: {default: 0.5}
-  skip_background: {default: true}
-  min_tissue_fraction: {default: 0.0}
+  min_valid_fraction: {default: 0.0}
 steps:
+  - {use: tissue_otsu}
+  - {use: roi}
   - use: tiles
     stride_fraction: {parameter: stride_fraction}
-    skip_background: {parameter: skip_background}
-    min_tissue_fraction: {parameter: min_tissue_fraction}
+    min_valid_fraction: {parameter: min_valid_fraction}
   - {model: prostate-classifier-1}
 outputs:
   heatmap: {use: stitch}
@@ -51,11 +51,29 @@ change what differs:
   takes: `[tiles, {model: virchow2}, {model: tissue-head}]`.
 - Options are written as values (`stride_fraction: 1.0` places tiles side by
   side, 0.5 overlaps them by half) or bound to a parameter. Options you
-  neither write nor bind keep the component's default.
-  `region_of_interest: required` makes callers send regions: a
-  [`regions`](../reference/formats.md#regions) GeoJSON file of polygons
-  with IDs. `tiles` reads only tiles that overlap one. The pipeline's inputs
+  neither write nor bind keep the component's default. The pipeline's inputs
   are the slide and whatever its components read beside it.
+- Where `tiles` cuts is a **gate**, and the file says what makes it. The value
+  carries a [validity band](../glossary.md), the places where
+  it means anything, which starts as everywhere. Steps before `tiles` narrow
+  it and `tiles` cuts only where every one says yes, so a pipeline with no
+  such step filters nothing and nothing happens that the file does not say.
+  `tissue_otsu` narrows it to the tissue multi-Otsu finds (a slide it cannot
+  handle fails with an `InvalidInvocation`; a pipeline that must run on such
+  slides leaves the step out). `mask_input` narrows it to a mask the caller
+  gives as the input `tissue_mask`: a pyramidal image over the whole slide,
+  non-zero meaning keep. `roi` narrows it to the polygons the caller draws, as
+  the input `region_of_interest` (a [`regions`](../reference/formats.md#regions)
+  GeoJSON file with IDs): `{use: roi, required: true}` makes callers send
+  them, plain `roi` accepts them. Steps combine by intersection, so every one
+  applies. `tiles` itself reads a share: with `min_valid_fraction` above 0 a
+  tile needs more than that share of each mask valid, not just one pixel.
+- A segmentation can gate a second model. `[tissue_otsu, tiles, <segmenter>,
+  stitch, {use: score_threshold, threshold: 0.5}, tiles, <grader>]` stitches
+  the segmenter's map, narrows the slide to where it reached the threshold
+  (and kept every earlier narrowing, tissue included), and the second `tiles`
+  cuts the slide only there. What a step reads is the flowing value and the
+  run's inputs; a step never names an earlier step's output.
 - `parameters` is the pipeline's interface: what a caller may change, each
   with its default. Bind an option with `option: {parameter: <name>}`; a
   bound option holds no value of its own. Several options, in one component
@@ -73,8 +91,9 @@ change what differs:
   into an `embedding_table` and needs an encoder, a model with
   `output: {type: embedding}`. `write` writes a final value of one item in
   its value type's format; steps ending in a gather, then `write` and
-  `region_fraction`, give a map and the share of each region's tissue over a
-  threshold (`tumor-purity`). Several outputs are allowed only when they
+  `region_fraction`, give a map and the share of each region's valid pixels
+  over a threshold (`tumor-purity`, whose `tissue_otsu` makes the valid pixels
+  the tissue, so glass inside a polygon does not lower the share). Several outputs are allowed only when they
   serve one purpose: per-region measurements and the map they were measured
   on, not an embedding table and a head's scores. Output names are unique;
   repeating a key is a load error.

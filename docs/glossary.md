@@ -73,9 +73,9 @@ the writer knowing the pipeline.
 
 **Run context**:
 The run's own artifacts that any component may read, beside the flowing value:
-the slide, opened on first use, the regions of interest a user drew and the
-tissue mask, computed once on first use. A component declares what it reads
-with `inputs()` and `reads()`.
+the slide, opened on first use, and the inputs the caller gave, such as the
+regions of interest a user drew. A component declares the inputs it reads with
+`inputs()`.
 
 **Sink**:
 The component that collects a pipeline's results into one output file of a
@@ -316,15 +316,32 @@ Pipelines read the slide level closest to it.
 **Region of interest**:
 One or more named areas limiting a pipeline to part of a slide, sent as a
 [`regions`](reference/formats.md#regions) file: GeoJSON polygons in level-0
-pixels, each with an ID. A pipeline requires it, accepts it, or ignores it.
-Per-region sinks such as `region_fraction` report one number per ID.
+pixels, each with an ID. A pipeline's `roi` step requires or accepts it, and
+narrows the validity band to it. Per-region outputs such as
+`region_fraction` report one number per ID.
 _Avoid_: ROI mask
 
 **Tissue mask**:
 A mask separating tissue from background, so a pipeline can skip empty
-glass. Pipelines compute their own from colour saturation until QC publishes
-one.
+glass. The `tissue_otsu` step computes one with multi-Otsu on the slide's
+coarse level until QC publishes one; `mask_input` takes one the caller gives.
+It narrows the validity band like any other gate.
 _Avoid_: Coverage mask
+
+**Validity band**:
+The places where a flowing value means anything: a list of yes/no rasters,
+each with its placement on a slide level, and optionally regions in level-0
+pixels. A spot is valid only where every raster and the regions say yes. A
+step can only narrow the band (logical AND); nothing widens it. The `scored`
+mask of a stitched map is the same idea at tile coverage. Every item carries
+one, everywhere valid by default; `tiles` cuts only where it says yes and
+`region_fraction` measures over its valid pixels.
+
+**Gate**:
+Anything that limits where later work runs: a tissue mask, a drawn region of
+interest, a segmentation model's thresholded map. A gate is an ordinary step
+that narrows the validity band (`tissue_otsu`, `mask_input`, `roi`,
+`score_threshold`), written in the pipeline file before the `tiles` it limits.
 
 ## Quality control
 
