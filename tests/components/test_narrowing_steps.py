@@ -230,6 +230,16 @@ def test_a_file_of_no_regions_leaves_nothing_valid(
     assert kept == set()
 
 
+def test_a_malformed_region_of_interest_is_the_callers_error(
+    tmp_path: Path, positional: Path
+) -> None:
+    path = tmp_path / "roi.geojson"
+    path.write_text("not json")
+
+    with pytest.raises(InvalidInvocation, match="region_of_interest"):
+        corners([Roi.from_options({})], positional, tmp_path, region_of_interest=path)
+
+
 def test_narrowing_steps_combine_by_intersection(
     tmp_path: Path, positional: Path
 ) -> None:

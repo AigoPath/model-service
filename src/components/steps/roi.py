@@ -67,7 +67,9 @@ class Roi(SlideNarrowing):
         Raises:
             InvalidInvocation: The regions input is not readable regions.
         """
-        regions = run.regions()
-        if regions is None:
+        from components.slides.tile_reader import read_regions
+
+        path = run.inputs.get(REGION_OF_INTEREST)
+        if path is None:
             return band
-        return band.narrow_regions(r.geometry for r in regions)
+        return band.narrow_regions(r.geometry for r in read_regions(path))

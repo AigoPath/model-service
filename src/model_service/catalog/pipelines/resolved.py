@@ -16,7 +16,7 @@ with its declaration and digest, and a digest over all of it:
     {"use": "roi", "required": false},
     {"use": "tiles", "tile_size": 512, "mpp": 0.468, "stride_fraction": 0.5, ...},
     {"model": "prostate-classifier-1"},
-    {"use": "stitch", "mpp": null}
+    {"use": "stitch"}
   ],
   "output": "heatmap",
   "models": {"prostate-classifier-1": {"digest": "...", "declaration": {...}}},

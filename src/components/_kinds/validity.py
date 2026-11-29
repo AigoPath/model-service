@@ -16,11 +16,10 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from components._kinds.raster_layer import RasterLayer
-from components._kinds.region_overlap import overlaps
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
     import numpy as np
     from numpy.typing import NDArray
@@ -89,4 +88,31 @@ class Validity:
         """
         if not all(layer.passes(window, min_fraction) for layer in self.layers):
             return False
-        return self.regions is None or overlaps(self.regions, window)
+        return self.regions is None or _overlaps(self.regions, window)
+
+
+def _overlaps(regions: Sequence[BaseGeometry], window: Placement) -> bool:
+    """Whether a window and regions share some area; touching is not enough.
+
+    Ratiopath's `tile_annotations` cuts the regions to the window.
+
+    Args:
+        regions: Regions in level-0 pixels.
+        window: The window, on the level it is read from.
+
+    Returns:
+        True when they share area.
+    """
+    import numpy as np
+    from ratiopath.tiling.annotations import tile_annotations
+    from shapely import box
+
+    part = next(
+        tile_annotations(
+            regions,
+            box(0, 0, window.width, window.height),
+            [np.array([window.x, window.y])],
+            window.downsample,
+        )
+    )
+    return part.area > 0

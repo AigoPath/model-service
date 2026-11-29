@@ -24,7 +24,6 @@ from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
 from components.steps.score_threshold import ScoreThreshold
 from components.steps.sigmoid import Sigmoid
-from components.value_types import regions
 from model_service.registry import default_registry
 from tests.components.helpers import fake_slide
 
@@ -188,10 +187,11 @@ def test_the_steps_slot_takes_steps_splits_and_gathers() -> None:
 
 
 def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:
-    with RunContext({"slide": tmp_path / "missing.tiff"}) as run:
-        assert run.regions() is None
-        with pytest.raises(InvalidInvocation, match="not a readable slide"):
-            run.slide()
+    with (
+        RunContext({"slide": tmp_path / "missing.tiff"}) as run,
+        pytest.raises(InvalidInvocation, match="not a readable slide"),
+    ):
+        run.slide()
 
 
 def test_the_run_hands_out_one_slide(tmp_path: Path) -> None:
@@ -203,27 +203,3 @@ def test_the_run_hands_out_one_slide(tmp_path: Path) -> None:
         assert item.placements == (
             Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5)),
         )
-
-
-def test_the_run_reads_the_region_of_interest_once(tmp_path: Path) -> None:
-    from shapely import box
-
-    path = tmp_path / "roi.geojson"
-    regions.write(path, (regions.Region("a", box(0, 0, 10, 10)),))
-
-    with RunContext({"slide": tmp_path / "s", "region_of_interest": path}) as run:
-        found = run.regions()
-        assert found is not None
-        assert [r.id for r in found] == ["a"]
-        assert run.regions() is found
-
-
-def test_a_malformed_region_of_interest_is_the_callers_error(tmp_path: Path) -> None:
-    path = tmp_path / "roi.geojson"
-    path.write_text("not json")
-
-    with (
-        RunContext({"slide": tmp_path / "s", "region_of_interest": path}) as run,
-        pytest.raises(InvalidInvocation, match="region_of_interest"),
-    ):
-        run.regions()

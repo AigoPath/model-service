@@ -21,8 +21,6 @@ if TYPE_CHECKING:
 
     from ratiopath.openslide import OpenSlide
 
-    from components.value_types.regions import Region
-
 
 SLIDE = "slide"
 REGION_OF_INTEREST = "region_of_interest"
@@ -48,8 +46,6 @@ class RunContext:
         self.inputs = dict(inputs)
         self._stack = ExitStack()
         self._slide: OpenSlide | None = None
-        self._regions_read = False
-        self._regions: tuple[Region, ...] | None = None
 
     def __enter__(self) -> Self:
         """Start the run's lifetime."""
@@ -112,21 +108,3 @@ class RunContext:
             One item whose data is the open slide, placed over level 0.
         """
         return Items.one(self.slide(), self.level_placement(0))
-
-    def regions(self) -> tuple[Region, ...] | None:
-        """The regions of interest the run was given, read on first use.
-
-        Returns:
-            The regions in level-0 pixels, or None when the run gave none.
-
-        Raises:
-            InvalidInvocation: The input is not readable regions.
-        """
-        if not self._regions_read:
-            path = self.inputs.get(REGION_OF_INTEREST)
-            if path is not None:
-                from components.slides.tile_reader import read_regions
-
-                self._regions = read_regions(path)
-            self._regions_read = True
-        return self._regions
