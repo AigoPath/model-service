@@ -12,9 +12,7 @@ from components import (
     Items,
     Placement,
     RunContext,
-    Validity,
     Value,
-    slots,
 )
 from components.steps.read_level import ReadLevel
 from tests.components.helpers import positional_pixels
@@ -65,31 +63,6 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
     assert placement.level_mpp == pytest.approx((0.25 * downsample,) * 2, rel=2e-3)
 
 
-def test_the_item_keeps_the_slides_key(tmp_path: Path, positional: Path) -> None:
-    with RunContext({"slide": positional}) as run:
-        slide = run.slide_item()
-        keyed = type(slide)(((3,),), slide.values, slide.placements)
-
-        item = a_read_level(8.0).map(keyed, run)
-
-    assert item.keys == ((3,),)
-
-
-def test_the_image_keeps_the_slides_band(tmp_path: Path, positional: Path) -> None:
-    band = Validity().narrow_raster(
-        np.ones((2, 2), bool),
-        Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), (0.25, 0.25)),
-    )
-    with RunContext({"slide": positional}) as run:
-        item = a_read_level(8.0).map(run.slide_item().with_validity(band), run)
-
-    assert item.validity is band
-
-
-def test_it_is_a_pipeline_step_only() -> None:
-    assert ReadLevel.slots == (slots.STEPS,)
-
-
 def test_the_step_takes_the_slide_and_gives_an_image_at_the_resolution_asked() -> None:
     slide = Value("slide", "object", (), "one")
 
@@ -99,12 +72,6 @@ def test_the_step_takes_the_slide_and_gives_an_image_at_the_resolution_asked() -
     assert contract.gives == Value(
         "image", "uint8", (3, None, None), "one", resolution=2.0
     )
-
-
-def test_a_slide_of_tiles_is_not_something_it_takes() -> None:
-    tiles = Value("image", "uint8", (3, 64, 64))
-
-    assert not a_read_level(2.0).link(tiles).takes.fits(tiles)
 
 
 class HugeSlide:

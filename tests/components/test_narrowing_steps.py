@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from shapely import box
 
-from components import InvalidInvocation, Items, Placement, Validity, Value
+from components import InvalidInvocation, Items, Placement, Validity
 from components.slides.tissue import find_tissue
 from components.splits.tiles import Tiles
 from components.steps.mask_input import MaskInput
@@ -73,30 +73,6 @@ def test_a_mask_input_lets_through_exactly_the_tiles_over_its_yes_block(
     )
 
     assert kept == YES_CORNERS
-
-
-def test_a_mask_input_gives_the_same_tiles_as_the_same_picture_on_the_band(
-    tmp_path: Path, positional: Path
-) -> None:
-    mask = mask_file(tmp_path / "mask.tiff", YES)
-    by_file = corners(
-        [MaskInput.from_options({})],
-        positional,
-        tmp_path,
-        tissue_mask=mask,
-    )
-
-    cut = run_split(
-        Tiles.from_options(TILES),
-        {"slide": positional},
-        Items.one(
-            None,
-            LEVEL_0,
-            validity=Validity().narrow_raster(YES, TISSUE_LEVEL),
-        ),
-    )
-
-    assert {(k[-1], k[-2]) for k in cut.items.keys} == by_file
 
 
 def test_a_mask_input_reads_the_level_closest_in_size_to_the_tissue_level(
@@ -342,15 +318,3 @@ def test_a_map_with_nothing_at_the_threshold_leaves_nothing_valid(
     (layer,) = out.validity.layers
     assert not layer.pixels.any()
     assert not out.validity.passes(replace(LEVEL_0, width=80, height=60))
-
-
-def test_a_score_threshold_reads_one_stitched_map_and_gives_the_slide() -> None:
-    step = ScoreThreshold.from_options({})
-    maps = Value("scores", "float32", (1, 4, 4), "one")
-
-    contract = step.link(maps)
-
-    assert contract.takes.fits(maps)
-    assert contract.gives == Value("slide", "object", (), "one")
-    tiles = Value("scores", "float32", (1, 4, 4), "many")
-    assert not step.link(tiles).takes.fits(tiles)

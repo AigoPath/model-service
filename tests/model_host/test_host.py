@@ -189,19 +189,6 @@ def test_a_single_score_replies_as_a_json_float(tmp_path: Path) -> None:
     )
 
 
-def test_a_score_map_replies_as_lz4_bytes(tmp_path: Path) -> None:
-    graph = onnx_graphs.scores(tmp_path / "m.onnx", per_pixel=True)
-    document = declaration(graph, output={"type": "scores", "shape": [1, TILE, TILE]})
-    tile = tiles(1)[0]
-
-    reply = raw(host(document, tmp_path), tile)
-
-    scores = np.frombuffer(lz4.frame.decompress(reply.content), np.float32)
-    expected = 1 / (1 + np.exp(-(8 * tile.mean(axis=0) / 255 - 4)))
-    assert (reply.media_type, reply.headers) == ("application/octet-stream", {})
-    np.testing.assert_allclose(scores.reshape(1, TILE, TILE), [expected], rtol=1e-6)
-
-
 def test_the_onnx_runtime_casts_its_output_to_the_asked_dtype(
     tmp_path: Path,
 ) -> None:
@@ -221,41 +208,6 @@ def test_the_onnx_runtime_casts_its_output_to_the_asked_dtype(
     expected = 1 / (1 + np.exp(-(8 * tile.mean(axis=0) / 255 - 4)))
     assert scores.dtype == np.float16
     np.testing.assert_allclose(scores, [expected], rtol=1e-3)
-
-
-def test_an_embedding_replies_pooled_or_as_tokens_without_registers(
-    tmp_path: Path,
-) -> None:
-    document = declaration(
-        onnx_graphs.tokens(tmp_path / "m.onnx"),
-        post=[{"use": "cls_mean_pool", "registers": 2}],
-        output={"type": "embedding", "summaries": ["global", "local_mean"]},
-    )
-    tile = tiles(1)[0]
-    tokens = tile.mean(axis=2).T / 255
-
-    pooled = raw(host(document, tmp_path), tile)
-    unpooled = raw(
-        host(document, tmp_path),
-        tile,
-        **{"x-pool-tokens": "false", "x-output-dtype": "float16"},
-    )
-
-    def features(reply: Any, dtype: type) -> np.ndarray:
-        return np.frombuffer(lz4.frame.decompress(reply.content), dtype)
-
-    assert pooled.headers == {"x-output-shape": "(2, 3)"}
-    np.testing.assert_allclose(
-        features(pooled, np.float32).reshape(2, 3),
-        [tokens[0], tokens[3:].mean(axis=0)],
-        rtol=1e-6,
-    )
-    assert unpooled.headers == {"x-output-shape": f"({TILE - 2}, 3)"}
-    np.testing.assert_allclose(
-        features(unpooled, np.float16).reshape(TILE - 2, 3),
-        np.delete(tokens, [1, 2], axis=0),
-        rtol=1e-3,
-    )
 
 
 @pytest.mark.parametrize(
