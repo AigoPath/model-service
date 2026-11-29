@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
     from components._kinds.run_context import RunContext
+    from components._kinds.validity import Validity
     from components.splits.tiles import TilesOptions
     from model_service.formats.regions import Region
 
@@ -128,8 +129,9 @@ def tiles_of(options: TilesOptions) -> Value:
 class SlideMode(TileMode):
     """Tiles of the run's slide at the level closest to `mpp`.
 
-    A tile is read unless it has no tissue, when background is skipped, or
-    lies outside the region of interest, when the run gave one.
+    A tile is read when the item's band lets it through, together with the
+    tissue when background is skipped and the region of interest when the run
+    gave one. Each tile carries the item's band, not that narrowing.
     """
 
     def contract(self, options: TilesOptions, incoming: Value) -> Contract:
@@ -144,10 +146,8 @@ class SlideMode(TileMode):
         """
         return Contract(SLIDE_TAKES, tiles_of(options))
 
-    def regions(
-        self, options: TilesOptions, item: Items, run: RunContext
-    ) -> tuple[Region, ...] | None:
-        """The regions a tile must overlap.
+    def gate(self, options: TilesOptions, item: Items, run: RunContext) -> Validity:
+        """Where a tile may be read: the item's band, limited to the region of interest.
 
         Args:
             options: The options of `tiles`.
@@ -155,9 +155,12 @@ class SlideMode(TileMode):
             run: The run's artifacts.
 
         Returns:
-            The regions of interest, or None for the whole slide.
+            The band a tile must pass.
         """
-        return run.regions() if options.region_of_interest != "ignored" else None
+        regions = run.regions() if options.region_of_interest != "ignored" else None
+        if regions is None:
+            return item.validity
+        return item.validity.narrow_regions(r.geometry for r in regions)
 
     @contextmanager
     def cut(self, options: TilesOptions, item: Items, run: RunContext) -> Iterator[Cut]:
@@ -181,10 +184,14 @@ class SlideMode(TileMode):
 
         tile_size, mpp, stride = geometry(options)
         slide = run.slide()
-        regions = self.regions(options, item, run)
-        tissue = run.tissue() if options.skip_background else None
-        reader = TileReader(slide, regions, mpp, tissue, options.min_tissue_fraction)
+        reader = TileReader(slide, mpp)
         extent_x, extent_y = slide.level_dimensions[reader.level]
+        gate = self.gate(options, item, run)
+        if options.skip_background:
+            gate = gate.narrow_raster(
+                run.tissue().pixels,
+                Placement(reader.level, 0, 0, extent_x, extent_y, reader.downsample),
+            )
         mpp_x, mpp_y = slide.slide_resolution(reader.level)
         parent = item.keys[0]
         grid = Grid(
@@ -207,17 +214,9 @@ class SlideMode(TileMode):
             Returns:
                 The tiles kept, with their placements.
             """
-            read = [(key, reader.read(key[-1], key[-2], tile_size)) for key in chosen]
-            kept = [(key, tile) for key, tile in read if tile is not None]
-            tiles: np.ndarray = (
-                np.stack([tile for _, tile in kept])
-                if kept
-                else np.empty((0, 3, tile_size, tile_size), np.uint8)
-            )
-            return Items(
-                tuple(key for key, _ in kept),
-                tiles,
-                tuple(
+            placed = [
+                (
+                    key,
                     Placement(
                         reader.level,
                         key[-1],
@@ -225,9 +224,25 @@ class SlideMode(TileMode):
                         tile_size,
                         tile_size,
                         reader.downsample,
-                    )
-                    for key, _ in kept
-                ),
+                    ),
+                )
+                for key in chosen
+            ]
+            kept = [
+                (key, placement)
+                for key, placement in placed
+                if gate.passes(placement, options.min_tissue_fraction)
+            ]
+            tiles: np.ndarray = (
+                np.stack([reader.read(key[-1], key[-2], tile_size) for key, _ in kept])
+                if kept
+                else np.empty((0, 3, tile_size, tile_size), np.uint8)
+            )
+            return Items(
+                tuple(key for key, _ in kept),
+                tiles,
+                tuple(placement for _, placement in kept),
+                validity=item.validity,
             )
 
         yield Cut(grid, grid_keys(parent, grid.extent, tile_size, stride), load)
@@ -252,10 +267,8 @@ class RegionsMode(SlideMode):
         """
         return Contract(REGIONS_TAKES, tiles_of(options))
 
-    def regions(
-        self, options: TilesOptions, item: Items, run: RunContext
-    ) -> tuple[Region, ...] | None:
-        """The regions of the item, clipped to the region of interest if there is one.
+    def gate(self, options: TilesOptions, item: Items, run: RunContext) -> Validity:
+        """The band limited to the regions the item holds, then to the region of interest.
 
         Args:
             options: The options of `tiles`.
@@ -263,20 +276,13 @@ class RegionsMode(SlideMode):
             run: The run's artifacts.
 
         Returns:
-            The regions, or their intersection with the region of interest.
+            The band a tile must pass.
         """
         held: tuple[Region, ...] = item.values[0]
-        roi = super().regions(options, item, run)
-        if roi is None:
-            return held
-        from shapely import unary_union
-
-        from model_service.formats.regions import Region
-
-        shared = unary_union([r.geometry for r in held]).intersection(
-            unary_union([r.geometry for r in roi])
+        within = item.with_validity(
+            item.validity.narrow_regions(r.geometry for r in held)
         )
-        return (Region("shared", shared),)
+        return super().gate(options, within, run)
 
 
 class MapMode(TileMode):
@@ -397,6 +403,7 @@ class MapMode(TileMode):
                     )
                     for key in kept
                 ),
+                validity=item.validity,
             )
 
         yield Cut(grid, grid_keys(parent, grid.extent, tile_size, stride), load)

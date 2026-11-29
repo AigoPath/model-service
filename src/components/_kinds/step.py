@@ -79,8 +79,10 @@ class Step(Chained):
             run: The run's artifacts, for a step that reads them.
 
         Returns:
-            One item per item taken, with the same keys and placements.
-            A step that reads the run, or moves data on the slide, overrides it.
+            One item per item taken, with the same keys, placements and
+            band. A step that reads the run, or moves data on the slide,
+            overrides it and gives the band on, narrowed or not: nothing but
+            a narrowing step may change it.
         """
         return items.with_values(self(items.values))
 

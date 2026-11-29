@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from components import Output, Value
+from components import Output, Placement, Step, Validity, Value
 from model_service.catalog import load_catalog
 from model_service.catalog.models import Model
 from model_service.pipeline_runner.engine import run_plan
@@ -25,6 +25,8 @@ from tests.support.pipeline_catalog import REGISTRY, write
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
     from pathlib import Path
+
+    from numpy.typing import NDArray
 
     from components import Chained, Destination, Grid, Items, RunContext
     from model_service.pipeline_runner.plan import Plan
@@ -76,6 +78,61 @@ class Failing(Output):
 
     def close(self) -> Path:
         raise RuntimeError("the second output cannot be written")
+
+
+class Narrow(Step):
+    """A step that narrows the band of the slide with a yes/no raster.
+
+    Attributes:
+        given: The band it gave last.
+    """
+
+    name = "narrow"
+    takes: ClassVar[Value] = Value("slide", "object", (), "one")
+    gives: ClassVar[Value] = Value(None, "object", (), "one")
+
+    @classmethod
+    def by(cls, pixels: NDArray[np.bool_], placement: Placement) -> Narrow:
+        """A step adding the raster to the band it is given."""
+        step = cls.from_options({})
+        step.pixels, step.placement = pixels, placement
+        step.given = Validity()
+        return step
+
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values
+
+    def map(self, items: Items, run: RunContext) -> Items:
+        self.given = items.validity.narrow_raster(self.pixels, self.placement)
+        return items.with_validity(self.given)
+
+
+class Probe(Step):
+    """A step that gives its items on and notes the band and keys it saw.
+
+    Attributes:
+        seen: The band of each batch it was given.
+        keys: Every key it was given.
+    """
+
+    name = "probe"
+    takes: ClassVar[Value] = Value(None, "float32", None)
+    gives: ClassVar[Value] = Value(None, "float32", None)
+
+    @classmethod
+    def new(cls) -> Probe:
+        """A probe that has seen nothing."""
+        probe = cls.from_options({})
+        probe.seen, probe.keys = [], []
+        return probe
+
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values
+
+    def map(self, items: Items, run: RunContext) -> Items:
+        self.seen.append(items.validity)
+        self.keys.extend(items.keys)
+        return items
 
 
 def load_models(root: Path, files: Mapping[str, str]) -> dict[str, Model]:

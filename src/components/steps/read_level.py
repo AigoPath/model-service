@@ -88,8 +88,8 @@ class ReadLevel(Step):
             run: The run's artifacts; unused.
 
         Returns:
-            One item with the slide's key, the image, its placement on the
-            level read and the level's `level_mpp`.
+            One item with the slide's key and band, the image, its placement on
+            the level read and the level's `level_mpp`.
 
         Raises:
             InvalidInvocation: The level is too large to read whole.
@@ -102,7 +102,9 @@ class ReadLevel(Step):
         )
         mpp_x, mpp_y = slide.slide_resolution(level)
         meta = {"level_mpp": (float(mpp_x), float(mpp_y))}
-        return Items.one(image, placement, key=items.keys[0], meta=meta)
+        return Items.one(
+            image, placement, key=items.keys[0], meta=meta, validity=items.validity
+        )
 
     def _read(self, slide: OpenSlide) -> tuple[int, np.ndarray]:
         """Read the level closest to `mpp`.

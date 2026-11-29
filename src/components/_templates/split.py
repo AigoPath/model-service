@@ -91,6 +91,7 @@ class MyComponent(Split):
                 tuple(
                     Placement(0, key[-1], key[-2], size, size, 1.0) for key in chosen
                 ),
+                validity=item.validity,
             )
 
         yield Cut(grid, keys, load)

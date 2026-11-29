@@ -47,6 +47,17 @@ per level pixel. Level-0 positions are derived from the integers, never stored
 as floats.
 _Avoid_: Position, coordinates (as a stored pair)
 
+**Validity band**:
+The places where an item's value means anything: a list of yes/no rasters,
+each with its placement on a slide level, and optional regions in level-0
+pixels. A spot is valid only where every raster and the regions say yes; a
+step can only narrow the band. The default band has everything valid. It
+answers whether a tile window passes (more than a minimum share of each
+raster's window valid, any overlap with the regions) and which pixels of a map
+are valid, asking each layer at its own scale and never resampling one into
+another. A split gives every tile its parent's band, a map and a model keep
+it, and a gather's one item keeps the band of the item that was cut.
+
 **Split, map, gather**:
 The three things a pipeline's chain does to a value. A **split** (`tiles`) turns
 one item into many, a **map** (a step, or a model) turns each item into one and

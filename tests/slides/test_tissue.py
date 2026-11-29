@@ -10,9 +10,9 @@ from unittest import mock
 import numpy as np
 from ratiopath.openslide import OpenSlide
 
+from components import Placement, Validity
 from model_service.contracts.failures import InvalidInvocation
 from model_service.slides import tissue
-from model_service.slides.tile_reader import TileReader
 from tests.components.helpers import fake_slide
 
 
@@ -50,19 +50,22 @@ class TissueTests(unittest.TestCase):
         ):
             tissue.find_tissue(slide)
 
-    def test_min_tissue_fraction_skips_tiles_mostly_glass(self) -> None:
+    def test_min_valid_fraction_skips_tiles_mostly_glass(self) -> None:
         # Level 0 tile at (300, 300) of 200 px: tissue (400..1200) covers a quarter of it.
-        with (
-            OpenSlide(str(self.path)) as slide,
-            TileReader.open(slide, None, 0.5, skip_background=True) as any_tissue,
-            TileReader.open(
-                slide, None, 0.5, skip_background=True, min_tissue_fraction=0.6
-            ) as mostly_tissue,
-        ):
-            self.assertIsNotNone(any_tissue.read(300, 300, 200))
-            self.assertIsNone(mostly_tissue.read(300, 300, 200))
-            self.assertIsNotNone(mostly_tissue.read(500, 500, 200))
-            self.assertIsNone(any_tissue.read(0, 0, 200))
+        with OpenSlide(str(self.path)) as slide:
+            width, height = slide.level_dimensions[0]
+            band = Validity().narrow_raster(
+                tissue.find_tissue(slide).pixels,
+                Placement(0, 0, 0, width, height, 1.0),
+            )
+
+        def tile(x: int, y: int) -> Placement:
+            return Placement(0, x, y, 200, 200, 1.0)
+
+        self.assertTrue(band.passes(tile(300, 300), 0.0))
+        self.assertFalse(band.passes(tile(300, 300), 0.6))
+        self.assertTrue(band.passes(tile(500, 500), 0.6))
+        self.assertFalse(band.passes(tile(0, 0), 0.0))
 
 
 if __name__ == "__main__":

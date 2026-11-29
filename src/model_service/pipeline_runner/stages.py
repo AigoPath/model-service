@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
     from concurrent.futures import Executor, Future
 
-    from components import Cut, Grid, Key, RunContext
+    from components import Cut, Grid, Key, RunContext, Validity
     from model_service.pipeline_runner.plan import Stage
     from model_service.pipeline_runner.streaming import Concurrency
     from model_service.pipeline_runner.timing import Timings
@@ -116,7 +116,7 @@ class StageRunner:
 
     async def run(
         self, stage: Stage, start: Items, sink: Sink, progress: StageProgress
-    ) -> None:
+    ) -> Validity:
         """Run a stage from its starting item into a sink, opening the sink.
 
         The caller closes the sink after, or aborts it if this raises.
@@ -126,6 +126,9 @@ class StageRunner:
             start: The one item it starts from.
             sink: Where its items go.
             progress: Where it reports.
+
+        Returns:
+            The band of the item the stage cut, which a gather's result keeps.
         """
         items = start
         for mapper in stage.head:
@@ -137,12 +140,13 @@ class StageRunner:
             sink.open(None)
             sink.add(items)
             progress.share(1.0)
-            return
+            return items.validity
         with cutting.split.cut(items, cutting.takes, self._run) as cut:
             sink.open(cut.grid)
             # A gather writing a header needs the producer even if every piece is dropped.
             sink.add(_empty(stage.producer_meta))
             await self._stream(stage, cutting.split.name, cut, sink, progress)
+        return items.validity
 
     async def _timed[T](self, label: str, call: Awaitable[T]) -> T:
         """Await a call and record how long it took.

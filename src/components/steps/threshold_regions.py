@@ -97,7 +97,7 @@ class ThresholdRegions(Step):
             run: The run's artifacts; unused.
 
         Returns:
-            One item with the map's key and placement whose data is a tuple
+            One item with the map's key, placement and band whose data is a tuple
             of `Region` in level-0 pixels.
 
         Raises:
@@ -115,7 +115,7 @@ class ThresholdRegions(Step):
             placement.x * placement.downsample, placement.y * placement.downsample
         ) * Affine.scale(pixels)
         found = self._found(items.values, items.meta.get("scored"), transform)
-        return Items(items.keys, found, items.placements)
+        return Items(items.keys, found, items.placements, validity=items.validity)
 
     def _found(
         self, maps: np.ndarray, scored: np.ndarray | None, transform: Affine | None

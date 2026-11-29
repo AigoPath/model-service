@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from components._kinds.validity import Validity
+
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -117,12 +119,16 @@ class Items:
         placements: One placement per item.
         meta: What the value type declares beside the data and the producer
             adds, e.g. a model's `model_id` or a gathered map's `scored` mask.
+        validity: Where the data means anything. A split gives every tile its
+            parent's, a model step keeps it, and a gather's one item keeps the
+            band of the item that was cut.
     """
 
     keys: tuple[Key, ...]
     values: np.ndarray
     placements: tuple[Placement, ...]
     meta: Mapping[str, Any] = field(default_factory=dict)
+    validity: Validity = field(default_factory=Validity)
 
     def __post_init__(self) -> None:
         """Check every item has a key, data and a placement.
@@ -147,6 +153,7 @@ class Items:
         placement: Placement,
         key: Key = (),
         meta: Mapping[str, Any] | None = None,
+        validity: Validity | None = None,
     ) -> Items:
         """A single item.
 
@@ -156,6 +163,7 @@ class Items:
             placement: Where it sits.
             key: Its key.
             meta: Its metadata.
+            validity: Where it is valid; everywhere by default.
 
         Returns:
             The items.
@@ -165,7 +173,7 @@ class Items:
         else:
             values = np.empty(1, dtype=object)
             values[0] = value
-        return cls((key,), values, (placement,), meta or {})
+        return cls((key,), values, (placement,), meta or {}, validity or Validity())
 
     def with_values(self, values: np.ndarray) -> Items:
         """The same items with new data, as a step gives them.
@@ -180,3 +188,14 @@ class Items:
             ValueError: If `values` is not one value per item.
         """
         return replace(self, values=values)
+
+    def with_validity(self, validity: Validity) -> Items:
+        """The same items with another band, as a step that narrows it gives them.
+
+        Args:
+            validity: The band the items now have.
+
+        Returns:
+            Items with `validity`, and these items' keys, data, placements and metadata.
+        """
+        return replace(self, validity=validity)

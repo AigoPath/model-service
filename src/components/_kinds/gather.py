@@ -84,7 +84,8 @@ class Gather(Chained):
 
         Returns:
             One item, keyed by the cut item's key (`grid.parent`), whose
-            placement says where it sits on the slide.
+            placement says where it sits on the slide. The runner gives it
+            the band of the cut item; a gather leaves `validity` alone.
         """
 
     def release(self) -> None:

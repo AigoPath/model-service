@@ -27,9 +27,9 @@ class Cut:
         grid: How the item was cut, which the gather or output after reads.
         keys: One key per position, in run order; keys of positions that
             `load` drops still count toward progress.
-        load: Reads the items at some keys, with their placements; it may
-            return fewer items than keys when it drops some (e.g. background
-            tiles).
+        load: Reads the items at some keys, with their placements and the
+            cut item's `validity`; it may return fewer items than keys when
+            it drops some (e.g. background tiles).
     """
 
     grid: Grid

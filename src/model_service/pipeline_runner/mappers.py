@@ -84,9 +84,10 @@ class ComponentMapper(Mapper):
 class ModelMapper(Mapper):
     """A model step: each item is its own call to the model's handle.
 
-    The items it gives keep their keys and carry the model's ID and summary
-    names in place of any metadata they had; their placements keep the
-    position and take the scale the output has over the input.
+    The items it gives keep their keys and band and carry the model's ID and
+    summary names in place of any metadata they had; their placements keep the
+    position and take the scale the output has over the input. The replica
+    never sees the band; the mapper puts it back.
     """
 
     def __init__(self, model: Model, handle: ModelHandle) -> None:
@@ -125,4 +126,4 @@ class ModelMapper(Mapper):
             replace(p, scale=output.scaled(p.scale, taken, given))
             for p in items.placements
         )
-        return Items(items.keys, values, placements, dict(self.meta))
+        return Items(items.keys, values, placements, dict(self.meta), items.validity)

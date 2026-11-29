@@ -8,6 +8,8 @@
   takes and gives.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
   where it sits on the slide.
+- validity.py: `Validity`, the band of places where an item's value means
+  anything (rasters in raster_layer.py, regions in region_overlap.py).
 - run_context.py: `RunContext`, the run's slide, regions and tissue mask.
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
@@ -45,6 +47,7 @@ from components._kinds.slots import Slot
 from components._kinds.split import Cut, Split
 from components._kinds.step import Step
 from components._kinds.tiling import TileGeometryOptions
+from components._kinds.validity import Validity
 from components._kinds.values import Count, Dim, Value
 
 
@@ -92,5 +95,6 @@ __all__ = [
     "Split",
     "Step",
     "TileGeometryOptions",
+    "Validity",
     "Value",
 ]

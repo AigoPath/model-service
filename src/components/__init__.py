@@ -56,6 +56,7 @@ from components._kinds import (
     Split,
     Step,
     TileGeometryOptions,
+    Validity,
     Value,
     slots,
 )
@@ -94,6 +95,7 @@ __all__ = [
     "Split",
     "Step",
     "TileGeometryOptions",
+    "Validity",
     "Value",
     "slots",
 ]

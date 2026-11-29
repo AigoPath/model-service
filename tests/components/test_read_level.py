@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from components import RunContext, Value
+from components import Placement, RunContext, Validity, Value
 from components.steps.read_level import ReadLevel
 from model_service.contracts.failures import InvalidInvocation
 from tests.components.helpers import positional_pixels, positional_slide
@@ -70,6 +70,16 @@ def test_the_item_keeps_the_slides_key(tmp_path: Path, pyramid: Path) -> None:
         item = a_read_level(8.0).map(keyed, run)
 
     assert item.keys == ((3,),)
+
+
+def test_the_image_keeps_the_slides_band(tmp_path: Path, pyramid: Path) -> None:
+    band = Validity().narrow_raster(
+        np.ones((2, 2), bool), Placement(0, 0, 0, 3040, 2280, 1.0)
+    )
+    with RunContext(tmp_path, {"slide": pyramid}) as run:
+        item = a_read_level(8.0).map(run.slide_item().with_validity(band), run)
+
+    assert item.validity is band
 
 
 def test_calling_the_step_reads_each_slides_level(

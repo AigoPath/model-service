@@ -152,6 +152,16 @@ lazy `slide()`, the `regions()` of interest and the memoised `tissue()`; it
 declares what it reads in `inputs()` (extra run inputs, with whether each is
 required) and `reads()` (`tissue`).
 
+Every `Items` also carries a `validity`: a `Validity` band of the places where
+the data means anything, everywhere by default. `passes(placement,
+min_fraction)` says whether a tile window is valid enough, and
+`pixels(placement, shape)` which pixels of a map are valid; a component never
+re-implements that geometry. A band only narrows (`narrow_raster`,
+`narrow_regions`). A split gives each tile `item.validity`, a step that builds
+new `Items` passes its input's band on (the default `map` does), the runner
+puts a model's band back (a replica never sees it) and a gather's result gets
+the band of the item that was cut.
+
 - A split's `cut(item, value, run)` is a context manager giving a `Cut`: the
   grid, every key in order, and `load(keys)`, which may drop positions
   (skipped keys still count toward progress).

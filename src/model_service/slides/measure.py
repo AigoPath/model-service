@@ -5,7 +5,7 @@ resolutions, and a region is a polygon in level-0 pixels. Everything is
 compared on the finer of the two grids, in bands of rows so a map the size of
 a slide level is never held whole: a pixel of that grid counts for a region
 when its centre is inside the polygon, as rasterio's `geometry_mask` decides,
-the same rule `slides.regions.tile_pixels` uses.
+the same rule `components.Validity.pixels` uses.
 """
 
 from __future__ import annotations

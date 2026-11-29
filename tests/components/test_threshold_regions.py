@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from components import Items, Placement, Value
+from components import Items, Placement, Validity, Value
 from components.splits.tiles import Tiles
 from components.steps.threshold_regions import ThresholdRegions
 from model_service.formats.regions import Region
@@ -73,6 +73,15 @@ def test_each_block_of_cells_at_the_threshold_is_a_region_in_level_zero_pixels()
         (60.0, 40.0, 76.0, 50.0),
     ]
     assert [r.geometry.area for r in regions] == [18 * 12, 16 * 10]
+
+
+def test_the_regions_keep_the_maps_band() -> None:
+    band = Validity().narrow_raster(np.ones((2, 2), bool), HALF)
+    item = Items.one(TWO_BLOCKS, HALF, key=(0,), validity=band)
+
+    out = a_step().map(item, None)  # type: ignore[arg-type]
+
+    assert out.validity is band
 
 
 def test_a_cell_exactly_at_the_threshold_counts_and_one_below_does_not() -> None:

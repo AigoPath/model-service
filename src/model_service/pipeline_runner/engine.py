@@ -103,8 +103,8 @@ async def run_plan(
                     continue
                 collector = GatherCollector(stage.gathering, run, timings)
                 try:
-                    await runner.run(stage, item, collector, progress)
-                    item = collector.close()
+                    validity = await runner.run(stage, item, collector, progress)
+                    item = collector.close().with_validity(validity)
                 except BaseException:
                     collector.abort()
                     raise

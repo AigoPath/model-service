@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from shapely import box
 
-from components import Items, Placement, Value
+from components import Items, Placement, Validity, Value
 from components.splits.tiles import Tiles
 from model_service.formats import regions
 from model_service.formats.regions import Region
@@ -407,6 +407,68 @@ def test_tiles_of_a_map_key_after_the_maps_own_key(
 
     assert cut.keys[0] == (7, 0, 0)
     assert cut.grid.parent == (7,)
+
+
+BAND = Validity().narrow_regions([box(0, 0, 10, 10)])
+
+
+def test_every_tile_carries_the_band_of_the_item_it_was_cut_from(
+    tmp_path: Path, tissue_slide: Path
+) -> None:
+    options = {"tile_size": 16, "mpp": 0.5, "skip_background": False}
+    slide = Items.one(None, Placement(0, 0, 0, 256, 256, 1.0), validity=BAND)
+    mapped = image_map(40, 30)
+    on_map = Items(mapped.keys, mapped.values, mapped.placements, validity=BAND)
+    over_regions = Items.one(
+        np.array([(Region("r", box(0, 0, 50, 50)),)], dtype=object)[0],
+        Placement(0, 0, 0, 256, 256, 1.0),
+        validity=BAND,
+    )
+    cuts = [
+        run_split(
+            Tiles.from_options(options), {"slide": tissue_slide}, tmp_path, slide
+        ),  # type: ignore[arg-type]
+        run_split(
+            Tiles.from_options({**MAP_OPTIONS}),  # type: ignore[arg-type]
+            {"slide": tissue_slide},
+            tmp_path,
+            on_map,
+            Value("image", "uint8", (3, 30, 40), "one", resolution=0.5),
+        ),
+        run_split(
+            Tiles.from_options(options),  # type: ignore[arg-type]
+            {"slide": tissue_slide},
+            tmp_path,
+            over_regions,
+            REGIONS,
+        ),
+    ]
+
+    for cut in cuts:
+        assert len(cut.items) > 0
+        assert cut.items.validity is BAND
+
+
+def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
+    tmp_path: Path, plain: Path
+) -> None:
+    # Level 0 is 3040 x 2280; the band is valid for x below 1000 only.
+    valid = np.zeros((228, 304), bool)
+    valid[:, :100] = True
+    band = Validity().narrow_raster(valid, Placement(0, 0, 0, 3040, 2280, 1.0))
+    slide = Items.one(None, Placement(0, 0, 0, 3040, 2280, 1.0), validity=band)
+    options = {
+        "tile_size": 256,
+        "mpp": 0.25,
+        "stride_fraction": 1.0,
+        "skip_background": False,
+    }
+
+    cut = run_split(Tiles.from_options(options), {"slide": plain}, tmp_path, slide)  # type: ignore[arg-type]
+
+    assert {key[-1] for key in cut.items.keys} == {0, 256, 512, 768}
+    assert len(cut.keys) == 12 * 9
+    assert len(cut.items) == 4 * 9
 
 
 def test_the_tiles_of_a_slide_are_keyed_by_row_then_column(
