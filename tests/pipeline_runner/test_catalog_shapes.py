@@ -94,7 +94,7 @@ def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
     assert score.values[0, 0, 0] == np.float32(table.sum(dtype=np.float64) / 1e6)
 
 
-# ---- an encoder, a head on its embeddings, then stitch ---------------------
+# ---- an encoder, a model on its embeddings, then stitch --------------------
 
 
 def test_a_model_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(

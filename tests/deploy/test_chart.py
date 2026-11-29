@@ -296,7 +296,7 @@ def test_a_model_without_a_gpu_is_placed_on_cpu_workers(tmp_path: Path) -> None:
     chart = tmp_path / "helm"
     shutil.copytree(CHART, chart)
     (chart / "catalog" / "models" / "cpu-head.yaml").write_text(
-        "loader: {use: local, path: /w/head.onnx}\n"
+        "loader: {use: local, path: /w/classifier.onnx}\n"
         "runtime: {use: onnx, tensorrt: false}\n"
         "input: {type: image, shape: [3, 224, 224], mpp: 0.5}\n"
         "output: {type: scores, shape: [1, 1, 1]}\n"
@@ -356,11 +356,13 @@ def test_generated_database_values_fit_what_the_control_plane_reads() -> None:
     )
 
 
-def test_a_head_deploys_without_the_model_it_reads(tmp_path: Path) -> None:
+def test_a_model_on_embeddings_deploys_without_the_model_it_reads(
+    tmp_path: Path,
+) -> None:
     chart = tmp_path / "helm"
     shutil.copytree(CHART, chart)
-    (chart / "catalog" / "models" / "tissue-head.yaml").write_text(
-        "loader: {use: local, path: /w/head.onnx}\n"
+    (chart / "catalog" / "models" / "tissue-classifier.yaml").write_text(
+        "loader: {use: local, path: /w/classifier.onnx}\n"
         "runtime: {use: onnx, tensorrt: false}\n"
         "input: {type: embedding, shape: [2, 1280]}\n"
         "output: {type: scores, shape: [7, 1, 1]}\n"
@@ -374,12 +376,12 @@ def test_a_head_deploys_without_the_model_it_reads(tmp_path: Path) -> None:
             SENSITIVE_VALUES,
             chart=chart,
             **SENSITIVE_PLACEHOLDERS,
-            models=["tissue-head"],
+            models=["tissue-classifier"],
             pipelines=[],
         )
     )
 
-    user_config = apps["tissue-head"]["deployments"][0]["user_config"]
+    user_config = apps["tissue-classifier"]["deployments"][0]["user_config"]
     assert set(user_config) == {"id", "declaration", "cache_root"}
 
 

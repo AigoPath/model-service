@@ -147,7 +147,9 @@ def test_an_unknown_pipeline_is_its_own_error(catalog: Catalog) -> None:
         resolve_run(catalog, "missing")
 
 
-def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
+def test_the_runner_reads_back_a_model_that_takes_another_models_output(
+    tmp_path: Path,
+) -> None:
     root = tmp_path / "catalog"
     write(
         root,
@@ -156,14 +158,14 @@ def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
     )
     write(
         root,
-        "models/head.yaml",
+        "models/classifier.yaml",
         model_file(input="type: embedding, shape: [4]"),
     )
     write(
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles}, {model: encoder}, {model: head}, {use: stitch}]
+        steps: [{use: tiles}, {model: encoder}, {model: classifier}, {use: stitch}]
         output: heatmap
         """,
     )
@@ -172,5 +174,6 @@ def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
     loaded = load_resolved(copy.deepcopy(resolved.document), registry=REGISTRY)
 
     assert (
-        loaded.pipeline.models["head"].takes == resolved.pipeline.models["head"].takes
+        loaded.pipeline.models["classifier"].takes
+        == resolved.pipeline.models["classifier"].takes
     )

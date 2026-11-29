@@ -32,23 +32,25 @@ def errors(root: Path) -> list[str]:
     return [str(error) for error in raised.value.errors]
 
 
-@pytest.mark.parametrize("names", [("a-head", "encoder"), ("encoder", "z-head")])
-def test_a_head_loads_on_its_own_in_any_file_order(
+@pytest.mark.parametrize("names", [("a-grader", "encoder"), ("encoder", "z-grader")])
+def test_a_model_on_embeddings_loads_on_its_own_in_any_file_order(
     root: Path, names: tuple[str, str]
 ) -> None:
     first, second = names
-    write(root, f"models/{first}.yaml", GRADER if "head" in first else ENCODER)
-    write(root, f"models/{second}.yaml", GRADER if "head" in second else ENCODER)
+    write(root, f"models/{first}.yaml", GRADER if "grader" in first else ENCODER)
+    write(root, f"models/{second}.yaml", GRADER if "grader" in second else ENCODER)
 
     models = load_catalog(root, registry=REGISTRY).models
 
     assert set(models) == set(names)
-    (head,) = (m for i, m in models.items() if "head" in i)
-    assert head.takes.type == "embedding"
+    (grader,) = (m for i, m in models.items() if "grader" in i)
+    assert grader.takes.type == "embedding"
 
 
-def test_a_head_loads_even_when_the_model_it_reads_is_broken(root: Path) -> None:
-    write(root, "models/head.yaml", GRADER)
+def test_a_model_on_embeddings_loads_even_when_the_model_it_reads_is_broken(
+    root: Path,
+) -> None:
+    write(root, "models/grader.yaml", GRADER)
     write(root, "models/encoder.yaml", ENCODER.replace("loader:", "loaders:"))
 
     found = errors(root)
@@ -56,7 +58,9 @@ def test_a_head_loads_even_when_the_model_it_reads_is_broken(root: Path) -> None
     assert found and all("encoder.yaml" in e for e in found)
 
 
-def test_a_head_runs_after_any_encoder_that_gives_its_input(root: Path) -> None:
+def test_a_model_on_embeddings_runs_after_any_encoder_that_gives_its_input(
+    root: Path,
+) -> None:
     write(root, "models/first.yaml", ENCODER)
     write(root, "models/second.yaml", GRADER)
     write(root, "pipelines/a1.yaml", CASCADE)
