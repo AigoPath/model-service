@@ -1,13 +1,12 @@
 """Helpers for testing a component in isolation, without a cluster.
 
 - `fake_slide(path)`: a small tiled TIFF that OpenSlide and pyvips open;
-- `fake_model(output=…)`: a model stand-in for `model.` dimensions,
-  batch calls and the host's `infer(tile)`;
 - `mask_file(path, pixels)`: a yes/no mask as a tiled TIFF, for the `tissue_mask` input;
 - `positional_slide(path)`: a pyramidal slide, several non-integer levels,
   whose pixels spell their own position at every level;
-- `handles_for(resolved)`, `CATALOG_MODELS`, `identity`: model handles shaped
-  like the catalog's models, with outputs that are exact functions of the tile;
+- `FakeHandle(compute, …)`: a model handle that can fail, stall or answer
+  out of order; `handles_for(resolved)` gives one per model of a resolved
+  pipeline, shaped like the catalog's models;
 - `run_component(component, data)`: run a step once;
 - `splitting.run_split(split, inputs)`: cut an item with a split and
   load every position;
@@ -23,14 +22,14 @@ from tests.components.helpers import conformance, offline
 from tests.components.helpers.empaia import FakeGateway
 from tests.components.helpers.handles import (
     CATALOG_MODELS,
-    EMBEDDING_DIM,
     FakeHandle,
+    brightness,
     handles_for,
-    identity,
 )
-from tests.components.helpers.models import FakeModel, fake_model
 from tests.components.helpers.running import run_component
 from tests.components.helpers.slides import (
+    GLASS,
+    corner,
     fake_slide,
     mask_file,
     position_of,
@@ -41,15 +40,14 @@ from tests.components.helpers.slides import (
 
 __all__ = [
     "CATALOG_MODELS",
-    "EMBEDDING_DIM",
+    "GLASS",
     "FakeGateway",
     "FakeHandle",
-    "FakeModel",
+    "brightness",
     "conformance",
-    "fake_model",
+    "corner",
     "fake_slide",
     "handles_for",
-    "identity",
     "mask_file",
     "offline",
     "position_of",

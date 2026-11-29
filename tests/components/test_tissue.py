@@ -6,7 +6,6 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import mock
 
 import numpy as np
 from ratiopath.openslide import OpenSlide
@@ -43,11 +42,21 @@ class TissueTests(unittest.TestCase):
         self.assertFalse(mask.pixels[:20].any())
 
     def test_a_slide_without_a_coarse_level_is_refused(self) -> None:
-        with (
-            OpenSlide(str(self.path)) as slide,
-            mock.patch.object(tissue, "MAX_PIXELS", 100),
-            self.assertRaises(InvalidInvocation),
-        ):
+        import pyvips
+
+        # One level of 8100 x 8000 px: more than `MAX_PIXELS` to read at once.
+        path = self.path.with_name("flat.tiff")
+        image = pyvips.Image.black(8100, 8000, bands=3).cast("uchar")
+        image.set_type(
+            pyvips.GValue.gstr_type,
+            "image-description",
+            "Aperio Image Library v12.0.0\n8100x8000 |AppMag = 20|MPP = 0.5",
+        )
+        image.tiffsave(
+            str(path), tile=True, compression="deflate", xres=2000, yres=2000
+        )
+
+        with OpenSlide(str(path)) as slide, self.assertRaises(InvalidInvocation):
             tissue.find_tissue(slide)
 
     def test_min_valid_fraction_skips_tiles_mostly_glass(self) -> None:

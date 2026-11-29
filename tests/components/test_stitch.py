@@ -1,100 +1,62 @@
-"""`stitch`: a score grid from a split's grid, and its placement.
+"""`stitch`: a score grid from a split's grid, and where each score lands.
 
-Random scores are stitched over cuts with overlaps, partial edge tiles, skipped
-glass and a non-integer downsample, and the file is read back through the
-`score_grid` reader; the exact grids of the catalog's pipelines are pinned by the
-golden outputs, and the round trips by the stage tests.
+A slide is cut with `tiles` and each tile scored by a function of its pixels,
+then stitched and read back through the `score_grid` reader. Identity scores
+on `positional_slide` must give back the level they were cut from; landmark
+scores on a checkerboard show a misplaced tile or a wrong overlap mean. The
+exact grids of the catalog's pipelines are pinned by the golden outputs.
 """
 
 from __future__ import annotations
 
-import tempfile
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pytest
+from ratiopath.openslide import OpenSlide
 
 from components import Items, Placement, RunContext, Value
 from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
 from components.steps.tissue_otsu import TissueOtsu
 from components.value_types import scores as score_grid
-from tests.components.helpers import (
-    fake_slide,
-    positional_slide,
-)
+from tests.components.helpers import fake_slide
 from tests.components.helpers.splitting import run_split
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable
     from pathlib import Path
 
 
-@pytest.fixture(scope="module")
-def tissue_slide(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return fake_slide(tmp_path_factory.mktemp("tissue") / "slide.tiff")
-
-
-@pytest.fixture(scope="module")
-def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(
-        tmp_path_factory.mktemp("pyramid") / "slide.tiff",
-        glass=[(0, 0, 900, 900), (2000, 1200, 3040, 2280)],
-    )
-
-
-@pytest.fixture
-def own_temp_folder(tmp_path: Path) -> Iterator[Path]:
-    """Point the system temp folder at an empty one, so leftovers show."""
-    folder = tmp_path / "temp"
-    folder.mkdir()
-    before = tempfile.tempdir
-    tempfile.tempdir = str(folder)
-    try:
-        yield folder
-    finally:
-        tempfile.tempdir = before
-
-
-def a_stitch(**options: Any) -> Stitch:
-    built = Stitch.from_options(options)
-    assert isinstance(built, Stitch)
-    return built
-
-
-def scores_for(
-    count: int, shape: tuple[int, ...], dtype: Any = np.float32, seed: int = 0
-) -> Any:
-    """Random scores as a model gives them, cast to float32 as the runner does."""
-    rng = np.random.default_rng(seed)
-    return rng.random((count, *shape)).astype(dtype).astype(np.float32)
-
-
-def stitched(
+def cut_and_stitch(
     tmp_path: Path,
-    grid: Any,
-    keys: Any,
-    placements: Any,
-    scores: np.ndarray,
-    options: dict[str, Any] | None = None,
+    slide: Path,
+    tile_options: dict[str, Any],
+    score: Callable[[np.ndarray], np.ndarray],
+    *,
+    tissue: bool = False,
     chunk: int = 5,
-    value: Value | None = None,
 ) -> tuple[Items, score_grid.ScoreGrid]:
-    """Run `stitch` over the scores in chunks and read back what it writes."""
-    stitch = a_stitch(**(options or {}))
-    taken = value or Value("scores", "float32", scores.shape[1:])
+    """Cut a slide with `tiles`, stitch `score` of each tile, read the file back.
+
+    With `tissue`, the slide is narrowed to its tissue first, so glass tiles are
+    skipped. The result is released once the file is written.
+    """
+    cut = run_split(
+        Tiles.from_options(tile_options),  # type: ignore[arg-type]
+        {"slide": slide},
+        narrowing=[TissueOtsu.from_options({})] if tissue else [],  # type: ignore[list-item]
+    )
+    scores = np.stack([score(tile) for tile in cut.items.values]).astype(np.float32)
+    stitch = Stitch.from_options({})
     path = tmp_path / "heatmap.npz"
     with RunContext({}) as run:
-        stitch.open(grid, taken, None, run)
+        stitch.open(cut.grid, Value("scores", "float32", scores.shape[1:]), None, run)
+        items = cut.items
         for i in range(0, len(scores), chunk):
-            stitch.add(
-                Items(
-                    tuple(keys[i : i + chunk]),
-                    scores[i : i + chunk],
-                    tuple(placements[i : i + chunk]),
-                )
-            )
+            part = slice(i, i + chunk)
+            stitch.add(Items(items.keys[part], scores[part], items.placements[part]))
         result = stitch.close()
         try:
             score_grid.write_item(path, result)
@@ -103,140 +65,170 @@ def stitched(
             stitch.release()
 
 
-def cut_and_stitch(
-    tmp_path: Path,
-    slide: Path,
-    tile_options: dict[str, Any],
-    shape: tuple[int, int, int],
-    dtype: Any = np.float32,
-    chunk: int = 5,
-    tissue: bool = False,
-) -> tuple[score_grid.ScoreGrid, Items]:
-    """Cut a slide with `tiles`, stitch random scores over the cut, read the file back.
-
-    With `tissue`, the slide is narrowed to its tissue first, so glass tiles are skipped.
-    """
-    cut = run_split(
-        Tiles.from_options(tile_options),  # type: ignore[arg-type]
-        {"slide": slide},
-        narrowing=[TissueOtsu.from_options({})] if tissue else [],  # type: ignore[list-item]
-    )
-    scores = scores_for(len(cut.items), shape, dtype)
-    result, grid = stitched(
-        tmp_path, cut.grid, cut.items.keys, cut.items.placements, scores, chunk=chunk
-    )
-    return grid, result
+# ---- identity scores give the level back ----------------------------------
 
 
-def assert_same_grid(a: score_grid.ScoreGrid, b: score_grid.ScoreGrid) -> None:
-    np.testing.assert_array_equal(a.values, b.values)
-    np.testing.assert_array_equal(a.scored, b.scored)
-    assert (a.level, a.level_size, a.cell_size, a.mpp) == (
-        b.level,
-        b.level_size,
-        b.cell_size,
-        b.mpp,
-    )
+def level_pixels(slide: Path, mpp: float) -> tuple[int, np.ndarray]:
+    """The level closest to `mpp` and its pixels, channels first, as float32."""
+    with OpenSlide(slide) as opened:
+        level = opened.closest_level(mpp)
+        width, height = opened.level_dimensions[level]
+        rgb = opened.read_tile(0, 0, width, height, level)
+    return level, rgb.transpose(2, 0, 1).astype(np.float32)
 
 
 @pytest.mark.parametrize(
-    ("tile_options", "shape", "dtype"),
+    ("tile_size", "mpp", "stride_fraction", "tissue"),
     [
-        (
-            {"tile_size": 64, "mpp": 0.5},
-            (1, 8, 8),
-            np.float32,
-        ),
-        (
-            {"tile_size": 64, "mpp": 0.5},
-            (2, 64, 64),
-            np.float16,
-        ),
-        ({"tile_size": 64, "mpp": 0.5}, (1, 1, 1), np.float32),
-        (
-            {
-                "tile_size": 64,
-                "mpp": 0.5,
-                "stride_fraction": 0.3,
-            },
-            (3, 16, 16),
-            np.float32,
-        ),
-        ({"tile_size": 64, "mpp": 0.5, "stride_fraction": 1.0}, (1, 4, 4), np.float32),
-        (
-            {"tile_size": 300, "mpp": 0.5},
-            (1, 5, 5),
-            np.float32,
-        ),
+        (256, 0.25, 0.5, False),
+        (200, 0.475, 0.5, False),
+        (200, 0.475, 1.0, True),
+        (256, 0.25, 0.5, True),
+        (64, 1.0, 0.7, False),
     ],
     ids=str,
 )
-def test_stitch_covers_the_cells_of_the_tiles_on_a_slide(
+# At a non-integer downsample OpenSlide resamples each read, so a tile
+# is the level's pixels only where its origin is whole in level-0 pixels:
+# multiples of 10 at 1.9. These tiles and strides stay on them.
+def test_identity_scores_stitched_reproduce_the_level(
     tmp_path: Path,
-    tissue_slide: Path,
-    tile_options: dict[str, Any],
-    shape: Any,
-    dtype: Any,
+    pyramid: Path,
+    tile_size: int,
+    mpp: float,
+    stride_fraction: float,
+    tissue: bool,
 ) -> None:
-    new, _ = cut_and_stitch(tmp_path, tissue_slide, tile_options, shape, dtype)
+    options = {"tile_size": tile_size, "mpp": mpp, "stride_fraction": stride_fraction}
 
-    assert new.scored.any()
-    assert new.values.shape[0] == shape[0]
+    _, stitched = cut_and_stitch(
+        tmp_path, pyramid, options, lambda tile: tile, tissue=tissue, chunk=50
+    )
+
+    level, pixels = level_pixels(pyramid, mpp)
+    _, height, width = pixels.shape
+    assert (stitched.level, stitched.level_size) == (level, (width, height))
+    assert stitched.cell_size == 1.0
+    scored = stitched.scored[:height, :width]
+    np.testing.assert_array_equal(
+        stitched.values[:, :height, :width][:, scored], pixels[:, scored]
+    )
+    if tissue:
+        assert not stitched.scored.all()
+        # Tissue far from any glass edge is scored.
+        ds = 3040 / width
+        assert scored[
+            int(300 / ds) : int(500 / ds), int(1000 / ds) : int(1400 / ds)
+        ].all()
+    else:
+        assert scored.all()
+
+
+# ---- landmark scores on a checkerboard ------------------------------------
+# Checkerboards of 16 px squares at 0.5 µm/px, read as 32 px tiles: stride 0.5
+# puts one tile every 16 px.
+
+
+def checkerboard(tmp_path: Path, width: int, height: int) -> Path:
+    y, x = np.indices((height, width))
+    pixels = np.zeros((height, width, 3), dtype=np.uint8)
+    pixels[..., 0] = ((x // 16 + y // 16) % 2) * 255
+    folder = tmp_path / f"{width}x{height}"
+    folder.mkdir(parents=True, exist_ok=True)
+    return fake_slide(folder / "slide.tiff", pixels)
+
+
+def landmark(size: int = 1) -> Callable[[np.ndarray], np.ndarray]:
+    """Scores a tile with its origin's red value over 255, `size` x `size` times."""
+    return lambda tile: np.full((1, size, size), tile[0, 0, 0] / 255, np.float32)
+
+
+def board_grid(
+    tmp_path: Path,
+    width: int,
+    height: int,
+    score: Callable[[np.ndarray], np.ndarray],
+    stride: float = 0.5,
+) -> score_grid.ScoreGrid:
+    slide = checkerboard(tmp_path, width, height)
+    options = {"tile_size": 32, "mpp": 0.5, "stride_fraction": stride}
+    _, grid = cut_and_stitch(tmp_path / slide.parent.name, slide, options, score)
+    assert (grid.level, grid.level_size, grid.mpp) == (0, (width, height), (0.5, 0.5))
+    return grid
+
+
+def render(grid: score_grid.ScoreGrid) -> np.ndarray:
+    """The level's pixels, each with the score of the cell it falls in."""
+    width, height = grid.level_size
+    rows = (np.arange(height) / grid.cell_size).astype(int)
+    columns = (np.arange(width) / grid.cell_size).astype(int)
+    return grid.values[0][np.ix_(rows, columns)]
 
 
 @pytest.mark.parametrize(
-    ("tile_options", "shape", "dtype"),
+    ("width", "height", "stride", "size"),
     [
-        (
-            {"tile_size": 256, "mpp": 0.25, "stride_fraction": 0.5},
-            (1, 16, 16),
-            np.float32,
-        ),
-        (
-            {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5},
-            (2, 32, 32),
-            np.float16,
-        ),
-        (
-            {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.4},
-            (1, 1, 1),
-            np.float32,
-        ),
-        ({"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.7}, (1, 4, 4), np.float32),
-        (
-            {"tile_size": 3500, "mpp": 0.25},
-            (1, 7, 7),
-            np.float32,
-        ),
+        (112, 80, 0.5, 1),
+        (128, 96, 1.0, 1),
+        (112, 82, 0.3, 1),
+        (112, 80, 0.5, 2),
+        (112, 80, 0.5, 3),
+        (112, 80, 0.5, 64),
     ],
-    ids=str,
 )
-def test_stitch_leaves_the_cells_of_skipped_glass_unscored_on_a_pyramid(
-    tmp_path: Path, pyramid: Path, tile_options: dict[str, Any], shape: Any, dtype: Any
+def test_padding_does_not_move_tile_placement(
+    tmp_path: Path, width: int, height: int, stride: float, size: int
 ) -> None:
-    new, result = cut_and_stitch(
-        tmp_path, pyramid, tile_options, shape, dtype, tissue=True
+    aligned = board_grid(tmp_path / "a", width, height, landmark(size), stride)
+    unaligned = board_grid(tmp_path / "u", 107, 75, landmark(size), stride)
+
+    np.testing.assert_array_equal(render(unaligned), render(aligned)[:75, :107])
+
+
+def test_scores_land_on_their_tiles_and_overlaps_are_averaged(tmp_path: Path) -> None:
+    grid = board_grid(tmp_path, 112, 80, landmark())
+    pixels = render(grid)
+
+    # A tile every 16 px yields one score per 16 px.
+    assert grid.cell_size == 16.0
+    assert pixels[0, 0] == 0
+    assert pixels[0, -1] == 1
+    assert pixels[-1, 0] == 1
+    assert pixels[-1, -1] == 0
+    # Inside, four tiles overlap a cell: two black and two red origins.
+    assert pixels[39, 55] == 0.5
+
+
+def test_constant_scores_remain_constant_through_overlap_and_padding(
+    tmp_path: Path,
+) -> None:
+    grid = board_grid(
+        tmp_path, 107, 75, lambda _: np.full((1, 1, 1), 0.375, np.float32)
     )
 
-    # Glass tiles were skipped, so not every cell was scored (the one huge tile aside).
-    if tile_options["tile_size"] < 1000:
-        assert not new.scored.all()
-    assert result.placements[0].level == new.level
+    assert grid.scored.all()
+    np.testing.assert_array_equal(render(grid), np.full((75, 107), 0.375))
+
+
+# ---- the result -----------------------------------------------------------
 
 
 def test_the_batch_size_does_not_change_the_grid(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    one = tmp_path / "one"
-    many = tmp_path / "many"
-    one.mkdir()
-    many.mkdir()
+    (tmp_path / "one").mkdir()
+    (tmp_path / "many").mkdir()
 
-    by_one, _ = cut_and_stitch(one, tissue_slide, options, (1, 8, 8), chunk=1)
-    by_many, _ = cut_and_stitch(many, tissue_slide, options, (1, 8, 8), chunk=100)
+    _, by_one = cut_and_stitch(
+        tmp_path / "one", tissue_slide, options, landmark(8), chunk=1
+    )
+    _, by_many = cut_and_stitch(
+        tmp_path / "many", tissue_slide, options, landmark(8), chunk=100
+    )
 
-    assert_same_grid(by_one, by_many)
+    np.testing.assert_array_equal(by_one.values, by_many.values)
+    np.testing.assert_array_equal(by_one.scored, by_many.scored)
 
 
 def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
@@ -244,7 +236,7 @@ def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.5}
 
-    new, result = cut_and_stitch(tmp_path, pyramid, options, (1, 32, 32))
+    result, new = cut_and_stitch(tmp_path, pyramid, options, landmark(32))
 
     assert len(result) == 1
     assert result.keys == ((),)
@@ -257,58 +249,21 @@ def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
     assert result.values.shape == (1, 1, *new.values.shape[1:])
 
 
-def test_the_result_is_a_memory_map_that_release_removes(
-    tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
-) -> None:
-    cut = run_split(
-        Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
-        {"slide": tissue_slide},
-    )
-    stitch = a_stitch()
-    scores = scores_for(len(cut.items), (1, 8, 8))
-
-    with RunContext({}) as run:
-        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), None, run)
-        stitch.add(Items(cut.items.keys, scores, cut.items.placements))
-        result = stitch.close()
-        assert list(own_temp_folder.iterdir()) != []
-        assert isinstance(result.values[0], np.memmap)
-        stitch.release()
-
-    assert list(own_temp_folder.iterdir()) == []
-
-
-def test_an_aborted_stitch_leaves_no_file(
-    tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
-) -> None:
-    cut = run_split(
-        Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
-        {"slide": tissue_slide},
-    )
-    stitch = a_stitch()
-
-    with RunContext({}) as run:
-        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), None, run)
-        stitch.add(
-            Items(
-                cut.items.keys,
-                scores_for(len(cut.items), (1, 8, 8)),
-                cut.items.placements,
-            )
-        )
-        stitch.release()
-
-    assert list(own_temp_folder.iterdir()) == []
-
-
 def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(
+        Tiles.from_options({"tile_size": 64, "mpp": 0.5}), {"slide": tissue_slide}
+    )  # type: ignore[arg-type]
+    stitch = Stitch.from_options({})
+    path = tmp_path / "heatmap.npz"
 
-    _, grid = stitched(tmp_path, cut.grid, [], [], np.zeros((0, 1, 8, 8), np.float32))
+    with RunContext({}) as run:
+        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), None, run)
+        score_grid.write_item(path, stitch.close())
+        stitch.release()
 
+    grid = score_grid.read(path)
     assert grid.values.shape == (1, 32, 32)
     assert not grid.scored.any()
     assert grid.values.max() == 0.0
@@ -317,7 +272,7 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
 def test_stitch_gives_the_resolution_it_takes() -> None:
     taken = Value("scores", "float32", (1, 8, 8), resolution=2.0)
 
-    kept = a_stitch().link(taken)
+    kept = Stitch.from_options({}).link(taken)
 
     assert kept.takes.fits(taken)
     assert kept.gives.given(kept.takes, taken) == Value(

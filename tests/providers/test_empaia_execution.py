@@ -16,7 +16,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import httpx
 import jwt
@@ -52,14 +52,13 @@ from model_service.providers.empaia.app_service.gateway import (
 from model_service.providers.empaia.app_service.types import DirectAccess
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
-from tests.components.helpers import fake_model, fake_slide
+from tests.components.helpers import FakeHandle, fake_slide
 from tests.support.empaia_fixtures import StrictGateway, slide_info
 from tests.support.memory_repository import InMemoryExecutionRepository
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
 if TYPE_CHECKING:
-    import numpy as np
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
@@ -150,29 +149,12 @@ def worker_for(
     )
 
 
-class Handle:
-    """Model `m1`: the fake model, reporting the catalog's digest."""
-
-    def __init__(self) -> None:
-        self.model = fake_model(tile_size=64, mpp=0.5)
-
-    async def describe(self) -> dict[str, Any]:
-        return {
-            "id": "m1",
-            "digest": resolve_run(catalog(), "a1").model_digests["m1"],
-            "weights_revision": "/weights/model.onnx",
-            "execution_providers": ["CPUExecutionProvider"],
-        }
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        return await self.model.infer(tile)
-
-
 def replica(service: ControlledEmpaiaService, directory: str) -> PipelineReplica:
     """The pipeline-runner core, reading the job's inputs through the fake App Service."""
+    digest = resolve_run(catalog(), "a1").model_digests["m1"]
     return PipelineReplica(
         ReplicaSettings(),
-        models=lambda _id: Handle(),
+        models=lambda _id: FakeHandle(digest=digest),
         access={"empaia": EmpaiaInputAccessFactory(service.gateway, Path(directory))},
         progress_interval_seconds=0.001,
     )

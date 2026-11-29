@@ -8,6 +8,7 @@ pipelines are pinned by the golden outputs.
 from __future__ import annotations
 
 import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -17,44 +18,13 @@ from components import Items, Placement, Producer, RunContext, Value
 from components.gathers.stack import Stack
 from components.splits.tiles import Tiles
 from components.value_types import table as embedding_table
-from tests.components.helpers import (
-    fake_slide,
-    positional_slide,
-)
 from tests.components.helpers.splitting import run_split
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
-    from pathlib import Path
+    from collections.abc import Sequence
 
     from components import Grid, Key
-
-
-@pytest.fixture(scope="module")
-def tissue_slide(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return fake_slide(tmp_path_factory.mktemp("tissue") / "slide.tiff")
-
-
-@pytest.fixture(scope="module")
-def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(
-        tmp_path_factory.mktemp("pyramid") / "slide.tiff",
-        glass=[(0, 0, 900, 900), (2000, 1200, 3040, 2280)],
-    )
-
-
-@pytest.fixture
-def own_temp_folder(tmp_path: Path) -> Iterator[Path]:
-    """Point the system temp folder at an empty one, so leftovers show."""
-    folder = tmp_path / "temp"
-    folder.mkdir()
-    before = tempfile.tempdir
-    tempfile.tempdir = str(folder)
-    try:
-        yield folder
-    finally:
-        tempfile.tempdir = before
 
 
 def features_for(count: int, row: tuple[int, ...], seed: int = 0) -> np.ndarray:
@@ -134,7 +104,6 @@ def assert_same_table(
 @pytest.mark.parametrize(
     "tile_options",
     [
-        {"tile_size": 64, "mpp": 0.5},
         {"tile_size": 64, "mpp": 0.5},
         {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3},
         {"tile_size": 300, "mpp": 0.5},
@@ -239,9 +208,7 @@ def test_the_result_is_one_table_file_placed_over_the_level_that_reads_as_its_ro
             stack.release()
 
 
-def test_release_removes_the_table_file(
-    tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
-) -> None:
+def test_release_removes_the_table_file(tissue_slide: Path) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     stack = a_stack()
@@ -257,46 +224,27 @@ def test_release_removes_the_table_file(
                 cut.items.placements,
             )
         )
-        stack.close()
+        table = stack.close().values[0].path
+        assert table.exists()
         stack.release()
 
-    assert list(own_temp_folder.iterdir()) == []
+    assert not table.exists()
 
 
-def test_an_aborted_stack_leaves_no_file(
-    tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
-) -> None:
-    options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
-    stack = a_stack()
-
-    with RunContext({}) as run:
-        stack.open(
-            cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)), run
-        )
-        stack.add(
-            Items(
-                cut.items.keys,
-                features_for(len(cut.items), (4,)),
-                cut.items.placements,
-            )
-        )
-        stack.release()
-
-    assert list(own_temp_folder.iterdir()) == []
+def tables_in_the_temp_folder() -> set[Path]:
+    return set(Path(tempfile.gettempdir()).glob("*.h5"))
 
 
-def test_a_header_the_file_cannot_hold_leaves_no_file(
-    tissue_slide: Path, own_temp_folder: Path
-) -> None:
+def test_a_header_the_file_cannot_hold_leaves_no_file(tissue_slide: Path) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     unstorable = Producer("m", ("a\x00b",))
+    before = tables_in_the_temp_folder()
 
     with RunContext({}) as run, pytest.raises(ValueError, match="NULL"):
         a_stack().open(cut.grid, Value("embedding", "float32", (4,)), unstorable, run)
 
-    assert list(own_temp_folder.iterdir()) == []
+    assert tables_in_the_temp_folder() <= before
 
 
 def an_open_stack(

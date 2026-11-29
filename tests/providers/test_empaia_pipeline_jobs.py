@@ -34,7 +34,7 @@ from model_service.providers.empaia.app_service.types import DirectAccess
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
 from model_service.providers.empaia.jobs.routes import create_router
-from tests.components.helpers import fake_model, fake_slide
+from tests.components.helpers import FakeHandle, fake_slide
 from tests.support.empaia_fixtures import SLIDE_ID, StrictGateway, slide_info
 from tests.support.memory_repository import InMemoryExecutionRepository
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
@@ -43,7 +43,6 @@ from tests.support.pipeline_catalog import REGISTRY, model_file, write
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-    import numpy as np
     from rationai.empaia.typing import SlideInfo
 
     from model_service.catalog import Catalog
@@ -152,25 +151,6 @@ class Gateway(StrictGateway):
         return None
 
 
-class Handle:
-    """A model's handle: the fake model, reporting a digest."""
-
-    def __init__(self, digest: str) -> None:
-        self.digest = digest
-        self.model = fake_model(tile_size=64, mpp=0.5)
-
-    async def describe(self) -> dict[str, Any]:
-        return {
-            "id": "m1",
-            "digest": self.digest,
-            "weights_revision": "/weights/model.onnx",
-            "execution_providers": ["CPUExecutionProvider"],
-        }
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        return await self.model.infer(tile)
-
-
 class Runner:
     """The pipeline runner's dispatch: the replica core in this process."""
 
@@ -201,7 +181,7 @@ class Deployment:
         runner = Runner(
             PipelineReplica(
                 ReplicaSettings(),
-                models=lambda _id: Handle(digest),
+                models=lambda _id: FakeHandle(digest=digest),
                 access={"empaia": EmpaiaInputAccessFactory(gateway, workspace)},
                 progress_interval_seconds=0.001,
             )

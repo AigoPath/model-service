@@ -1,172 +1,34 @@
-"""The new pipeline shapes, end to end: a catalog folder in, output files out.
+"""Each pipeline shape, end to end: a catalog folder in, an output file out.
 
 Each test writes models and a pipeline into a temporary catalog, resolves it as
-the control plane does, and runs it through the replica core over
-`positional_slide` with fake models whose answers are exact functions of the
-tile. What is checked is what a caller sees: the files written, the result, and
-what a failed or cancelled run leaves behind.
+the control plane does, and runs it over `positional_slide` with fake models
+whose answers are exact functions of the tile. What a failed or cancelled run
+leaves behind is the replica's, in `test_replica.py`.
 """
 
 from __future__ import annotations
 
-import asyncio
-import shutil
-import tempfile
-from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
-import pytest
 from ratiopath.openslide import OpenSlide
+from ratiopath.tiling import grid_tiles
 from shapely.geometry import box
 
-from components import InvalidInvocation
 from components.value_types import regions
 from components.value_types import scores as score_grid
-from model_service.catalog import load_catalog
-from model_service.catalog.pipelines import resolve_run
-from model_service.contracts.failures import FailureCode, RunFailure
-from model_service.contracts.invocation import (
-    InputAccessContext,
-    Invocation,
-    SharedPathInput,
-)
-from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.pipeline_runner.replica import PipelineReplica
-from model_service.pipeline_runner.settings import ReplicaSettings
-from model_service.providers.input_access import InputAccess, InputAccessFactory
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from components.value_types import table as embedding_table
 from tests.components.helpers import (
     FakeHandle,
-    handles_for,
+    corner,
     mask_file,
-    position_of,
     positional_slide,
 )
-from tests.support.pipeline_catalog import REGISTRY, model_file, write
+from tests.support.pipeline_catalog import model_file, resolve, run
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
     from pathlib import Path
-
-    from model_service.catalog.pipelines import ResolvedPipeline
-    from model_service.contracts.invocation import ExecutionContext
-    from model_service.contracts.result import RunResult
-
-
-@pytest.fixture
-def storage(tmp_path: Path) -> Path:
-    root = tmp_path / "shared"
-    root.mkdir()
-    return root
-
-
-@pytest.fixture
-def own_temp_folder(tmp_path: Path) -> Iterator[Path]:
-    """Point the system temp folder at an empty one, so leftovers show."""
-    folder = tmp_path / "temp"
-    folder.mkdir()
-    before = tempfile.tempdir
-    tempfile.tempdir = str(folder)
-    try:
-        yield folder
-    finally:
-        tempfile.tempdir = before
-
-
-class Progress(InputAccess):
-    """Shared-storage access that keeps the progress sent to it."""
-
-    def __init__(self, shared: InputAccess, sent: list[float]) -> None:
-        self._shared = shared
-        self.sent = sent
-
-    def input_path(self, name: str) -> Path:
-        return self._shared.input_path(name)
-
-    def output_path(self, relative_path: str) -> Path:
-        return self._shared.output_path(relative_path)
-
-    async def report_progress(self, fraction: float) -> None:
-        self.sent.append(fraction)
-
-    async def aclose(self) -> None:
-        await self._shared.aclose()
-
-
-class ProgressAccess(InputAccessFactory):
-    def __init__(self, root: Path, sent: list[float]) -> None:
-        self._root = root
-        self._sent = sent
-
-    async def create(
-        self, invocation: Invocation, execution_context: ExecutionContext
-    ) -> InputAccess:
-        shared = await SharedStorageAccessFactory([self._root]).create(
-            invocation, execution_context
-        )
-        return Progress(shared, self._sent)
-
-
-def resolve(
-    root: Path, models: Mapping[str, str], steps: str, output: str
-) -> ResolvedPipeline:
-    """Write the models and one pipeline, `p1`, into a catalog and resolve it."""
-    for name, text in models.items():
-        write(root, f"models/{name}.yaml", text)
-    write(
-        root,
-        "pipelines/p1.yaml",
-        f"steps: [{steps}]\noutput: {output}\n",
-    )
-    return resolve_run(load_catalog(root, registry=REGISTRY), "p1")
-
-
-def run(
-    resolved: ResolvedPipeline,
-    storage: Path,
-    functions: Mapping[str, Callable[[np.ndarray], np.ndarray]],
-    *,
-    inputs: Mapping[str, str] | None = None,
-    handles: Mapping[str, Any] | None = None,
-    progress: list[float] | None = None,
-    **replica_options: Any,
-) -> RunResult:
-    """Run `resolved` on `storage/slide.tiff` through the replica core.
-
-    The output goes to `storage/<output>.<extension>`.
-    """
-    given = {**handles_for(resolved, functions), **(handles or {})}
-    replica = PipelineReplica(
-        ReplicaSettings(shared_storage_roots=(storage,)),
-        models=given.__getitem__,
-        access=(
-            None
-            if progress is None
-            else {"shared_storage": ProgressAccess(storage, progress)}
-        ),
-        **replica_options,
-    )
-    return asyncio.run(replica.run(request(resolved, storage, inputs)))
-
-
-def request(
-    resolved: ResolvedPipeline, storage: Path, inputs: Mapping[str, str] | None = None
-) -> PipelineRunRequest:
-    return PipelineRunRequest(
-        invocation=Invocation(
-            inputs={
-                name: SharedPathInput(path)
-                for name, path in {"slide": "slide.tiff", **(inputs or {})}.items()
-            },
-            configuration=None,
-            input_access=InputAccessContext("shared_storage", {"root": str(storage)}),
-            deadline_at=datetime.now(UTC) + timedelta(minutes=5),
-            output_path=None,
-        ),
-        pipeline=resolved.document,
-    )
 
 
 def level_pixels(slide: Path, mpp: float) -> np.ndarray:
@@ -178,72 +40,31 @@ def level_pixels(slide: Path, mpp: float) -> np.ndarray:
     return rgb.transpose(2, 0, 1)
 
 
-def leftovers(*folders: Path) -> list[str]:
-    """Files other than the run's inputs and finished outputs: staging files, maps."""
-    return sorted(
-        str(p)
-        for folder in folders
-        for p in folder.rglob("*")
-        if p.is_file() and p.name not in KEPT
-    )
-
-
-KEPT = {"slide.tiff", "regions.geojson", "mask.tiff"}
-
-# ---- two stages: a map limits where the slide is tiled again --------------
-
-CASCADE_STEPS = (
-    "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}, {model: first},"
-    " {use: stitch}, {use: score_threshold},"
-    " {use: tiles, tile_size: 96, mpp: 0.475, stride_fraction: 0.5}, {model: second}"
-)
-CASCADE_MODELS = {
-    "first": model_file(200, 0.475, output="type: scores, shape: [1, 200, 200]"),
-    "second": model_file(96, 0.475, output="type: scores, shape: [3, 96, 96]"),
-}
-
-
-def halve(tile: np.ndarray) -> np.ndarray:
-    """One channel of 0.5 or more wherever there is a tile, so every cell passes."""
-    return tile[:1].astype(np.float32) / 510 + np.float32(0.5)
-
-
-def as_scores(tile: np.ndarray) -> np.ndarray:
-    return tile.astype(np.float32)
-
-
-@pytest.fixture(scope="module")
-def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(tmp_path_factory.mktemp("pyramid") / "slide.tiff")
+def stripes(tile: np.ndarray) -> np.ndarray:
+    """1 where the red channel, x % 256, is 128 or more."""
+    return (tile[:1] >= 128).astype(np.float32)
 
 
 # ---- stack, then a model over the whole table -----------------------------
 
 
-def corner(tile: np.ndarray) -> np.ndarray:
-    """The tile's top-left position as a vector of 8: x four times, y four times."""
-    x, y = position_of(tile[:, 0, 0].T)
-    return np.array([x] * 4 + [y] * 4, np.float32)
-
-
 def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
-    tmp_path: Path, storage: Path, pyramid: Path
+    tmp_path: Path, positional: Path
 ) -> None:
-    shutil.copy(pyramid, storage / "slide.tiff")
     resolved = resolve(
         tmp_path / "catalog",
-        {
-            "encoder": model_file(
-                200, 0.475, output="type: embedding, summaries: [tile], shape: [8]"
-            ),
-            "aggregator": model_file(
-                input="type: table, shape: [48, 8]",
-                output="type: scores, shape: [1, 1, 1]",
-            ),
-        },
         "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 1.0},"
         " {model: encoder}, {use: stack}, {model: aggregator}",
         "score",
+        {
+            "encoder": model_file(
+                200, 0.475, output="type: embedding, summaries: [tile], shape: [2]"
+            ),
+            "aggregator": model_file(
+                input="type: table, shape: [48, 2]",
+                output="type: scores, shape: [1, 1, 1]",
+            ),
+        },
     )
     seen: list[np.ndarray] = []
 
@@ -251,14 +72,24 @@ def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
         seen.append(np.array(table))
         return np.full((1, 1, 1), table.sum(dtype=np.float64) / 1e6, np.float32)
 
-    run(resolved, storage, {"encoder": corner, "aggregator": aggregate})
+    written = run(
+        resolved,
+        {"slide": positional},
+        tmp_path / "score.npz",
+        {
+            "encoder": FakeHandle(corner, jitter=True),
+            "aggregator": FakeHandle(aggregate),
+        },
+    )
 
     # Level 1 is 1600 x 1200: 8 x 6 tiles of 200, row by row.
-    rows = [(x, y) for y in range(0, 1200, 200) for x in range(0, 1600, 200)]
-    table = np.array([[x] * 4 + [y] * 4 for x, y in rows], np.float32)
+    table = np.array(
+        [(x, y) for y in range(0, 1200, 200) for x in range(0, 1600, 200)],
+        np.float32,
+    )
     assert len(seen) == 1
     np.testing.assert_array_equal(seen[0], table)
-    score = score_grid.read(storage / "score.npz")
+    score = score_grid.read(written)
     assert score.values.shape == (1, 1, 1)
     assert score.values[0, 0, 0] == np.float32(table.sum(dtype=np.float64) / 1e6)
 
@@ -266,31 +97,30 @@ def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
 # ---- an encoder, a head on its embeddings, then stitch ---------------------
 
 
-def test_a_head_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
-    tmp_path: Path, storage: Path, pyramid: Path
+def test_a_model_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
+    tmp_path: Path, positional: Path
 ) -> None:
-    """An embedding has no pixel resolution, so the head's map is placed per tile."""
-    shutil.copy(pyramid, storage / "slide.tiff")
+    """An embedding has no pixel resolution, so the second model's map is placed per tile."""
     tiling = "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}"
     encoded = resolve(
         tmp_path / "encoded",
+        f"{tiling}, {{model: encoder}}, {{model: classifier}}, {{use: stitch}}",
+        "heatmap",
         {
             "encoder": model_file(
-                200, 0.475, output="type: embedding, summaries: [tile], shape: [8]"
+                200, 0.475, output="type: embedding, summaries: [tile], shape: [2]"
             ),
-            "head": model_file(
-                input="type: embedding, shape: [8]",
+            "classifier": model_file(
+                input="type: embedding, shape: [2]",
                 output="type: scores, shape: [1, 1, 1]",
             ),
         },
-        f"{tiling}, {{model: encoder}}, {{model: head}}, {{use: stitch}}",
-        "heatmap",
     )
     direct = resolve(
         tmp_path / "direct",
-        {"scorer": model_file(200, 0.475, output="type: scores, shape: [1, 1, 1]")},
         f"{tiling}, {{model: scorer}}, {{use: stitch}}",
         "heatmap",
+        {"scorer": model_file(200, 0.475, output="type: scores, shape: [1, 1, 1]")},
     )
 
     def x_of(features: np.ndarray) -> np.ndarray:
@@ -300,35 +130,42 @@ def test_a_head_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
         return x_of(corner(tile))
 
     assert encoded.pipeline.output.value.resolution is None
-    run(encoded, storage, {"encoder": corner, "head": x_of})
-    heads = score_grid.read(storage / "heatmap.npz")
-    run(direct, storage, {"scorer": x_of_tile})
-    pixels = score_grid.read(storage / "heatmap.npz")
+    inputs = {"slide": positional}
+    chained = score_grid.read(
+        run(
+            encoded,
+            inputs,
+            tmp_path / "chained.npz",
+            {"encoder": FakeHandle(corner), "classifier": FakeHandle(x_of)},
+        )
+    )
+    pixels = score_grid.read(
+        run(direct, inputs, tmp_path / "direct.npz", {"scorer": FakeHandle(x_of_tile)})
+    )
 
     # Level 1 is 1600 x 1200; tiles of 200 every 100 pixels.
-    assert (heads.level, heads.level_size) == (1, (1600, 1200))
-    assert heads.cell_size == pixels.cell_size == 100
-    np.testing.assert_array_equal(heads.values, pixels.values)
-    np.testing.assert_array_equal(heads.scored, pixels.scored)
+    assert (chained.level, chained.level_size) == (1, (1600, 1200))
+    assert chained.cell_size == pixels.cell_size == 100
+    np.testing.assert_array_equal(chained.values, pixels.values)
+    np.testing.assert_array_equal(chained.scored, pixels.scored)
 
 
 # ---- a whole level, then a model over the whole slide ---------------------
 
 
 def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
-    tmp_path: Path, storage: Path, pyramid: Path
+    tmp_path: Path, positional: Path
 ) -> None:
-    shutil.copy(pyramid, storage / "slide.tiff")
     resolved = resolve(
         tmp_path / "catalog",
+        "{use: read_level, mpp: 1.0}, {model: whole}",
+        "score",
         {
             "whole": model_file(
                 input="type: image, shape: [3, 570, 760], mpp: 1.0",
                 output="type: scores, shape: [1, 1, 1]",
             )
         },
-        "{use: read_level, mpp: 1.0}, {model: whole}",
-        "score",
     )
     seen: list[np.ndarray] = []
 
@@ -336,12 +173,17 @@ def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
         seen.append(np.array(image))
         return np.full((1, 1, 1), image[0].mean(dtype=np.float64) / 255, np.float32)
 
-    run(resolved, storage, {"whole": red_share})
+    written = run(
+        resolved,
+        {"slide": positional},
+        tmp_path / "score.npz",
+        {"whole": FakeHandle(red_share)},
+    )
 
-    level = level_pixels(pyramid, 1.0)
+    level = level_pixels(positional, 1.0)
     assert len(seen) == 1
     np.testing.assert_array_equal(seen[0], level)
-    score = score_grid.read(storage / "score.npz")
+    score = score_grid.read(written)
     assert score.values[0, 0, 0] == np.float32(level[0].mean(dtype=np.float64) / 255)
 
 
@@ -366,11 +208,6 @@ MASKED_STEPS = (
 )
 
 
-def stripes(tile: np.ndarray) -> np.ndarray:
-    """1 where the red channel, x % 256, is 128 or more."""
-    return (tile[:1] >= 128).astype(np.float32)
-
-
 def pixels_in(region: regions.Region) -> np.ndarray:
     """A level-0 boolean picture of the region's pixels, whose corners are whole."""
     x0, y0, x1, y1 = (int(c) for c in region.geometry.bounds)
@@ -380,21 +217,21 @@ def pixels_in(region: regions.Region) -> np.ndarray:
 
 
 def test_the_map_is_scored_exactly_where_the_mask_and_a_region_both_reach(
-    tmp_path: Path, storage: Path
+    tmp_path: Path,
 ) -> None:
-    positional_slide(storage / "slide.tiff", size=SIZE, downsamples=(1, 4))
-    mask_file(storage / "mask.tiff", BLOCKS)
-    regions.write(storage / "regions.geojson", REGIONS)
-    resolved = resolve(tmp_path / "catalog", SEGMENTER, MASKED_STEPS, "heatmap")
+    slide = positional_slide(tmp_path / "slide.tiff", size=SIZE, downsamples=(1, 4))
+    mask = mask_file(tmp_path / "mask.tiff", BLOCKS)
+    drawn = tmp_path / "regions.geojson"
+    regions.write(drawn, REGIONS)
+    resolved = resolve(tmp_path / "catalog", MASKED_STEPS, "heatmap", SEGMENTER)
 
-    result = run(
+    written = run(
         resolved,
-        storage,
-        {"segmenter": stripes},
-        inputs={"tissue_mask": "mask.tiff", "region_of_interest": "regions.geojson"},
+        {"slide": slide, "tissue_mask": mask, "region_of_interest": drawn},
+        tmp_path / "heatmap.npz",
+        {"segmenter": FakeHandle(stripes)},
     )
 
-    assert set(result.outputs) == {"heatmap"}
     tissue = np.kron(BLOCKS, np.ones((32, 32), bool))
     stripe = (np.arange(SIZE[0]) % 256 >= 128)[None, :]
     # The map is scored exactly in the 256 px tiles that both the mask and some
@@ -408,7 +245,7 @@ def test_the_map_is_scored_exactly_where_the_mask_and_a_region_both_reach(
             window = (slice(y, y + 256), slice(x, x + 256))
             if tissue[window].any() and asked[window].any():
                 scored[window] = True
-    grid = score_grid.read(storage / "heatmap.npz")
+    grid = score_grid.read(written)
     width, height = SIZE
     np.testing.assert_array_equal(grid.scored[:height, :width], scored)
     np.testing.assert_array_equal(
@@ -418,146 +255,104 @@ def test_the_map_is_scored_exactly_where_the_mask_and_a_region_both_reach(
     assert not grid.scored.all()
 
 
-# ---- failure, cancellation, progress, temporary files ----------------------
+# ---- two stages: a thresholded map decides the tiles of the next -----------
 
-SEGMENT = (
-    "{use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0},"
-    " {model: segmenter}, {use: stitch}"
+GRADER = model_file(
+    128, 0.25, output="type: embedding, summaries: [corner], shape: [2]"
 )
+# Mask pixels 20..50 across and 10..30 down, 32 level-0 pixels each.
+BLOCK = np.zeros((71, 95), bool)
+BLOCK[10:30, 20:50] = True
 
 
-def test_when_the_run_fails_the_file_it_would_have_replaced_stays(
-    tmp_path: Path, storage: Path, own_temp_folder: Path
+def test_a_mask_input_then_a_thresholded_segmentation_limit_the_second_models_tiles(
+    tmp_path: Path, positional: Path
 ) -> None:
-    positional_slide(storage / "slide.tiff", size=(2048, 1536), downsamples=(1, 4))
-    (storage / "regions.geojson").write_text("this is not GeoJSON")
-    (storage / "heatmap.npz").write_bytes(b"the previous heatmap")
     resolved = resolve(
-        tmp_path / "catalog", SEGMENTER, f"{{use: roi}}, {SEGMENT}", "heatmap"
+        tmp_path / "catalog",
+        "{use: mask_input}, {use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0},"
+        " {model: segmenter}, {use: stitch}, {use: score_threshold},"
+        " {use: tiles, tile_size: 128, mpp: 0.25, stride_fraction: 1.0},"
+        " {model: grader}, {use: stack}",
+        "corners",
+        {**SEGMENTER, "grader": GRADER},
     )
+    mask = mask_file(tmp_path / "mask.tiff", BLOCK)
 
-    with pytest.raises(InvalidInvocation):
+    table = embedding_table.read(
         run(
             resolved,
-            storage,
-            {"segmenter": stripes},
-            inputs={"region_of_interest": "regions.geojson"},
+            {"slide": positional, "tissue_mask": mask},
+            tmp_path / "corners.h5",
+            {"segmenter": FakeHandle(stripes), "grader": FakeHandle(corner)},
         )
+    )
 
-    assert (storage / "heatmap.npz").read_bytes() == b"the previous heatmap"
-    assert leftovers(storage, own_temp_folder) == [str(storage / "heatmap.npz")]
-
-
-class Raising(FakeHandle):
-    """A handle that fails from a call number on."""
-
-    def __init__(self, digest: str, fail_from: int) -> None:
-        super().__init__(as_scores, digest)
-        self.fail_from = fail_from
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        if self.calls + 1 >= self.fail_from:
-            raise ConnectionError("replica died")
-        return await super().infer(tile)
+    # Tiles of 128 px in the stripes (x % 256 = 128) over the block: the mask
+    # found before the segmenter still limits the tiles after the threshold.
+    # Columns are 32 level-0 pixels wide, so a tile at x spans columns x / 32
+    # .. + 4, which reach the block's columns 20..50 for x from 640 to 1408.
+    # Rows are 2280 / 71 = 32.11 pixels tall: a tile at y spans rows
+    # int(y / 32.11) .. + 3, which reach the block's rows 10..30 for y from 384
+    # to 896 (the tile at 256 ends at row 9).
+    wanted = [(x, y) for y in range(384, 960, 128) for x in (640, 896, 1152, 1408)]
+    assert [tuple(c) for c in table.coordinates] == wanted
+    np.testing.assert_array_equal(table.features, np.array(wanted, np.float32))
+    assert table.header.model_id == "grader"
 
 
-def test_a_model_failing_in_the_second_stage_leaves_no_output_and_no_temporary_file(
-    tmp_path: Path, storage: Path, pyramid: Path, own_temp_folder: Path
+# A level whose size is no whole number of tiles: the grids and maps over it
+# reach past its edge, and what is written must still name the level's size.
+UNEVEN = (1000, 700)
+
+
+def downsampled_stripes(tile: np.ndarray) -> np.ndarray:
+    # One cell per 4 x 4 pixels, positive where x % 256 (the red channel) >= 128;
+    # past the level's edge a tile reads white, which is no stripe.
+    off_the_level = (tile == 255).all(axis=0, keepdims=True)
+    return ((tile[:1] >= 128) & ~off_the_level)[:, ::4, ::4].astype(np.float32)
+
+
+def test_a_downsampled_map_thresholded_on_an_uneven_level_picks_the_exact_tiles(
+    tmp_path: Path,
 ) -> None:
-    shutil.copy(pyramid, storage / "slide.tiff")
-    (storage / "map.npz").write_bytes(b"the previous map")
+    slide = positional_slide(
+        tmp_path / "slide.tiff", size=UNEVEN, downsamples=(1, 4), mpp=0.25
+    )
     resolved = resolve(
         tmp_path / "catalog",
-        CASCADE_MODELS,
-        f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map",
+        "{use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0},"
+        " {model: segmenter}, {use: stitch}, {use: score_threshold},"
+        " {use: tiles, tile_size: 128, mpp: 0.25, stride_fraction: 1.0},"
+        " {model: grader}, {use: stitch}",
+        "graded",
+        {
+            "segmenter": model_file(
+                256, 0.25, output="type: scores, shape: [1, 64, 64]"
+            ),
+            "grader": model_file(128, 0.25, output="type: scores, shape: [1, 32, 32]"),
+        },
     )
-    failing = Raising(resolved.model_digests["second"], fail_from=3)
 
-    with pytest.raises(RunFailure) as raised:
+    graded = score_grid.read(
         run(
             resolved,
-            storage,
-            {"first": halve, "second": as_scores},
-            handles={"second": failing},
+            {"slide": slide},
+            tmp_path / "graded.npz",
+            {
+                "segmenter": FakeHandle(downsampled_stripes),
+                "grader": FakeHandle(lambda _: np.ones((1, 32, 32), np.float32)),
+            },
         )
-
-    assert raised.value.code == FailureCode.MODEL_FAILED
-    assert failing.calls == 2
-    assert (storage / "map.npz").read_bytes() == b"the previous map"
-    assert leftovers(storage, own_temp_folder) == [str(storage / "map.npz")]
-
-
-def test_cancelling_a_run_in_its_second_stage_leaves_no_output_and_no_temporary_file(
-    tmp_path: Path, storage: Path, pyramid: Path, own_temp_folder: Path
-) -> None:
-    shutil.copy(pyramid, storage / "slide.tiff")
-    resolved = resolve(
-        tmp_path / "catalog",
-        CASCADE_MODELS,
-        f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map",
-    )
-    stalled = asyncio.Event()
-
-    class Stalling(FakeHandle):
-        async def infer(self, tile: np.ndarray) -> np.ndarray:
-            if self.calls == 2:
-                stalled.set()
-                await asyncio.Event().wait()
-            return await super().infer(tile)
-
-    second = Stalling(as_scores, resolved.model_digests["second"])
-    first = handles_for(resolved, {"first": halve, "second": as_scores})["first"]
-    replica = PipelineReplica(
-        ReplicaSettings(shared_storage_roots=(storage,)),
-        models={"first": first, "second": second}.__getitem__,
     )
 
-    async def cancelled() -> None:
-        task = asyncio.create_task(replica.run(request(resolved, storage)))
-        await asyncio.wait_for(stalled.wait(), 30)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-
-    asyncio.run(cancelled())
-
-    assert first.calls > 0
-    assert leftovers(storage, own_temp_folder) == []
-
-
-def test_progress_across_both_stages_reaches_the_provider_in_order_and_ends_at_one(
-    tmp_path: Path, storage: Path, pyramid: Path, own_temp_folder: Path
-) -> None:
-    shutil.copy(pyramid, storage / "slide.tiff")
-    resolved = resolve(
-        tmp_path / "catalog",
-        CASCADE_MODELS,
-        f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map",
-    )
-    sent: list[float] = []
-
-    class Slow(FakeHandle):
-        """Keeps the second stage going long enough for the provider to hear of it."""
-
-        async def infer(self, tile: np.ndarray) -> np.ndarray:
-            await asyncio.sleep(0.002)
-            return await super().infer(tile)
-
-    run(
-        resolved,
-        storage,
-        {"first": halve, "second": as_scores},
-        handles={"second": Slow(as_scores, resolved.model_digests["second"])},
-        progress=sent,
-        progress_interval_seconds=0.001,
-    )
-
-    assert sent == sorted(sent)
-    # Full once, at the end; a share of half belongs to each stage before it.
-    assert sent.count(1.0) == 1
-    assert any(f < 0.5 for f in sent)
-    assert any(0.5 < f < 1 for f in sent)
-    assert leftovers(storage, own_temp_folder) == [str(storage / "map.npz")]
+    # The grid of 128 px tiles over 1000 x 700 covers 1024 x 768: 256 x 192
+    # cells of 4 px. A tile is graded when it holds a stripe x % 256 >= 128.
+    wanted = np.zeros((192, 256), bool)
+    for x, y in grid_tiles(
+        slide_extent=UNEVEN, tile_extent=(128, 128), stride=(128, 128)
+    ):
+        if x % 256 == 128:
+            wanted[y // 4 : y // 4 + 32, x // 4 : x // 4 + 32] = True
+    np.testing.assert_array_equal(graded.scored, wanted)
+    assert (graded.level, graded.level_size, graded.cell_size) == (0, UNEVEN, 4.0)

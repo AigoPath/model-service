@@ -1,4 +1,4 @@
-"""Fake model handles shaped like the catalog's models, and an identity model.
+"""Fake model handles, and functions shaped like the catalog's models.
 
 Each handle answers `infer(tile)` and `describe()` as a model host's handle
 does. Outputs are exact functions of the tile, so a test can compute them
@@ -9,6 +9,8 @@ tile came from. The embeddings are `EMBEDDING_DIM` long, not the real 1280 or
 
 from __future__ import annotations
 
+import asyncio
+import zlib
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -22,6 +24,7 @@ if TYPE_CHECKING:
 
 EMBEDDING_DIM = 8
 FAKE_WEIGHTS = "/fake/weights"
+TOGETHER_TIMEOUT = 5
 
 
 def prostate_classifier_1(tile: np.ndarray) -> np.ndarray:
@@ -96,42 +99,68 @@ def prov_gigapath(tile: np.ndarray, dim: int = EMBEDDING_DIM) -> np.ndarray:
     return (_channel_means(tile, 196, dim) + np.arange(dim)).astype(np.float32)
 
 
-def identity(tile: np.ndarray) -> np.ndarray:
-    """The tile itself, whatever its type and shape.
+def brightness(tile: np.ndarray) -> np.ndarray:
+    """One score per tile: its mean over 255.
 
     Args:
-        tile: Any array.
+        tile: uint8 pixels of any shape.
 
     Returns:
-        A copy of it.
+        float32 `(1, 1, 1)` in [0, 1].
     """
-    return tile.copy()
+    return np.full((1, 1, 1), tile.mean(dtype=np.float64) / 255, np.float32)
 
 
 class FakeHandle:
     """A model's handle: a function of the tile, reporting what it runs.
 
+    Options make it fail, stall, answer out of order or wait for company, so
+    one class covers every runner test.
+
     Attributes:
-        calls: Tiles inferred so far.
+        calls: Tiles asked for so far.
+        peak: The most calls open at once.
+        held: Set once a call is held, from call `held_from` on.
     """
 
     def __init__(
         self,
-        compute: Callable[[np.ndarray], np.ndarray],
-        digest: str,
+        compute: Callable[[np.ndarray], np.ndarray] = brightness,
+        digest: str = "digest",
         weights_revision: str = FAKE_WEIGHTS,
+        *,
+        fail_at: int = 0,
+        held_from: int = 0,
+        until: asyncio.Event | None = None,
+        jitter: bool = False,
+        together: int = 0,
     ) -> None:
-        """Take the function and what `describe()` reports.
+        """Take the function, what `describe()` reports, and how to misbehave.
 
         Args:
             compute: Maps one tile to the model's output.
             digest: The declaration digest the pipeline was resolved with.
             weights_revision: The weights it reports running.
+            fail_at: The call number that raises `ConnectionError`; 0 for none.
+            held_from: The first call number held until `until` is set, or
+                for ever without it; 0 to hold none.
+            until: What held calls wait for.
+            jitter: Answer after a delay set by the tile, so answers come
+                back out of order.
+            together: Hold each call until this many are open at once, for
+                at most `TOGETHER_TIMEOUT` seconds; 0 to answer at once.
         """
         self._compute = compute
         self._digest = digest
         self._weights_revision = weights_revision
+        self._fail_at = fail_at
+        self._held_from, self._until = held_from, until
+        self._jitter, self._together = jitter, together
+        self._open = 0
+        self._crowd = asyncio.Event()
         self.calls = 0
+        self.peak = 0
+        self.held = asyncio.Event()
 
     async def describe(self) -> dict[str, Any]:
         """Say what this handle runs.
@@ -154,9 +183,27 @@ class FakeHandle:
 
         Returns:
             The model's output.
+
+        Raises:
+            ConnectionError: On call number `fail_at`.
         """
         self.calls += 1
-        return self._compute(tile)
+        if self.calls == self._fail_at:
+            raise ConnectionError("replica died")
+        if self._held_from and self.calls >= self._held_from:
+            self.held.set()
+            await (self._until or asyncio.Event()).wait()
+        self._open += 1
+        self.peak = max(self.peak, self._open)
+        try:
+            if self._open >= self._together:
+                self._crowd.set()
+            await asyncio.wait_for(self._crowd.wait(), TOGETHER_TIMEOUT)
+            if self._jitter:
+                await asyncio.sleep(zlib.crc32(tile.tobytes()) % 5 / 1000)
+            return self._compute(tile)
+        finally:
+            self._open -= 1
 
 
 CATALOG_MODELS: Mapping[str, Callable[[np.ndarray], np.ndarray]] = {

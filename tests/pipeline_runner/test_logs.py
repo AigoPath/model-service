@@ -8,7 +8,8 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
@@ -22,33 +23,9 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.pipeline_runner.logs import configure_replica_logging
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from tests.components.helpers import fake_model, fake_slide
+from tests.components.helpers import FakeHandle, brightness, fake_slide
 from tests.support.log_capture import capture_logs
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
-
-
-if TYPE_CHECKING:
-    import numpy as np
-
-
-class Handle:
-    """A model that logs once it is asked what it runs."""
-
-    def __init__(self, digest: str) -> None:
-        self.digest = digest
-        self.model = fake_model(tile_size=64, mpp=0.5)
-
-    async def describe(self) -> dict[str, Any]:
-        logging.getLogger("model_service.tests.probe").info("halfway")
-        return {
-            "id": "m1",
-            "digest": self.digest,
-            "weights_revision": "/weights/model.onnx",
-            "execution_providers": ["CPUExecutionProvider"],
-        }
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        return await self.model.infer(tile)
 
 
 class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
@@ -69,7 +46,12 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
                 load_catalog(root / "catalog", registry=REGISTRY), "a1"
             )
             fake_slide(root / "slide.tiff")
-            handle = Handle(resolved.model_digests["m1"])
+
+            def logged(tile: np.ndarray) -> np.ndarray:
+                logging.getLogger("model_service.tests.probe").info("halfway")
+                return brightness(tile)
+
+            handle = FakeHandle(logged, resolved.model_digests["m1"])
             replica = PipelineReplica(
                 ReplicaSettings(shared_storage_roots=(root,)),
                 models=lambda _: handle,

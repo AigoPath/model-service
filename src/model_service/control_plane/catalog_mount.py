@@ -22,6 +22,7 @@ from model_service.control_plane.catalog_files import CatalogError, read_catalog
 
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from model_service.catalog import Catalog
@@ -53,19 +54,23 @@ class CatalogStatus:
 class MountedCatalog:
     """The catalog from a mounted directory, swapped when its files change."""
 
-    def __init__(self, directory: Path) -> None:
+    def __init__(
+        self, directory: Path, read: Callable[[Path], Catalog] = read_catalog
+    ) -> None:
         """Load the mounted catalog.
 
         Args:
             directory: Where the ConfigMap is mounted.
+            read: Reads the catalog from the directory.
 
         Raises:
             CatalogError: If the catalog does not load; with no older catalog
                 to keep, the control plane cannot start.
         """
         self._directory = directory
+        self._read = read
         self._fingerprint = _fingerprint(directory)
-        self._current: Catalog = read_catalog(directory)
+        self._current: Catalog = read(directory)
         self._error: str | None = None
         self._watcher_stopped = False
 
@@ -79,7 +84,7 @@ class MountedCatalog:
         if seen == self._fingerprint:
             return False
         try:
-            catalog = read_catalog(self._directory)
+            catalog = self._read(self._directory)
         except CatalogError as error:
             # Remembered, so the same broken files are reported once.
             self._fingerprint = seen

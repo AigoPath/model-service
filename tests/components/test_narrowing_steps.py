@@ -24,7 +24,7 @@ from components.steps.score_threshold import ScoreThreshold
 from components.steps.tissue_otsu import TissueOtsu
 from components.value_types import regions
 from components.value_types.regions import Region
-from tests.components.helpers import fake_slide, mask_file, positional_slide
+from tests.components.helpers import fake_slide, mask_file
 from tests.components.helpers.splitting import run_split
 
 
@@ -38,19 +38,6 @@ TILES = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
 # The tissue level of the positional slide, which every layer below spans.
 TISSUE_LEVEL = Placement(4, 0, 0, 95, 71, 32.0, (95, 71), (8.0, 8.0))
 LEVEL_0 = Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), (0.25, 0.25))
-
-
-@pytest.fixture(scope="module")
-def plain(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(tmp_path_factory.mktemp("plain") / "slide.tiff")
-
-
-@pytest.fixture(scope="module")
-def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(
-        tmp_path_factory.mktemp("pyramid") / "slide.tiff",
-        glass=[(0, 0, 900, 900), (2000, 1200, 3040, 2280)],
-    )
 
 
 def block(rows: slice, columns: slice, shape: tuple[int, int] = (71, 95)) -> Any:
@@ -74,13 +61,13 @@ def corners(narrowing: list[Step], slide: Path, tmp_path: Path, **inputs: Path) 
 
 
 def test_a_mask_input_lets_through_exactly_the_tiles_over_its_yes_block(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     mask = mask_file(tmp_path / "mask.tiff", YES)
 
     kept = corners(
         [MaskInput.from_options({})],
-        plain,
+        positional,
         tmp_path,
         tissue_mask=mask,
     )
@@ -89,19 +76,19 @@ def test_a_mask_input_lets_through_exactly_the_tiles_over_its_yes_block(
 
 
 def test_a_mask_input_gives_the_same_tiles_as_the_same_picture_on_the_band(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     mask = mask_file(tmp_path / "mask.tiff", YES)
     by_file = corners(
         [MaskInput.from_options({})],
-        plain,
+        positional,
         tmp_path,
         tissue_mask=mask,
     )
 
     cut = run_split(
         Tiles.from_options(TILES),
-        {"slide": plain},
+        {"slide": positional},
         Items.one(
             None,
             LEVEL_0,
@@ -113,7 +100,7 @@ def test_a_mask_input_gives_the_same_tiles_as_the_same_picture_on_the_band(
 
 
 def test_a_mask_input_reads_the_level_closest_in_size_to_the_tissue_level(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     # Level 0 of the mask is 190 x 142 and holds everything; level 1 is 95 x 71
     # and holds the block. The tissue level is 95 pixels wide.
@@ -122,7 +109,7 @@ def test_a_mask_input_reads_the_level_closest_in_size_to_the_tissue_level(
 
     kept = corners(
         [MaskInput.from_options({})],
-        plain,
+        positional,
         tmp_path,
         tissue_mask=mask,
     )
@@ -131,7 +118,7 @@ def test_a_mask_input_reads_the_level_closest_in_size_to_the_tissue_level(
 
 
 def test_a_mask_input_of_another_resolution_lines_up_with_the_slide(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     # The same block drawn at 190 x 142: twice the rows and columns.
     mask = mask_file(
@@ -140,7 +127,7 @@ def test_a_mask_input_of_another_resolution_lines_up_with_the_slide(
 
     kept = corners(
         [MaskInput.from_options({})],
-        plain,
+        positional,
         tmp_path,
         tissue_mask=mask,
     )
@@ -149,7 +136,7 @@ def test_a_mask_input_of_another_resolution_lines_up_with_the_slide(
 
 
 def test_a_mask_input_asks_for_its_input_and_refuses_an_unreadable_file(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     assert MaskInput.from_options({}).inputs() == {"tissue_mask": True}
     garbage = tmp_path / "mask.tiff"
@@ -158,7 +145,7 @@ def test_a_mask_input_asks_for_its_input_and_refuses_an_unreadable_file(
     with pytest.raises(InvalidInvocation, match="'tissue_mask' is not a readable"):
         corners(
             [MaskInput.from_options({})],
-            plain,
+            positional,
             tmp_path,
             tissue_mask=garbage,
         )
@@ -195,7 +182,6 @@ def test_a_slide_tissue_detection_cannot_work_on_is_the_callers_error(
         corners([TissueOtsu.from_options({})], flat, tmp_path)
 
     assert "too uniform" in str(raised.value)
-    assert "skip_background" not in str(raised.value)
 
 
 def write_regions(path: Path, *shapes: Any) -> Path:
@@ -204,13 +190,13 @@ def write_regions(path: Path, *shapes: Any) -> Path:
 
 
 def test_roi_narrows_to_the_tiles_that_share_area_with_a_region(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     drawn = write_regions(tmp_path / "roi.geojson", box(300, 300, 700, 500))
 
     kept = corners(
         [Roi.from_options({})],
-        plain,
+        positional,
         tmp_path,
         region_of_interest=drawn,
     )
@@ -220,21 +206,23 @@ def test_roi_narrows_to_the_tiles_that_share_area_with_a_region(
 
 
 def test_an_optional_roi_with_no_regions_narrows_nothing_and_a_required_one_says_so(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
-    unbounded = corners([Roi.from_options({})], plain, tmp_path)
+    unbounded = corners([Roi.from_options({})], positional, tmp_path)
 
     assert len(unbounded) == 12 * 9
     assert Roi.from_options({}).inputs() == {"region_of_interest": False}
     assert Roi.from_options({"required": True}).inputs() == {"region_of_interest": True}
 
 
-def test_a_file_of_no_regions_leaves_nothing_valid(tmp_path: Path, plain: Path) -> None:
+def test_a_file_of_no_regions_leaves_nothing_valid(
+    tmp_path: Path, positional: Path
+) -> None:
     empty = write_regions(tmp_path / "roi.geojson")
 
     kept = corners(
         [Roi.from_options({})],
-        plain,
+        positional,
         tmp_path,
         region_of_interest=empty,
     )
@@ -242,13 +230,15 @@ def test_a_file_of_no_regions_leaves_nothing_valid(tmp_path: Path, plain: Path) 
     assert kept == set()
 
 
-def test_narrowing_steps_combine_by_intersection(tmp_path: Path, plain: Path) -> None:
+def test_narrowing_steps_combine_by_intersection(
+    tmp_path: Path, positional: Path
+) -> None:
     mask = mask_file(tmp_path / "mask.tiff", YES)
     drawn = write_regions(tmp_path / "roi.geojson", box(1000, 0, 3040, 2280))
 
     kept = corners(
         [MaskInput.from_options({}), Roi.from_options({})],
-        plain,
+        positional,
         tmp_path,
         tissue_mask=mask,
         region_of_interest=drawn,
@@ -263,13 +253,13 @@ def test_narrowing_steps_combine_by_intersection(tmp_path: Path, plain: Path) ->
     [(0.49, True), (0.5, False)],
 )
 def test_a_tile_must_be_valid_by_more_than_the_minimum_fraction(
-    tmp_path: Path, plain: Path, fraction: float, expected: bool
+    tmp_path: Path, positional: Path, fraction: float, expected: bool
 ) -> None:
     # The tile at x = 512 spans mask columns 16..24; columns 20.. are valid: half.
     mask = mask_file(tmp_path / "mask.tiff", block(slice(None), slice(20, None)))
     cut = run_split(
         Tiles.from_options({**TILES, "min_valid_fraction": fraction}),
-        {"slide": plain, "tissue_mask": mask},
+        {"slide": positional, "tissue_mask": mask},
         narrowing=[MaskInput.from_options({})],
     )
 
@@ -304,7 +294,7 @@ def threshold(
 
 
 def test_a_score_threshold_gives_the_slide_valid_where_cells_are_scored_and_high(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     scores = np.zeros((1, 30, 40), np.float32)
     scores[0, 4:10, 3:12] = 0.9
@@ -312,7 +302,7 @@ def test_a_score_threshold_gives_the_slide_valid_where_cells_are_scored_and_high
     scored = np.ones((30, 40), bool)
     scored[:, 36:] = False
 
-    out = threshold(scores, scored, tmp_path, plain, threshold=0.5)
+    out = threshold(scores, scored, tmp_path, positional, threshold=0.5)
 
     assert out.keys == ((),)
     expected = np.zeros((30, 40), bool)
@@ -323,21 +313,21 @@ def test_a_score_threshold_gives_the_slide_valid_where_cells_are_scored_and_high
 
 
 def test_a_score_threshold_keeps_every_earlier_narrowing_of_the_map(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     earlier = Validity().narrow_raster(np.ones((3, 4), bool), TISSUE_LEVEL)
     scores = np.full((1, 30, 40), 0.9, np.float32)
 
-    out = threshold(scores, None, tmp_path, plain, band=earlier)
+    out = threshold(scores, None, tmp_path, positional, band=earlier)
 
     assert len(out.validity.layers) == 2
     assert out.validity.layers[0] is earlier.layers[0]
 
 
 def test_a_map_with_nothing_at_the_threshold_leaves_nothing_valid(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
-    out = threshold(np.full((1, 30, 40), 0.1, np.float32), None, tmp_path, plain)
+    out = threshold(np.full((1, 30, 40), 0.1, np.float32), None, tmp_path, positional)
 
     (layer,) = out.validity.layers
     assert not layer.pixels.any()

@@ -22,11 +22,7 @@ from components.steps.roi import Roi
 from components.steps.tissue_otsu import TissueOtsu
 from components.value_types import regions
 from components.value_types.regions import Region
-from tests.components.helpers import (
-    fake_slide,
-    position_of,
-    positional_slide,
-)
+from tests.components.helpers import position_of
 from tests.components.helpers.splitting import run_split
 
 
@@ -40,24 +36,6 @@ def write_regions(path: Path, *shapes: Any) -> Path:
 
 
 PLAIN_MPP = (0.25, 0.25)
-
-
-@pytest.fixture(scope="module")
-def tissue_slide(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return fake_slide(tmp_path_factory.mktemp("tissue") / "slide.tiff")
-
-
-@pytest.fixture(scope="module")
-def plain(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(tmp_path_factory.mktemp("plain") / "slide.tiff")
-
-
-@pytest.fixture(scope="module")
-def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(
-        tmp_path_factory.mktemp("pyramid") / "slide.tiff",
-        glass=[(0, 0, 900, 900), (2000, 1200, 3040, 2280)],
-    )
 
 
 def cut_slide(
@@ -209,11 +187,11 @@ def test_the_grid_covers_a_tile_even_when_the_slide_is_smaller(
 
 
 def test_a_tile_reads_the_pixels_at_its_key_and_placement(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.25}
 
-    cut = run_split(Tiles.from_options(options), {"slide": plain})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": positional})  # type: ignore[arg-type]
 
     for key, tile, placement in zip(
         cut.items.keys[::17],
@@ -228,11 +206,11 @@ def test_a_tile_reads_the_pixels_at_its_key_and_placement(
 
 
 def test_a_tile_of_a_coarser_level_is_placed_in_that_levels_pixels(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.475}
 
-    cut = run_split(Tiles.from_options(options), {"slide": plain})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": positional})  # type: ignore[arg-type]
 
     placement = cut.items.placements[5]
     key = cut.items.keys[5]
@@ -262,7 +240,7 @@ def test_every_tile_carries_the_band_of_the_item_it_was_cut_from(
 
 
 def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
-    tmp_path: Path, plain: Path
+    tmp_path: Path, positional: Path
 ) -> None:
     # Level 0 is 3040 x 2280; the band is valid for x below 1000 only.
     valid = np.zeros((228, 304), bool)
@@ -272,7 +250,7 @@ def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
     slide = Items.one(None, level, validity=band)
     options = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
 
-    cut = run_split(Tiles.from_options(options), {"slide": plain}, slide)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": positional}, slide)  # type: ignore[arg-type]
 
     assert {key[-1] for key in cut.items.keys} == {0, 256, 512, 768}
     assert len(cut.keys) == 12 * 9

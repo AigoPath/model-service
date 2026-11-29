@@ -1,19 +1,29 @@
-"""Small catalogs of models and pipelines, written into a test's directory.
+"""The pipeline test harness: write a small catalog, resolve it, run it.
 
-`REGISTRY` holds this repo's components plus the test-only ones, so pipelines
-can mix `tiles` with test outputs and steps.
+`resolve()` writes models and one pipeline into a test's directory and
+resolves it as the control plane does; `run()` runs the result through
+`run_pipeline` with fake handles. `REGISTRY` holds this repo's components plus
+the test-only ones, so pipelines can mix `tiles` with test steps and gathers.
 """
 
 from __future__ import annotations
 
+import asyncio
 import textwrap
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from model_service.catalog import load_catalog
+from model_service.catalog.pipelines import resolve_run
+from model_service.pipeline_runner import run_pipeline
 from model_service.registry import Registry, default_registry
 
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
+
+    from model_service.catalog.pipelines import ResolvedPipeline
+    from model_service.pipeline_runner import ModelHandle
 
 
 REGISTRY = Registry(
@@ -52,3 +62,50 @@ def write(root: Path, name: str, text: str) -> None:
     path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(textwrap.dedent(text))
+
+
+def resolve(
+    root: Path,
+    steps: str,
+    output: str,
+    models: Mapping[str, str] | None = None,
+) -> ResolvedPipeline:
+    """Write models and one pipeline, `p1`, under `root` and resolve it.
+
+    Args:
+        root: An empty folder to use as the catalog.
+        steps: The pipeline's steps, without the brackets.
+        output: The pipeline's output.
+        models: Model file text by model ID; `model_file()` makes it.
+
+    Returns:
+        The pipeline as the control plane resolves it for a run.
+    """
+    for name, text in (models or {}).items():
+        write(root, f"models/{name}.yaml", text)
+    write(root, "pipelines/p1.yaml", f"steps: [{steps}]\noutput: {output}\n")
+    return resolve_run(load_catalog(root, registry=REGISTRY), "p1")
+
+
+def run(
+    resolved: ResolvedPipeline,
+    inputs: Mapping[str, Path],
+    output: Path,
+    handles: Mapping[str, ModelHandle] | None = None,
+    **options: Any,
+) -> Path:
+    """Run a resolved pipeline as a replica does, without the provider around it.
+
+    Args:
+        resolved: The resolved pipeline.
+        inputs: Input name to local path.
+        output: Where to write the output.
+        handles: Handle by model ID.
+        **options: `concurrency` and `report_progress` for `run_pipeline`.
+
+    Returns:
+        The written path.
+    """
+    return asyncio.run(
+        run_pipeline(resolved.pipeline, inputs, output, handles or {}, **options)
+    )

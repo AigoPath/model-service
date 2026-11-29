@@ -5,14 +5,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from model_service.catalog import load_catalog
-from model_service.control_plane.catalog_files import CatalogError
+from model_service.control_plane.catalog_files import CatalogError, read_catalog
 from model_service.control_plane.catalog_mount import MountedCatalog
 from tests.support.model_documents import model_document
 from tests.support.paths import RATIONAI_TEST
@@ -20,6 +19,8 @@ from tests.support.paths import RATIONAI_TEST
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from model_service.catalog import Catalog
 
 
 CATALOG = Path(__file__).resolve().parents[2] / "catalog"
@@ -145,19 +146,25 @@ async def until(condition: Callable[[], bool]) -> None:
 
 @pytest.mark.anyio
 async def test_the_watcher_survives_a_failing_reload_and_reports_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
+    broken = True
+
+    def read(directory: Path) -> Catalog:
+        # Say the temporary catalog can't be written: an OSError, not an invalid catalog.
+        if broken and "other" in (directory / "catalog.json").read_text():
+            raise OSError("no space left for the temporary catalog")
+        return read_catalog(directory)
+
     directory = mount(tmp_path / "mount", {"small": SMALL})
-    catalog = MountedCatalog(directory)
+    catalog = MountedCatalog(directory, read)
     watcher = asyncio.create_task(catalog.watch(0.01))
     try:
-        # The temporary catalog can't be written: an OSError, not an invalid catalog.
-        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
         mount(directory, {"other": SMALL})
         await until(lambda: catalog.status().status == "reload_failed")
         failed = catalog.status()
         kept = model_ids(catalog)
-        monkeypatch.setattr(tempfile, "tempdir", None)
+        broken = False
         await until(lambda: catalog.status().status == "loaded")
     finally:
         watcher.cancel()

@@ -1,4 +1,4 @@
-"""Fake slides and the frame a slide source gives, for component tests."""
+"""Fake slides and masks for component and pipeline tests."""
 
 from __future__ import annotations
 
@@ -89,6 +89,22 @@ def position_of(pixels: np.ndarray) -> np.ndarray:
     """
     r, g, b = (pixels[..., i].astype(np.int64) for i in range(3))
     return np.stack([r + 256 * (b % 16), g + 256 * (b // 16)], axis=-1)
+
+
+def corner(tile: np.ndarray) -> np.ndarray:
+    """Where a `positional_slide` tile starts: its top-left pixel's position.
+
+    Args:
+        tile: uint8 `(3, height, width)` read from a positional slide.
+
+    Returns:
+        float32 `(2,)` of x and y in the tile's level pixels.
+    """
+    return position_of(tile[:, 0, 0]).astype(np.float32)
+
+
+# Glass on `positional_slide`, in level-0 pixels: tissue detection skips it.
+GLASS = ((0, 0, 900, 900), (2000, 1200, 3040, 2280))
 
 
 def positional_slide(

@@ -9,7 +9,7 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import httpx
 from fastapi import FastAPI
@@ -36,7 +36,7 @@ from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
 from model_service.providers.empaia.app_service.types import DirectAccess
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
-from tests.components.helpers import fake_model, fake_slide
+from tests.components.helpers import FakeHandle, brightness, fake_slide
 from tests.support.empaia_fixtures import StrictGateway
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
@@ -102,28 +102,6 @@ def heatmap(root: Path) -> ResolvedPipeline:
         """,
     )
     return resolve_run(load_catalog(catalog, registry=REGISTRY), "a1")
-
-
-class Handle:
-    """Model `m1`, which runs `on_infer` before each tile."""
-
-    def __init__(self, digest: str, on_infer: Any = None) -> None:
-        self.digest = digest
-        self.model = fake_model(tile_size=64, mpp=0.5)
-        self.on_infer = on_infer
-
-    async def describe(self) -> dict[str, Any]:
-        return {
-            "id": "m1",
-            "digest": self.digest,
-            "weights_revision": "/weights/model.onnx",
-            "execution_providers": ["CPUExecutionProvider"],
-        }
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        if self.on_infer is not None:
-            self.on_infer()
-        return await self.model.infer(tile)
 
 
 class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
@@ -245,7 +223,7 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
 
         with TemporaryDirectory() as directory:
             resolved = heatmap(Path(directory))
-            handle = Handle(resolved.model_digests["m1"])
+            handle = FakeHandle(digest=resolved.model_digests["m1"])
             core = PipelineReplica(
                 ReplicaSettings(),
                 models=lambda _id: handle,
@@ -316,7 +294,11 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
                             entry.stat().st_mode
                         )
 
-            handle = Handle(resolved.model_digests["m1"], record_modes)
+            def recording(tile: np.ndarray) -> np.ndarray:
+                record_modes()
+                return brightness(tile)
+
+            handle = FakeHandle(recording, resolved.model_digests["m1"])
             core = PipelineReplica(
                 ReplicaSettings(),
                 models=lambda _id: handle,

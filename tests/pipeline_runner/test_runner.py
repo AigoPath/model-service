@@ -1,91 +1,42 @@
-"""The pipeline runner core: progress, failures, cancellation, the output file.
+"""The pipeline runner core: progress, failures, gathers' results, the output file.
 
-Each test loads a small pipeline over `fake_slide()` (256 x 256 px at 0.5
+Most tests resolve a small pipeline over `fake_slide()` (256 x 256 px at 0.5
 µm/px, a pink disc on glass) read as 64 px tiles with stride 32: a 7 x 7 grid.
+What a failed or cancelled run leaves on shared storage is the replica's, in
+`test_replica.py`.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import zlib
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
+from ratiopath.openslide import OpenSlide
 
 from components import InvalidInvocation
 from components.value_types import scores as score_grid
-from model_service.catalog import load_catalog
+from components.value_types import table as embedding_table
 from model_service.contracts.failures import RunFailure
 from model_service.pipeline_runner import Concurrency, run_pipeline
-from tests.components.helpers import fake_model, fake_slide
-from tests.support.pipeline_catalog import REGISTRY, model_file, write
+from tests.components.helpers import FakeHandle, corner, fake_slide, positional_slide
+from tests.support.pipeline_catalog import model_file, resolve, run
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.catalog.pipelines import Pipeline
+    from model_service.catalog.pipelines import ResolvedPipeline
 
 
 KEYS = 49
-ALL_TILES = "{use: tiles}"
+HEATMAP = "{use: tiles}, {model: m1}, {use: stitch}"
 
 
-def pipeline(
-    tmp_path: Path,
-    *,
-    tiles: str = "{use: tiles}",
-    steps: str = "{model: m1}",
-    gather: str = "{use: stitch}",
-    output: str = "heatmap",
-    model_output: str = "type: scores, shape: [1, 1, 1]",
-) -> Pipeline:
-    root = tmp_path / "catalog"
-    write(root, "models/m1.yaml", model_file(output=model_output))
-    write(
-        root,
-        "pipelines/a1.yaml",
-        f"""
-        steps: [{tiles}, {steps}, {gather}]
-        output: {output}
-        """,
-    )
-    return load_catalog(root, registry=REGISTRY).pipelines["a1"]
-
-
-class FakeModel:
-    """The fake model, counting calls; it can fail, stall or answer late."""
-
-    def __init__(
-        self,
-        *,
-        fail_at: int = 0,
-        stall_at: int = 0,
-        output: Any = None,
-        jitter: bool = False,
-    ) -> None:
-        self.model = fake_model(tile_size=64, mpp=0.5)
-        self.calls = 0
-        self.fail_at, self.stall_at, self.output, self.jitter = (
-            fail_at,
-            stall_at,
-            output,
-            jitter,
-        )
-        self.stalled = asyncio.Event()
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        self.calls += 1
-        if self.calls == self.fail_at:
-            raise ConnectionError("replica died")
-        if self.calls == self.stall_at:
-            self.stalled.set()
-            await asyncio.Event().wait()
-        if self.jitter:
-            await asyncio.sleep(zlib.crc32(tile.tobytes()) % 5 / 1000)
-        return self.output if self.output is not None else await self.model.infer(tile)
+def heatmap(tmp_path: Path, steps: str = HEATMAP) -> ResolvedPipeline:
+    return resolve(tmp_path / "catalog", steps, "heatmap", {"m1": model_file()})
 
 
 @pytest.fixture
@@ -100,30 +51,17 @@ def out(tmp_path: Path) -> Path:
     return directory
 
 
-def run(
-    resolved: Pipeline,
-    slide: Path,
-    output: Path,
-    model: FakeModel | None = None,
-    **options: Any,
-) -> Path:
-    models = {"m1": model or FakeModel()} if resolved.models else {}
-    return asyncio.run(
-        run_pipeline(resolved, {"slide": slide}, output, models, **options)
-    )
-
-
 def test_progress_is_the_share_of_keys_done_skipped_tiles_included(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    model = FakeModel()
+    model = FakeHandle()
     progress: list[float] = []
 
     run(
-        pipeline(tmp_path, tiles="{use: tissue_otsu}, {use: tiles}"),
-        slide,
+        heatmap(tmp_path, f"{{use: tissue_otsu}}, {HEATMAP}"),
+        {"slide": slide},
         out / "heatmap.npz",
-        model,
+        {"m1": model},
         concurrency=Concurrency(in_flight=1),
         report_progress=progress.append,
     )
@@ -132,50 +70,231 @@ def test_progress_is_the_share_of_keys_done_skipped_tiles_included(
     assert progress == [i / KEYS for i in range(1, KEYS + 1)]
 
 
-class PeakModel(FakeModel):
-    """The fake model, recording the most calls it held at once."""
+def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
+    tmp_path: Path,
+) -> None:
+    small = positional_slide(
+        tmp_path / "small.tiff", size=(2048, 1536), downsamples=(1, 4), mpp=0.25
+    )
+    resolved = resolve(
+        tmp_path / "catalog",
+        "{use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0},"
+        " {model: segmenter}, {use: stitch}, {use: score_threshold},"
+        " {use: tiles, tile_size: 128, mpp: 0.25, stride_fraction: 1.0},"
+        " {model: grader}, {use: stack}",
+        "corners",
+        {
+            "segmenter": model_file(
+                256, 0.25, output="type: scores, shape: [1, 256, 256]"
+            ),
+            "grader": model_file(
+                128, 0.25, output="type: embedding, summaries: [corner], shape: [2]"
+            ),
+        },
+    )
+    reports: list[float] = []
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.open = self.peak = 0
+    written = run(
+        resolved,
+        {"slide": small},
+        tmp_path / "corners.h5",
+        {
+            "segmenter": FakeHandle(lambda _: np.zeros((1, 256, 256), np.float32)),
+            "grader": FakeHandle(corner),
+        },
+        report_progress=reports.append,
+    )
 
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        self.open += 1
-        self.peak = max(self.peak, self.open)
-        await asyncio.sleep(0.001)
-        self.open -= 1
-        return await super().infer(tile)
+    # Nothing was found, so no tile was read; the header still names the producer.
+    table = embedding_table.read(written)
+    assert len(table.coordinates) == 0
+    assert table.header.model_id == "grader"
+    first_stage, second_stage = 8 * 6, 16 * 12
+    assert len(reports) == first_stage + second_stage
+    assert reports == sorted(reports)
+    assert reports[-1] == 1.0
 
 
 def test_a_run_keeps_a_full_model_batch_in_flight(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    model = PeakModel()
-    resolved = pipeline(tmp_path, tiles=ALL_TILES)
+    resolved = heatmap(tmp_path)
+    batch = resolved.pipeline.models["m1"].batching.max_size
+    # Each call waits until a whole batch is open, so fewer in flight times out.
+    model = FakeHandle(together=batch)
 
     run(
         resolved,
-        slide,
+        {"slide": slide},
         out / "heatmap.npz",
-        model,
+        {"m1": model},
         concurrency=Concurrency(in_flight=1),
     )
 
-    assert model.peak == resolved.models["m1"].batching.max_size
+    assert model.peak == batch
+
+
+def test_stacked_embeddings_come_out_in_key_order_whatever_order_they_finish(
+    tmp_path: Path, pyramid: Path
+) -> None:
+    resolved = resolve(
+        tmp_path / "catalog",
+        "{use: tissue_otsu}, {use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5},"
+        " {model: encoder}, {use: stack}",
+        "embeddings",
+        {
+            "encoder": model_file(
+                200,
+                0.475,
+                output="type: embedding, summaries: [global, local], shape: [2, 2]",
+            )
+        },
+    )
+
+    def two_summaries(tile: np.ndarray) -> np.ndarray:
+        return np.stack([corner(tile), corner(tile) + 1])
+
+    table = embedding_table.read(
+        run(
+            resolved,
+            {"slide": pyramid},
+            tmp_path / "embeddings.h5",
+            {"encoder": FakeHandle(two_summaries, jitter=True)},
+            concurrency=Concurrency(2, 16),
+        )
+    )
+
+    rows = [(int(c[0]), int(c[1])) for c in table.coordinates]
+    assert rows == sorted(rows, key=lambda xy: (xy[1], xy[0]))
+    # Level 1 is 1600 x 1200: 15 x 11 tiles of 200 every 100; glass is skipped.
+    assert 0 < len(rows) < 15 * 11
+    # Each row is the model's answer to the tile at its own coordinates.
+    with OpenSlide(pyramid) as opened:
+        first = [
+            corner(opened.read_tile(x, y, 200, 200, 1).transpose(2, 0, 1))
+            for x, y in rows
+        ]
+    np.testing.assert_array_equal(table.features[:, 0], first)
+    np.testing.assert_array_equal(table.features[:, 1], table.features[:, 0] + 1)
+    header = table.header
+    assert (header.model_id, header.summary_names) == ("encoder", ("global", "local"))
+    assert (header.slide_level, header.slide_width, header.slide_height) == (
+        1,
+        1600,
+        1200,
+    )
+    assert (header.model_mpp, header.tile_size, header.stride) == (0.475, 200, 100)
+    assert header.level_downsample == 1.9
+
+
+def test_a_gathers_result_is_released_once_the_next_stage_is_done(
+    tmp_path: Path, pyramid: Path
+) -> None:
+    log = tmp_path / "log"
+
+    def model(tag: str) -> FakeHandle:
+        def compute(tile: np.ndarray) -> np.ndarray:
+            with log.open("a") as lines:
+                lines.write(f"model {tag}\n")
+            return tile[:1].astype(np.float32)
+
+        return FakeHandle(compute)
+
+    tiling = "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}"
+    stages = [
+        f"{tiling}, {{model: {tag}}}, {{use: logged_stitch, log: '{log}', tag: {tag}}}"
+        for tag in "abc"
+    ]
+    resolved = resolve(
+        tmp_path / "catalog",
+        ", {use: score_threshold, threshold: 0.0}, ".join(stages),
+        "map",
+        {
+            tag: model_file(200, 0.475, output="type: scores, shape: [1, 200, 200]")
+            for tag in "abc"
+        },
+    )
+
+    run(
+        resolved,
+        {"slide": pyramid},
+        tmp_path / "map.npz",
+        {tag: model(tag) for tag in "abc"},
+    )
+
+    lines = log.read_text().splitlines()
+    events = [line for i, line in enumerate(lines) if i == 0 or line != lines[i - 1]]
+    assert events == [
+        "a open",
+        "model a",
+        "a close",
+        "b open",
+        "model b",
+        "b close",
+        "a release",
+        "c open",
+        "model c",
+        "c close",
+        "b release",
+        "c release",
+    ]
+
+
+@pytest.mark.parametrize("ending", ["failure", "cancellation"])
+def test_a_run_that_stops_in_its_second_stage_releases_every_gather_it_opened(
+    tmp_path: Path, pyramid: Path, ending: str
+) -> None:
+    log = tmp_path / "log"
+    tiling = "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}"
+    resolved = resolve(
+        tmp_path / "catalog",
+        ", {use: score_threshold, threshold: 0.0}, ".join(
+            f"{tiling}, {{model: {tag}}}, {{use: logged_stitch, log: '{log}', tag: {tag}}}"
+            for tag in "ab"
+        ),
+        "map",
+        {
+            tag: model_file(200, 0.475, output="type: scores, shape: [1, 200, 200]")
+            for tag in "ab"
+        },
+    )
+    first = FakeHandle(lambda tile: tile[:1].astype(np.float32))
+    stopping = {"fail_at": 3} if ending == "failure" else {"held_from": 3}
+    second = FakeHandle(lambda tile: tile[:1].astype(np.float32), **stopping)
+
+    async def stopped() -> None:
+        task = asyncio.create_task(
+            run_pipeline(
+                resolved.pipeline,
+                {"slide": pyramid},
+                tmp_path / "map.npz",
+                {"a": first, "b": second},
+            )
+        )
+        if ending == "cancellation":
+            await asyncio.wait_for(second.held.wait(), 30)
+            task.cancel()
+        await task
+
+    with pytest.raises((RunFailure, asyncio.CancelledError)):
+        asyncio.run(stopped())
+
+    lines = log.read_text().splitlines()
+    assert {"a release", "b release"} <= set(lines)
+    assert not (tmp_path / "map.npz").exists()
 
 
 def test_a_model_free_pipeline_runs_without_handles(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    resolved = pipeline(
-        tmp_path,
-        tiles="{use: tiles, tile_size: 64, mpp: 0.5}",
-        steps="{use: mean_intensity}",
+    resolved = resolve(
+        tmp_path / "catalog",
+        "{use: tiles, tile_size: 64, mpp: 0.5}, {use: mean_intensity}, {use: stitch}",
+        "heatmap",
     )
 
-    written = run(resolved, slide, out / "heatmap.npz")
+    grid = score_grid.read(run(resolved, {"slide": slide}, out / "heatmap.npz"))
 
-    grid = score_grid.read(written)
     assert grid.values.shape == (1, 8, 8)
     assert grid.scored.all()
 
@@ -183,14 +302,14 @@ def test_a_model_free_pipeline_runs_without_handles(
 @pytest.mark.parametrize(
     ("model", "code", "retryable"),
     [
-        (FakeModel(fail_at=5), "model_failed", True),
+        (FakeHandle(fail_at=5), "model_failed", True),
         (
-            FakeModel(output=np.full((1, 1, 1), np.nan, np.float32)),
+            FakeHandle(lambda _: np.full((1, 1, 1), np.nan, np.float32)),
             "invalid_model_output",
             False,
         ),
         (
-            FakeModel(output=np.zeros((2, 1, 1), np.float32)),
+            FakeHandle(lambda _: np.zeros((2, 1, 1), np.float32)),
             "invalid_model_output",
             False,
         ),
@@ -198,10 +317,15 @@ def test_a_model_free_pipeline_runs_without_handles(
     ids=["call fails", "not finite", "wrong shape"],
 )
 def test_a_failing_model_fails_the_run_with_its_code_and_writes_nothing(
-    tmp_path: Path, slide: Path, out: Path, model: FakeModel, code: str, retryable: bool
+    tmp_path: Path,
+    slide: Path,
+    out: Path,
+    model: FakeHandle,
+    code: str,
+    retryable: bool,
 ) -> None:
     with pytest.raises(RunFailure) as raised:
-        run(pipeline(tmp_path), slide, out / "heatmap.npz", model)
+        run(heatmap(tmp_path), {"slide": slide}, out / "heatmap.npz", {"m1": model})
 
     assert (raised.value.code, raised.value.retryable) == (code, retryable)
     assert list(out.iterdir()) == []
@@ -210,21 +334,16 @@ def test_a_failing_model_fails_the_run_with_its_code_and_writes_nothing(
 def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    resolved = pipeline(
-        tmp_path,
-        tiles=ALL_TILES,
-        gather="{use: stack}",
-        output="embeddings",
-        model_output="type: embedding, summaries: [tile]",
+    resolved = resolve(
+        tmp_path / "catalog",
+        "{use: tiles}, {model: m1}, {use: stack}",
+        "embeddings",
+        {"m1": model_file(output="type: embedding, summaries: [tile]")},
     )
-
-    class Growing(FakeModel):
-        async def infer(self, tile: np.ndarray) -> np.ndarray:
-            self.calls += 1
-            return np.ones(4 if self.calls < 5 else 5, np.float32)
+    growing = FakeHandle(lambda _: np.ones(4 if growing.calls < 5 else 5, np.float32))
 
     with pytest.raises(RunFailure) as raised:
-        run(resolved, slide, out / "embeddings.h5", Growing())
+        run(resolved, {"slide": slide}, out / "embeddings.h5", {"m1": growing})
 
     assert (raised.value.code, raised.value.retryable) == (
         "invalid_model_output",
@@ -233,37 +352,18 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
     assert list(out.iterdir()) == []
 
 
-def test_cancelling_a_run_leaves_no_output(
-    tmp_path: Path, slide: Path, out: Path
-) -> None:
-    resolved = pipeline(tmp_path)
-    model = FakeModel(stall_at=3)
-
-    async def cancel_when_stalled() -> None:
-        task = asyncio.create_task(
-            run_pipeline(resolved, {"slide": slide}, out / "h.npz", {"m1": model})
-        )
-        await model.stalled.wait()
-        task.cancel()
-        await task
-
-    with pytest.raises(asyncio.CancelledError):
-        asyncio.run(cancel_when_stalled())
-    assert list(out.iterdir()) == []
-
-
 def test_cancelling_a_run_twice_still_waits_for_running_reads_before_closing_the_split(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    resolved = pipeline(
-        tmp_path,
-        tiles="{use: slow_tiles, load_s: 0.5}",
-        steps="{use: mean_intensity}",
+    resolved = resolve(
+        tmp_path / "catalog",
+        "{use: slow_tiles, load_s: 0.5}, {use: mean_intensity}, {use: stitch}",
+        "heatmap",
     )
 
     async def cancel_while_reading() -> None:
         task = asyncio.create_task(
-            run_pipeline(resolved, {"slide": slide}, out / "t.npz", {})
+            run_pipeline(resolved.pipeline, {"slide": slide}, out / "t.npz", {})
         )
         await asyncio.sleep(0.1)
         task.cancel()
@@ -276,27 +376,11 @@ def test_cancelling_a_run_twice_still_waits_for_running_reads_before_closing_the
     assert list(out.iterdir()) == []
 
 
-def test_a_failed_run_leaves_the_file_it_would_have_replaced(
-    tmp_path: Path, slide: Path, out: Path
-) -> None:
-    destination = out / "heatmap.npz"
-    run(pipeline(tmp_path), slide, destination)
-    before = destination.read_bytes()
-
-    # The failing run scores differently, so a heatmap it replaced would show.
-    other_scores = FakeModel(output=np.full((1, 1, 1), 0.25, np.float32), fail_at=5)
-    with pytest.raises(RunFailure):
-        run(pipeline(tmp_path), slide, destination, other_scores)
-
-    assert destination.read_bytes() == before
-    assert [p.name for p in out.iterdir()] == ["heatmap.npz"]
-
-
 def test_the_run_logs_the_time_each_step_takes(
     tmp_path: Path, slide: Path, out: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.INFO, logger="model_service.pipeline_runner"):
-        run(pipeline(tmp_path), slide, out / "heatmap.npz")
+        run(heatmap(tmp_path), {"slide": slide}, out / "h.npz", {"m1": FakeHandle()})
 
     summary = caplog.records[-1].getMessage()
     assert "1 stages" in summary
@@ -327,16 +411,12 @@ def test_inputs_and_an_output_that_do_not_fit_are_refused(
     output: str,
     message: str,
 ) -> None:
-    resolved = pipeline(tmp_path)
-
     with pytest.raises(InvalidInvocation) as raised:
-        asyncio.run(
-            run_pipeline(
-                resolved,
-                {k: tmp_path / v for k, v in inputs.items()},
-                tmp_path / output,
-                {"m1": FakeModel()},
-            )
+        run(
+            heatmap(tmp_path),
+            {k: tmp_path / v for k, v in inputs.items()},
+            tmp_path / output,
+            {"m1": FakeHandle()},
         )
 
     assert message in str(raised.value)
@@ -348,76 +428,18 @@ def test_a_directory_given_as_an_output_is_refused_and_left_intact(
     (out / "keep.txt").write_text("results")
 
     with pytest.raises(InvalidInvocation, match="is a directory"):
-        run(pipeline(tmp_path), slide, out)
+        run(heatmap(tmp_path), {"slide": slide}, out, {"m1": FakeHandle()})
 
     assert (out / "keep.txt").read_text() == "results"
-
-
-class Encoder:
-    """An encoder's handle: two summaries per tile, each its mean brightness."""
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        return np.full((2, 4), tile.mean() / 255, np.float32)
-
-
-class Head:
-    """A head's handle: one score per tile, the mean of the value it takes."""
-
-    def __init__(self) -> None:
-        self.taken: set[tuple[str, tuple[int, ...]]] = set()
-
-    async def infer(self, value: np.ndarray) -> np.ndarray:
-        self.taken.add((str(value.dtype), value.shape))
-        return np.full((1, 1, 1), value.mean(), np.float32)
-
-
-def test_a_head_takes_the_value_the_model_before_it_gives(
-    tmp_path: Path, slide: Path, out: Path
-) -> None:
-    root = tmp_path / "catalog"
-    write(
-        root,
-        "models/encoder.yaml",
-        model_file(output="type: embedding, summaries: [a, b], shape: [2, 4]"),
-    )
-    write(
-        root,
-        "models/head.yaml",
-        model_file(input="type: embedding, shape: [2, 4]"),
-    )
-    write(
-        root,
-        "pipelines/a1.yaml",
-        f"""
-        steps: [{ALL_TILES}, {{model: encoder}}, {{model: head}}, {{use: stitch}}]
-        output: heatmap
-        """,
-    )
-    resolved = load_catalog(root, registry=REGISTRY).pipelines["a1"]
-    head = Head()
-
-    written = asyncio.run(
-        run_pipeline(
-            resolved,
-            {"slide": slide},
-            out / "heatmap.npz",
-            {"encoder": Encoder(), "head": head},
-        )
-    )
-
-    grid = score_grid.read(written, score_grid.FORMAT.media_type)
-    assert head.taken == {("float32", (2, 4))}
-    assert grid.scored.all()
-    assert 0 < grid.values.min() <= grid.values.max() <= 1
 
 
 def test_a_pipeline_runs_again_with_components_of_its_own(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    resolved = pipeline(tmp_path)
+    resolved = heatmap(tmp_path)
 
-    first = run(resolved, slide, out / "a.npz")
-    second = run(resolved, slide, out / "b.npz")
+    first = run(resolved, {"slide": slide}, out / "a.npz", {"m1": FakeHandle()})
+    second = run(resolved, {"slide": slide}, out / "b.npz", {"m1": FakeHandle()})
 
     a, b = score_grid.read(first), score_grid.read(second)
     # Tiles arrive in any order, so the averages agree to float precision.
@@ -429,6 +451,4 @@ def test_a_model_step_without_a_handle_is_a_programming_error(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     with pytest.raises(ValueError, match="no handle for the models"):
-        asyncio.run(
-            run_pipeline(pipeline(tmp_path), {"slide": slide}, out / "h.npz", {})
-        )
+        run(heatmap(tmp_path), {"slide": slide}, out / "h.npz")

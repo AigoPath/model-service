@@ -17,16 +17,11 @@ from components import (
     slots,
 )
 from components.steps.read_level import ReadLevel
-from tests.components.helpers import positional_pixels, positional_slide
+from tests.components.helpers import positional_pixels
 
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-
-@pytest.fixture(scope="module")
-def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return positional_slide(tmp_path_factory.mktemp("pyramid") / "slide.tiff")
 
 
 def a_read_level(mpp: float) -> ReadLevel:
@@ -48,13 +43,13 @@ def a_read_level(mpp: float) -> ReadLevel:
 )
 def test_the_image_is_the_closest_level_pixel_for_pixel(
     tmp_path: Path,
-    pyramid: Path,
+    positional: Path,
     mpp: float,
     level: int,
     downsample: float,
     size: tuple[int, int],
 ) -> None:
-    with RunContext({"slide": pyramid}) as run:
+    with RunContext({"slide": positional}) as run:
         item = a_read_level(mpp).map(run.slide_item(), run)
 
     width, height = size
@@ -70,8 +65,8 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
     assert placement.level_mpp == pytest.approx((0.25 * downsample,) * 2, rel=2e-3)
 
 
-def test_the_item_keeps_the_slides_key(tmp_path: Path, pyramid: Path) -> None:
-    with RunContext({"slide": pyramid}) as run:
+def test_the_item_keeps_the_slides_key(tmp_path: Path, positional: Path) -> None:
+    with RunContext({"slide": positional}) as run:
         slide = run.slide_item()
         keyed = type(slide)(((3,),), slide.values, slide.placements)
 
@@ -80,12 +75,12 @@ def test_the_item_keeps_the_slides_key(tmp_path: Path, pyramid: Path) -> None:
     assert item.keys == ((3,),)
 
 
-def test_the_image_keeps_the_slides_band(tmp_path: Path, pyramid: Path) -> None:
+def test_the_image_keeps_the_slides_band(tmp_path: Path, positional: Path) -> None:
     band = Validity().narrow_raster(
         np.ones((2, 2), bool),
         Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), (0.25, 0.25)),
     )
-    with RunContext({"slide": pyramid}) as run:
+    with RunContext({"slide": positional}) as run:
         item = a_read_level(8.0).map(run.slide_item().with_validity(band), run)
 
     assert item.validity is band

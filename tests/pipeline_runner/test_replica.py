@@ -1,23 +1,26 @@
 """The pipeline-runner replica core: a run request in, the output on shared storage out.
 
-Each test resolves a small pipeline over `fake_slide()` the way the control plane does,
-and runs it with fake model handles below a shared-storage root.
+Each test resolves a small pipeline the way the control plane does and runs it
+with fake model handles below a shared-storage root. What a failed or
+cancelled run leaves behind, and the progress its provider hears, are checked
+here once for every pipeline.
 """
 
 from __future__ import annotations
 
 import asyncio
 import copy
+import shutil
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import pytest
 
 from components import InvalidInvocation
 from components.value_types import scores as score_grid
-from model_service.catalog import load_catalog
-from model_service.catalog.pipelines import resolve_run
-from model_service.contracts.failures import RunFailure
+from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.contracts.invocation import (
     ExecutionContext,
     InputAccessContext,
@@ -30,56 +33,30 @@ from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.input_access import InputAccess, InputAccessFactory
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
-from tests.components.helpers import fake_model, fake_slide
-from tests.support.pipeline_catalog import REGISTRY, model_file, write
+from tests.components.helpers import FakeHandle, fake_slide
+from tests.support.pipeline_catalog import model_file, resolve
 
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-    from pathlib import Path
-
-    import numpy as np
 
     from model_service.catalog.pipelines import ResolvedPipeline
 
 
-class Handle:
-    """A model's handle: the fake model, reporting a digest."""
-
-    def __init__(
-        self, digest: str, weights_revision: str = "/weights/model.onnx"
-    ) -> None:
-        self.digest = digest
-        self.weights_revision = weights_revision
-        self.model = fake_model(tile_size=64, mpp=0.5)
-        self.calls = 0
-
-    async def describe(self) -> dict[str, Any]:
-        return {
-            "id": "m1",
-            "digest": self.digest,
-            "weights_revision": self.weights_revision,
-            "execution_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
-        }
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        self.calls += 1
-        return await self.model.infer(tile)
+HEATMAP = "{use: tiles}, {model: m1}, {use: stitch}"
+WEIGHTS = "/weights/model.onnx"
 
 
 @pytest.fixture
 def resolved(tmp_path: Path) -> ResolvedPipeline:
-    root = tmp_path / "catalog"
-    write(root, "models/m1.yaml", model_file())
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-        steps: [{use: tiles}, {model: m1}, {use: stitch}]
-        output: heatmap
-        """,
+    return resolve(tmp_path / "catalog", HEATMAP, "heatmap", {"m1": model_file()})
+
+
+def handle(resolved: ResolvedPipeline, **options: Any) -> FakeHandle:
+    """Model `m1`'s handle, running what the pipeline was resolved with."""
+    return FakeHandle(
+        digest=resolved.model_digests["m1"], weights_revision=WEIGHTS, **options
     )
-    return resolve_run(load_catalog(root, registry=REGISTRY), "a1")
 
 
 @pytest.fixture
@@ -115,7 +92,7 @@ def request(
 
 def run(
     run_request: PipelineRunRequest,
-    handle: Handle,
+    handle: FakeHandle,
     allowed: Path,
 ) -> RunResult:
     replica = PipelineReplica(
@@ -128,9 +105,9 @@ def run(
 def test_a_run_writes_its_output_where_the_request_says(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
-    handle = Handle(resolved.model_digests["m1"])
+    model = handle(resolved)
 
-    result = run(request(resolved, storage), handle, storage)
+    result = run(request(resolved, storage), model, storage)
 
     path = storage / "out" / "heatmap.npz"
     assert result == RunResult(
@@ -138,21 +115,21 @@ def test_a_run_writes_its_output_where_the_request_says(
         models={
             "m1": ModelRun(
                 digest=resolved.model_digests["m1"],
-                weights_revision="/weights/model.onnx",
-                execution_providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+                weights_revision=WEIGHTS,
+                execution_providers=["CPUExecutionProvider"],
             )
         },
     )
     assert score_grid.read(path).values.shape == (1, 8, 8)
-    assert handle.calls == 49
+    assert model.calls == 49
 
 
 def test_without_an_output_path_the_output_is_named_after_itself(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
-    handle = Handle(resolved.model_digests["m1"])
-
-    result = run(request(resolved, storage, output_path=None), handle, storage)
+    result = run(
+        request(resolved, storage, output_path=None), handle(resolved), storage
+    )
 
     assert result.outputs["heatmap"].path == str(storage / "heatmap.npz")  # type: ignore[union-attr]
 
@@ -160,37 +137,37 @@ def test_without_an_output_path_the_output_is_named_after_itself(
 def test_a_model_running_another_declaration_is_a_retryable_contract_mismatch(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
-    handle = Handle("0" * 64)
+    other = FakeHandle(digest="0" * 64, weights_revision=WEIGHTS)
 
     with pytest.raises(RunFailure) as raised:
-        run(request(resolved, storage), handle, storage)
+        run(request(resolved, storage), other, storage)
 
     assert (raised.value.code, raised.value.retryable) == (
         "model_contract_mismatch",
         True,
     )
     assert "m1" in raised.value.safe_message
-    assert handle.calls == 0
+    assert other.calls == 0
     assert not (storage / "out").exists()
 
 
 def test_a_model_that_does_not_say_what_it_runs_is_a_contract_mismatch(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
-    class Silent(Handle):
+    class Silent(FakeHandle):
         async def describe(self) -> dict[str, Any]:
-            return {"id": "m1", "digest": self.digest}
+            return {"id": "m1", "digest": resolved.model_digests["m1"]}
 
-    handle = Silent(resolved.model_digests["m1"])
+    silent = Silent()
 
     with pytest.raises(RunFailure) as raised:
-        run(request(resolved, storage), handle, storage)
+        run(request(resolved, storage), silent, storage)
 
     assert (raised.value.code, raised.value.retryable) == (
         "model_contract_mismatch",
         True,
     )
-    assert handle.calls == 0
+    assert silent.calls == 0
 
 
 URI = "file:///weights/model.onnx"
@@ -204,35 +181,25 @@ SHA256 = "a" * 64
 def test_a_model_must_run_the_weights_its_file_pins(
     tmp_path: Path, storage: Path, running: str, refused: bool
 ) -> None:
-    root = tmp_path / "catalog"
     pinned = model_file().replace(
         "{use: local, path: /weights/model.onnx}",
         f'{{use: mlflow, uri: "{URI}", sha256: "{SHA256}"}}',
     )
-    write(root, "models/m1.yaml", pinned)
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-        steps: [{use: tiles}, {model: m1}, {use: stitch}]
-        output: heatmap
-        """,
-    )
-    resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")
-    handle = Handle(resolved.model_digests["m1"], running)
+    resolved = resolve(tmp_path / "catalog", HEATMAP, "heatmap", {"m1": pinned})
+    model = FakeHandle(digest=resolved.model_digests["m1"], weights_revision=running)
 
     if not refused:
-        run(request(resolved, storage), handle, storage)
-        assert handle.calls > 0
+        run(request(resolved, storage), model, storage)
+        assert model.calls > 0
         return
     with pytest.raises(RunFailure) as raised:
-        run(request(resolved, storage), handle, storage)
+        run(request(resolved, storage), model, storage)
     assert (raised.value.code, raised.value.retryable) == (
         "model_contract_mismatch",
         True,
     )
     assert "weights" in raised.value.safe_message
-    assert handle.calls == 0
+    assert model.calls == 0
 
 
 def test_a_root_outside_the_allowed_ones_is_refused(
@@ -240,22 +207,20 @@ def test_a_root_outside_the_allowed_ones_is_refused(
 ) -> None:
     other = tmp_path / "elsewhere"
     other.mkdir()
-    handle = Handle(resolved.model_digests["m1"])
+    model = handle(resolved)
 
     with pytest.raises(InvalidInvocation, match="not allowed"):
-        run(request(resolved, storage), handle, other)
+        run(request(resolved, storage), model, other)
     with pytest.raises(InvalidInvocation):
-        run(request(resolved, storage, output_path="../escape.npz"), handle, storage)
-    assert handle.calls == 0
+        run(request(resolved, storage, output_path="../escape.npz"), model, storage)
+    assert model.calls == 0
 
 
 def test_inputs_the_pipeline_does_not_read_are_refused(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
-    handle = Handle(resolved.model_digests["m1"])
-
     with pytest.raises(InvalidInvocation, match="mask"):
-        run(request(resolved, storage, mask="slide.tiff"), handle, storage)
+        run(request(resolved, storage, mask="slide.tiff"), handle(resolved), storage)
 
 
 def test_a_document_changed_after_admission_is_refused(
@@ -267,7 +232,7 @@ def test_a_document_changed_after_admission_is_refused(
     run_request = PipelineRunRequest(run_request.invocation, changed)
 
     with pytest.raises(InvalidInvocation, match="digest"):
-        run(run_request, Handle(resolved.model_digests["m1"]), storage)
+        run(run_request, handle(resolved), storage)
 
 
 def test_a_run_past_its_deadline_fails_without_output(
@@ -276,20 +241,24 @@ def test_a_run_past_its_deadline_fails_without_output(
     run_request = request(resolved, storage, deadline=timedelta(seconds=-1))
 
     with pytest.raises(RunFailure) as raised:
-        run(run_request, Handle(resolved.model_digests["m1"]), storage)
+        run(run_request, handle(resolved), storage)
 
     assert raised.value.code == "run_deadline_exceeded"
     assert [p for p in storage.rglob("*") if p.is_file()] == [storage / "slide.tiff"]
 
 
-class ClosingAccess(InputAccess):
-    """Shared-storage access whose close the test decides."""
+class Watched(InputAccess):
+    """Shared-storage access that hands progress and its close to the test."""
 
     def __init__(
-        self, shared: InputAccess, close: Callable[[], Awaitable[None]]
+        self,
+        shared: InputAccess,
+        close: Callable[[], Awaitable[None]] | None,
+        progress: Callable[[float], None] | None,
     ) -> None:
         self._shared = shared
         self._close = close
+        self._progress = progress
 
     def input_path(self, name: str) -> Path:
         return self._shared.input_path(name)
@@ -297,16 +266,29 @@ class ClosingAccess(InputAccess):
     def output_path(self, relative_path: str) -> Path:
         return self._shared.output_path(relative_path)
 
+    async def report_progress(self, fraction: float) -> None:
+        if self._progress is not None:
+            self._progress(fraction)
+
     async def aclose(self) -> None:
-        await self._close()
+        if self._close is None:
+            await self._shared.aclose()
+        else:
+            await self._close()
 
 
 class Access(InputAccessFactory):
-    """Shared-storage access factory whose accesses close as the test decides."""
+    """Shared-storage access factory whose accesses the test watches."""
 
-    def __init__(self, storage: Path, close: Callable[[], Awaitable[None]]) -> None:
+    def __init__(
+        self,
+        storage: Path,
+        close: Callable[[], Awaitable[None]] | None = None,
+        progress: Callable[[float], None] | None = None,
+    ) -> None:
         self._storage = storage
         self._close = close
+        self._progress = progress
 
     async def create(
         self, invocation: Invocation, execution_context: ExecutionContext
@@ -314,7 +296,7 @@ class Access(InputAccessFactory):
         shared = await SharedStorageAccessFactory([self._storage]).create(
             invocation, execution_context
         )
-        return ClosingAccess(shared, self._close)
+        return Watched(shared, self._close, self._progress)
 
 
 def replica(storage: Path, access: Any, **options: Any) -> PipelineReplica:
@@ -332,12 +314,12 @@ async def failing_close() -> None:
 def test_a_failed_cleanup_keeps_the_runs_outcome(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
-    handle = Handle(resolved.model_digests["m1"])
-    core = replica(storage, Access(storage, failing_close), models=lambda _: handle)
+    models = {"m1": handle(resolved)}
+    core = replica(storage, Access(storage, failing_close), models=models.__getitem__)
 
     result = asyncio.run(core.run(request(resolved, storage)))
     with pytest.raises(RunFailure) as raised:
-        handle.digest = "0" * 64
+        models["m1"] = FakeHandle(digest="0" * 64, weights_revision=WEIGHTS)
         asyncio.run(core.run(request(resolved, storage)))
 
     assert set(result.outputs) == {"heatmap"}
@@ -357,13 +339,13 @@ def test_the_deadline_covers_opening_the_inputs(
                 cancelled.set()
             raise AssertionError
 
-    handle = Handle(resolved.model_digests["m1"])
+    model = handle(resolved)
     run_request = request(resolved, storage, deadline=timedelta(milliseconds=50))
 
     with pytest.raises(RunFailure) as raised:
         asyncio.run(
             asyncio.wait_for(
-                replica(storage, Blocking(), models=lambda _: handle).run(run_request),
+                replica(storage, Blocking(), models=lambda _: model).run(run_request),
                 timeout=1,
             )
         )
@@ -385,11 +367,11 @@ def test_cleanup_is_bounded(resolved: ResolvedPipeline, storage: Path) -> None:
             finally:
                 close_cancelled.set()
 
-        handle = Handle(resolved.model_digests["m1"])
+        model = handle(resolved)
         core = replica(
             storage,
             Access(storage, hanging_close),
-            models=lambda _: handle,
+            models=lambda _: model,
             cleanup_timeout_seconds=0.02,
         )
         result = await asyncio.wait_for(core.run(request(resolved, storage)), 5)
@@ -403,26 +385,19 @@ def test_a_cancelled_run_waits_for_cleanup_however_often_cancelled(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
     async def scenario() -> None:
-        started = asyncio.Event()
         closing = asyncio.Event()
         release = asyncio.Event()
         closed = asyncio.Event()
-
-        class Stuck(Handle):
-            async def infer(self, tile: np.ndarray) -> np.ndarray:
-                started.set()
-                await asyncio.Event().wait()
-                raise AssertionError
 
         async def slow_close() -> None:
             closing.set()
             await release.wait()
             closed.set()
 
-        handle = Stuck(resolved.model_digests["m1"])
-        core = replica(storage, Access(storage, slow_close), models=lambda _: handle)
+        stuck = handle(resolved, held_from=1)
+        core = replica(storage, Access(storage, slow_close), models=lambda _: stuck)
         task = asyncio.create_task(core.run(request(resolved, storage)))
-        await asyncio.wait_for(started.wait(), 5)
+        await asyncio.wait_for(stuck.held.wait(), 5)
         task.cancel()
         await asyncio.wait_for(closing.wait(), 1)
         task.cancel()
@@ -434,3 +409,131 @@ def test_a_cancelled_run_waits_for_cleanup_however_often_cancelled(
         assert closed.is_set()
 
     asyncio.run(scenario())
+
+
+# ---- two stages: what a failed or cancelled run leaves, and its progress ----
+
+CASCADE = (
+    "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}, {model: first},"
+    " {use: stitch}, {use: score_threshold},"
+    " {use: tiles, tile_size: 96, mpp: 0.475, stride_fraction: 0.5}, {model: second},"
+    " {use: stitch}"
+)
+CASCADE_MODELS = {
+    "first": model_file(200, 0.475, output="type: scores, shape: [1, 200, 200]"),
+    "second": model_file(96, 0.475, output="type: scores, shape: [3, 96, 96]"),
+}
+
+
+def halve(tile: np.ndarray) -> np.ndarray:
+    """One channel of 0.5 or more wherever there is a tile, so every cell passes."""
+    return tile[:1].astype(np.float32) / 510 + np.float32(0.5)
+
+
+def as_scores(tile: np.ndarray) -> np.ndarray:
+    return tile.astype(np.float32)
+
+
+@pytest.fixture
+def cascade(tmp_path: Path, storage: Path, pyramid: Path) -> ResolvedPipeline:
+    """Two stages over `positional_slide`, the output `map`."""
+    shutil.copy(pyramid, storage / "slide.tiff")
+    return resolve(tmp_path / "cascade", CASCADE, "map", CASCADE_MODELS)
+
+
+def cascade_handles(resolved: ResolvedPipeline, **second: Any) -> dict[str, FakeHandle]:
+    """The first model's handle as is, the second's with `second`'s options."""
+    digests = resolved.model_digests
+    return {
+        "first": FakeHandle(halve, digests["first"]),
+        "second": FakeHandle(as_scores, digests["second"], **second),
+    }
+
+
+def files(storage: Path) -> list[str]:
+    return sorted(p.name for p in storage.rglob("*") if p.is_file())
+
+
+def test_a_model_failing_in_the_second_stage_keeps_the_file_it_would_have_replaced(
+    storage: Path, cascade: ResolvedPipeline
+) -> None:
+    (storage / "map.npz").write_bytes(b"the previous map")
+    models = cascade_handles(cascade, fail_at=3)
+    core = PipelineReplica(
+        ReplicaSettings(shared_storage_roots=(storage,)), models=models.__getitem__
+    )
+
+    with pytest.raises(RunFailure) as raised:
+        asyncio.run(core.run(request(cascade, storage, output_path=None)))
+
+    assert raised.value.code == FailureCode.MODEL_FAILED
+    assert models["second"].calls >= 3
+    assert (storage / "map.npz").read_bytes() == b"the previous map"
+    assert files(storage) == ["map.npz", "slide.tiff"]
+
+
+def test_cancelling_a_run_in_its_second_stage_leaves_nothing_behind(
+    storage: Path, cascade: ResolvedPipeline
+) -> None:
+    models = cascade_handles(cascade, held_from=2)
+    core = PipelineReplica(
+        ReplicaSettings(shared_storage_roots=(storage,)), models=models.__getitem__
+    )
+
+    async def cancelled() -> None:
+        task = asyncio.create_task(core.run(request(cascade, storage)))
+        await asyncio.wait_for(models["second"].held.wait(), 30)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancelled())
+
+    assert models["first"].calls > 0
+    assert files(storage) == ["slide.tiff"]
+
+
+def test_progress_across_both_stages_reaches_the_provider_in_order_and_ends_at_one(
+    storage: Path, cascade: ResolvedPipeline
+) -> None:
+    sent: list[float] = []
+    first_half, second_half = asyncio.Event(), asyncio.Event()
+
+    def heard(fraction: float) -> None:
+        sent.append(fraction)
+        if fraction < 0.5:
+            first_half.set()
+        elif fraction < 1:
+            second_half.set()
+
+    # Each model holds its later tiles until the provider heard of its stage.
+    # The second stage has about 33 x 25 keys, half the run: its first 59 tiles move
+    # the run by more than the percentage point a send needs.
+    models = {
+        "first": FakeHandle(
+            halve,
+            cascade.model_digests["first"],
+            held_from=9,
+            until=first_half,
+        ),
+        "second": FakeHandle(
+            as_scores,
+            cascade.model_digests["second"],
+            held_from=60,
+            until=second_half,
+        ),
+    }
+    core = replica(
+        storage,
+        Access(storage, progress=heard),
+        models=models.__getitem__,
+        progress_interval_seconds=0.001,
+    )
+
+    asyncio.run(core.run(request(cascade, storage, output_path=None)))
+
+    assert sent == sorted(sent)
+    # Full once, at the end; a share of half belongs to each stage before it.
+    assert sent.count(1.0) == 1
+    assert first_half.is_set() and second_half.is_set()
+    assert files(storage) == ["map.npz", "slide.tiff"]
