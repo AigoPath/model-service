@@ -62,7 +62,7 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
                 PipelineRunRequest(
                     Invocation(
                         inputs={"slide": SharedPathInput("slide.tiff")},
-                        configuration=None,
+                        parameters=None,
                         input_access=InputAccessContext(
                             "shared_storage", {"root": str(root)}
                         ),

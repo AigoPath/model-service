@@ -62,7 +62,7 @@ class ExecutionRepositoryTests(unittest.IsolatedAsyncioTestCase):
                 ),
                 invocation=Invocation(
                     inputs={},
-                    configuration=None,
+                    parameters=None,
                     input_access=InputAccessContext(
                         kind="shared_storage", state={"root": "/shared"}
                     ),
@@ -453,7 +453,7 @@ class ExecutionRepositoryTests(unittest.IsolatedAsyncioTestCase):
                 target=stored_target("pipeline-a", ("model-a",)),
                 invocation=Invocation(
                     inputs={},
-                    configuration={},
+                    parameters={},
                     input_access=InputAccessContext(kind="external", state={}),
                     deadline_at=deadline,
                 ),

@@ -347,7 +347,7 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
         execution = await repository.get(scheduled.execution.id)
 
         # Provenance: the pipeline's parameters, fixed when the job is accepted.
-        self.assertEqual(execution.invocation.configuration, DEFAULT_CONFIGURATION)
+        self.assertEqual(execution.invocation.parameters, DEFAULT_CONFIGURATION)
         self.assertEqual(
             (execution.target.pipeline_id, execution.target.models), ("a1", ("m1",))
         )
@@ -367,7 +367,7 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
             scheduled = await scheduler.schedule(self._request(now, "credential"))
         execution = await repository.get(scheduled.execution.id)
 
-        self.assertEqual(execution.invocation.configuration, DEFAULT_CONFIGURATION)
+        self.assertEqual(execution.invocation.parameters, DEFAULT_CONFIGURATION)
         self.assertEqual(len(logs.records), 1)
 
     async def test_optional_inputs_the_job_lacks_are_left_out(self) -> None:

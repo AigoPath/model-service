@@ -66,7 +66,7 @@ def catalog() -> Catalog:
 
 
 # Every prostate-heatmap setting at its default: what a run without
-# configuration records.
+# parameters records.
 HEATMAP_DEFAULTS = {
     "stride_fraction": 0.5,
     "min_valid_fraction": 0.0,
@@ -241,7 +241,7 @@ class ScheduleRouteTests(ApiTestCase):
                     CATALOG, "prostate-heatmap", None
                 ).digest,
                 "status": "queued",
-                "configuration": HEATMAP_DEFAULTS,
+                "parameters": HEATMAP_DEFAULTS,
                 "result": None,
                 "error": None,
                 "provider_pending": False,
@@ -254,7 +254,7 @@ class ScheduleRouteTests(ApiTestCase):
     async def test_accepted_settings_are_the_ones_the_execution_runs_with(
         self,
     ) -> None:
-        body = {**self.schedule_request(), "configuration": {"stride_fraction": 1.0}}
+        body = {**self.schedule_request(), "parameters": {"stride_fraction": 1.0}}
         async with self.client(self.app()) as client:
             created = await self.schedule(client, body)
             execution = await client.get(
@@ -263,12 +263,13 @@ class ScheduleRouteTests(ApiTestCase):
 
         self.assertEqual(created.status_code, 202, created.text)
         self.assertEqual(
-            execution.json()["configuration"],
+            execution.json()["parameters"],
             HEATMAP_DEFAULTS | {"stride_fraction": 1.0},
         )
+        self.assertNotIn("configuration", execution.json())
 
     async def test_a_replay_that_changes_the_request_is_refused(self) -> None:
-        changed = {**self.schedule_request(), "configuration": {"stride_fraction": 1.0}}
+        changed = {**self.schedule_request(), "parameters": {"stride_fraction": 1.0}}
         async with self.client(self.app()) as client:
             created = await self.schedule(client)
             replay = await self.schedule(client, changed)
@@ -277,7 +278,7 @@ class ScheduleRouteTests(ApiTestCase):
             )
 
         self.assert_error(replay, 409, "schedule_conflict")
-        self.assertEqual(execution.json()["configuration"], HEATMAP_DEFAULTS)
+        self.assertEqual(execution.json()["parameters"], HEATMAP_DEFAULTS)
 
     async def test_a_schedule_without_a_usable_key_or_body_is_invalid(self) -> None:
         body = self.schedule_request()

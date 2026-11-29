@@ -48,7 +48,7 @@ class ProviderAdapter(ABC):
         request: PipelineScheduleRequest,
         deadline_at: datetime,
     ) -> PreparedInvocation:
-        """Resolve and validate new inputs and configuration before admission.
+        """Resolve and validate new inputs and parameters before admission.
 
         Args:
             request: Provider schedule request.

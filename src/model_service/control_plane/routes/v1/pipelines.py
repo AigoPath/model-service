@@ -1,9 +1,9 @@
 """`/v1/pipelines`: the deployed pipelines, and synchronous and scheduled runs of one.
 
 `POST /v1/pipelines/{id}/run` takes the run's request (inputs, their access,
-settings as `configuration`, output path, deadline); the pipeline names its
+`parameters`, output path, deadline); the pipeline names its
 models. The control plane resolves the pipeline with the
-settings and sends the resolved document to the pipeline runner.
+parameters and sends the resolved document to the pipeline runner.
 
 `POST /v1/pipelines/{id}/schedule` takes the same request with a timeout
 instead of a deadline, and the `Idempotency-Key` header. Admission resolves
@@ -138,7 +138,7 @@ class PipelineView:
         summary: What it does.
         inputs: What the components read, by name.
         outputs: What the pipeline writes, by name.
-        parameters: What a run's `configuration` may set, by name.
+        parameters: What a run's `parameters` may set, by name.
         models: The models it calls, in step order.
         providers: Where else it is offered (the file's `providers`); empty for none.
     """
@@ -229,7 +229,7 @@ def create_router(
         Args:
             request: The HTTP request, watched for disconnects.
             pipeline_id: The pipeline to run.
-            body: Inputs, settings (`configuration`), output path and deadline.
+            body: Inputs, parameters, output path and deadline.
 
         Returns:
             Each output's file and media type.
@@ -260,7 +260,7 @@ def create_router(
 
         Args:
             pipeline_id: The pipeline to run.
-            body: Inputs, settings (`configuration`), output path and
+            body: Inputs, parameters, output path and
                 requested timeout.
             response: The response, 202 for a new execution or 200 for a
                 repeat.

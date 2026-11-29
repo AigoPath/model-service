@@ -42,11 +42,11 @@ class SynchronousPipelineService:
 
         The runner gets the resolved document, so it executes what was
         checked here even if the catalog changes meanwhile. The invocation's
-        `configuration` records every parameter the run uses.
+        `parameters` record every parameter the run uses.
 
         Args:
             pipeline_id: The pipeline to run.
-            request: Inputs, parameters (`configuration`), output path and deadline.
+            request: Inputs, parameters, output path and deadline.
 
         Returns:
             Each output's file and media type.

@@ -272,8 +272,8 @@ class ExecutionScheduler:
 
         Args:
             pipeline_id: The pipeline to run.
-            invocation: The prepared invocation; its configuration holds the
-                caller's settings.
+            invocation: The prepared invocation; its parameters are the
+                caller's.
 
         Returns:
             The target with the resolved document, and the invocation
@@ -414,7 +414,7 @@ class ExecutionScheduler:
             models=list(execution.target.models),
             pipeline_digest=execution.target.pipeline_digest,
             status=execution.status,
-            configuration=execution.invocation.configuration,
+            parameters=execution.invocation.parameters,
             result=(
                 execution.result
                 if execution.status is ExecutionStatus.SUCCEEDED

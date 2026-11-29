@@ -39,7 +39,7 @@ def publishing() -> ExecutionRecord:
             target=stored_target("a1", ("model",)),
             invocation=Invocation(
                 inputs={},
-                configuration=None,
+                parameters=None,
                 input_access=InputAccessContext(kind="external", state={}),
                 deadline_at=deadline,
             ),

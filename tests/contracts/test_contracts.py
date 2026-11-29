@@ -22,7 +22,7 @@ INVOCATION_BODY = {
         "slide": {"kind": "shared_path", "path": "slide.svs"},
         "region_of_interest": {"kind": "provider", "name": "region_of_interest"},
     },
-    "configuration": None,
+    "parameters": None,
     "input_access": {"kind": "shared_storage", "state": {"root": "/mnt/data"}},
     "deadline_at": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
     "output_path": None,
@@ -132,7 +132,7 @@ class ContractTests(unittest.TestCase):
         body = {
             "inputs": {"slide": {"kind": "shared_path", "path": "slide.svs"}},
             "input_access": {"kind": "shared_storage", "state": {}},
-            "configuration": {"stride": 512},
+            "parameters": {"stride": 512},
             "output_path": "out.npz",
         }
 

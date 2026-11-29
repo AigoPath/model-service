@@ -173,7 +173,7 @@ grid = formats.read(result.outputs["heatmap"].path, result.outputs["heatmap"].me
 ```
 
 `client.pipelines.schedule` takes the same request and runs it as a durable
-execution you can poll and cancel. `configuration` sets parameters by name for
+execution you can poll and cancel. `parameters` sets parameter values by name for
 one run; a name the pipeline doesn't declare is refused. The file loads again
 with those values in place of the defaults, so a value runs through every
 load-time check and one the options or the chain refuse fails the request

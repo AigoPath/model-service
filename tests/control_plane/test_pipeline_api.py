@@ -136,7 +136,7 @@ async def test_pipelines_list_inputs_outputs_parameters_and_models() -> None:
 async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     runner = FakeRunner()
 
-    status, body = await post(runner, configuration={"stride_fraction": 1.0})
+    status, body = await post(runner, parameters={"stride_fraction": 1.0})
 
     assert status == 200, body
     assert body == {
@@ -160,7 +160,7 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     assert sent.pipeline == expected.document
     assert sent.pipeline["steps"][2]["stride_fraction"] == 1.0
     assert sent.invocation.output_path == "out.npz"
-    assert sent.invocation.configuration == {
+    assert sent.invocation.parameters == {
         "min_valid_fraction": 0.0,
         "stride_fraction": 1.0,
     }
@@ -170,17 +170,24 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     ("path", "changes", "status", "code", "named"),
     [
         ("/v1/pipelines/missing/run", {}, 404, "unknown_pipeline", "pipeline"),
-        (RUN, {"configuration": {"model_id": "x"}}, 422, "invalid_request", "model_id"),
+        (RUN, {"parameters": {"model_id": "x"}}, 422, "invalid_request", "model_id"),
         (
             RUN,
-            {"configuration": {"stride_fraction": -1}},
+            {"configuration": {"stride_fraction": 1.0}},
+            422,
+            "invalid_request",
+            "configuration",
+        ),
+        (
+            RUN,
+            {"parameters": {"stride_fraction": -1}},
             422,
             "invalid_request",
             "stride_fraction",
         ),
         (
             RUN,
-            {"configuration": {"stride_fraction": 0.01}},
+            {"parameters": {"stride_fraction": 0.01}},
             422,
             "invalid_request",
             "stride_fraction",

@@ -183,7 +183,7 @@ def run_case(case: Case, work_dir: Path) -> dict[str, dict[str, np.ndarray]]:
     request = PipelineRunRequest(
         invocation=Invocation(
             inputs={name: SharedPathInput(path) for name, path in inputs.items()},
-            configuration=None,
+            parameters=None,
             input_access=InputAccessContext("shared_storage", {"root": str(work_dir)}),
             deadline_at=datetime.now(UTC) + timedelta(minutes=10),
             output_path=None,

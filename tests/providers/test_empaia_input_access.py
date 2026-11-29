@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 def invocation(state: dict[str, JsonValue], **inputs: ProviderInput) -> Invocation:
     return Invocation(
         inputs=dict(inputs),
-        configuration=None,
+        parameters=None,
         input_access=InputAccessContext("empaia", state),
         deadline_at=datetime.now(UTC) + timedelta(minutes=1),
     )

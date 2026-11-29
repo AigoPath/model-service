@@ -114,7 +114,7 @@ def body(root: Path, **changes: object) -> dict[str, object]:
     return {
         "inputs": {"slide": {"kind": "shared_path", "path": "slide.mrxs"}},
         "input_access": {"kind": "shared_storage", "state": {"root": str(root)}},
-        "configuration": {"stride_fraction": 1.0},
+        "parameters": {"stride_fraction": 1.0},
         "output_path": "out.npz",
         **changes,
     }
@@ -152,7 +152,7 @@ async def test_every_attempt_sends_the_document_admitted(root: Path) -> None:
     expected = resolve_run(CATALOG, "prostate-heatmap", {"stride_fraction": 1.0})
     first, retry = deployment.runner.requests
     assert first.pipeline == retry.pipeline == expected.document
-    assert retry.invocation.configuration == PARAMETERS
+    assert retry.invocation.parameters == PARAMETERS
     assert first.execution_context.processing_attempt_id != (
         retry.execution_context.processing_attempt_id
     )
@@ -162,7 +162,13 @@ async def test_every_attempt_sends_the_document_admitted(root: Path) -> None:
     ("path", "changes", "status", "code"),
     [
         ("/v1/pipelines/missing/schedule", {}, 404, "unknown_pipeline"),
-        (SCHEDULE, {"configuration": {"stride_fraction": -1}}, 422, "invalid_request"),
+        (SCHEDULE, {"parameters": {"stride_fraction": -1}}, 422, "invalid_request"),
+        (
+            SCHEDULE,
+            {"configuration": {"stride_fraction": 1.0}},
+            422,
+            "invalid_request",
+        ),
         (SCHEDULE, {"inputs": {}}, 422, "invalid_request"),
         (
             SCHEDULE,

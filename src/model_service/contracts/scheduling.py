@@ -56,8 +56,8 @@ TERMINAL_STATUSES = (
 class PipelineScheduleRequest:
     """A pipeline run; `body` is provider-specific, a `RunRequest` for standalone.
 
-    The provider prepares the invocation; its `configuration` holds the
-    caller's parameters, which the scheduler resolves the pipeline with.
+    The provider prepares the invocation; its `parameters` are the
+    caller's, which the scheduler resolves the pipeline with.
 
     Attributes:
         pipeline_id: The pipeline to run.
@@ -98,7 +98,7 @@ class ExecutionView:
         pipeline_digest: The digest of the pipeline as resolved at
             admission.
         status: Its status.
-        configuration: Every parameter it runs with, fixed at admission.
+        parameters: Every parameter it runs with, fixed at admission.
         result: Its result, once succeeded.
         error: Why it failed, once failed.
         provider_pending: A failure or cancellation not yet reported to the
@@ -110,7 +110,7 @@ class ExecutionView:
     models: list[str]
     pipeline_digest: str
     status: ExecutionStatus
-    configuration: dict[str, JsonValue] | None = None
+    parameters: dict[str, JsonValue] | None = None
     result: RunResult | None = None
     error: ExecutionError | None = None
     # A failure or cancellation not yet reported to the provider.

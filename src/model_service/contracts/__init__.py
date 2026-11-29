@@ -1,6 +1,6 @@
 """Data shapes processes hand each other; every process may import them.
 
-- invocation.py: an invocation (inputs, access, configuration, deadline).
+- invocation.py: an invocation (inputs, access, parameters, deadline).
 - caller_request.py: the request a caller sends, which becomes an invocation.
 - result.py: a run's result.
 - pipeline_http.py: the pipeline runner's HTTP request and error format.

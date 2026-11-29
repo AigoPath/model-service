@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 def invocation(state: dict[str, JsonValue], **inputs: str) -> Invocation:
     return Invocation(
         inputs={name: SharedPathInput(path) for name, path in inputs.items()},
-        configuration=None,
+        parameters=None,
         input_access=InputAccessContext("shared_storage", state),
         deadline_at=datetime.now(UTC) + timedelta(minutes=1),
     )

@@ -102,9 +102,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class _Admitted:
-    """What the job runs with: settings, inputs and their EAD types, and publications."""
+    """What the job runs with: parameters, inputs and their EAD types, and publications."""
 
-    configuration: dict[str, JsonValue]
+    parameters: dict[str, JsonValue]
     inputs: dict[str, ComponentUse]
     publications: Publications
 
@@ -227,7 +227,7 @@ class EmpaiaProviderAdapter(ProviderAdapter):
         effective_deadline = min(deadline_at, credential_expires_at)
         invocation = Invocation(
             inputs={name: ProviderInput(name=name) for name in admitted.inputs},
-            configuration=deepcopy(admitted.configuration),
+            parameters=deepcopy(admitted.parameters),
             input_access=InputAccessContext(
                 kind=INPUT_ACCESS_KIND,
                 state=EmpaiaInputState(
@@ -435,8 +435,8 @@ async def _admit_pipeline(
 ) -> _Admitted:
     """Admit a job of a pipeline's app: its parameters, inputs and publications.
 
-    The parameters take the app configuration's values, then the job's form
-    fields. The scheduler resolves the pipeline with them, so a bad value
+    The parameters take the app configuration's values, then the job's standalone
+    parameters. The scheduler resolves the pipeline with them, so a bad value
     refuses the job.
 
     Args:
@@ -464,7 +464,7 @@ async def _admit_pipeline(
         {name: pipeline.inputs[name] for name in app.inputs}, gateway
     )
     return _Admitted(
-        configuration=values,
+        parameters=values,
         inputs={name: _use(app.inputs[name]) for name in names},
         publications=Publications(
             slide=app.slide,

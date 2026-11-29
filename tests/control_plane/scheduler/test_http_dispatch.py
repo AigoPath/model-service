@@ -46,7 +46,7 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
                 PipelineRunRequest(
                     invocation=Invocation(
                         inputs={"slide": SharedPathInput(path="slide.svs")},
-                        configuration={"stride_fraction": 1.0},
+                        parameters={"stride_fraction": 1.0},
                         input_access=InputAccessContext(
                             kind="shared_storage", state={"root": "/mnt/data"}
                         ),

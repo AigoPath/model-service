@@ -85,7 +85,7 @@ def request(
                 name: SharedPathInput(path)
                 for name, path in ({"slide": "slide.tiff"} | inputs).items()
             },
-            configuration=None,
+            parameters=None,
             input_access=InputAccessContext("shared_storage", {"root": str(root)}),
             deadline_at=datetime.now(UTC) + deadline,
             output_path=output_path,

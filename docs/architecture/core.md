@@ -84,7 +84,7 @@ request body. Adding a provider means a package and one entry in `PROVIDERS`
 ## A request, end to end
 
 1. The caller names a pipeline in the URL; the body gives inputs, their
-   access, parameter values (`configuration`) and an output path.
+   access, parameter values (`parameters`) and an output path.
 2. The control plane resolves the pipeline with the parameter values and checks the inputs.
 3. Synchronous: it sends the resolved document and the invocation to the
    pipeline runner (`/pipelines/`). Scheduled: it stores both on the execution,

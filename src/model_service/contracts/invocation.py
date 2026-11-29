@@ -117,7 +117,7 @@ class Invocation:
 
     Attributes:
         inputs: The pipeline's inputs, by name.
-        configuration: The parameter values: a caller's or an EMPAIA job's, and
+        parameters: The parameter values: a caller's or an EMPAIA job's, and
             once admitted, every parameter the run uses, defaults included, so the
             record shows what ran. The resolved pipeline carries them too.
         input_access: How the runner reaches its inputs.
@@ -126,7 +126,7 @@ class Invocation:
     """
 
     inputs: Annotated[dict[str, RunInput], Field(strict=True)]
-    configuration: JsonObject | None
+    parameters: JsonObject | None
     input_access: InputAccessContext
     deadline_at: Deadline
     output_path: NonEmptyString | None = None

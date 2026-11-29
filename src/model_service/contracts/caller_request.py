@@ -21,7 +21,7 @@ class RunRequest(BaseModel):
     Attributes:
         inputs: The pipeline's inputs, by name.
         input_access: How the runner reaches them.
-        configuration: Parameter values that differ from the pipeline's defaults;
+        parameters: Parameter values that differ from the pipeline's defaults;
             see its parameters for the names, types and limits.
         output_path: Where the single artifact output is written.
     """
@@ -30,7 +30,7 @@ class RunRequest(BaseModel):
 
     inputs: Annotated[dict[str, RunInput], Field(strict=True)]
     input_access: InputAccessContext
-    configuration: Annotated[
+    parameters: Annotated[
         JsonObject | None,
         Field(
             description="Parameter values that differ from the pipeline's "
@@ -51,7 +51,7 @@ class RunRequest(BaseModel):
         """
         return Invocation(
             inputs=self.inputs,
-            configuration=self.configuration,
+            parameters=self.parameters,
             input_access=self.input_access,
             deadline_at=deadline_at,
             output_path=self.output_path,

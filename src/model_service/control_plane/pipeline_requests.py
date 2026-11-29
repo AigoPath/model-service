@@ -26,7 +26,7 @@ def prepared_run(
     Args:
         resolve: Gives a deployed pipeline resolved with a run's parameters.
         pipeline_id: The pipeline to run.
-        invocation: The run; its configuration holds the caller's parameter values.
+        invocation: The run; its parameters are the caller's values.
 
     Returns:
         The resolved pipeline, and the invocation recording every parameter the
@@ -36,8 +36,8 @@ def prepared_run(
         UnknownPipelineError: If no deployed pipeline has this ID.
         InvalidInvocation: For an invalid parameter, or unknown or missing inputs.
     """
-    resolved = resolve(pipeline_id, invocation.configuration)
-    invocation = replace(invocation, configuration=resolved.pipeline.parameter_values())
+    resolved = resolve(pipeline_id, invocation.parameters)
+    invocation = replace(invocation, parameters=resolved.pipeline.parameter_values())
     _check_invocation(resolved.pipeline, invocation)
     return resolved, invocation
 

@@ -305,7 +305,7 @@ async def test_a_preprocessing_job_gets_the_slide_alone(
     assert service.reads == []
 
 
-async def test_a_form_field_overrides_the_app_configuration(
+async def test_a_standalone_parameter_overrides_the_app_configuration(
     tmp_path: Path, catalog: Catalog, slide: Path
 ) -> None:
     service = AppService(slide, JobMode.STANDALONE)

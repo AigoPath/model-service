@@ -150,7 +150,7 @@ A value a pipeline file declares that callers may change for one run, with
 a default, such as the stride between tiles. An option binds to it with
 `{parameter: <name>}`, and one parameter can set options of several
 components; its type, bounds and description come from those options. A
-caller sets parameters in `configuration`, and EMPAIA offers them as job
+caller sets them in `parameters`, and EMPAIA offers them as standalone
 parameters or app configuration. A component author does not choose which
 options are parameters; the pipeline author does.
 _Avoid_: Setting, per-run option, builder configuration

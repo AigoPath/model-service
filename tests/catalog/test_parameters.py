@@ -223,7 +223,7 @@ def test_the_default_is_kept_beside_the_effective_value(root: Path) -> None:
     assert tuned.parameters["stride"].value == 1.0
 
 
-def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
+def test_the_parameters_schema_describes_the_parameters_a_run_may_send(
     root: Path,
 ) -> None:
     schema = pipeline(root, STRIDE).parameters_schema()

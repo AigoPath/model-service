@@ -98,7 +98,7 @@ class StandaloneProvider(ProviderAdapter):
         return PreparedInvocation(
             invocation=Invocation(
                 inputs={"slide": SharedPathInput("slide.tiff")},
-                configuration={},
+                parameters={},
                 input_access=InputAccessContext(
                     kind="shared_storage",
                     state={"root": "/shared"},
