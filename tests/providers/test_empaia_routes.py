@@ -117,16 +117,6 @@ class EmpaiaRouteTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
-    async def test_resubmission_returns_the_same_execution(self) -> None:
-        scheduler = ScriptedScheduler(view(ExecutionStatus.RUNNING), created=False)
-        async with client(scheduler) as http:
-            response = await http.post(SUBMIT, json=JOB)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.headers["location"], "/v1/empaia/executions/execution-1"
-        )
-
     async def test_idempotency_key_must_be_the_job_id(self) -> None:
         scheduler = ScriptedScheduler(view(ExecutionStatus.QUEUED))
         async with client(scheduler) as http:

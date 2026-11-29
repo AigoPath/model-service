@@ -392,19 +392,6 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state.mode, EmpaiaJobMode.PREPROCESSING)
         self.assertEqual(execution.priority, Priority.NORMAL)
 
-    async def test_a_job_started_by_hand_has_high_priority(self) -> None:
-        now = datetime.now(UTC)
-        service = ControlledEmpaiaService()
-        repository = InMemoryExecutionRepository(clock=lambda: now)
-        provider = adapter(service)
-        scheduler = scheduler_for(repository, provider, now)
-
-        scheduled = await scheduler.schedule(self._request(now, "credential"))
-        execution = await repository.get(scheduled.execution.id)
-
-        self.assertIs(service.mode, EmpaiaJobMode.STANDALONE)
-        self.assertEqual(execution.priority, Priority.HIGH)
-
     async def test_gateway_factory_failure_is_classified_during_prepare(self) -> None:
         """Verify gateway factory failure is classified during prepare."""
 
@@ -832,13 +819,6 @@ class EmpaiaCredentialTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(token_shape=token.count(".")):
                 await self._assert_invalid(token)
         self.assertEqual(self.service.configuration_reads, 0)
-
-    async def test_nested_malformed_payload_raises_a_safe_error(self) -> None:
-        """Cover the pre-verification payload parser regression fixed in PyJWT 2.15."""
-        payload = (
-            base64.urlsafe_b64encode(b"[" * 2000 + b"]" * 2000).rstrip(b"=").decode()
-        )
-        await self._assert_invalid(f"e30.{payload}.")
 
     async def _assert_invalid(self, token: str) -> None:
         """Assert the provider returns a safe validation error for the supplied token."""

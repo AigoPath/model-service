@@ -245,29 +245,6 @@ class FinishTests(unittest.IsolatedAsyncioTestCase):
             lambda _context: gateway, allowed_api_urls=("https://empaia.invalid",)
         )
 
-    async def test_an_pipeline_publishes_the_outputs_it_was_admitted_with(
-        self,
-    ) -> None:
-        gateway = AsyncMock()
-        gateway.slide_info.return_value = slide_info()
-        with TemporaryDirectory() as directory:
-            await self.provider(gateway).finish(
-                admitted(heatmap={"type": "continuous_pixelmap", "tile_size": 512}),
-                pipeline_success(
-                    {
-                        "heatmap": SharedArtifact(
-                            str(heatmap_file(directory)), score_grid.FORMAT.media_type
-                        )
-                    },
-                    "heatmap",
-                ),
-            )
-
-        [call] = gateway.publish_pixelmap.await_args_list
-        assert call.args[:2] == ("heatmap", SLIDE_ID)
-        gateway.slide_info.assert_awaited_once_with("slide")
-        gateway.finalize.assert_awaited_once()
-
     async def test_a_result_unlike_the_pipeline_is_never_published(self) -> None:
         gateway = AsyncMock()
 

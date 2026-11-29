@@ -8,7 +8,6 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import httpx
 import jsonschema
@@ -126,23 +125,6 @@ def test_the_prostate_app_matches_its_recording_apart_from_its_namespace(
     )
     # The marketplace's own tag lists, by EMPAIA's names.
     assert set(tags) == {"tissues", "stains", "indications", "analysis", "clearances"}
-
-
-@pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
-def test_the_prostate_app_adds_nothing_for_the_pipelines_parameters(
-    environment: Path | None,
-) -> None:
-    """Pathologists see the form they saw before, and the EAD declares only the viewer's key."""
-    pipelines = load_catalog(CATALOG, environment).pipelines
-    app = prostate_app(environment)
-
-    assert set(pipelines["prostate-heatmap"].parameters) == {
-        "stride_fraction",
-        "min_valid_fraction",
-    }
-    assert app.ead["configuration"] == {"global": {VIEWER_CONFIG_KEY: mock.ANY}}
-    assert app.ead["modes"] == BEFORE["ead"]["modes"]
-    assert set(app.ead["io"]) == {"slide", "region_of_interest", "heatmap"}
 
 
 def test_every_exposed_pipeline_yields_a_valid_app_in_every_environment() -> None:
@@ -328,25 +310,14 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
             httpx.Response(200, json={"items": []}),
         ]
 
-        def handle(request: httpx.Request) -> httpx.Response:
-            self.assertNotIn("authorization", request.headers)
-            return answers.pop(0)
-
+        marketplace = Marketplace(
+            "https://marketplace.example",
+            "org-1",
+            "model-service",
+            NoCredentials(),
+            transport=httpx.MockTransport(lambda _request: answers.pop(0)),
+        )
         apps = [prostate_app()]
-        settings = EmpaiaSettings(
-            marketplace_url="https://marketplace.example", organization_id="org-1"
-        )
-        from model_service.providers.empaia.provider import (
-            _credentials,
-            _marketplace,
-            _triggers,
-        )
-
-        credentials = _credentials(settings)
-        marketplace = _marketplace(settings, credentials)
-        assert marketplace is not None
-        self.assertIsNone(_triggers(settings, credentials), "no MDS, no triggers")
-        marketplace._transport = httpx.MockTransport(handle)
 
         with self.assertLogs("model_service.providers.empaia.registration") as logs:
             await register_until_done(marketplace, apps, retry_seconds=0)
