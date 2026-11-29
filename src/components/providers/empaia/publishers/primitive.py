@@ -5,18 +5,20 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Commit, EmpaiaOutput, Publisher
-from components.value_types import value
-from model_service.providers.empaia.app_service.gateway import (
+from components import (
+    Commit,
     EmpaiaGatewayError,
+    EmpaiaOutput,
     PrimitiveType,
+    Publisher,
 )
+from components.value_types import value
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from components import EmpaiaJobGateway
 
 
 class Primitive(Publisher):
@@ -45,7 +47,7 @@ class Primitive(Publisher):
 
     async def prepare(
         self,
-        gateway: EmpaiaGateway,
+        gateway: EmpaiaJobGateway,
         item: EmpaiaOutput,
         artifact: Path,
         media_type: str,

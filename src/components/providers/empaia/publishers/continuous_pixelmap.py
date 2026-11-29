@@ -7,17 +7,22 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import Field
 
-from components import Commit, EmpaiaOutput, Problem, Publisher, PublisherOptions
+from components import (
+    Commit,
+    EmpaiaGatewayError,
+    EmpaiaOutput,
+    Problem,
+    Publisher,
+    PublisherOptions,
+    SlideLevel,
+)
 from components.value_types import scores as score_grid
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
-from model_service.providers.empaia.app_service.types import SlideLevel
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components import Value
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from components import EmpaiaJobGateway, Value
 
 
 MIN_PIXELS_PER_SCORE = 4
@@ -80,7 +85,7 @@ class ContinuousPixelmap(Publisher):
 
     async def prepare(
         self,
-        gateway: EmpaiaGateway,
+        gateway: EmpaiaJobGateway,
         item: EmpaiaOutput,
         artifact: Path,
         media_type: str,

@@ -16,6 +16,8 @@
 - values.py: `Value` and `Dim`, what a component takes and gives.
 - problems.py: `Problem`, a failed check on a component's use, and
   `InvalidInvocation`, the caller's error a run's unusable input raises.
+- empaia.py: `EmpaiaJobGateway`, the EMPAIA job's calls converters and
+  publishers make, and the types and error those calls use.
 - slot.py: `Slot`, a catalog key that takes components of one kind; each
   kind's module defines its own slots, and slots.py gathers them.
 
@@ -26,6 +28,13 @@ import its kind without loading the service.
 from components._kinds.chained import Chained, Contract
 from components._kinds.component import NAME, Component
 from components._kinds.converter import EmpaiaInput, InputConverter
+from components._kinds.empaia import (
+    DirectAccess,
+    EmpaiaGatewayError,
+    EmpaiaJobGateway,
+    PrimitiveType,
+    SlideLevel,
+)
 from components._kinds.gather import Gather
 from components._kinds.items import (
     Grid,
@@ -85,7 +94,10 @@ __all__ = [
     "Contract",
     "Cut",
     "Dim",
+    "DirectAccess",
+    "EmpaiaGatewayError",
     "EmpaiaInput",
+    "EmpaiaJobGateway",
     "EmpaiaOutput",
     "Gather",
     "Grid",
@@ -97,6 +109,7 @@ __all__ = [
     "MapStep",
     "Options",
     "Placement",
+    "PrimitiveType",
     "Problem",
     "Producer",
     "Publisher",
@@ -104,6 +117,7 @@ __all__ = [
     "RunContext",
     "Runtime",
     "RuntimeContext",
+    "SlideLevel",
     "Slot",
     "Split",
     "Step",

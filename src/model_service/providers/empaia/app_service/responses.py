@@ -10,7 +10,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
+from components import EmpaiaGatewayError
 
 
 type FiniteNumber = Annotated[float, Field(allow_inf_nan=False)]

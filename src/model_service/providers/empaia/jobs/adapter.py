@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from components import EmpaiaInput, EmpaiaOutput
+from components import EmpaiaGatewayError, EmpaiaInput, EmpaiaOutput
 from components.providers.empaia.converters.primitive import Primitive
 from components.value_types import of_media_type
 from model_service.contracts.invocation import (
@@ -51,7 +51,6 @@ from model_service.providers.empaia.app_service.gateway import (
     INPUT_ACCESS_KIND,
     PROVIDER_NAME,
     AdmittedEmpaiaJobContext,
-    EmpaiaGatewayError,
     EmpaiaGatewayFactory,
     EmpaiaInputState,
     EmpaiaJobContext,

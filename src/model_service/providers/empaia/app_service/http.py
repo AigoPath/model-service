@@ -13,16 +13,15 @@ from typing import TYPE_CHECKING, Any
 from aiohttp import ClientError, ClientResponseError, ContentTypeError
 from rationai.empaia import Client
 
+from components import DirectAccess, EmpaiaGatewayError
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGateway,
-    EmpaiaGatewayError,
     EmpaiaJobContext,
     EmpaiaJobMode,
 )
 from model_service.providers.empaia.app_service.responses import (
     ConfigurationResponse,
 )
-from model_service.providers.empaia.app_service.types import DirectAccess
 
 
 if TYPE_CHECKING:

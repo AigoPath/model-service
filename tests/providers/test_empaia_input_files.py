@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from model_service.providers.empaia.app_service.input_files import link_direct_input
-from model_service.providers.empaia.app_service.types import DirectAccess
+from components import DirectAccess
+from components.providers.empaia.converters.wsi import link_direct_input
 
 
 class LinkDirectInputTests(unittest.TestCase):
@@ -18,6 +18,7 @@ class LinkDirectInputTests(unittest.TestCase):
             (shared / "slide.mrxs").write_text("index")
             (shared / "slide" / "Slidedat.ini").write_text("data")
             workspace = Path(directory) / "workspace" / "inputs" / "slide"
+            workspace.mkdir(parents=True)
 
             link = link_direct_input(
                 DirectAccess(shared / "slide.mrxs", True), workspace
@@ -31,8 +32,10 @@ class LinkDirectInputTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             source = Path(directory) / "scan.svs"
             source.write_text("svs")
+            workspace = Path(directory) / "in"
+            workspace.mkdir()
 
-            link = link_direct_input(DirectAccess(source, True), Path(directory) / "in")
+            link = link_direct_input(DirectAccess(source, True), workspace)
 
             self.assertEqual(link.name, "scan.svs")
             self.assertEqual(

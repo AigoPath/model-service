@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock
 
+from components import EmpaiaGatewayError
 from components.value_types import scores as score_grid
 from model_service.contracts.json_values import JsonValue
 from model_service.contracts.result import RunResult, SharedArtifact
@@ -21,7 +22,6 @@ from model_service.control_plane.scheduler.public import (
     ProviderSuccess,
 )
 from model_service.control_plane.scheduler.targets import ExecutionTarget
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import job_workspace
 from tests.support.empaia_fixtures import slide_info, write_score_grid

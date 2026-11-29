@@ -25,9 +25,9 @@ are test code, in `tests/components/helpers/`.
 `model_service.registry` scans the folders above and nothing else lists
 components. Importing this package scans nothing.
 
-Nothing here imports `model_service` at run time, except `providers/`: the
-EMPAIA converters and publishers adapt the EMPAIA provider's gateway and use
-its types.
+Nothing here imports `model_service` at run time. The EMPAIA converters and
+publishers reach the provider through `EmpaiaJobGateway`, which the
+provider's gateway satisfies.
 """
 
 from components._kinds import (
@@ -42,7 +42,10 @@ from components._kinds import (
     Contract,
     Cut,
     Dim,
+    DirectAccess,
+    EmpaiaGatewayError,
     EmpaiaInput,
+    EmpaiaJobGateway,
     EmpaiaOutput,
     Gather,
     Grid,
@@ -54,6 +57,7 @@ from components._kinds import (
     MapStep,
     Options,
     Placement,
+    PrimitiveType,
     Problem,
     Producer,
     Publisher,
@@ -61,6 +65,7 @@ from components._kinds import (
     RunContext,
     Runtime,
     RuntimeContext,
+    SlideLevel,
     Slot,
     Split,
     Step,
@@ -87,7 +92,10 @@ __all__ = [
     "Contract",
     "Cut",
     "Dim",
+    "DirectAccess",
+    "EmpaiaGatewayError",
     "EmpaiaInput",
+    "EmpaiaJobGateway",
     "EmpaiaOutput",
     "Gather",
     "Grid",
@@ -99,6 +107,7 @@ __all__ = [
     "MapStep",
     "Options",
     "Placement",
+    "PrimitiveType",
     "Problem",
     "Producer",
     "Publisher",
@@ -106,6 +115,7 @@ __all__ = [
     "RunContext",
     "Runtime",
     "RuntimeContext",
+    "SlideLevel",
     "Slot",
     "Split",
     "Step",

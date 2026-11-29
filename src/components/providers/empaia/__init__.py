@@ -4,6 +4,6 @@
 - publishers/: carry a stored output into EMPAIA as an output type.
 
 The EAD type declared in the catalog picks one; see `model_service.registry.empaia`.
-They adapt the EMPAIA provider, so unlike the rest of `components` they
-import its gateway types from `model_service.providers.empaia`.
+They reach the job through `components.EmpaiaJobGateway`, which the EMPAIA
+provider's gateway satisfies, so they import nothing from `model_service`.
 """

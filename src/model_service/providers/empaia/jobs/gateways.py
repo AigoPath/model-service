@@ -6,11 +6,11 @@ import logging
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Never
 
+from components import EmpaiaGatewayError
 from model_service.control_plane.scheduler.public import (
     ProviderFinishFailureError,
     SchedulingUnavailableError,
 )
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
 from model_service.providers.empaia.jobs.mapping import raise_preparation_error
 
 

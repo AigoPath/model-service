@@ -16,12 +16,12 @@ if TYPE_CHECKING:
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
+    from components import DirectAccess
     from model_service.contracts.json_values import JsonValue
     from model_service.providers.empaia.app_service.gateway import (
         EmpaiaJobMode,
         MutationGuard,
     )
-    from model_service.providers.empaia.app_service.types import DirectAccess
 
 
 PIXELMAP_ID = "11111111-1111-4111-8111-111111111111"

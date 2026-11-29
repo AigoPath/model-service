@@ -17,6 +17,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from components import DirectAccess
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
@@ -30,7 +31,6 @@ from model_service.providers.empaia.app_service.gateway import (
     EmpaiaJobContext,
     EmpaiaJobMode,
 )
-from model_service.providers.empaia.app_service.types import DirectAccess
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
 from model_service.providers.empaia.jobs.routes import create_router

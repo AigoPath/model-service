@@ -17,6 +17,7 @@ from components._kinds.slot import Slot
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from components._kinds.empaia import EmpaiaJobGateway
     from components._kinds.problems import Problem
     from components._kinds.values import Value
 
@@ -116,12 +117,16 @@ class Publisher(Component):
 
     @abstractmethod
     async def prepare(
-        self, gateway: Any, item: EmpaiaOutput, artifact: Path, media_type: str
+        self,
+        gateway: EmpaiaJobGateway,
+        item: EmpaiaOutput,
+        artifact: Path,
+        media_type: str,
     ) -> Commit:
         """Read and check everything, and write nothing.
 
         Args:
-            gateway: The job's `EmpaiaGateway`; read now, written on commit.
+            gateway: The job's gateway; read now, written on commit.
             item: The output.
             artifact: The stored output.
             media_type: Its stored media type.

@@ -13,7 +13,9 @@ from components._kinds.slot import Slot
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.contracts.json_values import JsonValue
+    from pydantic import JsonValue
+
+    from components._kinds.empaia import EmpaiaJobGateway
 
 
 @dataclass(frozen=True)
@@ -85,12 +87,12 @@ class InputConverter(Component):
 
     @abstractmethod
     async def materialize(
-        self, gateway: Any, item: EmpaiaInput, directory: Path
+        self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
     ) -> Path | JsonValue:
         """Fetch the job's input through the gateway's input reads.
 
         Args:
-            gateway: The job's `EmpaiaGateway`.
+            gateway: The job's gateway.
             item: The input.
             directory: An empty directory of its own for a file.
 

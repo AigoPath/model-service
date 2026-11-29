@@ -5,12 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from components import EmpaiaInput, InputConverter
+from components.providers.empaia.converters._regions import materialize_shape
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from components import EmpaiaJobGateway
 
 
 ROI_CLASS = "org.empaia.global.v1.classes.roi"
@@ -40,7 +41,7 @@ class DrawnShape(InputConverter):
         }
 
     async def materialize(
-        self, gateway: EmpaiaGateway, item: EmpaiaInput, directory: Path
+        self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
     ) -> Path:
         """Read the shape and write it as a region into `directory`.
 
@@ -56,8 +57,4 @@ class DrawnShape(InputConverter):
             EmpaiaGatewayError: Not retryable if the shape is invalid;
                 retryable if writing fails.
         """
-        from model_service.providers.empaia.app_service.regions import (
-            materialize_shape,
-        )
-
         return await materialize_shape(gateway, item.name, self.ead_type, directory)

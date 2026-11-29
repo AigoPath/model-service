@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from components import EmpaiaInput, InputConverter
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
+from components import EmpaiaGatewayError, EmpaiaInput, InputConverter
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from components import DirectAccess, EmpaiaJobGateway
 
 
 class Wsi(InputConverter):
@@ -38,7 +37,7 @@ class Wsi(InputConverter):
         return {"type": "wsi"}
 
     async def materialize(
-        self, gateway: EmpaiaGateway, item: EmpaiaInput, directory: Path
+        self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
     ) -> Path:
         """Link the slide's file into `directory`.
 
@@ -55,13 +54,46 @@ class Wsi(InputConverter):
                 volume or does not support direct access; retryable if the
                 file is missing or linking fails.
         """
-        from model_service.providers.empaia.app_service.input_files import (
-            link_direct_input,
-        )
-
         direct = await gateway.direct_access(item.name)
         if direct is None:
             raise EmpaiaGatewayError.invalid(
                 "EMPAIA slide is not on the slide volume model-service reads"
             )
         return link_direct_input(direct, directory)
+
+
+def link_direct_input(direct: DirectAccess, directory: Path) -> Path:
+    """Link the shared file into `directory` under its own name and return the link.
+
+    The name is kept because slide readers pick the format by extension, and a
+    MIRAX `.mrxs` file is linked together with its same-named data directory.
+
+    Args:
+        direct: The shared file and whether direct access is supported.
+        directory: The existing directory to link into.
+
+    Returns:
+        The link to the file.
+
+    Raises:
+        EmpaiaGatewayError: Not retryable if the input does not support direct
+            access; retryable if the file is missing or linking fails.
+    """
+    if not direct.supported:
+        raise EmpaiaGatewayError.invalid("EMPAIA input does not support direct access")
+    source = direct.storage_path
+    try:
+        if not source.is_file():
+            raise EmpaiaGatewayError(
+                "EMPAIA input is unavailable on shared storage", retryable=True
+            )
+        link = directory / source.name
+        link.symlink_to(source)
+        companion = source.with_suffix("")
+        if source.suffix.lower() == ".mrxs" and companion.is_dir():
+            (directory / companion.name).symlink_to(companion, target_is_directory=True)
+        return link
+    except OSError as error:
+        raise EmpaiaGatewayError(
+            "EMPAIA input could not be linked from shared storage", retryable=True
+        ) from error

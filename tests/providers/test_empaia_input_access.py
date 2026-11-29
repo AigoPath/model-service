@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import httpx
 from fastapi import FastAPI
 
-from components import InvalidInvocation
+from components import DirectAccess, EmpaiaGatewayError, InvalidInvocation
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.failures import FailureCode, RunFailure
@@ -33,8 +33,6 @@ from model_service.control_plane.scheduler.dispatch import (
 from model_service.pipeline_runner.http_errors import answer_http
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
-from model_service.providers.empaia.app_service.types import DirectAccess
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
 from tests.components.helpers import FakeHandle, brightness, fake_slide
 from tests.support.empaia_fixtures import StrictGateway

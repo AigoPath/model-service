@@ -8,18 +8,12 @@ without one (a test double) is named after the input.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Self
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from components import EmpaiaGatewayError
 from components.value_types import regions as regions_format
-from model_service.directories import make_shared_directory
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
-from model_service.providers.empaia.app_service.responses import (
-    EmpaiaResponse,
-    FiniteNumber,
-    PositiveNumber,
-)
 
 
 if TYPE_CHECKING:
@@ -27,22 +21,43 @@ if TYPE_CHECKING:
 
     from shapely.geometry.base import BaseGeometry
 
+    from components import EmpaiaJobGateway
     from components.value_types.regions import Region
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
 
-
-REGION_TYPES = ("rectangle", "polygon", "circle")
-"""The EAD annotation types that enclose an area."""
 
 REGIONS_FILE = "regions.geojson"
 
+type FiniteNumber = Annotated[float, Field(allow_inf_nan=False)]
+type PositiveNumber = Annotated[FiniteNumber, Field(gt=0)]
 type Point = Annotated[list[FiniteNumber], Field(min_length=2, max_length=2)]
 
 
-class _Annotation(EmpaiaResponse):
+class _Annotation(BaseModel):
     """An annotation's ID, when the App Service gives one."""
 
+    model_config = ConfigDict(strict=True, extra="ignore", allow_inf_nan=False)
+
     id: str | None = None
+
+    @classmethod
+    def parse(cls, value: object) -> Self:
+        """Validate the annotation without exposing its content in errors.
+
+        Args:
+            value: The annotation, as the App Service answers it.
+
+        Returns:
+            The validated annotation.
+
+        Raises:
+            EmpaiaGatewayError: Not retryable if the data fails validation.
+        """
+        try:
+            return cls.model_validate(value)
+        except ValidationError as error:
+            raise EmpaiaGatewayError.invalid(
+                "EMPAIA AppService returned an invalid response"
+            ) from error
 
 
 class _Rectangle(_Annotation):
@@ -154,14 +169,13 @@ def write_regions(destination: Path, regions: tuple[Region, ...]) -> None:
     """Write regions in the `regions` format.
 
     Args:
-        destination: The file to write.
+        destination: The file to write, in a directory that exists.
         regions: The regions.
 
     Raises:
         EmpaiaGatewayError: Retryable if the file cannot be written.
     """
     try:
-        make_shared_directory(destination.parent)
         regions_format.write(destination, regions)
     except OSError as error:
         raise EmpaiaGatewayError(
@@ -170,7 +184,7 @@ def write_regions(destination: Path, regions: tuple[Region, ...]) -> None:
 
 
 async def materialize_shape(
-    gateway: EmpaiaGateway, name: str, ead_type: str, directory: Path
+    gateway: EmpaiaJobGateway, name: str, ead_type: str, directory: Path
 ) -> Path:
     """Read one drawn shape and write it as a region.
 
@@ -192,7 +206,7 @@ async def materialize_shape(
 
 
 async def materialize_collection(
-    gateway: EmpaiaGateway, name: str, item_type: str, directory: Path
+    gateway: EmpaiaJobGateway, name: str, item_type: str, directory: Path
 ) -> Path:
     """Read a collection of drawn shapes and write them as regions.
 

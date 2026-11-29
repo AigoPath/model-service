@@ -15,13 +15,12 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from components import EmpaiaInput, InvalidInvocation
+from components import EmpaiaGatewayError, EmpaiaInput, InvalidInvocation
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.contracts.invocation import ExecutionContext, ProviderInput
 from model_service.directories import make_shared_directory, remove_directory
 from model_service.providers.empaia.app_service.gateway import (
     AdmittedEmpaiaJobContext,
-    EmpaiaGatewayError,
     EmpaiaInputState,
 )
 from model_service.providers.input_access import (

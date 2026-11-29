@@ -13,7 +13,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from rationai.empaia import Client
 
-from components import EmpaiaInput, EmpaiaOutput
+from components import EmpaiaGatewayError, EmpaiaInput, EmpaiaOutput, PrimitiveType
 from components.providers.empaia.converters.rectangle import Rectangle
 from components.providers.empaia.converters.wsi import Wsi
 from components.providers.empaia.publishers.continuous_pixelmap import (
@@ -23,10 +23,6 @@ from components.providers.empaia.publishers.primitive import primitive_body
 from components.value_types import regions
 from components.value_types.scores import FORMAT, ScoreGrid
 from components.value_types.scores import write as write_score_grid
-from model_service.providers.empaia.app_service.gateway import (
-    EmpaiaGatewayError,
-    PrimitiveType,
-)
 from model_service.providers.empaia.app_service.http import HttpEmpaiaGateway
 from tests.support.empaia_fixtures import PIXELMAP_ID, SLIDE_ID, created, slide_data
 
@@ -222,6 +218,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 client=client,
             )
             workspace = Path(directory) / "workspace"
+            workspace.mkdir()
 
             configuration = await gateway.get_configuration()
             destination = await Wsi(Wsi.Options()).materialize(

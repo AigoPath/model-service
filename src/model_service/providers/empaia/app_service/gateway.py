@@ -20,73 +20,13 @@ if TYPE_CHECKING:
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
-    from model_service.providers.empaia.app_service.types import DirectAccess
+    from components import DirectAccess
 
 
 type MutationGuard = Callable[[], Awaitable[None]]
 
 PROVIDER_NAME = "empaia"
 INPUT_ACCESS_KIND = "empaia"
-
-
-class PrimitiveType(StrEnum):
-    """An EMPAIA primitive output type."""
-
-    BOOL = "bool"
-    INTEGER = "integer"
-    FLOAT = "float"
-    STRING = "string"
-
-    def fits(self, value: object) -> bool:
-        """Whether EMPAIA takes this value as a primitive of this type.
-
-        A bool is an int in Python, so it is told apart; a float takes whole
-        numbers; an empty string is refused.
-
-        Args:
-            value: The output's value.
-
-        Returns:
-            Whether the value fits.
-        """
-        if isinstance(value, bool):
-            return self is PrimitiveType.BOOL
-        match self:
-            case PrimitiveType.INTEGER:
-                return isinstance(value, int)
-            case PrimitiveType.FLOAT:
-                return isinstance(value, int | float)
-            case PrimitiveType.STRING:
-                return isinstance(value, str) and bool(value)
-        return False
-
-
-class EmpaiaGatewayError(RuntimeError):
-    """Carry safe integration failure metadata, including retry permission and uncertain remote mutations."""
-
-    def __init__(
-        self,
-        safe_message: str,
-        *,
-        retryable: bool,
-        outcome_unknown: bool = False,
-    ) -> None:
-        """Capture the safe message and outcome classification without embedding credentials in error text.
-
-        Args:
-            safe_message: A message safe to log and show the job's user.
-            retryable: Whether retrying the attempt may succeed.
-            outcome_unknown: Whether a remote mutation may have been applied.
-        """
-        super().__init__(safe_message)
-        self.safe_message = safe_message
-        self.retryable = retryable
-        self.outcome_unknown = outcome_unknown
-
-    @classmethod
-    def invalid(cls, safe_message: str) -> EmpaiaGatewayError:
-        """Create a non-retryable error for rejected or malformed integration data."""
-        return cls(safe_message, retryable=False)
 
 
 class EmpaiaJobMode(StrEnum):
@@ -184,7 +124,8 @@ class EmpaiaGateway(ABC):
     Configuration and mode; input reads (presence, raw input data, the
     slide-volume path, the typed slide); posting an output body; uploading a
     pixelmap pyramid; progress, finalization and failure. Converters and
-    publishers build on these, so a new EMPAIA type needs no new method.
+    publishers see the subset `components.EmpaiaJobGateway` names, so a new
+    EMPAIA type needs no new method.
     """
 
     @property

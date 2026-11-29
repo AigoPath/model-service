@@ -8,12 +8,13 @@ from pydantic import Field
 
 from components import EmpaiaInput, InputConverter, Options
 from components.providers.empaia.converters._drawn import ROI_CLASS
+from components.providers.empaia.converters._regions import materialize_collection
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from components import EmpaiaJobGateway
 
 
 class CollectionOptions(Options):
@@ -57,7 +58,7 @@ class Collection(InputConverter):
         }
 
     async def materialize(
-        self, gateway: EmpaiaGateway, item: EmpaiaInput, directory: Path
+        self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
     ) -> Path:
         """Read the collection and write its items as regions into `directory`.
 
@@ -73,10 +74,6 @@ class Collection(InputConverter):
             EmpaiaGatewayError: Not retryable if an item is invalid; retryable
                 if writing fails.
         """
-        from model_service.providers.empaia.app_service.regions import (
-            materialize_collection,
-        )
-
         return await materialize_collection(
             gateway, item.name, self.options.items, directory
         )

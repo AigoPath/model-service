@@ -18,7 +18,7 @@ from components.value_types import value
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from components import EmpaiaJobGateway
 
 
 class MyComponent(Publisher):
@@ -45,7 +45,7 @@ class MyComponent(Publisher):
 
     async def prepare(
         self,
-        gateway: EmpaiaGateway,
+        gateway: EmpaiaJobGateway,
         item: EmpaiaOutput,
         artifact: Path,
         media_type: str,

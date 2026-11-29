@@ -4,18 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from components import EmpaiaInput, InputConverter
-from model_service.providers.empaia.app_service.gateway import (
-    EmpaiaGatewayError,
-    PrimitiveType,
-)
+from components import EmpaiaGatewayError, EmpaiaInput, InputConverter, PrimitiveType
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.contracts.json_values import JsonValue
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from pydantic import JsonValue
+
+    from components import EmpaiaJobGateway
 
 
 # The EMPAIA primitive of each JSON Schema type a parameter may have.
@@ -68,7 +65,7 @@ class Primitive(InputConverter):
         return {"type": str(primitive), "description": item.parameter["description"]}
 
     async def materialize(
-        self, gateway: EmpaiaGateway, item: EmpaiaInput, directory: Path
+        self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
     ) -> JsonValue:
         """Read the value the user gave.
 

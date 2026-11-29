@@ -16,8 +16,9 @@ from components import EmpaiaInput, InputConverter
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.contracts.json_values import JsonValue
-    from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
+    from pydantic import JsonValue
+
+    from components import EmpaiaJobGateway
 
 
 class MyComponent(InputConverter):
@@ -42,7 +43,7 @@ class MyComponent(InputConverter):
         return {"type": self.ead_type}
 
     async def materialize(
-        self, gateway: EmpaiaGateway, item: EmpaiaInput, directory: Path
+        self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
     ) -> Path | JsonValue:
         """Read the job's input; a file goes into `directory`.
 

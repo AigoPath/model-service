@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Never
 
+from components import EmpaiaGatewayError
 from model_service.control_plane.scheduler.public import (
     InvalidScheduleRequestError,
     SchedulingUnavailableError,
 )
-from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
 from model_service.providers.empaia.ead.vocabulary import VIEWER_CONFIG_KEY
 
 

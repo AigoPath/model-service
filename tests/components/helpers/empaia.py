@@ -26,9 +26,9 @@ if TYPE_CHECKING:
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
+    from components import DirectAccess
     from components.value_types import Format
     from model_service.contracts.json_values import JsonValue
-    from model_service.providers.empaia.app_service.types import DirectAccess
 
 
 SLIDE_SIZE = 256
@@ -109,7 +109,7 @@ class FakeGateway(StrictGateway):
         Returns:
             The fake slide, with direct access supported.
         """
-        from model_service.providers.empaia.app_service.types import DirectAccess
+        from components import DirectAccess
 
         return DirectAccess(self._slide_file, supported=True)
 

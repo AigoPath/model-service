@@ -22,6 +22,7 @@ import httpx
 import jwt
 from fastapi import FastAPI
 
+from components import DirectAccess, EmpaiaGatewayError
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.pipeline_http import PipelineRunRequest
@@ -44,12 +45,10 @@ from model_service.pipeline_runner.http_errors import answer_http
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.empaia.app_service.gateway import (
-    EmpaiaGatewayError,
     EmpaiaInputState,
     EmpaiaJobContext,
     EmpaiaJobMode,
 )
-from model_service.providers.empaia.app_service.types import DirectAccess
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
 from tests.components.helpers import FakeHandle, fake_slide

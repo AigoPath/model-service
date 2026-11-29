@@ -5,8 +5,8 @@ The processes: the control plane (`control_plane/`), the generic model host
 `registry/` and `contracts/` are shared and stay light, and so does the
 top-level `components` package every process scans, with its value types.
 `components` imports nothing from `model_service` at run time, inside functions
-included, except `components/providers/`, whose EMPAIA converters and
-publishers adapt the provider's gateway.
+included; the EMPAIA converters and publishers reach the provider through
+`components.EmpaiaJobGateway`.
 """
 
 from __future__ import annotations
@@ -130,12 +130,11 @@ class ProcessBoundaryTests(unittest.TestCase):
 
         self.assertEqual(under(modules, "model_service"), [])
 
-    def test_components_never_import_the_service_outside_providers(self) -> None:
+    def test_components_never_import_the_service(self) -> None:
         root = SRC / "components"
         offenders = [
             f"{path.relative_to(SRC)}: {module}"
             for path in sorted(root.rglob("*.py"))
-            if not path.is_relative_to(root / "providers")
             for module in runtime_imports(path)
             if module == "model_service" or module.startswith("model_service.")
         ]
