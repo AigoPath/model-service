@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Contract, Gather, Items, Key, Problem, Producer, Rows, Value
+from components import Contract, Gather, Items, Key, Producer, Rows, Value
 from model_service.contracts.failures import FailureCode, RunFailure
 
 
@@ -43,20 +43,6 @@ class Stack(Gather):
     gives: ClassVar[Value] = Value("table", "float32", None, "one")
     _file: BinaryIO | None = None
     _path: Path | None = None
-
-    @classmethod
-    def hint(cls, problem: Problem) -> str | None:
-        """Point a value that is not an embedding at the model that gives one.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            How to get an embedding, or None.
-        """
-        if problem.code == "value_mismatch":
-            return "put a model step with `output: {type: embedding, …}` before it"
-        return None
 
     def link(self, incoming: Value) -> Contract:
         """The embeddings taken and the table given, one row axis longer.

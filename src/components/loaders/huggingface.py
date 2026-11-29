@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
 from pydantic import Field
 
 from components import Loader, Options
-
-
-if TYPE_CHECKING:
-    from components import Problem
 
 
 class HuggingfaceOptions(Options):
@@ -94,20 +90,3 @@ class Huggingface(Loader):
             `<repo>@<commit>`.
         """
         return self.revision()
-
-    @classmethod
-    def hint(cls, problem: Problem) -> str | None:
-        """Point a revision that is not a commit hash at the repository's history.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            The hint for `revision`, else None.
-        """
-        if problem.detail.get("option") == "revision":
-            return (
-                "copy the full commit hash from the history of the "
-                "repository's files on huggingface.co"
-            )
-        return None

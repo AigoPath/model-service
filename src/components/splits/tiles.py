@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Contract, Cut, Grid, Items, Problem, Split, Value
+from components import Contract, Cut, Grid, Items, Split, Value
 from components._kinds.tiling import (
     StrideFraction,
     TileGeometryOptions,
@@ -97,23 +97,6 @@ class Tiles(Split):
     takes: ClassVar[Value] = Value("slide", "object", (), "one")
     gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
     options: TilesOptions
-
-    @classmethod
-    def hint(cls, problem: Problem) -> str | None:
-        """Teach the geometry options.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            How to fix a geometry mistake, or None.
-        """
-        if problem.detail.get("option") in {"tile_size", "mpp"}:
-            return (
-                "leave `tile_size` and `mpp` out so the model after `tiles` sets "
-                "them; with a step in between, or no model, set both"
-            )
-        return None
 
     def tile_geometry(self) -> TilesOptions:
         """The options, whose `tile_size` and `mpp` the model after `tiles` may fill in.

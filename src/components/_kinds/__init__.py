@@ -14,7 +14,7 @@
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
 - values.py: `Value` and `Dim`, what a component takes and gives.
-- problems.py: `Problem`, the failed check a component's `hint()` explains.
+- problems.py: `Problem`, a failed check on a component's use.
 - slot.py: `Slot`, a catalog key that takes components of one kind; each
   kind's module defines its own slots, and slots.py gathers them.
 

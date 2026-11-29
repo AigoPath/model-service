@@ -262,8 +262,7 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
             [
                 f"{PATH}:steps[0].tile_size: `128`, but model `m1` right after it "
                 "takes 64. The model's value, tile_size 64 and mpp 0.5. Hint: "
-                "leave `tile_size` and `mpp` out so the model after `tiles` sets "
-                "them; with a step in between, or no model, set both"
+                "remove `tile_size`"
             ],
             id="geometry conflicts with the model",
         ),
@@ -275,9 +274,8 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
             },
             [
                 f"{PATH}:steps[0].mpp: `1.0`, but model `m1` right after it takes "
-                "0.5. The model's value, tile_size 64 and mpp 0.5. Hint: leave "
-                "`tile_size` and `mpp` out so the model after `tiles` sets them; "
-                "with a step in between, or no model, set both"
+                "0.5. The model's value, tile_size 64 and mpp 0.5. Hint: remove "
+                "`mpp`"
             ],
             id="resolution conflicts with the model",
         ),
@@ -293,12 +291,10 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
                 """
             },
             [
-                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, but "
-                "`center_crop` sits right after it, between it and model `m1`; "
-                "only the model directly after takes part. E.g. `{use: tiles, "
-                "tile_size: 256, mpp: 1.0}`. Hint: leave `tile_size` and `mpp` "
-                "out so the model after `tiles` sets them; with a step in "
-                "between, or no model, set both"
+                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, and no model "
+                "right after it takes square tiles of fixed size at a known "
+                "resolution to give them. E.g. `tile_size: 256, mpp: 1.0`. Hint: "
+                "set `tile_size` and `mpp`"
             ],
             id="inference blocked by a step in between",
         ),
@@ -310,11 +306,10 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
                 """
             },
             [
-                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, but no "
-                "model follows it to take them from. E.g. `{use: tiles, "
-                "tile_size: 256, mpp: 1.0}`. Hint: leave `tile_size` and `mpp` "
-                "out so the model after `tiles` sets them; with a step in "
-                "between, or no model, set both"
+                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, and no model "
+                "right after it takes square tiles of fixed size at a known "
+                "resolution to give them. E.g. `tile_size: 256, mpp: 1.0`. Hint: "
+                "set `tile_size` and `mpp`"
             ],
             id="no model after the tiling step",
         ),
@@ -363,8 +358,7 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
             [
                 f"{PATH}:steps[3]: `stitch` takes scores float32[c,?,?], but "
                 "`stitch` at steps[2] gives scores float32[1,?,?] (one item) at "
-                "32 mpp (model m1); it takes many items, the value is one item. "
-                "A value scores float32[c,?,?]. Hint: pick a component that "
+                "32 mpp (model m1). A value scores float32[c,?,?]. Hint: pick a component that "
                 "takes scores float32[1,?,?] (one item) at 32 mpp, or put a step "
                 "before it that gives scores float32[c,?,?]"
             ],
@@ -375,8 +369,9 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
             [
                 f"{PATH}:steps[2]: `stack` takes embedding float32[...], "
                 "but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp "
-                "(model m1). A value embedding float32[...]. Hint: put a model "
-                "step with `output: {type: embedding, …}` before it"
+                "(model m1). A value embedding float32[...]. Hint: pick a "
+                "component that takes scores float32[1,1,1] at 32 mpp, or put a "
+                "step before it that gives embedding float32[...]"
             ],
             id="a gather takes another value type",
         ),

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 
 if TYPE_CHECKING:
-    from components import Chained, Contract, Problem, TileGeometryOptions, Value
+    from components import Chained, Contract, TileGeometryOptions, Value
     from model_service.catalog.models import Model
 
 
@@ -52,17 +52,6 @@ class PipelineStep(ABC):
         Returns:
             A catalog value with every option written out.
         """
-
-    def hint(self, problem: Problem) -> str | None:
-        """How to fix a problem with the step's use, if it has a hint of its own.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            The hint, or None to keep the generic one.
-        """
-        return None
 
     def inputs(self) -> dict[str, bool]:
         """The run inputs the step reads beside the slide.
@@ -155,17 +144,6 @@ class ComponentStep(PipelineStep):
             The component as a catalog value.
         """
         return self.component.spelled_out()
-
-    def hint(self, problem: Problem) -> str | None:
-        """The component's own hint for a problem.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            The hint, or None.
-        """
-        return self.component.hint(problem)
 
     def inputs(self) -> dict[str, bool]:
         """The inputs the component reads.

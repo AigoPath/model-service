@@ -12,8 +12,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from components import Problem
-
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -73,17 +71,12 @@ def _filled(
     if taken is None:
         unset = [key for key, value in given.items() if value is None]
         if unset:
-            _report(
-                ctx,
+            ctx.error(
                 path,
-                step,
-                Problem(
-                    "missing_geometry",
-                    f"{step.label} leaves out `{', '.join(unset)}`, "
-                    f"but {_why_not_inferred(after)}",
-                    f"E.g. `{{use: {step.name}, tile_size: 256, mpp: 1.0}}`",
-                    {"option": unset[0]},
-                ),
+                f"{step.label} leaves out `{', '.join(unset)}`, and no model "
+                "right after it takes square tiles of fixed size at a known "
+                "resolution to give them",
+                "E.g. `tile_size: 256, mpp: 1.0`",
                 "set `tile_size` and `mpp`",
             )
         return step
@@ -91,44 +84,14 @@ def _filled(
     model_id = after[0].label
     for key, value in given.items():
         if value is not None and value != wanted[key]:
-            _report(
-                ctx,
+            ctx.error(
                 (*path, key),
-                step,
-                Problem(
-                    "geometry_conflict",
-                    f"`{value}`, but {model_id} right after it takes {wanted[key]}",
-                    f"The model's value, tile_size {taken[0]} and mpp {taken[1]}",
-                    {"option": key},
-                ),
+                f"`{value}`, but {model_id} right after it takes {wanted[key]}",
+                f"The model's value, tile_size {taken[0]} and mpp {taken[1]}",
                 f"remove `{key}`",
             )
     values = options.model_dump(exclude_unset=True) | wanted
     return step.with_geometry(values)
-
-
-def _why_not_inferred(after: Sequence[PipelineStep]) -> str:
-    """Why the model after a tiling step cannot give it its geometry.
-
-    Args:
-        after: The steps after the tiling step.
-
-    Returns:
-        A clause for the error: no step follows, another sits in between, or
-        the next model's input is not a square tile.
-    """
-    if not after:
-        return "no model follows it to take them from"
-    if after[0].models():
-        return (
-            f"{after[0].label} right after it takes no square tile of fixed "
-            "size at a known resolution"
-        )
-    later = next((s for s in after if s.models()), None)
-    between = f"{after[0].label} sits right after it"
-    if later is None:
-        return f"{between} and no model follows"
-    return f"{between}, between it and {later.label}; only the model directly after takes part"
 
 
 def inputs(steps: Iterable[PipelineStep]) -> dict[str, bool]:
@@ -146,22 +109,3 @@ def inputs(steps: Iterable[PipelineStep]) -> dict[str, bool]:
         for name, required in step.inputs().items():
             declared[name] = declared.get(name, False) or required
     return declared
-
-
-def _report(
-    ctx: ResolveContext,
-    path: YamlPath,
-    step: PipelineStep,
-    problem: Problem,
-    hint: str,
-) -> None:
-    """Record a problem with the step's own hint, else `hint`.
-
-    Args:
-        ctx: Collects errors.
-        path: Where the step is in the file.
-        step: The step, whose `hint()` is asked first.
-        problem: The failed check.
-        hint: The fallback hint.
-    """
-    ctx.error(path, problem.message, problem.fits, step.hint(problem) or hint)

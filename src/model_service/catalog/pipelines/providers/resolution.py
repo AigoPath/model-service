@@ -347,7 +347,7 @@ def _outputs(
                 (*path, TYPE),
                 problem.message,
                 problem.fits,
-                publisher.hint(problem) or "change the model or the output's type",
+                "change the model or the output's type",
             )
             ok = False
             continue

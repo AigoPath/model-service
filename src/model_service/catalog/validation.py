@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import difflib
 import typing
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Tag
 
@@ -37,7 +37,6 @@ def problems(
         loc, parent = _walk(model, tuple(item["loc"]))
         key = next((p for p in reversed(loc) if isinstance(p, str)), "")
         full = render_path(loc)
-        detail: dict[str, Any] = {noun: full, "value": item.get("input")}
         if item["type"] == "extra_forbidden":
             fields = parent.model_fields
             close = difflib.get_close_matches(key, fields, n=1)
@@ -46,7 +45,6 @@ def problems(
                 "unknown_" + noun,
                 f"unknown {noun} `{full}`",
                 f"{noun.capitalize()}s of {whose}: {', '.join(sorted(fields))}",
-                detail,
             )
             hint = f"did you mean `{close[0]}`?" if close else "remove it"
         elif item["type"] == "missing":
@@ -54,20 +52,17 @@ def problems(
                 "missing_" + noun,
                 f"missing {noun} `{full}`",
                 _fits(parent, key),
-                detail,
             )
             hint = f"add `{key}: …`"
         elif item["type"] == "union_tag_invalid":
             # A wrong `kind:` of a block with variants: point at the tag itself.
             tag_key = str(item["ctx"]["discriminator"]).strip("'")
             loc = (*loc, tag_key)
-            detail["value"] = item["ctx"]["tag"]
             problem = Problem(
                 "invalid_" + noun,
                 f"`{item['ctx']['tag']}` is invalid: input should be "
                 f"{item['ctx']['expected_tags'].replace(', ', ' or ')}",
                 _fits(parent, key),
-                detail,
             )
             hint = f"change `{tag_key}`"
         else:
@@ -76,7 +71,6 @@ def problems(
                 "invalid_" + noun,
                 f"`{item.get('input')}` is invalid: {message}",
                 _fits(parent, key),
-                detail,
             )
             hint = f"change `{key}`"
         found.append((loc, problem, hint))

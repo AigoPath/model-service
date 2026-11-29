@@ -5,7 +5,7 @@ from typing import ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Options, Problem, Step, Value
+from components import Options, Step, Value
 
 
 class MeanIntensityOptions(Options):
@@ -27,10 +27,3 @@ class MeanIntensity(Step):
         tiles = values[:, : self.options.channels].astype(np.float32)
         scores = tiles.mean(axis=(2, 3), keepdims=True) / 255 * self.options.scale
         return scores.astype(np.float32)
-
-    @classmethod
-    def hint(cls, problem: Problem) -> str | None:
-        """Explain that a tile has at most three channels."""
-        if problem.detail.get("option") == "channels":
-            return "tiles are RGB, so pick 1, 2 or 3 channels"
-        return None

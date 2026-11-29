@@ -105,7 +105,7 @@ def test_every_mistake_in_every_file_is_reported_in_one_load(root: Path) -> None
         "Hint: change `value`",
         "catalog/models/b.yaml:post[0].channels: `5` is invalid: input "
         "should be less than or equal to 3. channels: Colour channels to score. "
-        "Hint: tiles are RGB, so pick 1, 2 or 3 channels",
+        "Hint: change `channels`",
     ]
 
 
@@ -144,8 +144,7 @@ def test_a_pipeline_only_step_in_a_model_says_where_it_belongs(root: Path) -> No
     assert errors(root) == [
         "catalog/models/m1.yaml:post[0].use: `pass_slide` is a step usable only "
         "under `steps:`, not usable under `post:`. Usable under `post:`: "
-        "mean_intensity. Hint: it works on a pipeline's items and the run, which "
-        "a model's `pre:` and `post:` never see; put it in a pipeline's `steps:`",
+        "mean_intensity. Hint: use `pass_slide` under `steps:`",
     ]
 
 

@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from pydantic import ValidationError
 
-from components._kinds.problems import Problem
 from model_service.catalog.errors import CatalogError, render_path
 from model_service.catalog.validation import problems
 
@@ -238,8 +237,7 @@ class ResolveContext:
             ):
                 if problem.code == "missing_option":
                     hint += f" under {slot}"
-                problem.detail["slot"] = slot
-                self._report((*path, *loc), problem, component.hint(problem) or hint)
+                self.error((*path, *loc), problem.message, problem.fits, hint)
             return None
 
     def fields[M: BaseModel](
@@ -264,7 +262,7 @@ class ResolveContext:
             return model.model_validate(value)
         except ValidationError as error:
             for loc, problem, hint in problems(error, model, noun="key", owner=owner):
-                self._report((*path, *loc), problem, hint)
+                self.error((*path, *loc), problem.message, problem.fits, hint)
             return None
 
     def model(self, value: object, path: YamlPath) -> Model | None:
@@ -303,16 +301,6 @@ class ResolveContext:
             f"Models: {_names(sorted(self.models))}",
             f"add catalog/models/{value}.yaml or fix the name",
         )
-
-    def _report(self, path: YamlPath, problem: Problem, hint: str) -> None:
-        """Record a component's failed check as an error.
-
-        Args:
-            path: Where in the file the component is.
-            problem: The failed check.
-            hint: How to fix it.
-        """
-        self.error(path, problem.message, problem.fits, hint)
 
     def _not_a_component(
         self, slot: Slot[Any], value: object, path: YamlPath, usable: list[str]
@@ -367,14 +355,11 @@ class ResolveContext:
                 if issubclass(other, slot.kind)
                 else f"a {other.kind}"
             )
-            problem = Problem(
-                "wrong_slot",
+            self.error(
+                path,
                 f"`{name}` is {what}, not usable under {slot}",
                 fits,
-                {"slot": slot},
-            )
-            self._report(
-                path, problem, other.hint(problem) or f"use `{name}` under {_or(keys)}"
+                f"use `{name}` under {_or(keys)}",
             )
             return
         close = difflib.get_close_matches(name, usable, n=1)

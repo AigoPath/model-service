@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     import numpy as np
 
     from components._kinds.items import Items
-    from components._kinds.problems import Problem
     from components._kinds.run_context import RunContext
     from components._kinds.values import Value
 
@@ -125,23 +124,6 @@ class MapStep(Step):
     run or changes the band, which a model's `pre:` and `post:` steps, seeing
     bare arrays, cannot do. The catalog names it under `steps:` only.
     """
-
-    @classmethod
-    def hint(cls, problem: Problem) -> str | None:
-        """Say why a model cannot run it.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            Where it belongs when it was named in a model, or None.
-        """
-        if problem.code == "wrong_slot":
-            return (
-                "it works on a pipeline's items and the run, which a model's "
-                "`pre:` and `post:` never see; put it in a pipeline's `steps:`"
-            )
-        return None
 
     @abstractmethod
     def map(self, items: Items, run: RunContext) -> Items:

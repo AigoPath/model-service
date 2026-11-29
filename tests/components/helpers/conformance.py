@@ -56,7 +56,6 @@ from components import (
     Validity,
     Value,
 )
-from components._kinds.problems import Problem
 from model_service.value_types import VALUE_TYPES
 from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
@@ -159,9 +158,6 @@ def _declaration(component: type[Component]) -> list[str]:
                 f"`gives` has size `{dim}`, which is neither an option nor a size "
                 "named in `takes`"
             )
-    hint = component.hint(Problem("conformance", "a check failed", "something else"))
-    if hint is not None and not isinstance(hint, str):
-        failures.append("hint() must return a string or None")
     return failures
 
 

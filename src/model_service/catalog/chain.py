@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from components import Problem, Value
+from components import Value
 from model_service.catalog.errors import render_path
 
 
@@ -46,14 +46,6 @@ class Linkable(Protocol):
 
         Args:
             incoming: The value at the end of the chain so far.
-        """
-        ...
-
-    def hint(self, problem: Problem) -> str | None:
-        """How to fix a problem with its use, or None for the generic hint.
-
-        Args:
-            problem: The failed check.
         """
         ...
 
@@ -104,18 +96,6 @@ class Link:
     def outgoing(self) -> Value:
         """The value it gives, with every size the chain knows."""
         return self.contract.gives.given(self.contract.takes, self.incoming)
-
-    def hint(self, problem: Problem, fallback: str) -> str:
-        """How to fix a problem with it: its own hint, else `fallback`.
-
-        Args:
-            problem: The failed check.
-            fallback: The generic hint.
-
-        Returns:
-            One sentence.
-        """
-        return self.source.hint(problem) or fallback
 
 
 @dataclass(frozen=True)
@@ -182,68 +162,24 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
     """
     wanted = link.contract.takes
     if not wanted.fits(end.value):
-        _mismatch(ctx, link, end)
+        ctx.error(
+            link.path,
+            f"{link.label} takes {wanted}{_origin(wanted)}, but {end.giver} "
+            f"gives {end.value}{_origin(end.value)}",
+            f"A value {wanted}",
+            f"pick a component that takes {end.value}, or put a step before it "
+            f"that gives {wanted}",
+        )
         return False
     if link.contract.refusal is None:
         return True
-    problem = Problem(
-        "refused",
+    ctx.error(
+        link.path,
         f"{link.label} cannot follow {end.giver}: {link.contract.refusal}",
         f"A value {wanted}",
-        {"takes": str(wanted), "given": str(end.value)},
-    )
-    ctx.error(
-        link.path,
-        problem.message,
-        problem.fits,
-        link.hint(problem, "change the options"),
+        "change the options",
     )
     return False
-
-
-def _mismatch(ctx: ResolveContext, link: Link, end: End) -> None:
-    """Report a link that takes another value than the one before it gives.
-
-    Args:
-        ctx: Collects errors.
-        link: The link.
-        end: The value it was given and who gives it.
-    """
-    wanted = link.contract.takes
-    counts = (
-        f"; it takes {_count(wanted)}, the value is {_count(end.value)}"
-        if wanted.count != end.value.count
-        else ""
-    )
-    problem = Problem(
-        "value_mismatch",
-        f"{link.label} takes {wanted}{_origin(wanted)}, but {end.giver} "
-        f"gives {end.value}{_origin(end.value)}{counts}",
-        f"A value {wanted}",
-        {"takes": str(wanted), "given": str(end.value)},
-    )
-    ctx.error(
-        link.path,
-        problem.message,
-        problem.fits,
-        link.hint(
-            problem,
-            f"pick a component that takes {end.value}, or put a step before it "
-            f"that gives {wanted}",
-        ),
-    )
-
-
-def _count(value: Value) -> str:
-    """A value's item count in words.
-
-    Args:
-        value: The value.
-
-    Returns:
-        `one item` or `many items`.
-    """
-    return "one item" if value.count == "one" else "many items"
 
 
 def _origin(value: Value) -> str:

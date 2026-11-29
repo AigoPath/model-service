@@ -76,7 +76,6 @@ class ContinuousPixelmap(Publisher):
             "channels",
             f"a continuous pixelmap carries one channel; the scores have {channels}",
             "A model step whose scores have one channel",
-            {"channels": channels},
         )
 
     async def prepare(

@@ -1,4 +1,4 @@
-"""The base every component kind shares: name, options, values and hints.
+"""The base every component kind shares: name, options and values.
 
 A component is a small class with a `name`, a nested `Options` model and the
 method set of its kind. Its module imports only light dependencies (pydantic,
@@ -17,7 +17,6 @@ from components._kinds.values import Value
 
 
 if TYPE_CHECKING:
-    from components._kinds.problems import Problem
     from components._kinds.slots import Slot
 
 
@@ -160,18 +159,3 @@ class Component(ABC):
             `use` and every option, defaults included, as JSON values.
         """
         return {"use": self.name, **self.options.model_dump(mode="json")}
-
-    @classmethod
-    def hint(cls, problem: Problem) -> str | None:
-        """How to fix a problem with this component's use, in one sentence.
-
-        Override it to teach: the generic hint says what failed, a component's
-        own hint can say which value to change.
-
-        Args:
-            problem: The failed check.
-
-        Returns:
-            The hint, or None to keep the generic one.
-        """
-        return None

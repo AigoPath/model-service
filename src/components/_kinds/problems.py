@@ -1,9 +1,8 @@
-"""What a check found wrong with a component's use, handed to its `hint()`."""
+"""What a check found wrong with a component's use."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -15,10 +14,8 @@ class Problem:
             `missing_option`, `invalid_option`.
         message: What's wrong, as one sentence without a final period.
         fits: What would fit instead, as one sentence without a final period.
-        detail: Facts a hint may use, e.g. the option name or the slot.
     """
 
     code: str
     message: str
     fits: str
-    detail: dict[str, Any] = field(default_factory=dict)
