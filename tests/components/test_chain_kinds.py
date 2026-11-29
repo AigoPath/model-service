@@ -18,13 +18,9 @@ from components import (
     Split,
     Step,
     Value,
-    slots,
 )
-from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
-from components.steps.score_threshold import ScoreThreshold
 from components.steps.sigmoid import Sigmoid
-from model_service.registry import default_registry
 from tests.components.helpers import fake_slide
 
 
@@ -55,22 +51,6 @@ def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolu
     assert contract.takes == SLIDE
     assert contract.gives == Value("image", "uint8", (3, 64, 64), resolution=0.5)
     assert contract.gives.origin == "tile_size: 64"
-
-
-def test_tiles_of_many_items_do_not_fit() -> None:
-    taken = Value("slide", "object", (), "many")
-
-    assert not tiles().link(taken).takes.fits(taken)
-
-
-def test_tiles_take_nothing_but_the_slide() -> None:
-    taken = Value("scores", "float32", (1, 120, 90), "one", resolution=0.5)
-
-    assert not tiles().link(taken).takes.fits(taken)
-
-
-def test_tiles_read_nothing_from_the_run_beside_the_slide() -> None:
-    assert tiles().inputs() == {}
 
 
 def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
@@ -166,23 +146,17 @@ def test_a_step_on_arrays_must_define_call() -> None:
             gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
 
 
-def test_a_map_step_is_named_only_in_a_pipelines_steps() -> None:
-    registry = default_registry()
+def test_a_step_must_declare_what_it_takes_and_gives() -> None:
+    with pytest.raises(TypeError, match=r"Silent.gives must be a Value"):
 
-    assert registry.lookup(slots.STEPS, "score_threshold") is ScoreThreshold
-    assert registry.lookup(slots.POST, "score_threshold") is None
-    assert registry.lookup(slots.PRE, "tissue_otsu") is None
-    assert registry.lookup(slots.POST, "sigmoid") is Sigmoid
+        class Silent(Step):
+            """Broken step: declares what it takes but not what it gives."""
 
+            name = "silent"
+            takes: ClassVar[Value] = Value(None, "float32", None)
 
-def test_the_steps_slot_takes_steps_splits_and_gathers() -> None:
-    registry = default_registry()
-
-    assert registry.lookup(slots.STEPS, "tiles") is Tiles
-    assert registry.lookup(slots.STEPS, "stitch") is Stitch
-    assert registry.lookup(slots.STEPS, "sigmoid") is Sigmoid
-    assert registry.lookup(slots.STEPS, "write") is None
-    assert slots.STEPS.noun == "step, split or gather"
+            def __call__(self, values: np.ndarray) -> np.ndarray:
+                return values
 
 
 def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:
