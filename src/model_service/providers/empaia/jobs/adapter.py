@@ -93,6 +93,7 @@ if TYPE_CHECKING:
         ComponentUse,
         EmpaiaGateway,
     )
+    from model_service.registry import Registry
 
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,7 @@ class EmpaiaProviderAdapter(ProviderAdapter):
         gateway_factory: EmpaiaGatewayFactory,
         *,
         allowed_api_urls: tuple[str, ...],
+        registry: Registry,
         workspace_root: Path | None = None,
         catalog: Callable[[], Catalog] | None = None,
     ) -> None:
@@ -126,12 +128,14 @@ class EmpaiaProviderAdapter(ProviderAdapter):
             gateway_factory: Creates the gateway of each job.
             allowed_api_urls: App Service origins or path prefixes allowed to receive
                 job credentials.
+            registry: The components that publish the outputs.
             workspace_root: The root of the job workspaces finish removes; None
                 removes nothing.
             catalog: The deployed catalog, read at each admission; None
                 offers no pipeline.
         """
         self._gateway_factory = gateway_factory
+        self._registry = registry
         self._catalog = catalog
         self._allowed_api_urls = tuple(url.rstrip("/") for url in allowed_api_urls)
         self._workspace_root = workspace_root
@@ -325,7 +329,9 @@ class EmpaiaProviderAdapter(ProviderAdapter):
             publications = self._publications(context, outcome)
             # Every output is checked before the first write.
             commits = [
-                await _prepare(gateway, name, use, publications.slide, output)
+                await _prepare(
+                    gateway, name, use, publications.slide, output, self._registry
+                )
                 for name, use, output in _published(publications, outcome.result)
             ]
             for commit in commits:
@@ -515,6 +521,7 @@ async def _prepare(
     use: ComponentUse,
     slide: str,
     output: Any,
+    registry: Registry,
 ) -> Commit:
     """Pick an output's publisher by the value type of its stored file and prepare it.
 
@@ -524,6 +531,7 @@ async def _prepare(
         use: The publisher's recorded EAD type and options.
         slide: The app's slide input key.
         output: The stored output.
+        registry: The components to pick the publisher from.
 
     Returns:
         The commit that publishes it.
@@ -542,7 +550,7 @@ async def _prepare(
             f"EMPAIA output {name!r} is not a stored file of a known format"
         )
     try:
-        chosen = publisher(use, found.name)
+        chosen = publisher(use, found.name, registry)
     except (LookupError, ValidationError) as error:
         raise EmpaiaGatewayError.invalid(
             f"EMPAIA output {name!r} has no publisher"

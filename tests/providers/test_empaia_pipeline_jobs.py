@@ -175,6 +175,7 @@ class Deployment:
         self.adapter = EmpaiaProviderAdapter(
             gateway,
             allowed_api_urls=(API_URL,),
+            registry=REGISTRY,
             workspace_root=workspace,
             catalog=lambda: catalog,
         )
@@ -183,7 +184,9 @@ class Deployment:
             PipelineReplica(
                 ReplicaSettings(),
                 models=lambda _id: FakeHandle(digest=digest),
-                access={"empaia": EmpaiaInputAccessFactory(gateway, workspace)},
+                access={
+                    "empaia": EmpaiaInputAccessFactory(gateway, workspace, REGISTRY)
+                },
                 progress_interval_seconds=0.001,
             )
         )

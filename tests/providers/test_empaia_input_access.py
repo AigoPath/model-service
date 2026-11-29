@@ -118,7 +118,9 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
                 raise OSError("cleanup failure")
 
         with TemporaryDirectory() as directory:
-            adapter = EmpaiaInputAccessFactory(lambda _c: Gateway(), Path(directory))
+            adapter = EmpaiaInputAccessFactory(
+                lambda _c: Gateway(), Path(directory), REGISTRY
+            )
             task = asyncio.create_task(adapter.create(slide_job(), attempt()))
             await asyncio.wait_for(started.wait(), timeout=1)
             task.cancel()
@@ -151,7 +153,7 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
                 TemporaryDirectory() as directory,
             ):
                 adapter = EmpaiaInputAccessFactory(
-                    lambda _c: Gateway(), Path(directory)
+                    lambda _c: Gateway(), Path(directory), REGISTRY
                 )
                 with self.assertRaises(RunFailure) as raised:
                     await adapter.create(slide_job(), attempt())
@@ -192,7 +194,9 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
             ),
         ]
         with TemporaryDirectory() as directory:
-            adapter = EmpaiaInputAccessFactory(unexpected_gateway, Path(directory))
+            adapter = EmpaiaInputAccessFactory(
+                unexpected_gateway, Path(directory), REGISTRY
+            )
             for state, context in cases:
                 with (
                     self.subTest(state=state),
@@ -227,7 +231,7 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
                 models=lambda _id: handle,
                 access={
                     "empaia": EmpaiaInputAccessFactory(
-                        gateway_factory, Path(directory) / "workspace"
+                        gateway_factory, Path(directory) / "workspace", REGISTRY
                     )
                 },
             )
@@ -300,7 +304,11 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
             core = PipelineReplica(
                 ReplicaSettings(),
                 models=lambda _id: handle,
-                access={"empaia": EmpaiaInputAccessFactory(lambda _c: Gateway(), root)},
+                access={
+                    "empaia": EmpaiaInputAccessFactory(
+                        lambda _c: Gateway(), root, REGISTRY
+                    )
+                },
             )
             previous = os.umask(0o077)
             try:

@@ -12,7 +12,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from components import InputConverter, Publisher, slots
-from model_service.registry import default_registry
 
 
 if TYPE_CHECKING:
@@ -24,47 +23,43 @@ if TYPE_CHECKING:
 TYPE = "type"
 
 
-def converters_for(
-    ead_type: str, registry: Registry | None = None
-) -> list[type[InputConverter]]:
+def converters_for(ead_type: str, registry: Registry) -> list[type[InputConverter]]:
     """The converters of an EAD input type.
 
     Args:
         ead_type: The declared type, e.g. `rectangle`.
-        registry: The components to look in; this repo's by default.
+        registry: The components to look in.
 
     Returns:
         The matching converter classes.
     """
-    found = (registry or default_registry()).usable_in(slots.EMPAIA_INPUTS)
+    found = registry.usable_in(slots.EMPAIA_INPUTS)
     return [c for c in found if c.ead_type == ead_type]
 
 
 def publishers_for(
-    value_type: str, ead_type: str, registry: Registry | None = None
+    value_type: str, ead_type: str, registry: Registry
 ) -> list[type[Publisher]]:
     """The publishers that read a value type and emit an EAD output type.
 
     Args:
         value_type: The value type the output writes, e.g. `scores`.
         ead_type: The declared type, e.g. `continuous_pixelmap`.
-        registry: The components to look in; this repo's by default.
+        registry: The components to look in.
 
     Returns:
         The matching publisher classes.
     """
-    found = (registry or default_registry()).usable_in(slots.EMPAIA_OUTPUTS)
+    found = registry.usable_in(slots.EMPAIA_OUTPUTS)
     return [c for c in found if c.reads_type == value_type and ead_type in c.emits]
 
 
-def converter(
-    use: Mapping[str, Any], registry: Registry | None = None
-) -> InputConverter:
+def converter(use: Mapping[str, Any], registry: Registry) -> InputConverter:
     """Build the converter admission recorded.
 
     Args:
         use: `{"type": <EAD type>, **options}`.
-        registry: The components to look in; this repo's by default.
+        registry: The components to look in.
 
     Returns:
         The converter.
@@ -78,15 +73,13 @@ def converter(
     return found.from_options(options)
 
 
-def publisher(
-    use: Mapping[str, Any], value_type: str, registry: Registry | None = None
-) -> Publisher:
+def publisher(use: Mapping[str, Any], value_type: str, registry: Registry) -> Publisher:
     """Build the publisher admission recorded, for the value type a stored output holds.
 
     Args:
         use: `{"type": <EAD type>, **options}`.
         value_type: The value type of the stored output, e.g. `scores`.
-        registry: The components to look in; this repo's by default.
+        registry: The components to look in.
 
     Returns:
         The publisher, with the type among its options.

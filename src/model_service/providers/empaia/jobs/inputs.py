@@ -39,6 +39,7 @@ if TYPE_CHECKING:
         EmpaiaGateway,
         EmpaiaGatewayFactory,
     )
+    from model_service.registry import Registry
 
 
 class EmpaiaInputAccess(InputAccess):
@@ -145,15 +146,18 @@ class EmpaiaInputAccessFactory(InputAccessFactory):
         self,
         gateway_factory: EmpaiaGatewayFactory,
         workspace_root: Path,
+        registry: Registry,
     ) -> None:
-        """Retain the gateway factory and parent directory for isolated processing workspaces.
+        """Retain the gateway factory, the workspaces' parent and the converters' registry.
 
         Args:
             gateway_factory: Creates the gateway of each job.
             workspace_root: The parent of the job workspaces.
+            registry: The components that convert the inputs.
         """
         self._gateway_factory = gateway_factory
         self._workspace_root = workspace_root
+        self._registry = registry
 
     async def create(
         self,
@@ -208,7 +212,7 @@ class EmpaiaInputAccessFactory(InputAccessFactory):
                         "EMPAIA input access requires provider inputs"
                     )
                 try:
-                    found = converter(uses[name])
+                    found = converter(uses[name], self._registry)
                 except (LookupError, ValidationError) as error:
                     raise InvalidInvocation(
                         f"EMPAIA input {name!r} has no converter"

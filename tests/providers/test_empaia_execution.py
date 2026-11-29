@@ -113,7 +113,10 @@ def catalog() -> Catalog:
 
 def adapter(service: ControlledEmpaiaService, *urls: str) -> EmpaiaProviderAdapter:
     return EmpaiaProviderAdapter(
-        service.gateway, allowed_api_urls=urls or (API_URL,), catalog=catalog
+        service.gateway,
+        allowed_api_urls=urls or (API_URL,),
+        registry=REGISTRY,
+        catalog=catalog,
     )
 
 
@@ -154,7 +157,11 @@ def replica(service: ControlledEmpaiaService, directory: str) -> PipelineReplica
     return PipelineReplica(
         ReplicaSettings(),
         models=lambda _id: FakeHandle(digest=digest),
-        access={"empaia": EmpaiaInputAccessFactory(service.gateway, Path(directory))},
+        access={
+            "empaia": EmpaiaInputAccessFactory(
+                service.gateway, Path(directory), REGISTRY
+            )
+        },
         progress_interval_seconds=0.001,
     )
 
@@ -404,7 +411,10 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
 
         now = datetime.now(UTC)
         provider = EmpaiaProviderAdapter(
-            unavailable_gateway, allowed_api_urls=(API_URL,), catalog=catalog
+            unavailable_gateway,
+            allowed_api_urls=(API_URL,),
+            registry=REGISTRY,
+            catalog=catalog,
         )
         scheduler = scheduler_for(
             InMemoryExecutionRepository(clock=lambda: now), provider, now

@@ -18,21 +18,23 @@ if TYPE_CHECKING:
     from model_service.contracts.input_access import InputAccessFactory
     from model_service.contracts.invocation import InputAccessKind
     from model_service.providers.empaia.settings import EmpaiaSettings
+    from model_service.registry import Registry
 
 
 def input_access(
-    settings: EmpaiaSettings,
+    settings: EmpaiaSettings, registry: Registry
 ) -> Mapping[InputAccessKind, InputAccessFactory]:
     """Give the pipeline runner access to EMPAIA job inputs through the App Service.
 
     Args:
         settings: The `EMPAIA_*` settings.
+        registry: The components that convert job inputs.
 
     Returns:
         The EMPAIA input access adapter, keyed by `INPUT_ACCESS_KIND`.
     """
     return {
         INPUT_ACCESS_KIND: EmpaiaInputAccessFactory(
-            http_gateway_factory(settings), settings.workspace_root
+            http_gateway_factory(settings), settings.workspace_root, registry
         )
     }

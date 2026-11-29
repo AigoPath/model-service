@@ -31,10 +31,11 @@ if TYPE_CHECKING:
     from model_service.catalog import Catalog
     from model_service.providers.empaia.credentials import OutgoingCredentials
     from model_service.providers.empaia.settings import EmpaiaSettings
+    from model_service.registry import Registry
 
 
 def contribution(
-    catalog: Callable[[], Catalog], settings: EmpaiaSettings
+    catalog: Callable[[], Catalog], settings: EmpaiaSettings, registry: Registry
 ) -> ControlPlaneContribution:
     """Contribute the EMPAIA scheduler adapter, JES routes and app registration.
 
@@ -48,6 +49,7 @@ def contribution(
     Args:
         catalog: Gives the deployed models and pipelines.
         settings: The `EMPAIA_*` settings.
+        registry: The components that publish job outputs.
 
     Returns:
         the control plane contribution.
@@ -72,6 +74,7 @@ def contribution(
         adapter=EmpaiaProviderAdapter(
             http_gateway_factory(settings),
             allowed_api_urls=settings.api_urls,
+            registry=registry,
             workspace_root=settings.workspace_root,
             catalog=catalog,
         ),

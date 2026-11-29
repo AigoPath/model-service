@@ -8,6 +8,7 @@ from model_service.pipeline_runner.serve import runner_app
 from model_service.providers.empaia import runner as empaia
 from model_service.providers.empaia.settings import EmpaiaSettings
 from model_service.providers.standalone import runner as standalone
+from model_service.registry import default_registry
 
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ def access(settings: ReplicaSettings) -> dict[InputAccessKind, InputAccessFactor
     """
     return {
         **standalone.input_access(settings.shared_storage_roots),
-        **empaia.input_access(EmpaiaSettings()),
+        **empaia.input_access(EmpaiaSettings(), default_registry()),
     }
 
 

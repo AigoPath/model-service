@@ -26,6 +26,7 @@ from model_service.contracts.scheduling import (
 )
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.section.lookup import publisher
+from model_service.registry import default_registry
 from tests.support.empaia_fixtures import SLIDE_ID, slide_info
 
 
@@ -77,7 +78,9 @@ async def publish_grid(
     tile_size: int = 256,
 ) -> None:
     pixelmap = publisher(
-        {"type": "continuous_pixelmap", "tile_size": tile_size}, "scores"
+        {"type": "continuous_pixelmap", "tile_size": tile_size},
+        "scores",
+        default_registry(),
     )
     commit = await pixelmap.prepare(gateway, HEATMAP, path, media_type)
     assert gateway.published == []
@@ -175,7 +178,7 @@ class PrimitiveTests(unittest.IsolatedAsyncioTestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "score.json"
             value.write(path, 1)
-            primitive = publisher({"type": "float"}, "value")
+            primitive = publisher({"type": "float"}, "value", default_registry())
             commit = await primitive.prepare(
                 gateway, EmpaiaOutput("score"), path, value.FORMAT.media_type
             )
@@ -208,7 +211,9 @@ class PrimitiveTests(unittest.IsolatedAsyncioTestCase):
                 path = Path(directory) / "score.json"
                 value.write(path, scalar)
                 with self.assertRaises(EmpaiaGatewayError) as raised:
-                    await publisher({"type": output_type}, "value").prepare(
+                    await publisher(
+                        {"type": output_type}, "value", default_registry()
+                    ).prepare(
                         gateway, EmpaiaOutput("score"), path, value.FORMAT.media_type
                     )
                 assert not raised.exception.retryable
@@ -237,7 +242,9 @@ class FinishTests(unittest.IsolatedAsyncioTestCase):
     def provider(self, gateway: Any) -> EmpaiaProviderAdapter:
         gateway.set_before_mutation = lambda _callback: None
         return EmpaiaProviderAdapter(
-            lambda _context: gateway, allowed_api_urls=("https://empaia.invalid",)
+            lambda _context: gateway,
+            allowed_api_urls=("https://empaia.invalid",),
+            registry=default_registry(),
         )
 
     async def test_a_result_unlike_the_pipeline_is_never_published(self) -> None:

@@ -19,6 +19,7 @@ from model_service.http.contribution import ControlPlaneContribution
 from model_service.providers.empaia import control_plane as empaia
 from model_service.providers.empaia.settings import EmpaiaSettings
 from model_service.providers.standalone import control_plane as standalone
+from model_service.registry import default_registry
 
 
 settings = SchedulerSettings()
@@ -32,6 +33,8 @@ app = build_control_plane(
     mounted=mounted,
     contributions=[
         ControlPlaneContribution(standalone.adapter(settings.shared_storage_roots)),
-        empaia.contribution(lambda: mounted.resolved, EmpaiaSettings()),
+        empaia.contribution(
+            lambda: mounted.resolved, EmpaiaSettings(), default_registry()
+        ),
     ],
 )

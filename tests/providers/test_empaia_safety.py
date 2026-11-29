@@ -24,6 +24,7 @@ from model_service.contracts.scheduling import (
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import job_workspace
 from tests.support.empaia_fixtures import slide_info, write_score_grid
+from tests.support.pipeline_catalog import REGISTRY
 
 
 def unused_gateway_factory(_context: object) -> object:
@@ -59,6 +60,7 @@ class ProviderSafetyTests(unittest.IsolatedAsyncioTestCase):
         provider = EmpaiaProviderAdapter(
             unused_gateway_factory,  # type: ignore[arg-type]
             allowed_api_urls=("https://empaia.example/app-api",),
+            registry=REGISTRY,
         )
         for api_url in (
             "https://attacker.example",
@@ -84,7 +86,11 @@ class ProviderSafetyTests(unittest.IsolatedAsyncioTestCase):
                 )
 
     async def test_an_empty_allowlist_refuses_every_job(self) -> None:
-        provider = EmpaiaProviderAdapter(unused_gateway_factory, allowed_api_urls=())  # type: ignore[arg-type]
+        provider = EmpaiaProviderAdapter(
+            unused_gateway_factory,  # type: ignore[arg-type]
+            allowed_api_urls=(),
+            registry=REGISTRY,
+        )
 
         with self.assertRaises(InvalidScheduleRequestError):
             await provider.prepare(
@@ -124,6 +130,7 @@ class ProviderSafetyTests(unittest.IsolatedAsyncioTestCase):
             provider = EmpaiaProviderAdapter(
                 lambda _context: gateway,
                 allowed_api_urls=("https://empaia.invalid",),
+                registry=REGISTRY,
                 workspace_root=root,
             )
 
@@ -150,6 +157,7 @@ class ProviderSafetyTests(unittest.IsolatedAsyncioTestCase):
             provider = EmpaiaProviderAdapter(
                 lambda _context: gateway,
                 allowed_api_urls=("https://empaia.invalid",),
+                registry=REGISTRY,
                 workspace_root=root,
             )
 
@@ -172,6 +180,7 @@ class ProviderSafetyTests(unittest.IsolatedAsyncioTestCase):
             provider = EmpaiaProviderAdapter(
                 lambda _context: gateway,
                 allowed_api_urls=("https://empaia.invalid",),
+                registry=REGISTRY,
                 workspace_root=root,
             )
             # As if another user had created it without letting others in.
@@ -202,6 +211,7 @@ class ProviderSafetyTests(unittest.IsolatedAsyncioTestCase):
             provider = EmpaiaProviderAdapter(
                 lambda _context: gateway,
                 allowed_api_urls=("https://empaia.invalid",),
+                registry=REGISTRY,
                 workspace_root=root,
             )
 
