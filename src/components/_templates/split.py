@@ -16,7 +16,7 @@ from components import Cut, Grid, Items, Options, Split, Value
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator
 
     from components import Key, RunContext
 
@@ -71,21 +71,15 @@ class MyComponent(Split):
             for x in range(0, max(level.width - size, 0) + 1, size)
         ]
 
-        def load(chosen: Sequence[Key]) -> Items:
-            # Leave out the tiles the band rules out, e.g. background after
-            # `tissue_otsu`; their keys still count toward progress.
-            kept = [key for key in chosen if item.validity.passes(grid.tile(key))]
-            tiles = [
-                slide.read_tile(
-                    x=x, y=y, extent_x=size, extent_y=size, level=0
-                ).transpose(2, 0, 1)
-                for y, x in kept
-            ]
-            return Items(
-                tuple(kept),
-                np.stack(tiles) if tiles else np.empty((0, 3, size, size), np.uint8),
-                tuple(grid.tile(key) for key in kept),
-                validity=item.validity,
-            )
+        def load(key: Key) -> Items:
+            # Leave out a tile the band rules out, e.g. background after
+            # `tissue_otsu`; its key still counts toward progress.
+            placement = grid.tile(key)
+            if not item.validity.passes(placement):
+                empty = np.empty((0, 3, size, size), np.uint8)
+                return Items((), empty, (), item.validity)
+            y, x = key
+            tile = slide.read_tile(x=x, y=y, extent_x=size, extent_y=size, level=0)
+            return Items.one(tile.transpose(2, 0, 1), placement, key, item.validity)
 
         yield Cut(grid, keys, load)

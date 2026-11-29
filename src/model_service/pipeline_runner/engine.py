@@ -301,7 +301,7 @@ async def _stream(
         Returns:
             The items that reached the end of the stage.
         """
-        read = run.pool.submit(run.timings.time, fan.split.name, cut.load, [key])
+        read = run.pool.submit(run.timings.time, fan.split.name, cut.load, key)
         reads.add(read)
         read.add_done_callback(reads.discard)
         items = await asyncio.wrap_future(read)

@@ -12,7 +12,7 @@ from components import Cut, Grid, Items, Options, Placement, Split, Value
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator
 
     from components import Key, RunContext
 
@@ -41,18 +41,14 @@ class SlowTiles(Split):
         lock = threading.Lock()
         loading = 0
 
-        def load(chosen: Sequence[Key]) -> Items:
+        def load(key: Key) -> Items:
             nonlocal loading
             with lock:
                 loading += 1
             time.sleep(delay)
             with lock:
                 loading -= 1
-            return Items(
-                tuple(chosen),
-                np.zeros((len(chosen), 3, 64, 64), np.uint8),
-                tuple(grid.tile(k) for k in chosen),
-            )
+            return Items.one(np.zeros((3, 64, 64), np.uint8), grid.tile(key), key)
 
         level = Placement(0, 0, 0, 512, 64, 1.0, (512, 64), (0.5, 0.5))
         grid = Grid(level, (64, 64), (64, 64), 0.5)

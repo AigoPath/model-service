@@ -26,18 +26,18 @@ class Cut:
         grid: How the item was cut, which the gather after reads.
         keys: One key per position, in run order; keys of positions that
             `load` drops still count toward progress.
-        load: Reads the items at some keys, with their placements and the
-            cut item's `validity`; it may return fewer items than keys when
-            it drops some (e.g. background tiles).
+        load: Reads the item at one key, with its placement and the cut
+            item's `validity`; it returns no item when it drops the key
+            (e.g. a background tile).
     """
 
     grid: Grid
     keys: Sequence[Key]
-    load: Callable[[Sequence[Key]], Items]
+    load: Callable[[Key], Items]
 
 
 class Split(Chained):
-    """Turns one item into many, in a stream of keys read in batches.
+    """Turns one item into many, in a stream of keys each read on its own.
 
     A split takes one item and gives many; its declaration says so and a
     component that declares otherwise fails when its class is created.

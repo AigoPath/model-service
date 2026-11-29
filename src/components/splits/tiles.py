@@ -28,7 +28,7 @@ from components import (
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator
 
     from components import Key, RunContext
 
@@ -155,31 +155,22 @@ class Tiles(Split):
         )
         min_fraction = self.options.min_valid_fraction
 
-        def load(chosen: Sequence[Key]) -> Items:
-            """Read the chosen tiles, dropping the ones the band rules out.
+        def load(key: Key) -> Items:
+            """Read the tile at a key, unless the band rules it out.
 
             Args:
-                chosen: Tile keys `(y, x)`.
+                key: A tile key `(y, x)`.
 
             Returns:
-                The tiles kept, with their placements.
+                The tile with its placement, or no item.
             """
-            placed = [(key, grid.tile(key)) for key in chosen]
-            kept = [
-                (key, placement)
-                for key, placement in placed
-                if item.validity.passes(placement, min_fraction)
-            ]
-            tiles: np.ndarray = (
-                np.stack([reader.read(x, y, tile_size) for (y, x), _ in kept])
-                if kept
-                else np.empty((0, 3, tile_size, tile_size), np.uint8)
-            )
-            return Items(
-                tuple(key for key, _ in kept),
-                tiles,
-                tuple(placement for _, placement in kept),
-                validity=item.validity,
+            placement = grid.tile(key)
+            if not item.validity.passes(placement, min_fraction):
+                empty = np.empty((0, 3, tile_size, tile_size), np.uint8)
+                return Items((), empty, (), item.validity)
+            y, x = key
+            return Items.one(
+                reader.read(x, y, tile_size), placement, key, item.validity
             )
 
         yield Cut(grid, grid_keys((level.width, level.height), tile_size, stride), load)

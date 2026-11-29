@@ -5,14 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from components import RunContext
+import numpy as np
+
+from components import Items, RunContext
 
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
-    from components import Grid, Items, Key, Split, Step
+    from components import Grid, Key, Split, Step
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ def run_split(
     item: Items | None = None,
     narrowing: Sequence[Step] = (),
 ) -> SplitRun:
-    """Cut an item and load every position at once.
+    """Cut an item and load every position.
 
     Args:
         split: The split.
@@ -54,4 +56,11 @@ def run_split(
             cut_item = step.map(cut_item, run)
         with split.cut(cut_item, run) as cut:
             keys = list(cut.keys)
-            return SplitRun(cut.grid, keys, cut.load(keys))
+            loaded = [cut.load(key) for key in keys]
+            items = Items(
+                tuple(k for one in loaded for k in one.keys),
+                np.concatenate([one.values for one in loaded]),
+                tuple(p for one in loaded for p in one.placements),
+                cut_item.validity,
+            )
+            return SplitRun(cut.grid, keys, items)

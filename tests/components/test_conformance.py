@@ -40,7 +40,7 @@ from tests.components.helpers import conformance
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Iterator
     from pathlib import Path
 
     from components import (
@@ -209,12 +209,8 @@ class WrongSizedTiles(Split):
         grid = Grid(LEVEL, (4, 4), (4, 4), 0.5)
         keys = [(0, 4), (0, 0)]
 
-        def load(chosen: Sequence[Key]) -> Items:
-            return Items(
-                tuple(chosen),
-                np.zeros((len(chosen), 3, 4, 3), np.uint8),
-                tuple(grid.tile(k) for k in chosen),
-            )
+        def load(key: Key) -> Items:
+            return Items.one(np.zeros((3, 4, 3), np.uint8), grid.tile(key), key)
 
         yield Cut(grid, keys, load)
 

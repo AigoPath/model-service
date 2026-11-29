@@ -364,7 +364,7 @@ uniform to threshold, is refused; use a pipeline without this step.
 
 ## Splits
 
-Turns one item into many, in a stream of keys read in batches.
+Turns one item into many, in a stream of keys each read on its own.
 
 A split takes one item and gives many; its declaration says so and a
 component that declares otherwise fails when its class is created.

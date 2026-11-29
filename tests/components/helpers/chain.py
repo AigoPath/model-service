@@ -166,17 +166,14 @@ def _cut(cut: Cut, gives: Value) -> list[str]:
         failures.append("a key appears twice")
     if keys != sorted(keys):
         failures.append("keys are not in order; a split lists them row by row")
-    loaded = cut.load(keys)
-    if not isinstance(loaded, Items):
-        return [*failures, f"load returned {type(loaded).__name__}, not Items"]
-    if not set(loaded.keys) <= set(keys):
-        failures.append("load returned items for keys it was not asked for")
-    if list(loaded.keys) != [k for k in keys if k in set(loaded.keys)]:
-        failures.append("load returned items out of key order")
-    failures += _fits(gives, loaded.values, "gives")
-    empty = cut.load([])
-    if len(empty) != 0:
-        failures.append(f"load([]) returned {len(empty)} items")
+    for key in keys:
+        loaded = cut.load(key)
+        if not isinstance(loaded, Items):
+            return [*failures, f"load returned {type(loaded).__name__}, not Items"]
+        if loaded.keys not in ((), (key,)):
+            return [*failures, f"load({key}) returned the keys {loaded.keys}"]
+        if failure := _fits(gives, loaded.values, "gives"):
+            return failures + failure
     return failures
 
 
