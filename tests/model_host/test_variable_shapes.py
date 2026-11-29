@@ -19,34 +19,64 @@ from model_service.registry import Registry, default_registry
 
 
 if TYPE_CHECKING:
+    from collections.abc import Coroutine
     from pathlib import Path
 
     from components import BatchFunction, RuntimeContext
 
 
-class Rows(Runtime):
-    """Scores an input by its mean (pixels over 255); records batch sizes and threads."""
+class Probe:
+    """What one test's runtime saw: batch sizes, threads and how many calls overlapped."""
 
-    name = "rows"
-    batches: ClassVar[list[int]] = []
-    threads: ClassVar[list[int]] = []
-    started: ClassVar[threading.Event] = threading.Event()
-    release: ClassVar[threading.Event] = threading.Event()
+    def __init__(self) -> None:
+        self.batches: list[int] = []
+        self.threads: list[int] = []
+        self.active = 0
+        self.peak = 0
+        self.started = threading.Event()
+        self.release = threading.Event()
+        self.release.set()
+        self._lock = threading.Lock()
 
-    @property
-    def variable_shapes(self) -> bool:
-        return True
+    def enter(self, rows: int) -> None:
+        with self._lock:
+            self.batches.append(rows)
+            self.threads.append(threading.get_ident())
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        self.started.set()
 
-    def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
-        def run(batch: np.ndarray) -> np.ndarray:
-            Rows.batches.append(len(batch))
-            Rows.threads.append(threading.get_ident())
-            Rows.started.set()
-            assert Rows.release.wait(5), "the test never released the runtime"
-            scale = 255 if batch.dtype == np.uint8 else 1
-            return batch.reshape(len(batch), -1).mean(axis=1, dtype=np.float32) / scale
+    def leave(self) -> None:
+        with self._lock:
+            self.active -= 1
 
-        return run
+
+def rows_runtime(probe: Probe) -> type[Runtime]:
+    """A runtime scoring an input by its mean (pixels over 255), reporting to `probe`."""
+
+    class Rows(Runtime):
+        name = "rows"
+
+        @property
+        def variable_shapes(self) -> bool:
+            return True
+
+        def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
+            def run(batch: np.ndarray) -> np.ndarray:
+                probe.enter(len(batch))
+                try:
+                    assert probe.release.wait(2), "the test never released the runtime"
+                    scale = 255 if batch.dtype == np.uint8 else 1
+                    return (
+                        batch.reshape(len(batch), -1).mean(axis=1, dtype=np.float32)
+                        / scale
+                    )
+                finally:
+                    probe.leave()
+
+            return run
+
+    return Rows
 
 
 class Echo(Runtime):
@@ -72,19 +102,18 @@ class DropFirst(Step):
         return output[1:]
 
 
-REGISTRY = Registry(
-    {(c.kind, c.name): c for c in [*default_registry(), Rows, Echo, DropFirst]}
-)
-
 MOST = 6
+TIMEOUT = 10
 
 
-@pytest.fixture(autouse=True)
-def fresh_runtime() -> None:
-    Rows.batches.clear()
-    Rows.threads.clear()
-    Rows.started.clear()
-    Rows.release.set()
+@pytest.fixture
+def probe() -> Probe:
+    return Probe()
+
+
+def run[T](scenario: Coroutine[Any, Any, T]) -> T:
+    """Run a scenario on a fresh loop; a hang fails the test instead of stalling it."""
+    return asyncio.run(asyncio.wait_for(scenario, TIMEOUT))
 
 
 def declaration(**blocks: Any) -> dict[str, Any]:
@@ -98,8 +127,14 @@ def declaration(**blocks: Any) -> dict[str, Any]:
     } | blocks
 
 
-def host(tmp_path: Path, **blocks: Any) -> ModelHost:
-    model = resolve_model("rows", declaration(**blocks), REGISTRY)
+def host(tmp_path: Path, probe: Probe, **blocks: Any) -> ModelHost:
+    registry = Registry(
+        {
+            (c.kind, c.name): c
+            for c in [*default_registry(), rows_runtime(probe), Echo, DropFirst]
+        }
+    )
+    model = resolve_model("rows", declaration(**blocks), registry)
     return ModelHost(model, cache_root=tmp_path)
 
 
@@ -107,62 +142,91 @@ def table(rows: int) -> np.ndarray:
     return np.linspace(0, 1, rows * 3, dtype=np.float32).reshape(rows, 3)
 
 
-def test_variable_inputs_run_one_at_a_time_in_a_thread(tmp_path: Path) -> None:
+def test_variable_inputs_run_one_at_a_time_in_a_thread(
+    tmp_path: Path, probe: Probe
+) -> None:
     sizes = [2, 5, 3, 6]
 
-    async def scenario() -> list[np.ndarray]:
-        served = host(tmp_path)
-        return await asyncio.gather(*(served.infer(table(n)) for n in sizes))
+    async def scenario() -> tuple[list[np.ndarray], int]:
+        served = host(tmp_path, probe)
+        scores = await asyncio.gather(*(served.infer(table(n)) for n in sizes))
+        return scores, threading.get_ident()
 
-    scores = asyncio.run(scenario())
+    scores, loop_thread = run(scenario())
 
-    assert Rows.batches == [1, 1, 1, 1]
-    assert threading.get_ident() not in Rows.threads
+    assert probe.batches == [1, 1, 1, 1]
+    assert probe.peak == 1
+    assert loop_thread not in probe.threads
     np.testing.assert_allclose(
         [s.item() for s in scores], [table(n).mean() for n in sizes], rtol=1e-6
     )
 
 
 def test_the_event_loop_and_describe_stay_free_while_the_runtime_runs(
-    tmp_path: Path,
+    tmp_path: Path, probe: Probe
 ) -> None:
-    Rows.release.clear()
+    probe.release.clear()
 
-    async def scenario() -> tuple[dict[str, Any], int]:
-        served = host(tmp_path)
+    async def scenario() -> dict[str, Any]:
+        served = host(tmp_path, probe)
         pending = asyncio.create_task(served.infer(table(4)))
-        while not Rows.started.is_set():
+        while not probe.started.is_set():
             await asyncio.sleep(0.005)
-        ticks = 0
-        for _ in range(5):
-            await asyncio.sleep(0.005)
-            ticks += 1
         described = served.describe()
+        await asyncio.sleep(0.01)
         assert not pending.done()
-        Rows.release.set()
+        probe.release.set()
         await pending
-        return described, ticks
+        return described
 
-    described, ticks = asyncio.run(scenario())
+    described = run(scenario())
 
     assert described["id"] == "rows"
-    assert ticks == 5
+    assert probe.batches == [1]
+
+
+def test_cancelling_a_request_keeps_the_next_one_waiting_for_the_runtime(
+    tmp_path: Path, probe: Probe
+) -> None:
+    probe.release.clear()
+
+    async def scenario() -> tuple[list[int], BaseException | np.ndarray]:
+        served = host(tmp_path, probe)
+        first = asyncio.create_task(served.infer(table(2)))
+        while not probe.started.is_set():
+            await asyncio.sleep(0.005)
+        first.cancel()
+        second = asyncio.create_task(served.infer(table(3)))
+        await asyncio.sleep(0.05)
+        started_meanwhile = list(probe.batches)
+        probe.release.set()
+        scores = await second
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        return started_meanwhile, scores
+
+    started_meanwhile, scores = run(scenario())
+
+    assert started_meanwhile == [1]
+    assert probe.batches == [1, 1]
+    assert probe.peak == 1
+    assert scores.item() == pytest.approx(table(3).mean())
 
 
 def test_an_input_larger_than_the_declared_maximum_fails_the_request(
-    tmp_path: Path,
+    tmp_path: Path, probe: Probe
 ) -> None:
     async def scenario() -> np.ndarray:
-        served = host(tmp_path)
+        served = host(tmp_path, probe)
         await served.infer(table(MOST))
         return await served.infer(table(MOST + 1))
 
     with pytest.raises(
         ModelInputError, match=r"^rows takes at most 6 along axis 0, got 7"
     ):
-        asyncio.run(scenario())
+        run(scenario())
 
-    assert Rows.batches == [1]
+    assert probe.batches == [1]
 
 
 def body(values: np.ndarray) -> bytes:
@@ -173,23 +237,27 @@ async def raw(served: ModelHost, values: np.ndarray, **headers: str) -> Any:
     return await served.raw(body(values), headers)
 
 
-def test_a_raw_request_sends_its_shape_in_a_header(tmp_path: Path) -> None:
+def test_a_raw_request_sends_its_shape_in_a_header(
+    tmp_path: Path, probe: Probe
+) -> None:
     async def scenario() -> list[Any]:
-        served = host(tmp_path)
+        served = host(tmp_path, probe)
         return [
             await raw(served, table(n), **{"x-input-shape": f"({n}, 3)"})
             for n in (2, 5)
         ]
 
-    replies = asyncio.run(scenario())
+    replies = run(scenario())
 
     assert [json.loads(r.content) for r in replies] == pytest.approx(
         [table(2).mean(), table(5).mean()]
     )
 
 
-def test_a_raw_request_with_one_size_varying_needs_no_header(tmp_path: Path) -> None:
-    reply = asyncio.run(raw(host(tmp_path), table(4)))
+def test_a_raw_request_with_one_size_varying_needs_no_header(
+    tmp_path: Path, probe: Probe
+) -> None:
+    reply = run(raw(host(tmp_path, probe), table(4)))
 
     assert json.loads(reply.content) == pytest.approx(table(4).mean())
 
@@ -199,55 +267,113 @@ def test_a_raw_request_with_one_size_varying_needs_no_header(tmp_path: Path) -> 
     [
         (2, "(2, 4)", r"axis 1 is fixed at 3"),
         (2, "(2, 3, 1)", r"rank 3"),
-        (7, "(7, 3)", r"takes at most 6 along axis 0, got 7"),
+        (7, "(7, 3)", r"more than 72 bytes"),
         (2, "two by three", r"x-input-shape"),
         (2, "(4, 3)", r"holds 24 bytes.*\(4, 3\)"),
+        (2, "(0, 3)", r"positive.*\(0, 3\)"),
+        (2, "(-1, 3)", r"positive.*\(-1, 3\)"),
     ],
 )
 def test_a_raw_shape_header_that_breaks_the_declaration_fails_the_request(
-    tmp_path: Path, rows: int, shape: str, message: str
+    tmp_path: Path, probe: Probe, rows: int, shape: str, message: str
 ) -> None:
     with pytest.raises(ModelInputError, match=message):
-        asyncio.run(raw(host(tmp_path), table(rows), **{"x-input-shape": shape}))
+        run(raw(host(tmp_path, probe), table(rows), **{"x-input-shape": shape}))
+
+    assert probe.batches == []
 
 
-def test_an_image_input_keeps_its_channels_last_body(tmp_path: Path) -> None:
+IMAGE = {
+    "type": "image",
+    "shape": [3, None, None],
+    "max_shape": [None, 8, 8],
+    "mpp": 0.5,
+}
+
+
+def test_an_image_input_keeps_its_channels_last_body(
+    tmp_path: Path, probe: Probe
+) -> None:
     pixels = np.arange(4 * 5 * 3, dtype=np.uint8).reshape(4, 5, 3)
-    served = host(
-        tmp_path,
-        input={
-            "type": "image",
-            "shape": [3, None, None],
-            "max_shape": [None, 8, 8],
-            "mpp": 0.5,
-        },
-    )
+    served = host(tmp_path, probe, input=IMAGE)
 
-    reply = asyncio.run(raw(served, pixels, **{"x-input-shape": "(3, 4, 5)"}))
+    reply = run(raw(served, pixels, **{"x-input-shape": "(3, 4, 5)"}))
 
     assert json.loads(reply.content) == pytest.approx(pixels.mean() / 255)
 
 
-def test_two_varying_sizes_need_the_header(tmp_path: Path) -> None:
-    served = host(
-        tmp_path,
-        input={
-            "type": "image",
-            "shape": [3, None, None],
-            "max_shape": [None, 8, 8],
-            "mpp": 0.5,
-        },
-    )
+def test_a_raw_shape_header_past_one_axis_maximum_fails_the_request(
+    tmp_path: Path, probe: Probe
+) -> None:
+    served = host(tmp_path, probe, input=IMAGE)
+
+    with pytest.raises(ModelInputError, match=r"at most 8 along axis 2, got 9"):
+        run(
+            raw(served, np.zeros((2, 9, 3), np.uint8), **{"x-input-shape": "(3, 2, 9)"})
+        )
+
+    assert probe.batches == []
+
+
+def test_two_varying_sizes_need_the_header(tmp_path: Path, probe: Probe) -> None:
+    served = host(tmp_path, probe, input=IMAGE)
 
     with pytest.raises(ModelInputError, match=r"x-input-shape"):
-        asyncio.run(raw(served, np.zeros((4, 5, 3), np.uint8)))
+        run(raw(served, np.zeros((4, 5, 3), np.uint8)))
 
 
-def test_an_unpooled_reply_applies_what_each_post_step_says_it_leaves_out(
-    tmp_path: Path,
+def test_a_body_that_decompresses_past_the_declared_maximum_is_refused(
+    tmp_path: Path, probe: Probe
+) -> None:
+    served = host(tmp_path, probe)
+    largest = MOST * 3 * 4
+    bomb = lz4.frame.compress(bytes(64 * 1024 * 1024))
+
+    assert len(bomb) < 1024 * 1024
+    with pytest.raises(ModelInputError, match=rf"more than {largest} bytes"):
+        run(served.raw(bomb, {}))
+
+    assert probe.batches == []
+
+
+def test_a_body_of_exactly_the_declared_maximum_is_read(
+    tmp_path: Path, probe: Probe
+) -> None:
+    reply = run(raw(host(tmp_path, probe), table(MOST)))
+
+    assert json.loads(reply.content) == pytest.approx(table(MOST).mean())
+
+
+def test_a_fixed_input_bounds_its_body_by_its_shape(
+    tmp_path: Path, probe: Probe
 ) -> None:
     served = host(
         tmp_path,
+        probe,
+        runtime={"use": "echo"},
+        input={"type": "table", "shape": [4, 3]},
+        post=[{"use": "drop_first"}],
+        output={"type": "embedding", "summaries": ["global"]},
+    )
+
+    with pytest.raises(ModelInputError, match=r"more than 48 bytes"):
+        run(raw(served, table(5)))
+
+
+@pytest.mark.parametrize("frame", [b"not lz4 at all", b"", body(table(2))[:-8]])
+def test_a_body_that_is_not_a_whole_lz4_frame_is_refused(
+    tmp_path: Path, probe: Probe, frame: bytes
+) -> None:
+    with pytest.raises(ModelInputError, match=r"LZ4"):
+        run(host(tmp_path, probe).raw(frame, {}))
+
+
+def test_an_unpooled_reply_applies_what_each_post_step_says_it_leaves_out(
+    tmp_path: Path, probe: Probe
+) -> None:
+    served = host(
+        tmp_path,
+        probe,
         runtime={"use": "echo"},
         input={"type": "table", "shape": [4, 3]},
         post=[{"use": "drop_first"}],
@@ -255,7 +381,7 @@ def test_an_unpooled_reply_applies_what_each_post_step_says_it_leaves_out(
     )
     rows = table(4)
 
-    pooled, unpooled = asyncio.run(_both(served, rows))
+    pooled, unpooled = run(_both(served, rows))
 
     assert pooled.headers == {"x-output-shape": "(3,)"}
     np.testing.assert_array_equal(_features(pooled), rows[0])

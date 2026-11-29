@@ -156,7 +156,9 @@ class ModelHost:
         """Run one variable-shape value in a worker thread, apart from the others.
 
         Values of different sizes cannot share a batch, and the runtime may
-        not take two calls at once, so they queue on a lock.
+        not take two calls at once, so they queue on a lock. The lock is
+        released when the thread ends, not when the caller leaves: a
+        cancelled request abandons its result, but its thread keeps running.
 
         Args:
             value: What the model takes, within `max_shape`.
@@ -164,8 +166,20 @@ class ModelHost:
         Returns:
             The runtime's output for the value after the pre steps.
         """
-        async with self._alone:
-            return await asyncio.to_thread(self._run_alone, value)
+        await self._alone.acquire()
+        work = asyncio.ensure_future(asyncio.to_thread(self._run_alone, value))
+        work.add_done_callback(self._finish)
+        return await asyncio.shield(work)
+
+    def _finish(self, work: asyncio.Future[np.ndarray]) -> None:
+        """Free the lock of a worker thread that ended; drop its error if nobody waits.
+
+        Args:
+            work: The finished thread's future.
+        """
+        self._alone.release()
+        if not work.cancelled():
+            work.exception()
 
     def _run_alone(self, value: np.ndarray) -> np.ndarray:
         """Run the pre steps and the runtime on one value, as a batch of one.
