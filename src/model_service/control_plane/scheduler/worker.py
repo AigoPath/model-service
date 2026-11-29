@@ -131,8 +131,8 @@ class ExecutionWorker:
         while not stop.is_set():
             try:
                 await self._repository.maintain()
-            except Exception as error:
-                logger.error("execution maintenance failed: %s", type(error).__name__)
+            except Exception:
+                logger.exception("execution maintenance failed")
             with suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=poll_interval)
 
@@ -157,8 +157,8 @@ class ExecutionWorker:
                         claim = await self._repository.claim_due(
                             self._owner, self._lease_duration
                         )
-                    except Exception as error:
-                        logger.error("execution claim failed: %s", type(error).__name__)
+                    except Exception:
+                        logger.exception("execution claim failed")
                 if claim is not None:
                     running.add(asyncio.create_task(self._process_logged(claim)))
                     continue
@@ -200,13 +200,12 @@ class ExecutionWorker:
         with logging_execution(claim.execution_id):
             try:
                 await self._process(claim)
-            except Exception as error:
-                logger.error(
-                    "execution claim failed: id=%s kind=%s attempt=%s error=%s",
+            except Exception:
+                logger.exception(
+                    "execution claim failed: id=%s kind=%s attempt=%s",
                     claim.execution_id,
                     claim.kind,
                     claim.attempt,
-                    type(error).__name__,
                 )
 
     async def _process(self, claim: WorkClaim) -> None:
@@ -278,13 +277,13 @@ class ExecutionWorker:
                 TimeoutError,
                 OSError,
                 ExecutionRepositoryUnavailableError,
-            ) as error:
+            ):
                 if loop.time() + delay >= give_up_at:
                     raise
                 logger.warning(
-                    "settlement failed, retrying: id=%s error=%s",
+                    "settlement failed, retrying: id=%s",
                     claim.execution_id,
-                    type(error).__name__,
+                    exc_info=True,
                 )
             await asyncio.sleep(delay)
             delay = min(delay * 2, 5.0)
@@ -317,13 +316,13 @@ class ExecutionWorker:
                     directive = await self._repository.renew(
                         claim.execution_id, claim.fencing_token, self._lease_duration
                     )
-            except (TimeoutError, ExecutionRepositoryUnavailableError) as error:
+            except (TimeoutError, ExecutionRepositoryUnavailableError):
                 if loop.time() - renewed_at >= self._lease_duration.total_seconds():
                     return RenewDirective.LEASE_LOST
                 logger.warning(
-                    "lease renewal failed, retrying: id=%s error=%s",
+                    "lease renewal failed, retrying: id=%s",
                     claim.execution_id,
-                    type(error).__name__,
+                    exc_info=True,
                 )
                 continue
             if directive is not RenewDirective.CONTINUE:

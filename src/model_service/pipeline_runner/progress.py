@@ -75,10 +75,10 @@ class _ProgressReporter:
         """
         try:
             await self._send(fraction)
-        except Exception as error:
+        except Exception:
             if not self._failed:
                 self._failed = True
-                logger.warning("progress could not be sent: %s", type(error).__name__)
+                logger.warning("progress could not be sent", exc_info=True)
             return
         self._sent = fraction
 

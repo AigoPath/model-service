@@ -252,8 +252,8 @@ class PipelineReplica:
             await close_resource(
                 access.aclose, timeout_seconds=self._cleanup_timeout_seconds
             )
-        except Exception as error:
-            logger.warning("input access cleanup failed: %s", type(error).__name__)
+        except Exception:
+            logger.warning("input access cleanup failed", exc_info=True)
 
 
 def _provider_access(
