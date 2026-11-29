@@ -16,8 +16,6 @@ from components import EmpaiaInput, InputConverter
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from pydantic import JsonValue
-
     from components import EmpaiaJobGateway
 
 
@@ -29,7 +27,6 @@ class MyComponent(InputConverter):
 
     name = "my_component"
     ead_type = "string"
-    gives_file = False
 
     def io_fragment(self, item: EmpaiaInput) -> dict[str, Any]:
         """The EAD `io` entry of the input.
@@ -44,15 +41,17 @@ class MyComponent(InputConverter):
 
     async def materialize(
         self, gateway: EmpaiaJobGateway, item: EmpaiaInput, directory: Path
-    ) -> Path | JsonValue:
-        """Read the job's input; a file goes into `directory`.
+    ) -> Path:
+        """Write the job's input into a file in `directory`.
 
         Args:
             gateway: The job's gateway; only read through it.
             item: The input.
-            directory: An empty directory for a file.
+            directory: An empty directory for the file.
 
         Returns:
-            The value, or the file when `gives_file` is True.
+            The file.
         """
-        return str(await gateway.get_input_data(item.name))
+        path = directory / "value.txt"
+        path.write_text(str(await gateway.get_input_data(item.name)))
+        return path

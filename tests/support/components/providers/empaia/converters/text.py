@@ -8,15 +8,12 @@ from components import EmpaiaInput, InputConverter
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from model_service.contracts.json_values import JsonValue
-
 
 class Text(InputConverter):
-    """Test converter: an EMPAIA string input, passed through."""
+    """Test converter: an EMPAIA string input, written to a file."""
 
     name = "text"
     ead_type = "string"
-    gives_file = False
 
     def io_fragment(self, item: EmpaiaInput) -> dict[str, Any]:
         """Declare a string input."""
@@ -24,6 +21,8 @@ class Text(InputConverter):
 
     async def materialize(
         self, gateway: Any, item: EmpaiaInput, directory: Path
-    ) -> Path | JsonValue:
-        """Read the value as a string."""
-        return str(await gateway.get_input_data(item.name))
+    ) -> Path:
+        """Write the value as a string."""
+        path = directory / "value.txt"
+        path.write_text(str(await gateway.get_input_data(item.name)))
+        return path

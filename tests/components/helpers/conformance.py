@@ -29,7 +29,6 @@ writes nothing to the fake job, and its commit writes.
 from __future__ import annotations
 
 import asyncio
-import json
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -383,11 +382,7 @@ def _converter(converter: InputConverter, work_dir: Path) -> list[str]:
     Returns:
         What failed.
     """
-    item = EmpaiaInput(
-        "input",
-        slide="slide",
-        parameter={"type": "number", "description": "A parameter."},
-    )
+    item = EmpaiaInput("input", slide="slide")
     failures = []
     fragment = converter.io_fragment(item)
     if not isinstance(fragment, dict) or not _text(fragment.get("type")):
@@ -398,24 +393,11 @@ def _converter(converter: InputConverter, work_dir: Path) -> list[str]:
     directory = work_dir / "input"
     directory.mkdir()
     value = asyncio.run(converter.materialize(gateway, item, directory))
-    if converter.gives_file:
-        if (
-            not isinstance(value, Path)
-            or value.parent != directory
-            or not value.exists()
-        ):
-            failures.append(
-                f"materialize returned {value!r}; with gives_file it writes a "
-                "file in the directory it is given"
-            )
-    else:
-        try:
-            json.dumps(value)
-        except (TypeError, ValueError):
-            failures.append(
-                f"materialize returned {value!r}; without gives_file it gives "
-                "a JSON value"
-            )
+    if not isinstance(value, Path) or value.parent != directory or not value.exists():
+        failures.append(
+            f"materialize returned {value!r}; it writes a file in the directory "
+            "it is given"
+        )
     if gateway.writes:
         failures.append("materialize wrote to EMPAIA; a converter only reads")
     return failures

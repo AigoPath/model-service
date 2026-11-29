@@ -218,11 +218,7 @@ class EmpaiaInputAccessFactory(InputAccessFactory):
                 path = await found.materialize(
                     gateway, EmpaiaInput(value.name, slide), directory
                 )
-                if (
-                    not isinstance(path, Path)
-                    or not path.is_relative_to(directory)
-                    or not path.is_file()
-                ):
+                if not path.is_relative_to(directory) or not path.is_file():
                     raise InvalidInvocation(
                         f"EMPAIA input {name!r} was not materialized"
                     )

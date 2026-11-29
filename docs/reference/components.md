@@ -449,8 +449,8 @@ Converts one EMPAIA input type (`wsi`, `rectangle`, ...) into a run input.
 
 The pipeline's `providers.empaia` declares each input's type, and that type
 picks the converter, so nothing is guessed from the data. A converter
-contributes the input's EAD io entry and materialises it for a run: a
-file in the attempt's workspace, or a value read at admission.
+contributes the input's EAD io entry and materialises it for a run as a
+file in the attempt's workspace.
 
 ### `circle` (converter)
 
@@ -462,7 +462,6 @@ annotation's ID.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: circle}}}`
 - **EAD input type:** `circle`
-- **Gives:** a file
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/converters/circle.py`](../../src/components/providers/empaia/converters/circle.py)
 
@@ -477,7 +476,6 @@ collection's order, each keeping its annotation's ID; a circle becomes a
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: collection, items: polygon}}}`
 - **EAD input type:** `collection`
-- **Gives:** a file
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/converters/collection.py`](../../src/components/providers/empaia/converters/collection.py)
 
@@ -495,23 +493,8 @@ annotation's ID.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: polygon}}}`
 - **EAD input type:** `polygon`
-- **Gives:** a file
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/converters/polygon.py`](../../src/components/providers/empaia/converters/polygon.py)
-
-### `primitive` (converter)
-
-A pipeline parameter offered as an EMPAIA primitive input in standalone mode.
-
-Its type and description come from the parameter; the user's value is
-read when the job is admitted and overrides the file's.
-
-- **Usable in:** EMPAIA provider settings `inputs:`
-- **Example:** `{inputs: {<name>: {type: primitive}}}`
-- **EAD input type:** `primitive`
-- **Gives:** a value
-- **Used in:** no catalog file yet
-- **Code:** [`src/components/providers/empaia/converters/primitive.py`](../../src/components/providers/empaia/converters/primitive.py)
 
 ### `rectangle` (converter)
 
@@ -523,7 +506,6 @@ annotation's ID.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: rectangle}}}`
 - **EAD input type:** `rectangle`
-- **Gives:** a file
 - **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/providers/empaia/converters/rectangle.py`](../../src/components/providers/empaia/converters/rectangle.py)
 
@@ -539,7 +521,6 @@ is refused: model-service does not download slides.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: wsi}}}`
 - **EAD input type:** `wsi`
-- **Gives:** a file
 - **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/providers/empaia/converters/wsi.py`](../../src/components/providers/empaia/converters/wsi.py)
 

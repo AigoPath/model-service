@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from components import slots
-from components.providers.empaia.converters.primitive import primitive_of
 from model_service.providers.empaia.ead.vocabulary import AppMode, Trigger, ViewerConfig
+from model_service.providers.empaia.parameters import primitive_of
 from model_service.providers.empaia.section.fields import EmpaiaFields
 from model_service.providers.empaia.section.lookup import (
     TYPE,

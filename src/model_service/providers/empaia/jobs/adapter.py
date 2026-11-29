@@ -24,8 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from components import EmpaiaGatewayError, EmpaiaInput, EmpaiaOutput
-from components.providers.empaia.converters.primitive import Primitive
+from components import EmpaiaGatewayError, EmpaiaOutput
 from components.value_types import of_media_type
 from model_service.contracts.invocation import (
     InputAccessContext,
@@ -76,6 +75,7 @@ from model_service.providers.empaia.jobs.payload import (
     job_context,
     schedule_payload,
 )
+from model_service.providers.empaia.parameters import read_parameter
 from model_service.providers.empaia.section import EMPAIA
 from model_service.providers.empaia.section.lookup import publisher
 
@@ -449,11 +449,8 @@ async def _admit_pipeline(
         pipeline.parameters, f"pipeline {pipeline.id}", configuration, job_id
     )
     if mode is EmpaiaJobMode.STANDALONE:
-        schema = pipeline.parameters_schema()["properties"]
-        primitive = Primitive(Primitive.Options())
         for name in app.parameters:
-            item = EmpaiaInput(name, app.slide, schema[name])
-            values[name] = await primitive.materialize(gateway, item, Path())
+            values[name] = await read_parameter(gateway, name)
     names = await job_inputs(
         {name: pipeline.inputs[name] for name in app.inputs}, gateway
     )

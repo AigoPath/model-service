@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from components import EmpaiaJobGateway
 
 
-class Primitive(Publisher):
+class PrimitivePublisher(Publisher):
     """Posts one scalar as the primitive type the pipeline names.
 
     The value must fit the type: a bool is not an integer, a float takes

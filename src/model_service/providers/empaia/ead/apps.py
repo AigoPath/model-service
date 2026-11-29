@@ -26,6 +26,7 @@ from model_service.providers.empaia.ead.vocabulary import (
     AppMode,
     Trigger,
 )
+from model_service.providers.empaia.parameters import parameter_fragment
 from model_service.providers.empaia.section import EMPAIA
 from model_service.providers.empaia.tags import ANY, STAINS, TISSUES
 
@@ -240,16 +241,8 @@ def generate_ead(pipeline: Pipeline) -> dict[str, Any]:
     }
     parameters = empaia.parameters
     if parameters:
-        from components.providers.empaia.converters.primitive import (
-            Primitive,
-        )
-
         schema = pipeline.parameters_schema()["properties"]
-        primitive = Primitive(Primitive.Options())
-        io |= {
-            name: primitive.io_fragment(EmpaiaInput(name, parameter=schema[name]))
-            for name in parameters
-        }
+        io |= {name: parameter_fragment(name, schema[name]) for name in parameters}
     ead: dict[str, Any] = {
         "$schema": EAD_SCHEMA_URL,
         "name": empaia.name,

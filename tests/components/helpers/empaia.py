@@ -45,7 +45,6 @@ EXAMPLE_INPUTS: dict[str, JsonValue] = {
             {"id": "p2", "coordinates": [[128, 128], [192, 128], [160, 192]]},
         ],
     },
-    "primitive": {"type": "float", "value": 0.5},
     "string": "text",
 }
 """Example input data by EAD type, as the App Service answers it."""
