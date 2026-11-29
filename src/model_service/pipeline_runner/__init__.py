@@ -9,9 +9,9 @@ steps call each model's handle through the host's `infer(item)`; tests pass a
 fake model with the same `infer`.
 """
 
+from model_service.pipeline_runner.engine import Concurrency
 from model_service.pipeline_runner.models import ModelHandle
 from model_service.pipeline_runner.run import run_pipeline
-from model_service.pipeline_runner.streaming import Concurrency
 
 
 __all__ = ["Concurrency", "ModelHandle", "run_pipeline"]

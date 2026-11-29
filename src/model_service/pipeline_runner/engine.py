@@ -1,40 +1,72 @@
 """The stage engine: runs a compiled plan on one set of inputs.
 
-Stages run one after the other. A stage ending in a gather hands its single
-result item to the next; the last stage gives the final item, which is written
-in its value type's format into a staging directory and committed to its
-destination, or not at all. The run's slide, regions and tissue mask stay open
-from the first stage until the file is written, and the system temp folder
-holds only the gather results still needed: each is released once the stage
-after it is done, and on any failure or cancellation. A gather's result may be
-a temporary file, so at most two exist at once: the one being read and the one
-being made.
+Stages run one after the other. A stage maps its starting item, cuts it with
+its split, and streams the pieces through the rest of its maps: at most the
+in-flight count of keys at once, results delivered as they finish or in key
+order when the gather needs that, and a key the split drops still counts
+toward progress. Its gather collects them into the one item the next stage
+starts from. The last stage gives the final item, which is written in its
+output's format into a staging directory and committed to its destination, or
+not at all.
+
+The run's slide, regions and tissue mask stay open from the first stage until
+the file is written, and the system temp folder holds only the gather results
+still needed: each is released once the stage after it is done, and on any
+failure or cancellation. A gather's result may be a temporary file, so at most
+two exist at once: the one being read and the one being made.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import ExitStack
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from components import RunContext
-from model_service.pipeline_runner.stages import StageRunner, stage_progress
 from model_service.pipeline_runner.staging import Staging, check_destination
-from model_service.pipeline_runner.streaming import Concurrency
 from model_service.pipeline_runner.timing import Timings
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Awaitable, Callable, Iterable, Mapping
+    from concurrent.futures import Executor, Future
 
-    from components import Gather
-    from model_service.pipeline_runner.plan import Plan
+    from components import Cut, Gather, Items, Key
+    from model_service.pipeline_runner.plan import Fan, Mapper, Plan, Stage
 
 
 logger = logging.getLogger(__name__)
+PROGRESS_LOG_SECONDS = 60
+
+
+@dataclass(frozen=True)
+class Concurrency:
+    """How much of one run happens at once; the defaults are the replica settings'.
+
+    Attributes:
+        read_threads: Threads for slide reads and component steps.
+        in_flight: Keys being processed at once, at least; a stage raises it
+            to its largest model batch.
+    """
+
+    read_threads: int = 2
+    in_flight: int = 4
+
+    def __post_init__(self) -> None:
+        """Refuse limits below one.
+
+        Raises:
+            ValueError: If a limit is below one.
+        """
+        if self.read_threads < 1 or self.in_flight < 1:
+            raise ValueError("read_threads and in_flight must be at least 1")
 
 
 def ignore_progress(_: float) -> None:
@@ -45,18 +77,24 @@ def ignore_progress(_: float) -> None:
     """
 
 
-def _release(gather: Gather | None) -> None:
-    """Release a gather's result, logging what fails.
+@dataclass(frozen=True)
+class _Run:
+    """What every stage of one run shares.
 
-    Args:
-        gather: The gather whose result is done with; None if there is none.
+    Attributes:
+        context: The run's artifacts.
+        pool: The read pool, for splits' loads and component steps.
+        timings: Where each call is timed.
+        in_flight: Keys in flight at least; a stage raises it to its largest
+            model batch.
+        name: What logs call the run.
     """
-    if gather is None:
-        return
-    try:
-        gather.release()
-    except Exception:
-        logger.exception("gather %s failed to release its result", gather.name)
+
+    context: RunContext
+    pool: Executor
+    timings: Timings
+    in_flight: int
+    name: str
 
 
 async def run_plan(
@@ -99,16 +137,18 @@ async def run_plan(
     held: Gather | None = None
     with ExitStack() as stack:
         staging = stack.enter_context(Staging(output))
-        run = stack.enter_context(RunContext(inputs))
+        context = stack.enter_context(RunContext(inputs))
         try:
             # The pool joins its reads before `finally` releases the held
             # result, and the slide closes after both.
             with ThreadPoolExecutor(max_workers=concurrency.read_threads) as pool:
-                runner = StageRunner(run, pool, timings, concurrency, plan.name)
-                item = run.slide_item()
+                run = _Run(context, pool, timings, concurrency.in_flight, plan.name)
+                item = context.slide_item()
                 for index, stage in enumerate(plan.stages):
-                    share = stage_progress(report_progress, index, len(plan.stages))
-                    item = await runner.run(stage, item, share)
+                    share = partial(
+                        _stage_share, report_progress, index, len(plan.stages)
+                    )
+                    item = await _run_stage(run, stage, item, share)
                     if stage.fan is not None:
                         # The stage that read the previous result is done.
                         _release(held)
@@ -128,3 +168,246 @@ async def run_plan(
                 timings,
             )
     return written
+
+
+def _stage_share(
+    report: Callable[[float], None], index: int, stages: int, done: float
+) -> None:
+    """Report a stage's share of the run: completed stages plus its own share.
+
+    Args:
+        report: Takes the share of the whole run done, 0 to 1.
+        index: How many stages are done before this one.
+        stages: The number of stages in the run.
+        done: The share of the stage's keys done, 0 to 1; skipped keys count.
+    """
+    report((index + done) / stages)
+
+
+def _release(gather: Gather | None) -> None:
+    """Release a gather's result, logging what fails.
+
+    Args:
+        gather: The gather whose result is done with; None if there is none.
+    """
+    if gather is None:
+        return
+    try:
+        gather.release()
+    except Exception:
+        logger.exception("gather %s failed to release its result", gather.name)
+
+
+async def _run_stage(
+    run: _Run, stage: Stage, start: Items, progress: Callable[[float], None]
+) -> Items:
+    """Run a stage from its starting item to its result.
+
+    If anything fails after the gather opened, it releases the gather.
+
+    Args:
+        run: What the run's stages share.
+        stage: The stage.
+        start: The one item it starts from.
+        progress: Takes the share of the stage's keys done.
+
+    Returns:
+        The gather's one item, with the band of the item the stage cut; for
+        a stage without a fan, the item its maps made.
+    """
+    items = start
+    for mapper in stage.before_split:
+        items = await _map(run, mapper, items)
+    fan = stage.fan
+    if fan is None:
+        progress(1.0)
+        return items
+    opened = False
+    try:
+        with fan.split.cut(items, run.context) as cut:
+            fan.gather.open(cut.grid, fan.collects, fan.producer, run.context)
+            opened = True
+            await _stream(run, fan, cut, progress)
+        result = run.timings.time(fan.gather.name, fan.gather.close)
+    except BaseException:
+        if opened:
+            fan.gather.release()
+        raise
+    return result.with_validity(items.validity)
+
+
+async def _map(run: _Run, mapper: Mapper, items: Items) -> Items:
+    """Apply a map to some items and record how long it took.
+
+    Args:
+        run: What the run's stages share.
+        mapper: The map.
+        items: The items.
+
+    Returns:
+        What it gives.
+    """
+    began = time.perf_counter()
+    try:
+        return await mapper.apply(items, run.context, run.pool)
+    finally:
+        run.timings.add(mapper.label, time.perf_counter() - began)
+
+
+async def _stream(
+    run: _Run, fan: Fan, cut: Cut, progress: Callable[[float], None]
+) -> None:
+    """Stream the pieces of a cut through the fan's maps into its gather.
+
+    Args:
+        run: What the run's stages share.
+        fan: The stage's fan.
+        cut: The open split.
+        progress: Takes the share of keys done.
+    """
+    reads: set[Future[Items]] = set()
+    keys = list(cut.keys)
+    total = len(keys)
+    done = 0
+    last_log = time.monotonic()
+
+    def deliver(items: Items) -> None:
+        """Hand a finished key's items to the gather and report progress.
+
+        Args:
+            items: The items, possibly none.
+        """
+        nonlocal done, last_log
+        if len(items):
+            run.timings.time(fan.gather.name, fan.gather.add, items)
+        done += 1
+        progress(done / total)
+        if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:
+            last_log = time.monotonic()
+            logger.info(
+                "pipeline %s: %d of %d keys; per call: %s",
+                run.name,
+                done,
+                total,
+                run.timings,
+            )
+
+    async def process(key: Key) -> Items:
+        """Load one key's pieces and map them.
+
+        Args:
+            key: The split's key.
+
+        Returns:
+            The items that reached the end of the stage.
+        """
+        read = run.pool.submit(run.timings.time, fan.split.name, cut.load, [key])
+        reads.add(read)
+        read.add_done_callback(reads.discard)
+        items = await asyncio.wrap_future(read)
+        for mapper in fan.after_split:
+            if not len(items):
+                break
+            items = await _map(run, mapper, items)
+        return items
+
+    if not keys:
+        progress(1.0)
+    try:
+        await _stream_keys(
+            keys,
+            process,
+            deliver,
+            in_flight=max(run.in_flight, fan.batch_size),
+            ordered=fan.gather.ordered,
+        )
+    finally:
+        # Cancelling a key leaves its thread reading; the cut must not close under it.
+        await _join(reads)
+
+
+async def _join(reads: set[Future[Items]]) -> None:
+    """Wait for the read threads to finish, however often the task is cancelled.
+
+    Args:
+        reads: The reads still running.
+
+    Raises:
+        CancelledError: Once the reads are done, if the task was cancelled
+            while it waited.
+    """
+    if not reads:
+        return
+    waiting = asyncio.get_running_loop().run_in_executor(None, wait, list(reads))
+    cancelled = False
+    while not waiting.done():
+        try:
+            await asyncio.shield(waiting)
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled:
+        raise asyncio.CancelledError
+
+
+async def _stream_keys[K, R](
+    keys: Iterable[K],
+    process: Callable[[K], Awaitable[R]],
+    deliver: Callable[[R], None],
+    *,
+    in_flight: int,
+    ordered: bool,
+) -> None:
+    """Process every key with at most `in_flight` keys at once.
+
+    Results reach `deliver` as each task finishes, or in key order when
+    `ordered`. A failure or a cancellation cancels the keys still running and
+    waits for them before it propagates.
+
+    Args:
+        keys: The keys, in run order.
+        process: Turns one key into its result.
+        deliver: Takes one finished key's result; it runs on the event loop.
+        in_flight: Keys processed at once.
+        ordered: Whether results must reach `deliver` in key order.
+    """
+    pending: deque[asyncio.Task[R]] = deque()
+
+    async def finish(key: K) -> R:
+        """Process one key; deliver at once unless the order matters.
+
+        Args:
+            key: The key.
+
+        Returns:
+            Its result.
+        """
+        result = await process(key)
+        if not ordered:
+            deliver(result)
+        return result
+
+    async def settle_one() -> None:
+        """Wait for one task: the oldest when ordered, else any."""
+        if ordered:
+            # The head stays registered until it is done, so cancelling
+            # the run reaches it.
+            result = await pending[0]
+            pending.popleft()
+            deliver(result)
+            return
+        finished, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+        for task in finished:
+            pending.remove(task)
+            task.result()
+
+    try:
+        for key in keys:
+            if len(pending) >= in_flight:
+                await settle_one()
+            pending.append(asyncio.create_task(finish(key)))
+        while pending:
+            await settle_one()
+    finally:
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)

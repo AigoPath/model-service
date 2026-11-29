@@ -251,7 +251,7 @@ def test_cancelling_a_run_leaves_no_output(
     assert list(out.iterdir()) == []
 
 
-def test_cancelling_a_run_waits_for_running_reads_before_closing_the_split(
+def test_cancelling_a_run_twice_still_waits_for_running_reads_before_closing_the_split(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     resolved = pipeline(
@@ -265,6 +265,8 @@ def test_cancelling_a_run_waits_for_running_reads_before_closing_the_split(
             run_pipeline(resolved, {"slide": slide}, out / "t.npz", {})
         )
         await asyncio.sleep(0.1)
+        task.cancel()
+        await asyncio.sleep(0.05)
         task.cancel()
         await task
 

@@ -16,9 +16,8 @@ from model_service.contracts.failures import (
     InvalidInvocation,
     RunFailure,
 )
-from model_service.pipeline_runner.engine import ignore_progress, run_plan
+from model_service.pipeline_runner.engine import Concurrency, ignore_progress, run_plan
 from model_service.pipeline_runner.plan import compile_plan
-from model_service.pipeline_runner.streaming import Concurrency
 
 
 if TYPE_CHECKING:

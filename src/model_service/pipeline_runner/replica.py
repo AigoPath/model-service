@@ -36,10 +36,10 @@ from model_service.contracts.failures import (
 )
 from model_service.contracts.log_context import logging_execution
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
+from model_service.pipeline_runner.engine import Concurrency
 from model_service.pipeline_runner.models import RayModel
 from model_service.pipeline_runner.progress import reporting_progress
 from model_service.pipeline_runner.run import run_pipeline
-from model_service.pipeline_runner.streaming import Concurrency
 from model_service.providers.input_access import close_resource
 
 

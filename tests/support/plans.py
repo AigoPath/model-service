@@ -35,8 +35,8 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from components import Chained, Items, RunContext
+    from model_service.pipeline_runner.engine import Concurrency
     from model_service.pipeline_runner.plan import Plan
-    from model_service.pipeline_runner.streaming import Concurrency
 
 
 class Narrow(Step):
