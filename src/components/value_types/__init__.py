@@ -80,7 +80,7 @@ def of_media_type(media_type: str) -> ValueType | None:
         (
             t
             for t in VALUE_TYPES.values()
-            if t.format is not None and given in {normalised(k) for k in t.format.known}
+            if t.format is not None and given == normalised(t.format.media_type)
         ),
         None,
     )

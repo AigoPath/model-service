@@ -21,7 +21,6 @@ from components.value_types.declaration import (
     Format,
     UnsupportedFormat,
     ValueType,
-    require,
 )
 
 
@@ -144,7 +143,7 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> tuple[Region, ...]:
     from shapely import make_valid
     from shapely.geometry import shape
 
-    require(media_type, FORMAT.known)
+    FORMAT.require(media_type)
     stored = _Stored.model_validate_json(path.read_text(encoding="utf-8"))
     return tuple(
         Region(f.id, make_valid(shape(f.geometry.model_dump())))

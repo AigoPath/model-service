@@ -17,7 +17,6 @@ from components.value_types.declaration import (
     Format,
     UnsupportedFormat,
     ValueType,
-    require,
 )
 from components.value_types.raw import JsonEncoding
 
@@ -68,7 +67,7 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> Scalar:
         UnsupportedFormat: For a media type or version this reader doesn't know.
         ValueError: If the file is not JSON or holds no scalar.
     """
-    require(media_type, FORMAT.known)
+    FORMAT.require(media_type)
     stored = json.loads(path.read_text(encoding="utf-8"))
     scalar = stored.get("value") if isinstance(stored, dict) else None
     if not isinstance(scalar, bool | int | float | str):

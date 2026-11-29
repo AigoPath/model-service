@@ -38,22 +38,6 @@ def normalised(value: str) -> str:
     return ";".join(part.strip() for part in value.split(";"))
 
 
-def require(given: str, known: tuple[str, ...]) -> None:
-    """Refuse a media type that is none of the versions a reader knows.
-
-    Args:
-        given: The stored output's media type.
-        known: The media types the reader can read.
-
-    Raises:
-        UnsupportedFormat: If `given` is not one of `known`.
-    """
-    if normalised(given) not in {normalised(k) for k in known}:
-        raise UnsupportedFormat(
-            f"cannot read `{given}`; this reader knows {', '.join(known)}"
-        )
-
-
 @dataclass(frozen=True)
 class Format:
     """A data format's declaration: what callers learn without opening its module.
@@ -80,10 +64,19 @@ class Format:
             f"version={self.version}"
         )
 
-    @property
-    def known(self) -> tuple[str, ...]:
-        """Every media type the format's reader takes: its own version."""
-        return (self.media_type,)
+    def require(self, given: str) -> None:
+        """Refuse a media type other than this format's own version.
+
+        Args:
+            given: The stored output's media type.
+
+        Raises:
+            UnsupportedFormat: If `given` is not `media_type`.
+        """
+        if normalised(given) != normalised(self.media_type):
+            raise UnsupportedFormat(
+                f"cannot read `{given}`; this reader knows {self.media_type}"
+            )
 
 
 @dataclass(frozen=True)

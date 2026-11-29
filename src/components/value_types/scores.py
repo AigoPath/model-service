@@ -30,7 +30,6 @@ from components.value_types.declaration import (
     Format,
     UnsupportedFormat,
     ValueType,
-    require,
 )
 from components.value_types.raw import JsonEncoding, RawEncoding
 
@@ -117,7 +116,7 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> ScoreGrid:
     Raises:
         UnsupportedFormat: For a media type or version this reader doesn't know.
     """
-    require(media_type, FORMAT.known)
+    FORMAT.require(media_type)
     with np.load(path, allow_pickle=False) as stored:
         width, height = (int(value) for value in stored["level_size"])
         mpp_x, mpp_y = (float(value) for value in stored["mpp"])

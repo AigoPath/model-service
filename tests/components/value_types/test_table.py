@@ -95,10 +95,10 @@ def test_what_the_table_writer_writes_reads_back(
     header = replace(original.header, summary_names=summaries)
     coordinates = np.array([[0, 0], [224, 0]][: len(features)], np.int64).reshape(-1, 2)
 
-    with embedding_table.TableWriter(tmp_path / "b.h5", header) as writer:
-        if len(coordinates):
-            writer.append(coordinates, features)
-        writer.close()
+    writer = embedding_table.TableWriter(tmp_path / "b.h5", header)
+    if len(coordinates):
+        writer.append(coordinates, features)
+    writer.close()
     copy = embedding_table.read(tmp_path / "b.h5")
 
     assert copy.header == header

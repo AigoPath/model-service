@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import shutil
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -46,13 +46,11 @@ from components.value_types.declaration import (
     Format,
     UnsupportedFormat,
     ValueType,
-    require,
 )
 
 
 if TYPE_CHECKING:
     from pathlib import Path
-    from types import TracebackType
 
     import h5py
     from numpy.typing import NDArray
@@ -159,10 +157,10 @@ class EmbeddingTable:
 
 
 class TableWriter:
-    """Writes a table row by row, as tiles finish; use it as a context manager.
+    """Writes a table row by row, as tiles finish.
 
-    The file is complete only after `close()`; leaving the context without it
-    (an error) just releases the file.
+    The file is complete only after `close()`; `release()` instead (on an
+    error) just closes it.
     """
 
     def __init__(self, path: Path, header: Header) -> None:
@@ -185,29 +183,6 @@ class TableWriter:
             self._file.close()
             raise
         self._features: h5py.Dataset | None = None
-
-    def __enter__(self) -> Self:
-        """Enter the writer's context.
-
-        Returns:
-            The writer.
-        """
-        return self
-
-    def __exit__(
-        self,
-        kind: type[BaseException] | None,
-        error: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        """Release the file, finished or not.
-
-        Args:
-            kind: The exception type, if the block raised.
-            error: The exception, if the block raised.
-            traceback: Its traceback.
-        """
-        self.release()
 
     def release(self) -> None:
         """Close the file without finishing it, if it is still open."""
@@ -278,7 +253,7 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> EmbeddingTable:
     """
     import h5py
 
-    require(media_type, FORMAT.known)
+    FORMAT.require(media_type)
     with h5py.File(path, "r") as file:
         attrs = file.attrs
         if attrs.get("schema_version") != FORMAT.version:
