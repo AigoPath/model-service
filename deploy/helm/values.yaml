@@ -30,9 +30,11 @@ pipelines: ["*"]
 # executes every deployed pipeline: its Ray Serve deployment options, and as
 # `userConfig` the threads reading tiles and the tiles in flight per run (a run
 # raises the latter to its largest model batch, so batches can fill).
+# A replica runs up to four runs at once, so it reads tiles for one run while
+# another waits on its model; the autoscaler adds a replica past two runs each.
 pipelineRunner:
   deployment:
-    max_ongoing_requests: 1
+    max_ongoing_requests: 4
     max_queued_requests: 4
     backpressure_config:
       status_code: 429
@@ -40,7 +42,7 @@ pipelineRunner:
     autoscaling_config:
       min_replicas: 0
       max_replicas: 4
-      target_ongoing_requests: 1
+      target_ongoing_requests: 2
     ray_actor_options:
       num_cpus: 8
       memory: 12884901888
@@ -127,7 +129,7 @@ controlPlane:
   maximumBackoffSeconds: 300
   defaultDeadlineSeconds: 21600
   maximumDeadlineSeconds: 86400
-  perModelLimit: 1
+  perModelLimit: 2
   maxConcurrentExecutions: 4
   resources:
     requests:

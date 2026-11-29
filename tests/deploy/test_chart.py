@@ -227,6 +227,20 @@ def test_one_pipeline_runner_serves_the_deployed_pipelines() -> None:
     }
 
 
+def test_the_runner_takes_the_runs_the_control_plane_sends_it() -> None:
+    for objects in (render(TEST_VALUES), sensitive()):
+        [runner] = applications(objects)["pipeline-runner"]["deployments"]
+        autoscaling = runner["autoscaling_config"]
+        api = objects[("Deployment", "model-service-control-plane")]
+        (container,) = api["spec"]["template"]["spec"]["containers"]
+        env = {e["name"]: e.get("value") for e in container["env"]}
+
+        assert autoscaling["target_ongoing_requests"] <= runner["max_ongoing_requests"]
+        assert int(env["PER_MODEL_LIMIT"]) <= (
+            runner["max_ongoing_requests"] * autoscaling["max_replicas"]
+        )
+
+
 def test_without_pipelines_there_is_no_runner() -> None:
     objects = render(TEST_VALUES, pipelines=[])
 

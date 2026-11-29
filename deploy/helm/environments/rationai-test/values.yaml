@@ -14,10 +14,13 @@ modelSettings:
 
 # EPISeg's weights are out of reach here, so its heatmap isn't deployed.
 pipelines: [prostate-heatmap, virchow2-embeddings, prov-gigapath-embeddings]
-# One run per replica and two waiting; idle replicas scale to zero.
+# One replica (2 CPUs, 4 GiB of a 4-CPU worker) running two runs at once, so
+# both of a model's scheduled runs (perModelLimit) fit, and two waiting; it
+# scales to zero when idle. The models share one MIG slice, so more runs would
+# only queue on it.
 pipelineRunner:
   deployment:
-    max_ongoing_requests: 1
+    max_ongoing_requests: 2
     max_queued_requests: 2
     backpressure_config:
       status_code: 429
@@ -65,6 +68,7 @@ controlPlane:
   defaultDeadlineSeconds: 21600
   maximumDeadlineSeconds: 86400
   processingAttempts: 2
+  perModelLimit: 2
   maxConcurrentExecutions: 4
 
 empaia:
