@@ -2,7 +2,7 @@
 
 Every model answers single tiles on its own Ray Serve route,
 `POST /<model-id>/` on the Ray Serve origin (`http://<release>-serve-svc:8000`
-inside the cluster). The control plane doesn't proxy these calls; use an
+inside the cluster). The control plane doesn't proxy these calls; use a
 [pipeline](reference/pipelines.md) to run a model over a whole slide. Which
 models a deployment serves is in `GET /v1/models` on the control plane, and
 [Models](reference/models.md) lists the ones in `catalog/`.

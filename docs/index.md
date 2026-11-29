@@ -1,7 +1,7 @@
 # Model Service
 
 Model Service runs RationAI's pathology models on Ray Serve. A trained model
-is a **model**, a whole-slide job that calls models is an
+is a **model**, a whole-slide job that calls models is a
 **pipeline**, and both are YAML files in the repo's `catalog/`, assembled
 from reusable **components**. The control plane runs pipelines synchronously or as
 durable executions, and offers them to EMPAIA as apps.

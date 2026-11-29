@@ -23,12 +23,10 @@ _Avoid_: Execution plane, workers
 **Component**:
 A small reusable piece of code that catalog files name by its name. Its kind
 decides where it may be used: a **loader** fetches weights, a **runtime** runs
-them, a **step** transforms data item by item, a **split** turns one item
-into many, a **gather** turns many into one, an **output** writes the final
-value to a file, a **source** produces a pipeline's items from its inputs, a
-**sink** collects results (source and sink give way to the split, gather and
-output kinds), an **input converter** turns an EMPAIA input into a run input, and a **publisher** carries
-an output into EMPAIA.
+them, a **step** turns each item into one, a **split** turns one item into
+many, a **gather** turns many into one, an **output** writes the final value
+to a file, an **input converter** turns an EMPAIA input into a run input, and a
+**publisher** carries an output into EMPAIA.
 _Avoid_: Unit, plug-in, module
 
 **Item**:
@@ -47,22 +45,12 @@ per level pixel. Level-0 positions are derived from the integers, never stored
 as floats.
 _Avoid_: Position, coordinates (as a stored pair)
 
-**Validity band**:
-The places where an item's value means anything: a list of yes/no rasters,
-each with its placement on a slide level, and optional regions in level-0
-pixels. A spot is valid only where every raster and the regions say yes; a
-step can only narrow the band. The default band has everything valid. It
-answers whether a tile window passes (more than a minimum share of each
-raster's window valid, any overlap with the regions) and which pixels of a map
-are valid, asking each layer at its own scale and never resampling one into
-another. A split gives every tile its parent's band, a map and a model keep
-it, and a gather's one item keeps the band of the item that was cut.
-
 **Split, map, gather**:
 The three things a pipeline's chain does to a value. A **split** (`tiles`) turns
 one item into many, a **map** (a step, or a model) turns each item into one and
-keeps the count, a **gather** turns many into one. Each answers for its own
-count in `link()`, so the chain check asks no one which kind is which.
+keeps the count, a **gather** (`stitch`, `stack`) turns many into one. Each
+answers for its own count in `link()`, so the chain check asks no one which
+kind is which.
 
 **Item metadata**:
 What a value type declares beside an item's data, and a gather or model adds:
@@ -77,13 +65,17 @@ the slide, opened on first use, and the inputs the caller gave, such as the
 regions of interest a user drew. A component declares the inputs it reads with
 `inputs()`.
 
-**Sink**:
-The component that collects a pipeline's results into one output file of a
-data format. A pipeline may have several, written all or nothing.
-_Avoid_: Writer, output builder
+**Output**:
+One named result of a pipeline, written from the final value in its value
+type's data format. A pipeline's `outputs:` block lists them, and all are
+written or none. Several outputs are allowed only when they serve one purpose,
+such as per-region shares plus the map they were measured on. A gather can be
+an output (`stitch`, `stack`), as can a component of the output kind
+(`write`, `region_fraction`).
+_Avoid_: Sink, writer, output builder
 
 **Data format**:
-A named, versioned file shape that sinks write and readers open, identified by
+A named, versioned file shape that outputs write and readers open, identified by
 a media type with a version. Readers refuse a version they don't know.
 _Avoid_: Output type, schema (for the file layout)
 
@@ -102,8 +94,9 @@ _Avoid_: Override file, copy
 **Model**:
 One trained model deployed behind the generic host, assembled from a loader,
 a runtime and optional steps, and declaring what it takes and returns (value
-type, dtype, shape and resolution): a file in `catalog/models/`, whose name is its model ID. Its trained
-parameters are its weights.
+type, dtype, shape and resolution): a file in `catalog/models/`, whose name is
+its model ID. It names no other model, so it fits after any step that gives
+the value it takes. Its trained parameters are its weights.
 _Avoid_: Served model, model deployment, inference implementation, model class
 
 **Model output**:
@@ -123,23 +116,19 @@ It does not orchestrate whole-slide processing.
 _Avoid_: Model operation, low-level model call
 
 **Pipeline**:
-One slide-in, results-out job described in one catalog file: a source, steps
-that may call models, and sinks, in that order. A file in
-`catalog/pipelines/`, whose name is its public ID. A pipeline runs models.
+One slide-in, results-out job described in one catalog file: a list of steps
+that split, map and gather one value, then the outputs written from the final
+value. A file in `catalog/pipelines/`, whose name is its public ID. Steps may
+call models.
 _Avoid_: Analysis, builder, workflow, scenario
 
 **Value**:
-The one thing flowing down a pipeline's chain: the source gives it per tile,
-each step takes it and gives the next, the sinks take the last. Every
-component declares the value it takes and gives: a value type, a dtype, a
-shape, a count and optionally a resolution. A model's chain (input, `pre:`, weights, `post:`, output) is
-checked the same way.
+The one thing flowing down a pipeline's chain: the first step takes the slide
+as one item, each step takes the value and gives the next, the outputs take the
+last. Every component declares the value it takes and gives: a value type, a
+dtype, a shape, a count and optionally a resolution. A model's chain (input,
+`pre:`, weights, `post:`, output) is checked the same way.
 _Avoid_: Column, field (for the value itself)
-
-**Context**:
-What rides beside each tile's value untouched, such as its position: the
-source adds it, steps never see it, sinks use it to place values.
-_Avoid_: Metadata, extra columns
 
 **Value type**:
 The kind of data a value is, named in `Value.type`: `slide`, `image`,
@@ -155,12 +144,6 @@ Whether a value is one item (`one`) or a set of them (`many`). A split takes
 one and gives many, a gather takes many and gives one, and a step takes
 whichever count it follows and gives it back; a value of the wrong count is an
 ordinary mismatch in the chain check.
-
-**Head**:
-A model whose input is an embedding or a score map rather than tiles. It is
-an ordinary model file that names no other model, so it fits behind any step
-that gives the value it takes.
-_Avoid_: Probe, adapter model
 
 **Parameter**:
 A value a pipeline file declares that callers may change for one run, with
@@ -329,13 +312,18 @@ It narrows the validity band like any other gate.
 _Avoid_: Coverage mask
 
 **Validity band**:
-The places where a flowing value means anything: a list of yes/no rasters,
+The places where an item's value means anything: a list of yes/no rasters,
 each with its placement on a slide level, and optionally regions in level-0
 pixels. A spot is valid only where every raster and the regions say yes. A
-step can only narrow the band (logical AND); nothing widens it. The `scored`
-mask of a stitched map is the same idea at tile coverage. Every item carries
-one, everywhere valid by default; `tiles` cuts only where it says yes and
-`region_fraction` measures over its valid pixels.
+step can only narrow the band (logical AND); nothing widens it. Every item
+carries one, everywhere valid by default. It answers whether a tile window
+passes (more than a minimum share of each raster's window valid, any overlap
+with the regions) and which pixels of a map are valid, asking each layer at its
+own scale and never resampling one into another. A split gives every tile its
+parent's band, a map and a model keep it, and a gather's one item keeps the
+band of the item that was cut. `tiles` cuts only where the band says yes and
+`region_fraction` measures over its valid pixels. The `scored` mask of a
+stitched map is the same idea at tile coverage.
 
 **Gate**:
 Anything that limits where later work runs: a tissue mask, a drawn region of

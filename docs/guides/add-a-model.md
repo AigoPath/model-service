@@ -76,8 +76,8 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
 
 ### Reusing a model after any compatible one
 
-A head is an ordinary model whose input is an embedding, e.g. a linear
-classifier over Virchow2's embeddings. It names no encoder:
+A model whose input is an embedding, such as a linear classifier over
+Virchow2's embeddings, is an ordinary model file. It names no encoder:
 
 ```yaml
 loader: {use: mlflow, uri: "mlflow-artifacts:/…/tissue-head.onnx", sha256: …}

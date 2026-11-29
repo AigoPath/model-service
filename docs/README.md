@@ -5,8 +5,8 @@
 | Read | For |
 | --- | --- |
 | [Add a model](guides/add-a-model.md) | A model file: weights, runtime, what goes in and out |
-| [Add a pipeline](guides/add-a-pipeline.md) | A pipeline file, running it, offering it in EMPAIA |
-| [Write a component](guides/write-a-component.md) | The code for a missing loader, runtime, step, source, sink or EMPAIA adapter, and its test |
+| [Add a pipeline](guides/add-a-pipeline.md) | A pipeline file: steps, outputs and parameters; running it, offering it in EMPAIA |
+| [Write a component](guides/write-a-component.md) | The code for a missing loader, runtime, step, split, gather, output or EMPAIA adapter, and its test |
 | [Raw inference](available-models.md) | One tile straight to a model's Ray Serve route |
 | [Glossary](glossary.md) | The terms these pages use |
 
@@ -27,7 +27,7 @@ are stale.
 | Read | For |
 | --- | --- |
 | [How model-service is put together](architecture/core.md) | Packages, request flow, capacity and failure behaviour |
-| [How the chart deploys the catalog](architecture/deployment.md) | Helm values, from catalog file to Serve application |
+| [How the chart deploys the catalog](architecture/deployment.md) | Helm values, from catalog file to Serve application, local disk for stitched maps, deploying a document-format change |
 | [EMPAIA integration](architecture/empaia.md) | How an EMPAIA job flows through model-service, modes, SDK use |
 | [Module graph](architecture/module-graph.md) | Which package imports which, by process |
 | [ADR 0001](adr/0001-run-scheduler-outside-ray-serve.md) | Why the scheduler runs outside Ray Serve |
@@ -38,6 +38,7 @@ are stale.
 
 | Read | For |
 | --- | --- |
+| [Split, map and gather pipelines, 2026-11-29](operations/split-gather-masks-2026-11-29.md) | Local validation of the pipeline rewrite and mask steps; the live check is pending |
 | [rationai-infra-test-ns deployment](operations/rationai-test-ns.md) | The test deployment beside the EMPAIA test instance: images, upgrades, the GPU and quota rules |
 | [Scheduler storage refactor, 2026-11-26](operations/scheduler-storage-live-validation-2026-11-26.md) | Revision 23: scheduled runs, capacity, deadlines, cancellation and EMPAIA jobs on the new storage; golden references pass |
 | [Regions and viewer v2, 2026-11-26](operations/regions-live-validation-2026-11-26.md) | Revision 22: regions through the public API match the golden heatmap; EMPAIA preprocessing publishes |

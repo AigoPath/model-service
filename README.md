@@ -44,7 +44,7 @@ Generated from the code and the catalog by `tools/generate.py`, so they
 match what deploys:
 
 - [Components](docs/reference/components.md): every loader, runtime, step,
-  source, sink, converter and publisher, with its options and where it may be
+  split, gather, output, converter and publisher, with its options and where it may be
   used;
 - [Models](docs/reference/models.md) and
   [pipelines](docs/reference/pipelines.md) in `catalog/`;

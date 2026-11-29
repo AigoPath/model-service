@@ -101,6 +101,18 @@ done
 Set the three tags in `environments/rationai-test/values.yaml`, then
 `helm upgrade`.
 
+## Upgrading across a document-format change
+
+The release that introduced split, map and gather pipelines changes the
+resolved document and every model's digest. Follow [deploying a change of the
+pipeline document format](../architecture/deployment.md#deploying-a-change-of-the-pipeline-document-format)
+here: stop submissions (the `model-service` entry of `JES_HTTP_TARGETS` is the
+shared service's, so changing it needs authorization), wait until
+`executions` has no `queued` or `running` row (`oc exec` into
+`model-service-postgres` and run the query there), then `helm upgrade`. The
+first request to each model rebuilds its TensorRT engine. The CPU worker's
+`TMPDIR` is a 32 GiB `emptyDir`, which holds a run's stitched maps.
+
 ## Routing jobs here
 
 The instance's JES reaches model-service through its `JES_HTTP_TARGETS`

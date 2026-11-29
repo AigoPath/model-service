@@ -108,3 +108,66 @@ Worker groups are defined in `deploy/helm/environments/<environment>/workers/` a
 by `workers`. Kubernetes pod limits must exceed the Ray resources the
 replicas on that pod reserve, plus Ray's own overhead: a GPU worker with
 4 CPUs fits one model that asks for `cpus: 4` and nothing else.
+
+## Local disk for stitched maps
+
+A `stitch` gather keeps its map in a memory-mapped file in the system temp
+folder (`TMPDIR`) of the pipeline runner's pod, and the next stage deletes it
+after reading it. Peak disk use of one run is therefore its largest stitched
+map, and runs share the folder. A map holds a float32 sum per pixel and
+channel plus a two-byte overlap count per pixel, so budget about six bytes per
+map pixel for one channel, times the runs that may stitch at once. A pipeline
+whose model gives one score per tile (`prostate-classifier-1`) stitches a map
+of one pixel per tile; one whose model gives a score per pixel (`episeg-1`)
+stitches at the resolution of the level it tiled, which for a large slide is
+tens of gigabytes. The chart sets no volume for this. The CPU worker groups of
+`deploy/helm/environments/<environment>/workers/cpu.yaml` set `TMPDIR` to an
+`emptyDir` with a `sizeLimit` (32 GiB on `rationai-test`) and the pod's
+`ephemeral-storage` limit; both must cover the largest map of a pipeline the
+release deploys. Kubernetes evicts a pod whose `emptyDir` passes its limit.
+
+## Deploying a change of the pipeline document format
+
+The control plane stores each scheduled execution's resolved pipeline document
+and the digests of the models it calls, and every attempt sends that stored
+document to the runner. A release that changes the document's format or a
+model's digest therefore breaks executions admitted before it: the runner
+refuses an old-format document as an invalid invocation, and a document whose
+model digests differ from the running models' ends in
+`model_contract_mismatch`. The database schema doesn't change, so there is
+nothing to migrate; the work is to have no executions in flight.
+
+The split, map and gather rewrite is such a release: pipeline files use
+`steps` and `outputs` instead of `source` and `sinks`, and every model's
+digest changed because the digest now covers `input` and `output`. Deploy it
+like this:
+
+1. Stop admission. Tell standalone callers to pause, and for EMPAIA stop
+   routing jobs to model-service (the `JES_HTTP_TARGETS` entry, which needs
+   authorization on a shared instance), or deploy in a window when none are
+   submitted.
+2. Wait for the queue to drain. In the scheduler's database, no row of
+   `executions` may be `queued` or `running`:
+
+   ```sql
+   SELECT status, count(*) FROM executions
+   WHERE status IN ('queued', 'running') GROUP BY status;
+   ```
+
+   An execution still there when the deploy starts fails on its next
+   attempt. Cancel it (`POST /v1/executions/{id}/cancel`)
+   and have its submitter resubmit after the deploy.
+3. Deploy the new images and the chart (`helm upgrade`), with the same
+   arguments as every upgrade.
+4. Expect the TensorRT engines to rebuild once. Each model's digest changed,
+   and the engine cache folder is named after the digest
+   (`<cacheRoot>/<id>/<first 12 hex digits>`), so the first request to each
+   ONNX model with `tensorrt: true` compiles again. The old folders stay behind
+   ([the caches only grow](#the-caches-only-grow)).
+5. Resume admission, then run one pipeline per model family before telling
+   callers: the golden-reference checks and one EMPAIA preprocessing job of the
+   prostate app.
+
+A catalog-only change that leaves the document format alone needs none of this:
+an execution keeps the document it was admitted with, and only a changed model
+digest turns it into `model_contract_mismatch`.

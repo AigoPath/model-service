@@ -1,7 +1,7 @@
 # Module graph
 
 Drawn from the runtime imports in `src/model_service` and `src/components` on
-2026-11-23 (imports under `TYPE_CHECKING` are left out). Solid arrows mean "imports"; dashed
+2026-11-29 (imports under `TYPE_CHECKING` are left out). Solid arrows mean "imports"; dashed
 arrows are calls across a process or network boundary that no import shows.
 `tests/test_process_boundaries.py` checks the part that matters most: the control
 plane loads no Ray, ONNX Runtime, torch, OpenSlide or replica code, and
@@ -33,8 +33,8 @@ flowchart LR
   end
 
   subgraph sg_runner["Pipeline runner (Ray Serve: pipeline_runner.serve)"]
-    runner["pipeline_runner<br/>run · replica · serve"]
-    slides["slides<br/>tile_reader · tissue"]
+    runner["pipeline_runner<br/>run · plan · engine · replica · serve"]
+    slides["slides<br/>tile_reader · tissue · measure"]
   end
 
   subgraph sg_host["Models (Ray Serve: model.serve)"]
@@ -45,12 +45,13 @@ flowchart LR
     catalog["catalog<br/>loader · models · pipelines"]
     registry["registry<br/>scan · EMPAIA pickers"]
     formats["formats"]
+    value_types["value_types<br/>one module per type"]
     contracts["contracts"]
   end
 
   subgraph sg_components["components (top-level package: what an author writes)"]
-    base["components (from components._kinds)<br/>kinds · Options · Value · Batch · Run · Problem · slots"]
-    pieces["steps · loaders · runtimes<br/>sources · sinks · empaia"]
+    base["components (from components._kinds)<br/>kinds · Options · Value · Items · RunContext · Problem · slots"]
+    pieces["steps · splits · gathers · outputs<br/>loaders · runtimes · empaia"]
   end
 
   reference["reference<br/>tools/generate.py"]
@@ -71,13 +72,14 @@ flowchart LR
   ead --> empaia & catalog & base
   app_service --> contracts
 
-  runner --> catalog & base & providers & host & formats & contracts
-  host --> catalog & base & pieces
+  runner --> catalog & base & providers & host & formats & value_types & contracts
+  host --> catalog & base & pieces & value_types
 
-  catalog --> registry & base & pieces & contracts & ead
+  catalog --> registry & base & pieces & value_types & contracts & ead
+  value_types --> formats
   registry --> base
-  pieces --> base & formats & slides & app_service & contracts
-  reference --> catalog & registry & base & formats
+  pieces --> base & formats & value_types & slides & app_service & contracts
+  reference --> catalog & registry & base & formats & value_types
 
   registry -.->|imports each folder by name| pieces
   store -.->|SQL| pg
@@ -93,8 +95,8 @@ A few arrows cross into packages of another process at module level only:
   triggers, viewer settings) that `providers.empaia` is checked against;
 - the EMPAIA converters and publishers in `components.providers.empaia` import the
   gateway errors and types of `providers.empaia.app_service`, and
-  `slide_tiles` imports `slides` inside its methods only, so the control plane never
-  loads OpenSlide;
+  `tiles`, `tissue_otsu`, `mask_input` and `region_fraction` import `slides`
+  inside their methods only, so the control plane never loads OpenSlide;
 - `pipeline_runner` imports `model.guards` to check each model's
   output against its declaration;
 - `model_host.replies` reads and writes raw bodies through the value types

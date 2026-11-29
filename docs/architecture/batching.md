@@ -30,6 +30,11 @@ model file sets it:
 
 The runtime returns one output per tile, in order.
 
+A model whose `input.shape` has an unknown size is not batched: each input of
+a varying shape runs alone, in a worker thread, so the replica's event loop
+and `describe()` stay responsive, and `batching` then only sizes the pipeline
+runner's in-flight count.
+
 ## What Serve actually does internally
 
 Conceptually, each replica maintains an internal structure like:

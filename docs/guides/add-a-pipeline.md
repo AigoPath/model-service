@@ -90,13 +90,15 @@ change what differs:
   and is written as a `score_grid`; `stack` writes one feature row per tile
   into an `embedding_table` and needs an encoder, a model with
   `output: {type: embedding}`. `write` writes a final value of one item in
-  its value type's format; steps ending in a gather, then `write` and
-  `region_fraction`, give a map and the share of each region's valid pixels
-  over a threshold (`tumor-purity`, whose `tissue_otsu` makes the valid pixels
-  the tissue, so glass inside a polygon does not lower the share). Several outputs are allowed only when they
-  serve one purpose: per-region measurements and the map they were measured
-  on, not an embedding table and a head's scores. Output names are unique;
-  repeating a key is a load error.
+  its value type's format. `region_fraction` writes the share of each region's
+  valid pixels at or over a threshold. `tumor-purity` ends its steps in
+  `stitch` and writes both: its `tissue_otsu` makes the valid pixels the
+  tissue, so glass inside a polygon does not lower the share.
+- **Several outputs must serve one purpose.** `tumor-purity` returns
+  per-region shares and the map they were measured on; that is one question
+  with two views. An embedding table and the scores of a model that
+  classifies it are two jobs, so they are two pipelines. Output names are
+  unique; repeating a key is a load error.
 
 [Components](../reference/components.md) lists every step, split, gather and
 output with its options and the value it takes and gives.
@@ -181,7 +183,7 @@ the values filled in.
 
 ## 5. Offer it in EMPAIA
 
-An `providers.empaia` section turns the pipeline into an EMPAIA app, which
+A `providers.empaia` section turns the pipeline into an EMPAIA app, which
 model-service registers when the control plane starts:
 
 ```yaml

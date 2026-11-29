@@ -3,7 +3,9 @@
 EMPAIA is a provider: it decides where a pipeline's inputs come from and
 where its outputs go. A pipeline becomes one EMPAIA app through its
 `providers.empaia` section; models, the pipeline runner and the scheduler
-are the same ones the standalone API uses.
+are the same ones the standalone API uses. The keys of `providers.empaia.outputs`
+name outputs of the pipeline's `outputs:` block, and each picks its publisher
+by the value type that output writes.
 
 ## One job
 
@@ -52,16 +54,23 @@ sequenceDiagram
 - **PREPROCESSING:** the job gets the required inputs (the slide) only and
   runs at normal priority.
 - **Parameters:** `modes.standalone.parameters` lists pipeline parameters
-  (declared in the pipeline's `parameters:`) as form fields. A job's value
-  of a parameter is the pipeline's default, then the app's configuration
-  (names the pipeline doesn't declare are logged and ignored), then, in
-  standalone mode, the job's form field. The result is recorded in the
-  resolved document.
+  (declared in the pipeline's `parameters:`) as form fields; the rest stay
+  out of the form. A job's value of a parameter is the pipeline's default,
+  then the app's configuration (names the pipeline doesn't declare are logged
+  and ignored), then, in standalone mode, the job's form field. Preprocessing
+  jobs get no form, so they run on the default and the configuration. The
+  result is recorded in the resolved document. The EAD declares one
+  configuration key, the viewer's `aigopath_viewer`, and no key per
+  parameter: the marketplace's configuration models take any key with a
+  scalar value, so nothing local requires one. That the live marketplace
+  accepts and returns an undeclared key is unchecked (see [the validation
+  record](../operations/split-gather-masks-2026-11-29.md)).
 - **Types:** inputs `wsi`, primitive parameters, and drawn `rectangle`,
   `polygon` and `circle` shapes or a `collection` of one of them, which all
   reach the pipeline as one [`regions`](../reference/formats.md#regions)
   file; outputs primitives (from the `value` format) and one-channel
-  continuous pixelmaps (from `score_grid`). A new EMPAIA type is a new
+  continuous pixelmaps (from a stitched `scores` map, in the `score_grid`
+  format). A new EMPAIA type is a new
   converter or publisher in `src/components/providers/empaia/` once the SDK
   can carry it.
 - **Not yet publishable:** the SDK's `post_output` takes primitives and
