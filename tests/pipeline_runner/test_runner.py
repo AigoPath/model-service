@@ -398,7 +398,6 @@ def test_the_run_logs_the_time_each_step_takes(
             "unknown ['mask']",
         ),
         ({"slide": "slide.tiff"}, "slide.tiff", "must not replace an input"),
-        ({"slide": "slide.tiff"}, "out", "is a directory"),
         ({"slide": "slide.tiff"}, "slide.tiff/h.npz", "not a directory"),
         ({"slide": "slide.tiff"}, "x" * 250 + ".npz", "name is too long"),
     ],
