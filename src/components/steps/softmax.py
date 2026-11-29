@@ -1,4 +1,4 @@
-"""The `softmax` step: a head's logits into class probabilities."""
+"""The `softmax` step: logits into class probabilities."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class Softmax(Step):
     """Turns each item's logits into probabilities that sum to 1.
 
     `post: [{use: softmax}]` for a classifier exported without its softmax,
-    e.g. a linear head over embeddings. The softmax spans every value of an
+    e.g. a linear classifier over embeddings. The softmax spans every value of an
     item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
     """
 

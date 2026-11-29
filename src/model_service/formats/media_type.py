@@ -60,7 +60,7 @@ class Format:
     """A data format's declaration: what callers learn without opening its module.
 
     Attributes:
-        name: The name sinks declare in `format`, e.g. `score_grid`.
+        name: The name a value type declares, e.g. `score_grid`.
         version: The layout version; a layout change bumps it.
         extension: The file name suffix, without the dot.
         type_name: Its name in the media type, e.g. `score-grid`.

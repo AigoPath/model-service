@@ -316,7 +316,7 @@ nothing.
 
 Maps each logit to a probability on its own.
 
-`post: [{use: sigmoid}]` for a binary or multi-label head exported without
+`post: [{use: sigmoid}]` for a binary or multi-label classifier exported without
 its sigmoid.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
@@ -331,7 +331,7 @@ its sigmoid.
 Turns each item's logits into probabilities that sum to 1.
 
 `post: [{use: softmax}]` for a classifier exported without its softmax,
-e.g. a linear head over embeddings. The softmax spans every value of an
+e.g. a linear classifier over embeddings. The softmax spans every value of an
 item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`

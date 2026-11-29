@@ -1,10 +1,10 @@
-"""Running one stage: its maps, its split, and the stream of pieces into a sink.
+"""Running one stage: its maps, its split, and the stream of pieces into a collector.
 
 A stage maps its starting item (the head), cuts it with its split, and streams
 the pieces through the rest of its maps under today's concurrency rules: at
 most the in-flight count of keys at once, results delivered as they finish or
-in key order when the sink needs that, and a key the split drops still counts
-toward progress. The sink is the gather that ends the stage, or the outputs.
+in key order when the collector needs that, and a key the split drops still counts
+toward progress. The collector is the gather that ends the stage, or the outputs.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 PROGRESS_LOG_SECONDS = 60
 
 
-class Sink(Protocol):
+class Collector(Protocol):
     """Where a stage's items go: a gather collecting them, or the outputs.
 
     Attributes:
@@ -115,16 +115,16 @@ class StageRunner:
         self._name = name
 
     async def run(
-        self, stage: Stage, start: Items, sink: Sink, progress: StageProgress
+        self, stage: Stage, start: Items, collector: Collector, progress: StageProgress
     ) -> Validity:
-        """Run a stage from its starting item into a sink, opening the sink.
+        """Run a stage from its starting item into a collector, opening the collector.
 
-        The caller closes the sink after, or aborts it if this raises.
+        The caller closes the collector after, or aborts it if this raises.
 
         Args:
             stage: The stage.
             start: The one item it starts from.
-            sink: Where its items go.
+            collector: Where its items go.
             progress: Where it reports.
 
         Returns:
@@ -137,15 +137,15 @@ class StageRunner:
             )
         cutting = stage.cutting
         if cutting is None:
-            sink.open(None)
-            sink.add(items)
+            collector.open(None)
+            collector.add(items)
             progress.share(1.0)
             return items.validity
         with cutting.split.cut(items, cutting.takes, self._run) as cut:
-            sink.open(cut.grid)
+            collector.open(cut.grid)
             # A gather writing a header needs the producer even if every piece is dropped.
-            sink.add(_empty(stage.producer_meta))
-            await self._stream(stage, cutting.split.name, cut, sink, progress)
+            collector.add(_empty(stage.producer_meta))
+            await self._stream(stage, cutting.split.name, cut, collector, progress)
         return items.validity
 
     async def _timed[T](self, label: str, call: Awaitable[T]) -> T:
@@ -169,16 +169,16 @@ class StageRunner:
         stage: Stage,
         split_label: str,
         cut: Cut,
-        sink: Sink,
+        collector: Collector,
         progress: StageProgress,
     ) -> None:
-        """Stream the pieces of a cut through the stage's maps into the sink.
+        """Stream the pieces of a cut through the stage's maps into the collector.
 
         Args:
             stage: The stage.
             split_label: The name timings use for loads.
             cut: The open split.
-            sink: Where the items go.
+            collector: Where the items go.
             progress: Where it reports.
         """
         loop = asyncio.get_running_loop()
@@ -189,14 +189,14 @@ class StageRunner:
         last_log = time.monotonic()
 
         def deliver(items: Items) -> None:
-            """Hand a finished key's items to the sink and report progress.
+            """Hand a finished key's items to the collector and report progress.
 
             Args:
                 items: The items, possibly none.
             """
             nonlocal done, last_log
             if len(items):
-                sink.add(items)
+                collector.add(items)
             done += 1
             progress.share(done / total)
             if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:
@@ -238,7 +238,7 @@ class StageRunner:
                 process,
                 deliver,
                 in_flight=max(self._concurrency.in_flight, stage.batch_size),
-                ordered=sink.ordered,
+                ordered=collector.ordered,
             )
         finally:
             # Cancelling a key leaves its thread reading; the cut must not close under it.

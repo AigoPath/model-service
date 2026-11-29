@@ -44,7 +44,7 @@ JOB: dict[str, JsonValue] = {
 
 
 def heatmap_success(artifact: Path) -> ProviderSuccess:
-    """The job's result: the heatmap its one sink wrote."""
+    """The job's result: the heatmap its one output wrote."""
     return ProviderSuccess(
         RunResult(
             outputs={

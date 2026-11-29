@@ -16,7 +16,7 @@ Cell (r, c) covers the level's pixels from (c, r) * cell_size; the grid may
 reach past the level's edge. Reading it needs only NumPy (`numpy.load`), and an
 image of the slide's size is the grid scaled by `cell_size`. Several channels
 are allowed; a consumer that needs one (an EMPAIA continuous pixelmap) checks
-it itself. Written by the `score_grid` sink.
+it itself. Written by the `stitch` gather as an output.
 """
 
 from __future__ import annotations

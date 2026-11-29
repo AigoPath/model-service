@@ -2,6 +2,10 @@
 
 Usage: warm_model.py MODEL TILE_SIZE [RAY_SERVE_ORIGIN]
 
+MODEL must take an `image` of fixed size, `input.shape` of `[3, TILE_SIZE,
+TILE_SIZE]`, as every model in `catalog/models/` does; another input type
+needs another body.
+
 The origin defaults to $RAY_SERVE_ORIGIN, then http://localhost:8000. Run it where
 Ray Serve is reachable, e.g. in a pod of the release or through a port-forward.
 """

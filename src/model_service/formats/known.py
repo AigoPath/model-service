@@ -1,4 +1,4 @@
-"""The data formats this repo knows, by the name sinks declare in `format`.
+"""The data formats this repo knows, by the name a value type declares.
 
 Every module of this package that declares a `FORMAT` is a format; nothing
 lists them by hand.

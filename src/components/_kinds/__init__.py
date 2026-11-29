@@ -10,7 +10,7 @@
   where it sits on the slide.
 - validity.py: `Validity`, the band of places where an item's value means
   anything (rasters in raster_layer.py, regions in region_overlap.py).
-- run_context.py: `RunContext`, the run's slide, regions and tissue mask.
+- run_context.py: `RunContext`, the run's slide and the inputs the caller gave.
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
 - values.py: `Value` and `Dim`, what a component takes and gives.

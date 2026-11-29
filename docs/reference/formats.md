@@ -44,8 +44,8 @@ HDF5 file (`.h5`), whose `schema_version` attribute is 2:
 
 Rows follow the grid in row-major order (y, then x), and tiles the tissue
 filter or the region of interest dropped get no row. Reading it needs only
-`h5py` (`h5py.File(path)["features"][()]`). Written by the `embedding_table`
-sink; `TableWriter` appends rows as they come.
+`h5py` (`h5py.File(path)["features"][()]`). Written by the `stack`
+gather as an output; `TableWriter` appends rows as they come.
 
 ## `region_values`
 
@@ -110,7 +110,7 @@ Cell (r, c) covers the level's pixels from (c, r) * cell_size; the grid may
 reach past the level's edge. Reading it needs only NumPy (`numpy.load`), and an
 image of the slide's size is the grid scaled by `cell_size`. Several channels
 are allowed; a consumer that needs one (an EMPAIA continuous pixelmap) checks
-it itself. Written by the `score_grid` sink.
+it itself. Written by the `stitch` gather as an output.
 
 ## `value`
 

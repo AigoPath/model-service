@@ -1,8 +1,8 @@
-"""All-or-nothing outputs: sinks write into staging directories, committed together.
+"""All-or-nothing outputs, written into staging directories and committed together.
 
 Each output gets a hidden directory next to its destination, so moving the
 artifact into place is a rename on one file system. Commit moves every
-artifact only after every sink closed, and puts back what it replaced if one
+artifact only after every output closed, and puts back what it replaced if one
 move fails. Staging directories are removed on exit, success or not.
 """
 
@@ -66,7 +66,7 @@ class Staging:
             shutil.rmtree(directory, ignore_errors=True)
 
     def work_dir(self, output: str) -> Path:
-        """Where the sink of `output` writes.
+        """Where `output` writes.
 
         Args:
             output: The output name.
@@ -80,19 +80,19 @@ class Staging:
         """Move every artifact to its destination, or none of them.
 
         Args:
-            artifacts: Output name to the file its sink wrote.
+            artifacts: Output name to the file it wrote.
 
         Returns:
             Output name to the destination path.
 
         Raises:
-            RuntimeError: If a sink wrote no regular file in its directory.
+            RuntimeError: If an output wrote no regular file in its directory.
             OSError: If a move failed; destinations are as they were.
         """
         for name, artifact in artifacts.items():
             if not artifact.is_file() or artifact.parent != self._dirs[name]:
                 raise RuntimeError(
-                    f"the sink of {name!r} wrote no file in its work directory"
+                    f"output {name!r} wrote no file in its work directory"
                 )
         moved: list[tuple[Path, Path | None]] = []
         try:

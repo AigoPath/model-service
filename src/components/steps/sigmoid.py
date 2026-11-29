@@ -12,7 +12,7 @@ from components import Step, Value
 class Sigmoid(Step):
     """Maps each logit to a probability on its own.
 
-    `post: [{use: sigmoid}]` for a binary or multi-label head exported without
+    `post: [{use: sigmoid}]` for a binary or multi-label classifier exported without
     its sigmoid.
     """
 

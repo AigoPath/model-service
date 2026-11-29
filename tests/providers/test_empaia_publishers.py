@@ -217,7 +217,7 @@ class PrimitiveTests(unittest.IsolatedAsyncioTestCase):
 
 
 def pipeline_success(
-    outputs: dict[str, SharedArtifact], sinks: list[str]
+    outputs: dict[str, SharedArtifact], names: list[str]
 ) -> ProviderSuccess:
     return ProviderSuccess(
         RunResult(outputs=dict(outputs)),
@@ -225,7 +225,7 @@ def pipeline_success(
             "a1",
             ("m1",),
             "digest",
-            {"outputs": {name: {"use": "x"} for name in sinks}},
+            {"outputs": {name: {"use": "x"} for name in names}},
         ),
     )
 
