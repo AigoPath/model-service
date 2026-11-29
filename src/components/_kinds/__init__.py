@@ -1,7 +1,7 @@
 """What a component author subclasses and uses: the kinds and their parts.
 
 - One base class per kind, one module each: `Loader` (loader.py), `Runtime`
-  (runtime.py), `Step` (step.py), `Split` (split.py), `Gather` (gather.py),
+  (runtime.py), `Step` and `MapStep` (step.py), `Split` (split.py), `Gather` (gather.py),
   `InputConverter` (converter.py), `Publisher` (publisher.py). They share
   `Component` (component.py); the three that sit in a pipeline's chain also
   share `Chained` (chained.py), which says what each takes and gives.
@@ -43,7 +43,7 @@ from components._kinds.runtime import (
 )
 from components._kinds.slots import Slot
 from components._kinds.split import Cut, Split
-from components._kinds.step import Step
+from components._kinds.step import MapStep, Step
 from components._kinds.tiling import TileGeometryOptions
 from components._kinds.validity import Validity
 from components._kinds.values import Count, Dim, Value
@@ -77,6 +77,7 @@ __all__ = [
     "Items",
     "Key",
     "Loader",
+    "MapStep",
     "Options",
     "Placement",
     "Problem",

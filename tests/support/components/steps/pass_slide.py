@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
-import numpy as np
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import MapStep, Options, Value
+
+
+if TYPE_CHECKING:
+    from components import Items, RunContext
 
 
 class PassSlideOptions(Options):
@@ -15,7 +18,7 @@ class PassSlideOptions(Options):
     )
 
 
-class PassSlide(Step):
+class PassSlide(MapStep):
     """Test step: gives the slide back; its options are there to be bound to parameters."""
 
     name = "pass_slide"
@@ -23,5 +26,5 @@ class PassSlide(Step):
     takes: ClassVar[Value] = Value("slide", "object", (), "one")
     gives: ClassVar[Value] = Value("slide", "object", (), "one")
 
-    def __call__(self, values: np.ndarray) -> np.ndarray:
-        return values
+    def map(self, items: Items, run: RunContext) -> Items:
+        return items

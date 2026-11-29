@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, Items, Options, Placement, Step, Value
+from components import Contract, Items, MapStep, Options, Placement, Value
 
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ class ReadLevelOptions(Options):
     ]
 
 
-class ReadLevel(Step):
+class ReadLevel(MapStep):
     """Reads the slide level closest to `mpp` as one RGB image.
 
     `steps: [read_level, <whole-slide model>]` gives a model the whole level
@@ -65,20 +65,6 @@ class ReadLevel(Step):
         contract = super().link(incoming)
         gives = replace(contract.gives, resolution=self.options.mpp)
         return replace(contract, gives=gives)
-
-    def __call__(self, values: np.ndarray) -> np.ndarray:
-        """Read each slide's level.
-
-        Args:
-            values: Open slides, one per item.
-
-        Returns:
-            Images `(items, 3, height, width)`, uint8.
-
-        Raises:
-            InvalidInvocation: A level is too large to read whole.
-        """
-        return np.stack([self._read(slide)[1] for slide in values])
 
     def map(self, items: Items, run: RunContext) -> Items:
         """Read the slide's level and place the image over it.

@@ -362,9 +362,14 @@ class ResolveContext:
         if elsewhere:
             other = elsewhere[0]
             keys = list(dict.fromkeys(f"`{s.key}:`" for s in other.slots))
+            what = (
+                f"a {other.kind} usable only under {_or(keys)}"
+                if issubclass(other, slot.kind)
+                else f"a {other.kind}"
+            )
             problem = Problem(
                 "wrong_slot",
-                f"`{name}` is a {other.kind}, not usable under {slot}",
+                f"`{name}` is {what}, not usable under {slot}",
                 fits,
                 {"slot": slot},
             )

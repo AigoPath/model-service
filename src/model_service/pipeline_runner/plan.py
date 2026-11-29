@@ -142,6 +142,8 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
                         mapper = ComponentMapper(map_step)
                     case other:
                         raise TypeError(f"{other.label} cannot sit in a chain here")
+            case other_step:
+                raise TypeError(f"{other_step!r} is not a pipeline step")
         (before if cut is None else after).append(mapper)
     if before:
         stages.append(Stage(tuple(before)))

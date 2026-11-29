@@ -5,16 +5,14 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING, ClassVar
 
-from components import Step, Value
+from components import MapStep, Value
 
 
 if TYPE_CHECKING:
-    import numpy as np
-
     from components import Items, RunContext, Validity
 
 
-class SlideNarrowing(Step):
+class SlideNarrowing(MapStep):
     """A step from the slide to the slide whose only work is to narrow the band.
 
     A subclass says where the value stays valid by implementing `narrowed`;
@@ -23,6 +21,7 @@ class SlideNarrowing(Step):
 
     takes: ClassVar[Value] = Value("slide", "object", (), "one")
     gives: ClassVar[Value] = Value("slide", "object", (), "one")
+    narrows: ClassVar[bool] = True
 
     @abstractmethod
     def narrowed(self, band: Validity, run: RunContext) -> Validity:
@@ -35,17 +34,6 @@ class SlideNarrowing(Step):
         Returns:
             `band` narrowed; never wider.
         """
-
-    def __call__(self, values: np.ndarray) -> np.ndarray:
-        """Give the slides back: narrowing changes the band, not the value.
-
-        Args:
-            values: The open slides.
-
-        Returns:
-            The same slides.
-        """
-        return values
 
     def map(self, items: Items, run: RunContext) -> Items:
         """Give the slide with the band narrowed.

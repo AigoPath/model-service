@@ -14,11 +14,13 @@ from components import (
     Placement,
     RunContext,
     Split,
+    Step,
     Value,
     slots,
 )
 from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
+from components.steps.score_threshold import ScoreThreshold
 from components.steps.sigmoid import Sigmoid
 from model_service.contracts.failures import InvalidInvocation
 from model_service.formats import regions
@@ -179,6 +181,24 @@ def test_a_gather_must_take_many_items_and_give_one() -> None:
 
             def close(self) -> Items:
                 raise NotImplementedError
+
+
+def test_a_step_on_arrays_must_define_call() -> None:
+    with pytest.raises(TypeError, match=r"define `__call__\(values\)`.*`MapStep`"):
+
+        class NoCall(Step):
+            name = "no_call"
+            takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+            gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+
+
+def test_a_map_step_is_named_only_in_a_pipelines_steps() -> None:
+    registry = default_registry()
+
+    assert registry.lookup(slots.STEPS, "score_threshold") is ScoreThreshold
+    assert registry.lookup(slots.POST, "score_threshold") is None
+    assert registry.lookup(slots.PRE, "tissue_otsu") is None
+    assert registry.lookup(slots.POST, "sigmoid") is Sigmoid
 
 
 def test_the_steps_slot_takes_steps_splits_and_gathers() -> None:

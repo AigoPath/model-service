@@ -808,23 +808,6 @@
       "title": "cls_mean_pool (step)",
       "type": "object"
     },
-    "step_mask_input": {
-      "additionalProperties": false,
-      "description": "Narrows the band to a mask given as the run input `tissue_mask`.",
-      "properties": {
-        "use": {
-          "const": "mask_input",
-          "description": "The step `mask_input`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "use"
-      ],
-      "title": "mask_input (step)",
-      "type": "object"
-    },
     "step_normalize": {
       "additionalProperties": false,
       "description": "Turns uint8 RGB tiles into the float32 input most PyTorch models expect.",
@@ -880,30 +863,6 @@
       "title": "normalize (step)",
       "type": "object"
     },
-    "step_read_level": {
-      "additionalProperties": false,
-      "description": "Reads the slide level closest to `mpp` as one RGB image.",
-      "properties": {
-        "mpp": {
-          "description": "Microns per pixel to read the slide at: the closest slide level is read whole, so choose a coarse one for a whole-slide model.",
-          "exclusiveMinimum": 0,
-          "title": "Mpp",
-          "type": "number"
-        },
-        "use": {
-          "const": "read_level",
-          "description": "The step `read_level`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "mpp",
-        "use"
-      ],
-      "title": "read_level (step)",
-      "type": "object"
-    },
     "step_resize": {
       "additionalProperties": false,
       "description": "Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.",
@@ -939,54 +898,6 @@
       "title": "resize (step)",
       "type": "object"
     },
-    "step_roi": {
-      "additionalProperties": false,
-      "description": "Narrows the band to the regions of interest the run was given.",
-      "properties": {
-        "required": {
-          "default": false,
-          "description": "Whether a run must give regions of interest, as a `regions` file. Without them, an optional `roi` narrows nothing.",
-          "title": "Required",
-          "type": "boolean"
-        },
-        "use": {
-          "const": "roi",
-          "description": "The step `roi`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "use"
-      ],
-      "title": "roi (step)",
-      "type": "object"
-    },
-    "step_score_threshold": {
-      "additionalProperties": false,
-      "description": "Turns a stitched score map into a limit on where later steps work.",
-      "properties": {
-        "threshold": {
-          "default": 0.5,
-          "description": "The score at or above which a cell stays valid, from 0 to 1. Cells no tile scored are never valid.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Threshold",
-          "type": "number"
-        },
-        "use": {
-          "const": "score_threshold",
-          "description": "The step `score_threshold`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "use"
-      ],
-      "title": "score_threshold (step)",
-      "type": "object"
-    },
     "step_sigmoid": {
       "additionalProperties": false,
       "description": "Maps each logit to a probability on its own.",
@@ -1019,23 +930,6 @@
         "use"
       ],
       "title": "softmax (step)",
-      "type": "object"
-    },
-    "step_tissue_otsu": {
-      "additionalProperties": false,
-      "description": "Finds tissue on the slide's coarse level and narrows the band to it.",
-      "properties": {
-        "use": {
-          "const": "tissue_otsu",
-          "description": "The step `tissue_otsu`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "use"
-      ],
-      "title": "tissue_otsu (step)",
       "type": "object"
     }
   },
@@ -1092,15 +986,10 @@
           "mapping": {
             "center_crop": "#/$defs/step_center_crop",
             "cls_mean_pool": "#/$defs/step_cls_mean_pool",
-            "mask_input": "#/$defs/step_mask_input",
             "normalize": "#/$defs/step_normalize",
-            "read_level": "#/$defs/step_read_level",
             "resize": "#/$defs/step_resize",
-            "roi": "#/$defs/step_roi",
-            "score_threshold": "#/$defs/step_score_threshold",
             "sigmoid": "#/$defs/step_sigmoid",
-            "softmax": "#/$defs/step_softmax",
-            "tissue_otsu": "#/$defs/step_tissue_otsu"
+            "softmax": "#/$defs/step_softmax"
           },
           "propertyName": "use"
         },
@@ -1112,31 +1001,16 @@
             "$ref": "#/$defs/step_cls_mean_pool"
           },
           {
-            "$ref": "#/$defs/step_mask_input"
-          },
-          {
             "$ref": "#/$defs/step_normalize"
           },
           {
-            "$ref": "#/$defs/step_read_level"
-          },
-          {
             "$ref": "#/$defs/step_resize"
-          },
-          {
-            "$ref": "#/$defs/step_roi"
-          },
-          {
-            "$ref": "#/$defs/step_score_threshold"
           },
           {
             "$ref": "#/$defs/step_sigmoid"
           },
           {
             "$ref": "#/$defs/step_softmax"
-          },
-          {
-            "$ref": "#/$defs/step_tissue_otsu"
           }
         ]
       },
@@ -1151,15 +1025,10 @@
           "mapping": {
             "center_crop": "#/$defs/step_center_crop",
             "cls_mean_pool": "#/$defs/step_cls_mean_pool",
-            "mask_input": "#/$defs/step_mask_input",
             "normalize": "#/$defs/step_normalize",
-            "read_level": "#/$defs/step_read_level",
             "resize": "#/$defs/step_resize",
-            "roi": "#/$defs/step_roi",
-            "score_threshold": "#/$defs/step_score_threshold",
             "sigmoid": "#/$defs/step_sigmoid",
-            "softmax": "#/$defs/step_softmax",
-            "tissue_otsu": "#/$defs/step_tissue_otsu"
+            "softmax": "#/$defs/step_softmax"
           },
           "propertyName": "use"
         },
@@ -1171,31 +1040,16 @@
             "$ref": "#/$defs/step_cls_mean_pool"
           },
           {
-            "$ref": "#/$defs/step_mask_input"
-          },
-          {
             "$ref": "#/$defs/step_normalize"
           },
           {
-            "$ref": "#/$defs/step_read_level"
-          },
-          {
             "$ref": "#/$defs/step_resize"
-          },
-          {
-            "$ref": "#/$defs/step_roi"
-          },
-          {
-            "$ref": "#/$defs/step_score_threshold"
           },
           {
             "$ref": "#/$defs/step_sigmoid"
           },
           {
             "$ref": "#/$defs/step_softmax"
-          },
-          {
-            "$ref": "#/$defs/step_tissue_otsu"
           }
         ]
       },

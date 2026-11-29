@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, Items, Options, Step, Value
+from components import Contract, Items, MapStep, Options, Value
 
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ class ScoreThresholdOptions(Options):
     ] = 0.5
 
 
-class ScoreThreshold(Step):
+class ScoreThreshold(MapStep):
     """Turns a stitched score map into a limit on where later steps work.
 
     `steps: [tissue_otsu, tiles, <segmenter>, stitch, score_threshold, tiles,
@@ -57,6 +57,7 @@ class ScoreThreshold(Step):
     Options = ScoreThresholdOptions
     takes: ClassVar[Value] = Value("scores", "float32", (1, None, None))
     gives: ClassVar[Value] = Value("slide", "object", (), "one")
+    narrows: ClassVar[bool] = True
     options: ScoreThresholdOptions
 
     def link(self, incoming: Value) -> Contract:
@@ -78,19 +79,6 @@ class ScoreThreshold(Step):
                 "it reads one stitched map; put a gather (`stitch`) before it "
                 "to make one"
             ),
-        )
-
-    def __call__(self, values: np.ndarray) -> np.ndarray:
-        """Refuse: the slide this step gives is the run's, which only `map` has.
-
-        Args:
-            values: Score maps; unused.
-
-        Raises:
-            TypeError: Always.
-        """
-        raise TypeError(
-            "score_threshold gives the run's slide; use it as a pipeline step"
         )
 
     def map(self, items: Items, run: RunContext) -> Items:

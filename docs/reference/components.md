@@ -134,11 +134,13 @@ transforms each one; with `transform: none` it takes the float batch that
 
 ## Steps
 
-Transforms each item's value; it never sees the context.
+Transforms each item's value.
 
 The same step can be a model's `pre:` or `post:` or a pipeline
 step; the catalog file decides where it runs. In a pipeline a step is a
 map: it keeps the number of items, so it works on one item as on many.
+A step that needs its items' placements or the run is a `MapStep`, which
+only a pipeline's `steps:` can name.
 
 ### `center_crop` (step)
 
@@ -196,7 +198,7 @@ keep. The level read is the one closest in size to the slide's coarse
 tissue level, the level `tissue_otsu` works on, so a mask of any
 resolution can be used. The run must give the input.
 
-- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: mask_input}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
@@ -235,7 +237,7 @@ instead of tiles. The image is held in memory, so the level must fit: a
 level above the size tissue detection allows is refused. The item is
 placed over that level at scale 1 with the level's `level_mpp`.
 
-- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: read_level, mpp: 0.5}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `image uint8[3,?,?] (one item)`
@@ -276,7 +278,7 @@ a drawn region. With `required: true` the run must give regions; without
 it a run that gives none is not narrowed. A file of zero regions leaves
 nothing valid.
 
-- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: roi, required: false}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
@@ -300,7 +302,7 @@ valid where the map reaches the threshold and some tile scored it. A map
 with no such cell leaves nothing valid, so the `tiles` after it cut
 nothing.
 
-- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: score_threshold}`
 - **Takes:** `scores float32[1,?,?]`
 - **Gives:** `slide object (one item)`
@@ -353,7 +355,7 @@ white fill real glass can come out as tissue: filtering then skips less,
 it never drops tissue. A slide with no level coarse enough, or too
 uniform to threshold, is refused; use a pipeline without this step.
 
-- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: tissue_otsu}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`

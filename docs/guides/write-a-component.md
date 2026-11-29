@@ -122,6 +122,13 @@ What each part is for:
   before anything runs. A step sees only the values, never the tile
   positions; those ride beside each item as its placement, which splits and
   gathers set and read.
+- A step that needs more than the values (where its items sit, the run's
+  slide, or the band) derives from `MapStep` and writes `map(items, run)`
+  instead of `__call__`. It can only be a pipeline step: the loader refuses
+  it in a model's `pre:` or `post:`, whose steps see bare arrays. `read_level`
+  and `score_threshold` are examples. A step that changes the band sets
+  `narrows = True` (see [Narrowing the band](#narrowing-the-band)); any other
+  step gives on the band it was given, and the conformance suite checks it.
 - The class docstring is the component's reference page.
 - Import heavy libraries (torch, ONNX Runtime, OpenSlide) inside methods,
   never at the top of the module. The control plane imports every component to check
@@ -209,8 +216,8 @@ The shared components and what they take:
 A component that limits where later work runs is an ordinary map step from the
 slide to the slide that returns its input with a narrower band, so adding a
 way to make masks changes neither the runner nor the loader. Derive from
-`SlideNarrowing` (`components/steps/_narrowing.py`) and write
-`narrowed(band, run)`, which returns `band.narrow_raster(pixels, placement)` or
+`SlideNarrowing` (`components/steps/_narrowing.py`, a `MapStep` with
+`narrows = True`) and write `narrowed(band, run)`, which returns `band.narrow_raster(pixels, placement)` or
 `band.narrow_regions(polygons)`. Place a raster over the level it was made on:
 give its `Placement` the `level_size` of that level, so a window on another
 level maps through the levels' real sizes. A step reads the flowing value and
@@ -225,7 +232,8 @@ every registered component, so yours is covered as soon as the file exists.
 It checks the docstring, the option descriptions, `example_options` and the
 declared dimensions, then runs the component the way its kind is used:
 
-- a step keeps every item and gives the value it declares;
+- a step keeps every item, gives the value it declares, and gives on the band
+  it was given unless it sets `narrows`;
 - a split cuts an item into distinct keys in order under the item's key, and
   loads items that fit what it gives; a gather collects an empty batch and
   some batches into one item that fits what it gives, and aborts cleanly;

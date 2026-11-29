@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from components import Placement, RunContext, Validity, Value
+from components import Items, Placement, RunContext, Validity, Value, slots
 from components.steps.read_level import ReadLevel
 from model_service.contracts.failures import InvalidInvocation
 from tests.components.helpers import positional_pixels, positional_slide
@@ -82,15 +82,8 @@ def test_the_image_keeps_the_slides_band(tmp_path: Path, pyramid: Path) -> None:
     assert item.validity is band
 
 
-def test_calling_the_step_reads_each_slides_level(
-    tmp_path: Path, pyramid: Path
-) -> None:
-    with RunContext(tmp_path, {"slide": pyramid}) as run:
-        slides = run.slide_item().values
-
-        images = a_read_level(8.0)(slides)
-
-    assert images.shape == (1, 3, 71, 95)
+def test_it_is_a_pipeline_step_only() -> None:
+    assert ReadLevel.slots == (slots.STEPS,)
 
 
 def test_the_step_takes_the_slide_and_gives_an_image_at_the_resolution_asked() -> None:
@@ -123,9 +116,11 @@ class HugeSlide:
         raise AssertionError("the level is too large to be read")
 
 
-def test_a_level_too_large_to_hold_in_memory_is_refused() -> None:
-    slides = np.empty(1, dtype=object)
-    slides[0] = HugeSlide()
+def test_a_level_too_large_to_hold_in_memory_is_refused(tmp_path: Path) -> None:
+    huge = Items.one(HugeSlide(), Placement(0, 0, 0, 80_000, 60_000, 1.0))
 
-    with pytest.raises(InvalidInvocation, match=r"80000x60000.*coarser `mpp`"):
-        a_read_level(0.25)(slides)
+    with (
+        RunContext(tmp_path, {}) as run,
+        pytest.raises(InvalidInvocation, match=r"80000x60000.*coarser `mpp`"),
+    ):
+        a_read_level(0.25).map(huge, run)

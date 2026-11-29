@@ -25,12 +25,14 @@ from components import (
     InputConverter,
     Items,
     Loader,
+    MapStep,
     Options,
     Placement,
     Publisher,
     Runtime,
     Split,
     Step,
+    Validity,
     Value,
 )
 from model_service.registry import Registry, default_registry
@@ -112,6 +114,17 @@ class GivesGrayImages(Step):
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values
+
+
+class WidensTheBand(MapStep):
+    """Broken step: gives every item the default band, though it narrows nothing."""
+
+    name = "widens_the_band"
+    takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+    gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
+
+    def map(self, items: Items, run: RunContext) -> Items:
+        return items.with_validity(Validity())
 
 
 class _UndescribedOptions(Options):
@@ -278,6 +291,10 @@ class GathersTwo(Gather):
         (
             GivesGrayImages,
             "step `gives_gray_images`: gives: image data has 3 channels, got 1",
+        ),
+        (
+            WidensTheBand,
+            "step `widens_the_band`: gave another band than it was given",
         ),
         (Undocumented, "step `undocumented`: needs a docstring"),
         (Undocumented, "step `undocumented`: option `factor` needs a description"),

@@ -50,6 +50,8 @@ one item into many, a **map** (a step, or a model) turns each item into one and
 keeps the count, a **gather** (`stitch`, `stack`) turns many into one. Each
 answers for its own count in `link()`, so the chain check asks no one which
 kind is which; only the runner's `compile_plan` sorts them, to build its stages.
+A step that works on items and the run rather than bare arrays (a `MapStep`,
+such as `read_level` or `score_threshold`) is a map only a pipeline can use.
 
 **Item metadata**:
 What a value type declares beside an item's data, and a gather or model adds:

@@ -8,7 +8,8 @@ it is in its folder.
 Every kind: a docstring, a description on every option, valid
 `example_options`, named sizes in what it gives that name an option or a
 size it takes, and a `hint()` that answers.
-Steps: keep every item and give the declared value.
+Steps: keep every item, give the declared value and pass on the band they
+were given unless they declare `narrows`.
 Splits: cut an item into ordered, distinct keys under its key, and load items
 that fit what they give.
 Gathers: collect an empty batch and some batches into one item that fits what
@@ -35,6 +36,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from pydantic import ValidationError
+from shapely import box
 
 from components import (
     Chained,
@@ -42,13 +44,16 @@ from components import (
     EmpaiaOutput,
     Gather,
     InputConverter,
+    Items,
     Loader,
+    MapStep,
     Publisher,
     RunContext,
     Runtime,
     RuntimeContext,
     Split,
     Step,
+    Validity,
     Value,
 )
 from components._kinds.problems import Problem
@@ -60,6 +65,10 @@ from tests.components.helpers.running import fake_values, run_component
 
 if TYPE_CHECKING:
     from components._kinds.component import Component
+
+
+# A band no step gives by chance, to tell whether a step passed its own on.
+FAKE_BAND = Validity().narrow_regions([box(0, 0, 64, 64)])
 
 
 def check(component: type[Component], work_dir: Path) -> list[str]:
@@ -175,7 +184,7 @@ def _unknown_types(component: type[Component], declared: dict[str, Value]) -> li
 
 
 def _step(step: Step, work_dir: Path) -> list[str]:
-    """Check a step keeps every item and gives its value as declared.
+    """Check a step keeps every item, gives its value as declared and keeps the band.
 
     Args:
         step: The step, built from its example options.
@@ -188,16 +197,24 @@ def _step(step: Step, work_dir: Path) -> list[str]:
     if takes.type == "slide" or step.gives.type == "slide":
         return _slide_step(step, takes, work_dir)
     failures = []
-    for n in (1, 3):
-        values = fake_values(takes, n)
-        out = np.asarray(run_component(step, values))
-        if out.ndim == 0 or len(out) != n:
-            got = 0 if out.ndim == 0 else len(out)
-            failures.append(f"gave {got} values for {n}; a step keeps every item")
-            continue
-        taken = Value(None, str(values.dtype), tuple(values.shape[1:]))
-        want = step.gives.resolve(step.options).given(takes, taken)
-        failures += _value_matches(want, out, "gives")
+    with RunContext(work_dir / "run", chain.fake_inputs(step, work_dir)) as run:
+        for n in (1, 3):
+            values = fake_values(takes, n)
+            if isinstance(step, MapStep):
+                items = chain.fake_items(takes, n)
+                out = np.asarray(step.map(items, run).values)
+            else:
+                out = np.asarray(run_component(step, values))
+            if out.ndim == 0 or len(out) != n:
+                got = 0 if out.ndim == 0 else len(out)
+                failures.append(f"gave {got} values for {n}; a step keeps every item")
+                continue
+            taken = Value(None, str(values.dtype), tuple(values.shape[1:]))
+            want = step.gives.resolve(step.options).given(takes, taken)
+            failures += _value_matches(want, out, "gives")
+        if not failures:
+            item = chain.fake_items(takes, 1).with_validity(FAKE_BAND)
+            failures += _band_kept(step, item, step.map(item, run))
     return failures
 
 
@@ -221,9 +238,9 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
             run.slide_item()
             if takes.type == "slide"
             else chain.fake_items(replace(chain.known(takes), count="one"), 1)
-        )
+        ).with_validity(FAKE_BAND)
         out = step.map(item, run)
-    failures = []
+    failures = _band_kept(step, item, out)
     if len(out) != 1 or out.keys != item.keys:
         failures.append(
             f"gave {len(out)} items with keys {out.keys}; a step keeps them"
@@ -231,6 +248,25 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
     taken = Value(takes.type, takes.dtype, item.values.shape[1:], takes.count)
     want = replace(contract.gives.given(contract.takes, taken), count="many")
     return failures + _value_matches(want, np.asarray(out.values), "gives")
+
+
+def _band_kept(step: Step, item: Items, out: Items) -> list[str]:
+    """Check a step that does not narrow gives on the band it was given.
+
+    Args:
+        step: The step.
+        item: What it was given, with a band that is not the default.
+        out: What its `map` gave.
+
+    Returns:
+        What failed.
+    """
+    if step.narrows or out.validity is item.validity:
+        return []
+    return [
+        "gave another band than it was given; only a step with `narrows = True` "
+        "may change it"
+    ]
 
 
 def _value_matches(declared: Value, values: np.ndarray, what: str) -> list[str]:
