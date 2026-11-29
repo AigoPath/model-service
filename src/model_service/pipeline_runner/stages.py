@@ -27,8 +27,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor, Future
 
     from components import Cut, Key, Producer, RunContext
-    from model_service.pipeline_runner.mappers import Mapper
-    from model_service.pipeline_runner.plan import Fan, Stage
+    from model_service.pipeline_runner.plan import Fan, Mapper, Stage
     from model_service.pipeline_runner.streaming import Concurrency
     from model_service.pipeline_runner.timing import Timings
 

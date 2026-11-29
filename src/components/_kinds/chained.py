@@ -5,13 +5,14 @@ value before it and gives the next. The kinds that sit in the chain are the
 step (a map: one item in, one out), the split (one item to many) and the
 gather (many to one). Each answers for its own item count in `link`, so the
 catalog checks a chain without asking which kind is which; the runner is the
-one place that sorts them, to build its stages.
+one place that sorts them, to build its stages. A chained component is itself
+a pipeline step, beside the catalog's model step.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from components._kinds.component import Component
 from components._kinds.slot import Slot
@@ -97,6 +98,33 @@ class Chained(Component):
             The options, or None for a component that cuts no such tiles.
         """
         return None
+
+    def with_geometry(self, values: dict[str, Any]) -> Self:
+        """The component rebuilt with its tile geometry options set.
+
+        Args:
+            values: The options, `tile_size` and `mpp` filled in.
+
+        Returns:
+            A new component.
+        """
+        return self.from_options(values)
+
+    def components(self) -> tuple[Self]:
+        """The components a pipeline step runs in the runner's process.
+
+        Returns:
+            This component.
+        """
+        return (self,)
+
+    def models(self) -> tuple[()]:
+        """The models a pipeline step calls.
+
+        Returns:
+            None: a component calls no model.
+        """
+        return ()
 
     def facts(self) -> list[tuple[str, str]]:
         """The reference rows of a chained component: what it takes and gives, and its inputs.

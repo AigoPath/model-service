@@ -67,7 +67,8 @@ def _filled(
     if options is None:
         return step
     given = {"tile_size": options.tile_size, "mpp": options.mpp}
-    taken = after[0].takes_tiles() if after else None
+    models = after[0].models() if after else ()
+    taken = models[0].input.tile_geometry() if models else None
     if taken is None:
         unset = [key for key, value in given.items() if value is None]
         if unset:

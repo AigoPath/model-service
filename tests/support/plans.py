@@ -18,7 +18,6 @@ from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models import Model
 from model_service.catalog.pipelines import (
-    ComponentStep,
     ModelStep,
     Pipeline,
     output,
@@ -138,9 +137,7 @@ def build(
     Raises:
         CatalogInvalid: If the steps do not form a chain ending in a file.
     """
-    wrapped = tuple(
-        ModelStep(s) if isinstance(s, Model) else ComponentStep(s) for s in steps
-    )
+    wrapped = tuple(ModelStep(s) if isinstance(s, Model) else s for s in steps)
     ctx = ResolveContext(REGISTRY, lambda _: "test.yaml", "test")
     walk = chain.follow(
         ctx, chain.End(chain.SLIDE, "the run's slide"), "steps", wrapped

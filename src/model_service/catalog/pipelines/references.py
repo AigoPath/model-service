@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from components import slots
-from model_service.catalog.pipelines.steps import ComponentStep, ModelStep
+from model_service.catalog.pipelines.steps import ModelStep
 
 
 if TYPE_CHECKING:
@@ -52,7 +52,7 @@ class ComponentRef(BaseModel):
         """
         value = {"use": self.use, **(self.model_extra or {})}
         component = ctx.component(slots.STEPS, value, path)
-        return None if component is None else ComponentStep(component)
+        return component
 
 
 class ModelRef(BaseModel):

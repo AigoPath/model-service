@@ -27,17 +27,12 @@ from model_service.catalog.pipelines.resolved import (
     load_resolved,
     resolve_run,
 )
-from model_service.catalog.pipelines.steps import (
-    ComponentStep,
-    ModelStep,
-    PipelineStep,
-)
+from model_service.catalog.pipelines.steps import ModelStep, PipelineStep
 
 
 __all__ = [
     "FOLDER",
     "Binding",
-    "ComponentStep",
     "InvalidParameters",
     "ModelStep",
     "Parameter",

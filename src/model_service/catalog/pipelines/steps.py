@@ -3,17 +3,19 @@
 Both take a value and give one, and the catalog checks them the same way.
 They differ in where they run. A component step (`{use: <name>, …}`) is code
 the runner calls in its own process: a map, a split or a gather, with options
-a pipeline parameter may set. A model step (`{model: <id>}`) is a request to
-the model's own Serve application, which batches items across runs on its own
-hardware and is pinned by its digest. Each class answers for its kind, so
-nothing but the runner's compiler asks which kind a step is.
+a pipeline parameter may set. The component itself is the step. A model step
+(`{model: <id>}`) is a request to the model's own Serve application, which
+batches items across runs on its own hardware and is pinned by its digest.
+Each answers for its kind, so nothing but the runner's compiler asks which
+kind a step is.
 """
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
+
+from model_service.catalog.chain import Linkable
 
 
 if TYPE_CHECKING:
@@ -21,37 +23,16 @@ if TYPE_CHECKING:
     from model_service.catalog.models import Model
 
 
-class PipelineStep(ABC):
-    """One entry of a pipeline's `steps:`; it fits `chain.Linkable`."""
+class PipelineStep(Linkable, Protocol):
+    """One entry of a pipeline's `steps:`: a `Chained` component or a `ModelStep`."""
 
-    @property
-    @abstractmethod
-    def label(self) -> str:
-        """How errors name the step, e.g. "`normalize`" or "model `virchow2`"."""
-
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        """The component's name, or the model's ID."""
-
-    @abstractmethod
-    def link(self, incoming: Value) -> Contract:
-        """What the step takes and gives after the value `incoming`.
-
-        Args:
-            incoming: The value at the end of the chain so far.
-
-        Returns:
-            The contract.
-        """
-
-    @abstractmethod
     def spelled_out(self) -> dict[str, Any]:
         """The step as a run's document records it.
 
         Returns:
             A catalog value with every option written out.
         """
+        ...
 
     def inputs(self) -> dict[str, bool]:
         """The run inputs the step reads beside the slide.
@@ -59,15 +40,15 @@ class PipelineStep(ABC):
         Returns:
             Input name to whether it is required.
         """
-        return {}
+        ...
 
     def components(self) -> tuple[Chained, ...]:
         """The components the step runs in the runner's process.
 
         Returns:
-            One for a component step, none for a model step.
+            The component itself for a component step, none for a model step.
         """
-        return ()
+        ...
 
     def models(self) -> tuple[Model, ...]:
         """The models the step calls.
@@ -75,7 +56,7 @@ class PipelineStep(ABC):
         Returns:
             One for a model step, none for a component step.
         """
-        return ()
+        ...
 
     def tile_geometry(self) -> TileGeometryOptions | None:
         """The tile geometry options of the step, if it cuts tiles.
@@ -83,16 +64,7 @@ class PipelineStep(ABC):
         Returns:
             The options, or None for a step that does not.
         """
-        return None
-
-    def takes_tiles(self) -> tuple[int, float] | None:
-        """The tile size and resolution a tiling step right before it could take.
-
-        Returns:
-            `(edge, mpp)` when the step takes square tiles of fixed size at a
-            known resolution, else None.
-        """
-        return None
+        ...
 
     def with_geometry(self, values: dict[str, Any]) -> PipelineStep:
         """The step with its tile geometry options set.
@@ -101,88 +73,13 @@ class PipelineStep(ABC):
             values: The options, `tile_size` and `mpp` included.
 
         Returns:
-            The new step; one that cuts no tiles is returned as it is.
+            The new step.
         """
-        return self
+        ...
 
 
 @dataclass(frozen=True)
-class ComponentStep(PipelineStep):
-    """A component the runner calls in its own process, `{use: <name>, …}`.
-
-    Attributes:
-        component: The component: a step, a split or a gather.
-    """
-
-    component: Chained
-
-    @property
-    def label(self) -> str:
-        """The component's name in backticks."""
-        return self.component.label
-
-    @property
-    def name(self) -> str:
-        """The component's name."""
-        return self.component.name
-
-    def link(self, incoming: Value) -> Contract:
-        """The component's contract after `incoming`.
-
-        Args:
-            incoming: The value at the end of the chain so far.
-
-        Returns:
-            The contract.
-        """
-        return self.component.link(incoming)
-
-    def spelled_out(self) -> dict[str, Any]:
-        """`use` and every option.
-
-        Returns:
-            The component as a catalog value.
-        """
-        return self.component.spelled_out()
-
-    def inputs(self) -> dict[str, bool]:
-        """The inputs the component reads.
-
-        Returns:
-            Input name to whether it is required.
-        """
-        return self.component.inputs()
-
-    def components(self) -> tuple[Chained, ...]:
-        """The component.
-
-        Returns:
-            A tuple of the one component.
-        """
-        return (self.component,)
-
-    def tile_geometry(self) -> TileGeometryOptions | None:
-        """The component's tile geometry options, if it cuts tiles.
-
-        Returns:
-            The options, or None.
-        """
-        return self.component.tile_geometry()
-
-    def with_geometry(self, values: dict[str, Any]) -> ComponentStep:
-        """The step with its component rebuilt for the geometry.
-
-        Args:
-            values: The component's options, geometry filled in.
-
-        Returns:
-            A new step.
-        """
-        return ComponentStep(self.component.from_options(values))
-
-
-@dataclass(frozen=True)
-class ModelStep(PipelineStep):
+class ModelStep:
     """A request to a model's Serve application per item, `{model: <id>}`.
 
     It takes `model.takes` and gives `model.gives`; any step that gives the
@@ -198,11 +95,6 @@ class ModelStep(PipelineStep):
     def label(self) -> str:
         """`model` and the model's ID."""
         return f"model `{self.model.id}`"
-
-    @property
-    def name(self) -> str:
-        """The model's ID."""
-        return self.model.id
 
     def link(self, incoming: Value) -> Contract:
         """The model's contract after `incoming`.
@@ -223,7 +115,23 @@ class ModelStep(PipelineStep):
         """
         return {"model": self.model.id}
 
-    def models(self) -> tuple[Model, ...]:
+    def inputs(self) -> dict[str, bool]:
+        """A model reads no run inputs.
+
+        Returns:
+            Nothing.
+        """
+        return {}
+
+    def components(self) -> tuple[()]:
+        """A model step runs no component in the runner's process.
+
+        Returns:
+            Nothing.
+        """
+        return ()
+
+    def models(self) -> tuple[Model]:
         """The model.
 
         Returns:
@@ -231,11 +139,21 @@ class ModelStep(PipelineStep):
         """
         return (self.model,)
 
-    def takes_tiles(self) -> tuple[int, float] | None:
-        """The geometry of the tiles the model takes.
+    def tile_geometry(self) -> None:
+        """A model cuts no tiles.
 
         Returns:
-            What the model's input declares, if it is square, fixed and at a
-            known resolution.
+            None.
         """
-        return self.model.input.tile_geometry()
+        return None
+
+    def with_geometry(self, values: dict[str, Any]) -> ModelStep:
+        """A model step has no tile geometry to set.
+
+        Args:
+            values: Unused.
+
+        Returns:
+            The step as it is.
+        """
+        return self
