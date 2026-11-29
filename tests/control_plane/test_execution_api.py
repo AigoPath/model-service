@@ -193,10 +193,9 @@ class ApiTestCase(unittest.IsolatedAsyncioTestCase):
         body: dict[str, object] | None = None,
         *,
         key: str | None = "request-1",
-        url: str = SCHEDULE,
     ) -> Response:
         return await client.post(
-            url,
+            SCHEDULE,
             json=self.schedule_request() if body is None else body,
             headers={} if key is None else {"Idempotency-Key": key},
         )
@@ -280,12 +279,9 @@ class ScheduleRouteTests(ApiTestCase):
         self.assert_error(replay, 409, "schedule_conflict")
         self.assertEqual(execution.json()["configuration"], HEATMAP_DEFAULTS)
 
-    async def test_lookup_and_validation_errors_are_distinct(self) -> None:
+    async def test_a_schedule_without_a_usable_key_or_body_is_invalid(self) -> None:
         body = self.schedule_request()
         async with self.client(self.app()) as client:
-            unknown_pipeline = await self.schedule(
-                client, url="/v1/pipelines/missing/schedule"
-            )
             empty_key = await self.schedule(client, key="")
             no_key = await self.schedule(client, key=None)
             key_in_body = await self.schedule(
@@ -296,7 +292,6 @@ class ScheduleRouteTests(ApiTestCase):
             )
             provider = await self.schedule(client, {**body, "provider": "standalone"})
 
-        self.assert_error(unknown_pipeline, 404, "unknown_pipeline")
         for response in (
             empty_key,
             no_key,

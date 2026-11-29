@@ -167,13 +167,25 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "changes", "status", "code"),
+    ("path", "changes", "status", "code", "named"),
     [
-        ("/v1/pipelines/missing/run", {}, 404, "unknown_pipeline"),
-        (RUN, {"configuration": {"model_id": "x"}}, 422, "invalid_request"),
-        (RUN, {"configuration": {"stride_fraction": -1}}, 422, "invalid_request"),
-        (RUN, {"configuration": {"stride_fraction": 0.01}}, 422, "invalid_request"),
-        (RUN, {"inputs": {}}, 422, "invalid_request"),
+        ("/v1/pipelines/missing/run", {}, 404, "unknown_pipeline", "pipeline"),
+        (RUN, {"configuration": {"model_id": "x"}}, 422, "invalid_request", "model_id"),
+        (
+            RUN,
+            {"configuration": {"stride_fraction": -1}},
+            422,
+            "invalid_request",
+            "stride_fraction",
+        ),
+        (
+            RUN,
+            {"configuration": {"stride_fraction": 0.01}},
+            422,
+            "invalid_request",
+            "stride_fraction",
+        ),
+        (RUN, {"inputs": {}}, 422, "invalid_request", "slide"),
         (
             RUN,
             {
@@ -184,32 +196,35 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
             },
             422,
             "invalid_request",
+            "mask",
         ),
-        (RUN, {"deadline_at": "2000-01-01T00:00:00+00:00"}, 422, "invalid_request"),
-        (RUN, {"deadline_at": "2100-01-01T00:00:00"}, 422, "invalid_request"),
+        (
+            RUN,
+            {"deadline_at": "2000-01-01T00:00:00+00:00"},
+            422,
+            "invalid_request",
+            "deadline_at",
+        ),
+        (
+            RUN,
+            {"deadline_at": "2100-01-01T00:00:00"},
+            422,
+            "invalid_request",
+            "deadline_at",
+        ),
     ],
 )
 async def test_a_run_the_pipeline_cannot_take_is_refused_before_dispatch(
-    path: str, changes: dict[str, object], status: int, code: str
+    path: str, changes: dict[str, object], status: int, code: str, named: str
 ) -> None:
     runner = FakeRunner()
 
     answered, body = await post(runner, path, **changes)
 
-    assert (answered, body["detail"]["code"]) == (status, code)  # type: ignore[index]
+    detail = body["detail"]
+    assert (answered, detail["code"]) == (status, code)  # type: ignore[index]
+    assert named in detail["message"]  # type: ignore[index]
     assert runner.requests == []
-
-
-async def test_an_invalid_body_names_the_field() -> None:
-    _, body = await post(FakeRunner(), deadline_at="2100-01-01T00:00:00")
-
-    assert "deadline_at" in body["detail"]["message"]  # type: ignore[index]
-
-
-async def test_an_unknown_setting_is_named() -> None:
-    _, body = await post(FakeRunner(), configuration={"model_id": "x"})
-
-    assert "model_id" in body["detail"]["message"]  # type: ignore[index]
 
 
 @pytest.mark.parametrize(
