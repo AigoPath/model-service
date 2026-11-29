@@ -62,15 +62,17 @@ class ModelHost:
                 `<cache_root>/<id>/<first 12 hex digits of the digest>`.
         """
         self.model = model
-        weights = model.loader.fetch(Path(tempfile.mkdtemp(prefix="weights-")))
-        self._run = model.runtime.load(
-            weights,
-            RuntimeContext(
-                cache_dir=cache_root / model.id / model.digest[:12],
-                shape=model.input.shape,
-                max_batch_size=model.batching.max_size,
-            ),
-        )
+        # The runtimes read the weights into memory while loading, so a
+        # download is removed once the runtime holds them.
+        with tempfile.TemporaryDirectory(prefix="weights-") as download:
+            self._run = model.runtime.load(
+                model.loader.fetch(Path(download)),
+                RuntimeContext(
+                    cache_dir=cache_root / model.id / model.digest[:12],
+                    shape=model.input.shape,
+                    max_batch_size=model.batching.max_size,
+                ),
+            )
         self._batcher: Batcher[np.ndarray, np.ndarray] = Batcher(
             self._run_batch,
             max_size=model.batching.max_size,

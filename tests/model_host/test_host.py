@@ -15,7 +15,7 @@ import lz4.frame
 import numpy as np
 import pytest
 
-from components import Runtime
+from components import Loader, Runtime
 from model_service.catalog.models import resolve_model
 from model_service.model_host.guards import ModelInputError, ModelOutputError
 from model_service.model_host.host import ModelHost
@@ -47,7 +47,25 @@ class Recording(Runtime):
         return run
 
 
-REGISTRY = Registry({(c.kind, c.name): c for c in [*default_registry(), Recording]})
+class Downloading(Loader):
+    """Test loader: writes the weights into the download folder it is given."""
+
+    name = "downloading"
+    fetched: ClassVar[list[Path]] = []
+
+    def fetch(self, cache_dir: Path) -> Path:
+        weights = cache_dir / "weights.bin"
+        weights.write_bytes(b"weights")
+        Downloading.fetched.append(weights)
+        return weights
+
+    def revision(self) -> str:
+        return "downloaded"
+
+
+REGISTRY = Registry(
+    {(c.kind, c.name): c for c in [*default_registry(), Recording, Downloading]}
+)
 
 
 def declaration(weights: Path, **blocks: Any) -> dict[str, Any]:
@@ -118,6 +136,22 @@ def test_concurrent_tiles_are_batched_up_to_the_declared_size(
     run(host(document, tmp_path), use)
 
     assert Recording.batches == [4, 4, 2]
+
+
+def test_downloaded_weights_are_removed_once_the_runtime_is_loaded(
+    tmp_path: Path,
+) -> None:
+    document = declaration(
+        tmp_path / "unused",
+        loader={"use": "downloading"},
+        runtime={"use": "recording"},
+    )
+    Downloading.fetched.clear()
+
+    host(document, tmp_path)
+
+    [weights] = Downloading.fetched
+    assert not weights.parent.exists()
 
 
 def test_describe_names_the_digest_weights_and_active_providers(
