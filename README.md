@@ -116,7 +116,7 @@ deploy/helm/              the chart (`model-service`); reads catalog/ through a 
 deploy/images/            the Dockerfiles
 docs/                     guides, generated reference, architecture, dated operations records
 tests/                    unit, catalog, chart and PostgreSQL tests; tests/live/ for the cluster
-tools/                    generate.py for the reference; warm_model.py, request_preprocessing.py for the cluster
+tools/                    generate.py writes the JSON schemas and reference pages
 ```
 
 ## Develop
