@@ -47,7 +47,7 @@ from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaInputState,
     EmpaiaJobContext,
-    EmpaiaJobMode,
+    JobMode,
 )
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
@@ -223,7 +223,7 @@ class ControlledEmpaiaService:
         self.finalize_failures: list[EmpaiaGatewayError] = []
         self.close_failures: list[EmpaiaGatewayError] = []
         self.absent_inputs: set[str] = set()
-        self.mode = EmpaiaJobMode.STANDALONE
+        self.mode = JobMode.STANDALONE
         # The slide's file on the slide volume, which direct access names.
         self.slide_file = fake_slide(Path(mkdtemp()) / "slide.tiff")
         self.finalized = False
@@ -265,7 +265,7 @@ class FakeGateway(StrictGateway):
             raise self._service.configuration_error
         return dict(self._service.configuration)
 
-    async def get_mode(self) -> EmpaiaJobMode:
+    async def get_mode(self) -> JobMode:
         return self._service.mode
 
     async def has_input(self, name: str) -> bool:
@@ -386,7 +386,7 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_jobs_mode_is_recorded(self) -> None:
         now = datetime.now(UTC)
         service = ControlledEmpaiaService()
-        service.mode = EmpaiaJobMode.PREPROCESSING
+        service.mode = JobMode.PREPROCESSING
         repository = InMemoryExecutionRepository(clock=lambda: now)
         provider = adapter(service)
         scheduler = scheduler_for(repository, provider, now)
@@ -395,7 +395,7 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
         execution = await repository.get(scheduled.execution.id)
 
         state = EmpaiaInputState.model_validate(execution.invocation.input_access.state)
-        self.assertEqual(state.mode, EmpaiaJobMode.PREPROCESSING)
+        self.assertEqual(state.mode, JobMode.PREPROCESSING)
         self.assertEqual(execution.priority, Priority.NORMAL)
 
     async def test_gateway_factory_failure_is_classified_during_prepare(self) -> None:

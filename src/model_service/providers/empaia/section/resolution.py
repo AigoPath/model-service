@@ -32,7 +32,7 @@ PATH: YamlPath = ("providers", "empaia")
 
 
 @dataclass(frozen=True)
-class EmpaiaPipelineSettings:
+class ResolvedEmpaiaApp:
     """The EMPAIA app of a pipeline, resolved and checked.
 
     Attributes:
@@ -78,7 +78,7 @@ class EmpaiaPipelineSettings:
 
 def resolve_empaia(
     ctx: ResolveContext, value: object, pipeline: Pipeline
-) -> EmpaiaPipelineSettings | None:
+) -> ResolvedEmpaiaApp | None:
     """Resolve `providers.empaia` and run the EMPAIA checks.
 
     Args:
@@ -114,7 +114,7 @@ def resolve_empaia(
         return None
     if ctx.errors:
         return None
-    return EmpaiaPipelineSettings(
+    return ResolvedEmpaiaApp(
         name=fields.name,
         name_short=fields.name_short,
         description=fields.description,

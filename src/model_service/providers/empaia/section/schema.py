@@ -48,9 +48,9 @@ def empaia_schema(registry: Registry) -> type[BaseModel]:
             type=(kind, Field(description="The EAD type.")),
         )
 
-    inputs = entry("EmpaiaInput", input_types, "the type picks the converter.")
+    inputs = entry("EmpaiaInputEntry", input_types, "the type picks the converter.")
     outputs = entry(
-        "EmpaiaOutput",
+        "EmpaiaOutputEntry",
         output_types,
         "the type and the value type the output writes pick the publisher.",
     )

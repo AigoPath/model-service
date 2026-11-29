@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def known_parameters(
+def configured_parameters(
     known: Collection[str],
     runs: str,
     configuration: dict[str, JsonValue],

@@ -34,7 +34,7 @@
         },
         "inputs": {
           "additionalProperties": {
-            "$ref": "#/$defs/EmpaiaInput"
+            "$ref": "#/$defs/EmpaiaInputEntry"
           },
           "description": "EAD type per input, `{type: <type>, …options}`; slide is wsi and region_of_interest rectangle unless given.",
           "title": "Inputs",
@@ -42,7 +42,7 @@
         },
         "outputs": {
           "additionalProperties": {
-            "$ref": "#/$defs/EmpaiaOutput"
+            "$ref": "#/$defs/EmpaiaOutputEntry"
           },
           "description": "EAD type per published pipeline output, `{type: <type>, …options}`.",
           "minProperties": 1,
@@ -64,7 +64,7 @@
       "title": "EmpaiaApp",
       "type": "object"
     },
-    "EmpaiaInput": {
+    "EmpaiaInputEntry": {
       "additionalProperties": true,
       "description": "`{type: <EAD type>, …options}`: the type picks the converter.",
       "properties": {
@@ -84,10 +84,10 @@
       "required": [
         "type"
       ],
-      "title": "EmpaiaInput",
+      "title": "EmpaiaInputEntry",
       "type": "object"
     },
-    "EmpaiaOutput": {
+    "EmpaiaOutputEntry": {
       "additionalProperties": true,
       "description": "`{type: <EAD type>, …options}`: the type and the value type the output writes pick the publisher.",
       "properties": {
@@ -107,7 +107,7 @@
       "required": [
         "type"
       ],
-      "title": "EmpaiaOutput",
+      "title": "EmpaiaOutputEntry",
       "type": "object"
     },
     "JsonValue": {},

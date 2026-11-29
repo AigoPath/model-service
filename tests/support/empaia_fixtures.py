@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from components import DirectAccess
     from model_service.contracts.json_values import JsonValue
     from model_service.providers.empaia.app_service.gateway import (
-        EmpaiaJobMode,
+        JobMode,
         MutationGuard,
     )
 
@@ -94,7 +94,7 @@ class StrictGateway(EmpaiaGateway):
     async def get_configuration(self) -> dict[str, JsonValue]:
         raise AssertionError("unexpected get_configuration")
 
-    async def get_mode(self) -> EmpaiaJobMode:
+    async def get_mode(self) -> JobMode:
         raise AssertionError("unexpected get_mode")
 
     async def has_input(self, name: str) -> bool:

@@ -7,7 +7,7 @@ providers:
     name_short: ProstHM
     description: Classifies prostate tissue and shows the scores as a heatmap.
     modes:
-      standalone: {parameters: [stride_fraction]}   # settings users fill in
+      standalone: {parameters: [stride_fraction]}   # standalone parameters
       preprocessing: {triggers: [{tissue: PROSTATE, stain: H_AND_E}]}
     inputs:                           # optional: slide is wsi, region_of_interest rectangle
       region_of_interest: {type: rectangle}
@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING
 
 from model_service.catalog.pipelines.section import PipelineSection
 from model_service.providers.empaia.section.resolution import (
-    EmpaiaPipelineSettings,
+    ResolvedEmpaiaApp,
     resolve_empaia,
 )
 from model_service.providers.empaia.section.schema import empaia_schema
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from model_service.registry import Registry
 
 
-class EmpaiaSection(PipelineSection[EmpaiaPipelineSettings]):
+class EmpaiaSection(PipelineSection[ResolvedEmpaiaApp]):
     """`providers.empaia`: the EMPAIA app a pipeline becomes."""
 
     key = "empaia"
@@ -71,7 +71,7 @@ class EmpaiaSection(PipelineSection[EmpaiaPipelineSettings]):
 
     def resolve(
         self, ctx: ResolveContext, raw: object, pipeline: Pipeline
-    ) -> EmpaiaPipelineSettings | None:
+    ) -> ResolvedEmpaiaApp | None:
         """Resolve the app and run the EMPAIA checks.
 
         Args:
@@ -88,4 +88,4 @@ class EmpaiaSection(PipelineSection[EmpaiaPipelineSettings]):
 EMPAIA = EmpaiaSection()
 
 
-__all__ = ["EMPAIA", "EmpaiaPipelineSettings", "EmpaiaSection"]
+__all__ = ["EMPAIA", "EmpaiaSection", "ResolvedEmpaiaApp"]

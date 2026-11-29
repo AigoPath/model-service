@@ -43,6 +43,8 @@ templates never show up as components.
 Each kind's base class in `src/components/_kinds/` (`step.py`, `gather.py`, ...)
 documents the methods to write, and [Components](../reference/components.md) links
 the code of every existing component, often the closest example.
+The EMPAIA types a converter or publisher works with (the job gateway, its
+errors, primitive types) are in `src/components/_kinds/empaia.py`.
 
 ## Write it
 
@@ -257,8 +259,8 @@ declared dimensions, then runs the component the way its kind is used:
   `revision()` is a non-empty string that matches `expected_revision()`;
 - a runtime loads tiny weights into a function that keeps the batch length;
 - a converter's `io_fragment` has a string `type`, and `materialize` reads
-  a fake EMPAIA job (`FakeGateway`) into a file in its directory or a JSON
-  value without writing to the job;
+  a fake EMPAIA job (`FakeGateway`) into a file in its directory without
+  writing to the job;
 - a publisher's `io_fragment` has a `type` it emits, `prepare` on a sample
   file of its format writes nothing, and the commit it returns writes.
 

@@ -248,6 +248,8 @@ the common scheduled-execution model.
 The provider used by RationAI SDK callers that exchange inputs and artifacts
 through shared storage without an external job lifecycle.
 _Avoid_: Direct provider, filesystem mode
+Not EMPAIA's standalone mode, a job a user starts by hand, whose standalone
+parameters are the pipeline parameters the user fills in per job.
 
 **EMPAIA provider**:
 The provider that relates a scheduled execution to an EMPAIA job and its input

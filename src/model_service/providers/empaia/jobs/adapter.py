@@ -54,9 +54,10 @@ from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGatewayFactory,
     EmpaiaInputState,
     EmpaiaJobContext,
-    EmpaiaJobMode,
+    JobMode,
     Publications,
 )
+from model_service.providers.empaia.ead.vocabulary import AppMode
 from model_service.providers.empaia.jobs.failure_message import fit_failure_message
 from model_service.providers.empaia.jobs.gateways import (
     FINISH_FAILED,
@@ -65,8 +66,8 @@ from model_service.providers.empaia.jobs.gateways import (
 )
 from model_service.providers.empaia.jobs.inputs import job_workspace
 from model_service.providers.empaia.jobs.mapping import (
+    configured_parameters,
     job_inputs,
-    known_parameters,
     raise_preparation_error,
 )
 from model_service.providers.empaia.jobs.payload import (
@@ -252,7 +253,9 @@ class EmpaiaProviderAdapter(ProviderAdapter):
             # A standalone job was started by hand and someone waits for it;
             # preprocessing runs unattended.
             priority=(
-                Priority.HIGH if mode is EmpaiaJobMode.STANDALONE else Priority.NORMAL
+                Priority.HIGH
+                if mode.app_mode() is AppMode.STANDALONE
+                else Priority.NORMAL
             ),
         )
 
@@ -426,7 +429,7 @@ class EmpaiaProviderAdapter(ProviderAdapter):
 async def _admit_pipeline(
     pipeline: Pipeline,
     configuration: dict[str, JsonValue],
-    mode: EmpaiaJobMode,
+    mode: JobMode,
     gateway: EmpaiaGateway,
     job_id: str,
 ) -> _Admitted:
@@ -438,7 +441,7 @@ async def _admit_pipeline(
 
     Args:
         pipeline: The pipeline the app runs.
-        configuration: The job's provider configuration.
+        configuration: The job's app configuration.
         mode: How the job was started.
         gateway: The job's gateway, for parameters and input presence.
         job_id: The EMPAIA job.
@@ -451,10 +454,10 @@ async def _admit_pipeline(
     """
     app = pipeline.offer(EMPAIA)
     assert app is not None
-    values = known_parameters(
+    values = configured_parameters(
         pipeline.parameters, f"pipeline {pipeline.id}", configuration, job_id
     )
-    if mode is EmpaiaJobMode.STANDALONE:
+    if mode.app_mode() is AppMode.STANDALONE:
         for name in app.parameters:
             values[name] = await read_parameter(gateway, name)
     names = await job_inputs(

@@ -17,7 +17,7 @@ from components import DirectAccess, EmpaiaGatewayError
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGateway,
     EmpaiaJobContext,
-    EmpaiaJobMode,
+    JobMode,
 )
 from model_service.providers.empaia.app_service.responses import (
     ConfigurationResponse,
@@ -97,7 +97,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         value = await self._call(self._client.get_configuration())
         return ConfigurationResponse.parse(value).merged()
 
-    async def get_mode(self) -> EmpaiaJobMode:
+    async def get_mode(self) -> JobMode:
         """Fetch how the job was started.
 
         Returns:
@@ -109,7 +109,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         """
         value = await self._call(self._client.get_mode())
         try:
-            return EmpaiaJobMode(value)
+            return JobMode(value)
         except ValueError as error:
             raise EmpaiaGatewayError.invalid("EMPAIA job mode is unknown") from error
 

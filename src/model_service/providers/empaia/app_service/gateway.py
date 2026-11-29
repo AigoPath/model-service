@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from model_service.contracts.json_values import JsonValue
+from model_service.providers.empaia.ead.vocabulary import AppMode
 
 
 if TYPE_CHECKING:
@@ -29,13 +30,24 @@ PROVIDER_NAME = "empaia"
 INPUT_ACCESS_KIND = "empaia"
 
 
-class EmpaiaJobMode(StrEnum):
+class JobMode(StrEnum):
     """How the EMPAIA job was started, as AppService reports it."""
 
     STANDALONE = "STANDALONE"
     PREPROCESSING = "PREPROCESSING"
     POSTPROCESSING = "POSTPROCESSING"
     REPORT = "REPORT"
+
+    def app_mode(self) -> AppMode | None:
+        """The app mode this job runs in.
+
+        Returns:
+            The app mode of the same name, or None for a mode no app offers.
+        """
+        return {
+            JobMode.STANDALONE: AppMode.STANDALONE,
+            JobMode.PREPROCESSING: AppMode.PREPROCESSING,
+        }.get(self)
 
 
 type ComponentUse = dict[str, JsonValue]
@@ -66,7 +78,7 @@ class EmpaiaInputState(EmpaiaJob):
     """
 
     # Recorded at admission; nothing depends on it yet.
-    mode: Annotated[EmpaiaJobMode, Field(strict=False)]
+    mode: Annotated[JobMode, Field(strict=False)]
     inputs: dict[str, ComponentUse]
 
 
@@ -141,11 +153,11 @@ class EmpaiaGateway(ABC):
 
     @abstractmethod
     async def get_configuration(self) -> dict[str, JsonValue]:
-        """Fetch the job's resolved provider configuration as JSON values."""
+        """Fetch the job's resolved app configuration as JSON values."""
         ...
 
     @abstractmethod
-    async def get_mode(self) -> EmpaiaJobMode:
+    async def get_mode(self) -> JobMode:
         """Fetch how the job was started."""
         ...
 

@@ -21,7 +21,7 @@ from model_service.reference.markdown import (
 if TYPE_CHECKING:
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import Pipeline, PipelineOutput, PipelineStep
-    from model_service.providers.empaia.section import EmpaiaPipelineSettings
+    from model_service.providers.empaia.section import ResolvedEmpaiaApp
 
 
 def pipelines_page(catalog: Catalog) -> str:
@@ -152,11 +152,11 @@ def _output(output: PipelineOutput) -> str:
     return f"`{output.name}`: [`{found.name}`](formats.md#{found.name}) (`.{found.extension}`)"
 
 
-def _empaia(app: EmpaiaPipelineSettings) -> str:
+def _empaia(app: ResolvedEmpaiaApp) -> str:
     """The EMPAIA app a pipeline becomes, in one line.
 
     Args:
-        app: The resolved EMPAIA settings.
+        app: The resolved EMPAIA app.
 
     Returns:
         Its name, modes, published outputs, job parameters and triggers.

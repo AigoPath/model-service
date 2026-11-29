@@ -30,7 +30,7 @@ from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaInputState,
     EmpaiaJobContext,
-    EmpaiaJobMode,
+    JobMode,
 )
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.inputs import EmpaiaInputAccessFactory
@@ -82,7 +82,7 @@ PIPELINE = """
 class AppService:
     """One EMPAIA job's App Service: what it answers and what it was told."""
 
-    def __init__(self, slide: Path, mode: EmpaiaJobMode) -> None:
+    def __init__(self, slide: Path, mode: JobMode) -> None:
         self.slide = slide
         self.mode = mode
         self.configuration: dict[str, JsonValue] = {"aigopath_viewer": "{}"}
@@ -94,7 +94,7 @@ class AppService:
                 "height": 128,
             },
         }
-        if mode is EmpaiaJobMode.PREPROCESSING:
+        if mode is JobMode.PREPROCESSING:
             self.inputs = {}
         self.reads: list[str] = []
         self.progress: list[float] = []
@@ -114,7 +114,7 @@ class Gateway(StrictGateway):
     async def get_configuration(self) -> dict[str, JsonValue]:
         return dict(self.service.configuration)
 
-    async def get_mode(self) -> EmpaiaJobMode:
+    async def get_mode(self) -> JobMode:
         return self.service.mode
 
     async def has_input(self, name: str) -> bool:
@@ -247,7 +247,7 @@ def slide(tmp_path: Path) -> Path:
 async def test_a_standalone_job_runs_the_pipeline_and_publishes_its_heatmap(
     tmp_path: Path, catalog: Catalog, slide: Path
 ) -> None:
-    service = AppService(slide, EmpaiaJobMode.STANDALONE)
+    service = AppService(slide, JobMode.STANDALONE)
     deployment = Deployment(tmp_path, catalog, service)
     async for client in deployment.client():
         posted = await client.post("/v1/empaia/pipelines/a1", json=job())
@@ -290,7 +290,7 @@ async def test_a_standalone_job_runs_the_pipeline_and_publishes_its_heatmap(
 async def test_a_preprocessing_job_gets_the_slide_alone(
     tmp_path: Path, catalog: Catalog, slide: Path
 ) -> None:
-    service = AppService(slide, EmpaiaJobMode.PREPROCESSING)
+    service = AppService(slide, JobMode.PREPROCESSING)
     deployment = Deployment(tmp_path, catalog, service)
     async for client in deployment.client():
         posted = await client.post("/v1/empaia/pipelines/a1", json=job())
@@ -308,7 +308,7 @@ async def test_a_preprocessing_job_gets_the_slide_alone(
 async def test_a_form_field_overrides_the_app_configuration(
     tmp_path: Path, catalog: Catalog, slide: Path
 ) -> None:
-    service = AppService(slide, EmpaiaJobMode.STANDALONE)
+    service = AppService(slide, JobMode.STANDALONE)
     service.configuration["stride_fraction"] = 0.25
     deployment = Deployment(tmp_path, catalog, service)
     async for client in deployment.client():
@@ -324,7 +324,7 @@ async def test_a_form_field_overrides_the_app_configuration(
 async def test_the_app_configuration_overrides_the_default(
     tmp_path: Path, catalog: Catalog, slide: Path
 ) -> None:
-    service = AppService(slide, EmpaiaJobMode.PREPROCESSING)
+    service = AppService(slide, JobMode.PREPROCESSING)
     service.configuration["stride_fraction"] = 0.25
     deployment = Deployment(tmp_path, catalog, service)
     async for client in deployment.client():
@@ -341,9 +341,7 @@ async def test_the_app_configuration_overrides_the_default(
 async def test_the_same_job_posted_twice_runs_once(
     tmp_path: Path, catalog: Catalog, slide: Path
 ) -> None:
-    deployment = Deployment(
-        tmp_path, catalog, AppService(slide, EmpaiaJobMode.PREPROCESSING)
-    )
+    deployment = Deployment(tmp_path, catalog, AppService(slide, JobMode.PREPROCESSING))
     async for client in deployment.client():
         first = await client.post("/v1/empaia/pipelines/a1", json=job())
         again = await client.post("/v1/empaia/pipelines/a1", json=job())
@@ -367,9 +365,7 @@ async def test_an_pipeline_not_offered_in_empaia_is_refused(
     status: int,
     code: str,
 ) -> None:
-    deployment = Deployment(
-        tmp_path, catalog, AppService(slide, EmpaiaJobMode.STANDALONE)
-    )
+    deployment = Deployment(tmp_path, catalog, AppService(slide, JobMode.STANDALONE))
     async for client in deployment.client():
         refused = await client.post(f"/v1/empaia/pipelines/{pipeline_id}", json=job())
 
