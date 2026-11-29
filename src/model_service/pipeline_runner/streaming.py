@@ -23,7 +23,7 @@ class Concurrency:
     """How much of one run happens at once; the defaults are the replica settings'.
 
     Attributes:
-        read_threads: Threads for source loads and component steps.
+        read_threads: Threads for slide reads and component steps.
         in_flight: Keys being processed at once, at least; a run raises it
             to its largest model batch.
     """

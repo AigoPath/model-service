@@ -1,7 +1,7 @@
-"""The value a pipeline passes from step to step, and the batch carrying it.
+"""The value a pipeline passes from step to step.
 
-One value flows through a pipeline: the source gives it, each step takes it
-and gives the next, the sinks take the last. A component declares what it
+One value flows through a pipeline: it starts as the slide, each step takes
+it and gives the next, the outputs take the last. A component declares what it
 takes and gives as a `Value`: a value type (`image`, `scores`, `embedding`,
 ...), a dtype, a shape without the batch axis, a count (`one` item or `many`)
 and optionally a resolution. A dimension is a fixed size, `None` for any
@@ -12,9 +12,6 @@ its value, or else a name bound to the size of the value taken, so
 The type is the name of a value type, which the `model_service.value_types`
 package declares; this module only carries the name, because `components`
 must not import `model_service`.
-
-Beside the value rides the context the source adds per tile, e.g. its
-position; steps never see it, sinks use it to place values.
 """
 
 from __future__ import annotations
@@ -25,7 +22,6 @@ from typing import TYPE_CHECKING, Literal
 
 
 if TYPE_CHECKING:
-    import numpy as np
     from pydantic import BaseModel
 
 
@@ -164,32 +160,3 @@ class Value:
         dims = tuple(bound.get(d) if isinstance(d, str) else d for d in self.shape)
         origin = value.origin if bound else self.origin
         return replace(carried, shape=dims, origin=origin)
-
-
-@dataclass(frozen=True, eq=False)
-class Batch:
-    """Some tiles' values and their context.
-
-    Attributes:
-        values: The value of each item, stacked: `(items, *shape)`.
-        context: Per-item fields the source adds (e.g. `tile_x`, `tile_y`),
-            each `(items,)`.
-    """
-
-    values: np.ndarray
-    context: dict[str, np.ndarray] = field(default_factory=dict)
-
-    def __len__(self) -> int:
-        """The number of items."""
-        return len(self.values)
-
-    def with_values(self, values: np.ndarray) -> Batch:
-        """The same items with new values, as a step gives them.
-
-        Args:
-            values: One value per item.
-
-        Returns:
-            A batch with `values` and this batch's context.
-        """
-        return replace(self, values=values)

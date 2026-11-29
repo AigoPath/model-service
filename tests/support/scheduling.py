@@ -45,7 +45,7 @@ def stored_target(pipeline_id: str, models: tuple[str, ...] = ()) -> ExecutionTa
     document: JsonObject = {
         "id": pipeline_id,
         "steps": [{"model": model} for model in models],
-        "sinks": [],
+        "outputs": {},
     }
     return ExecutionTarget(pipeline_id, models, f"digest-{pipeline_id}", document)
 
@@ -61,9 +61,8 @@ def scheduling_catalog() -> Catalog:
                 root,
                 f"pipelines/{pipeline_id}.yaml",
                 f"""
-                source: {{use: slide_tiles}}
-                steps: [{{model: {model_id}}}]
-                sinks: [{{use: score_grid, output: heatmap}}]
+                steps: [{{use: tiles}}, {{model: {model_id}}}]
+                outputs: {{heatmap: {{use: stitch}}}}
                 """,
             )
         return load_catalog(root, registry=REGISTRY)

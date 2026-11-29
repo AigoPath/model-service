@@ -222,18 +222,17 @@ def test_an_output_may_take_either_count() -> None:
     assert Either.takes.count == "one"
 
 
-def test_the_steps_slot_takes_steps_splits_and_gathers_and_the_old_one_only_steps() -> (
+def test_the_steps_slot_takes_steps_splits_and_gathers_and_outputs_take_the_rest() -> (
     None
 ):
     registry = default_registry()
 
     assert registry.lookup(slots.STEPS, "tiles") is Tiles
     assert registry.lookup(slots.STEPS, "sigmoid") is Sigmoid
-    assert registry.lookup(slots.MAP_STEPS, "tiles") is None
-    assert registry.lookup(slots.MAP_STEPS, "sigmoid") is Sigmoid
+    assert registry.lookup(slots.STEPS, "write") is None
     assert registry.lookup(slots.OUTPUTS, "tiles") is None
     assert slots.STEPS.noun == "step, split or gather"
-    assert slots.SINKS.noun == "sink"
+    assert slots.OUTPUTS.noun == "output or gather"
 
 
 def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:

@@ -1,14 +1,13 @@
 """Helpers for testing a component in isolation, without a cluster.
 
 - `fake_slide(path)`: a small tiled TIFF that OpenSlide and pyvips open;
-- `fake_frame()`: the frame row a slide source gives, for sinks;
 - `fake_model(output=…)`: a model stand-in for `model.` dimensions,
   batch calls and the host's `infer(tile)`;
 - `positional_slide(path)`: a pyramidal slide, several non-integer levels,
   whose pixels spell their own position at every level;
 - `handles_for(resolved)`, `CATALOG_MODELS`, `identity`: model handles shaped
   like the catalog's models, with outputs that are exact functions of the tile;
-- `run_component(component, data)`: run a step, source or sink once;
+- `run_component(component, data)`: run a step once;
 - `splitting.run_split(split, inputs, work_dir)`: cut an item with a split and
   load every position;
 - `FakeGateway(directory)`: a fake EMPAIA job for converters and publishers;
@@ -29,9 +28,8 @@ from tests.components.helpers.handles import (
     identity,
 )
 from tests.components.helpers.models import FakeModel, fake_model
-from tests.components.helpers.running import SourceRun, fake_batch, run_component
+from tests.components.helpers.running import run_component
 from tests.components.helpers.slides import (
-    fake_frame,
     fake_slide,
     position_of,
     positional_pixels,
@@ -45,10 +43,7 @@ __all__ = [
     "FakeGateway",
     "FakeHandle",
     "FakeModel",
-    "SourceRun",
     "conformance",
-    "fake_batch",
-    "fake_frame",
     "fake_model",
     "fake_slide",
     "handles_for",

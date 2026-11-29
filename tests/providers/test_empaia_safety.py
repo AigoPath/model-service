@@ -55,7 +55,7 @@ def heatmap_success(artifact: Path) -> ProviderSuccess:
             "prostate-heatmap",
             ("prostate-classifier-1",),
             "digest",
-            {"sinks": [{"use": "score_grid", "output": "heatmap"}]},
+            {"outputs": {"heatmap": {"use": "stitch"}}},
         ),
     )
 

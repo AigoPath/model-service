@@ -36,7 +36,6 @@ from model_service.contracts.failures import (
 )
 from model_service.contracts.log_context import logging_execution
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
-from model_service.formats.known import get_format
 from model_service.pipeline_runner.models import RayModel
 from model_service.pipeline_runner.progress import reporting_progress
 from model_service.pipeline_runner.run import run_pipeline
@@ -178,7 +177,7 @@ class PipelineReplica:
                 )
         finally:
             await self._close(access)
-        formats = {s.options.output: get_format(s.format) for s in pipeline.sinks}
+        formats = {o.name: o.format for o in pipeline.outputs}
         return RunResult(
             outputs={
                 name: SharedArtifact(str(path), formats[name].media_type)
@@ -324,10 +323,7 @@ def _outputs(
     Raises:
         InvalidInvocation: For `output_path` with more than one output.
     """
-    paths = {
-        s.options.output: f"{s.options.output}.{get_format(s.format).extension}"
-        for s in pipeline.sinks
-    }
+    paths = {o.name: f"{o.name}.{o.format.extension}" for o in pipeline.outputs}
     if invocation.output_path is not None:
         if len(paths) != 1:
             raise InvalidInvocation(

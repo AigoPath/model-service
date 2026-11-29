@@ -38,12 +38,12 @@ def catalog(tmp_path: Path) -> Catalog:
         parameters:
           stride_fraction: {default: 0.5}
           skip_background: {default: true}
-        source:
-          use: slide_tiles
-          stride_fraction: {parameter: stride_fraction}
-          skip_background: {parameter: skip_background}
-        steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        steps:
+          - use: tiles
+            stride_fraction: {parameter: stride_fraction}
+            skip_background: {parameter: skip_background}
+          - {model: m1}
+        outputs: {heatmap: {use: stitch}}
         """,
     )
     return load_catalog(root, registry=REGISTRY)
@@ -59,17 +59,28 @@ def test_a_run_resolves_every_option_and_names_its_models(
         "stride_fraction": 0.25,
         "skip_background": True,
     }
-    assert resolved.document["source"] == {
-        "use": "slide_tiles",
-        "tile_size": 64,
-        "mpp": 0.5,
-        "region_of_interest": "optional",
-        "stride_fraction": 0.25,
-        "skip_background": True,
-        "min_tissue_fraction": 0.0,
+    assert resolved.document["steps"] == [
+        {
+            "use": "tiles",
+            "tile_size": 64,
+            "mpp": 0.5,
+            "region_of_interest": "optional",
+            "stride_fraction": 0.25,
+            "skip_background": True,
+            "min_tissue_fraction": 0.0,
+        },
+        {"model": "m1"},
+    ]
+    assert resolved.document["outputs"] == {"heatmap": {"use": "stitch", "mpp": None}}
+    assert set(resolved.document) == {
+        "id",
+        "summary",
+        "parameters",
+        "steps",
+        "outputs",
+        "models",
+        "digest",
     }
-    assert resolved.document["steps"] == [{"model": "m1"}]
-    assert resolved.document["sinks"] == [{"use": "score_grid", "output": "heatmap"}]
     assert resolved.document["models"] == {
         "m1": {"digest": m1.digest, "declaration": m1.declaration}
     }
@@ -115,7 +126,7 @@ def test_the_digest_follows_parameters_and_models(
 
 def test_a_changed_document_is_refused(catalog: Catalog) -> None:
     document = copy.deepcopy(resolve_run(catalog, "a1").document)
-    document["source"]["stride_fraction"] = 0.1
+    document["steps"][0]["stride_fraction"] = 0.1
 
     with pytest.raises(ResolvedPipelineInvalid, match="digest"):
         load_resolved(document, registry=REGISTRY)
@@ -151,9 +162,8 @@ def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
         root,
         "pipelines/a1.yaml",
         """
-        source: {use: slide_tiles}
-        steps: [{model: encoder}, {model: head}]
-        sinks: [{use: score_grid, output: heatmap}]
+        steps: [{use: tiles}, {model: encoder}, {model: head}]
+        outputs: {heatmap: {use: stitch}}
         """,
     )
     resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")

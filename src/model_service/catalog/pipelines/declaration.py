@@ -1,4 +1,4 @@
-"""A resolved pipeline: its components, models, inputs, parameters and final value."""
+"""A resolved pipeline: its steps, outputs, models, inputs, parameters and final value."""
 
 from __future__ import annotations
 
@@ -11,8 +11,9 @@ from model_service.catalog.pipelines import tuning
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from components import Sink, Source, Value
+    from components import Value
     from model_service.catalog.models import Model
+    from model_service.catalog.pipelines.outputs import PipelineOutput
     from model_service.catalog.pipelines.parameters import Parameter
     from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
     from model_service.catalog.pipelines.steps import PipelineStep
@@ -26,13 +27,12 @@ class Pipeline:
         id: The pipeline ID, the file name.
         summary: One line saying what it does.
         parameters: What callers may change, by name.
-        source: The source, with its tile geometry filled in.
-        steps: Component steps and model steps, in order.
-        sinks: The sinks.
-        inputs: Input name to whether a run must give it; the union of what
-            the components read.
-        value: The value reaching the sinks, with every size the catalog knows.
-        model: The model that produced it, or None when no model step did.
+        steps: Component steps and model steps, in order, tile geometry
+            filled in.
+        outputs: The outputs, in file order.
+        inputs: Input name to whether a run must give it: the slide, and the
+            union of what the components read.
+        value: The value reaching the outputs, with every size the catalog knows.
         declaration: The file after the environment's patch.
         empaia: The EMPAIA app it becomes, from `providers.empaia`; None if
             it is not offered in EMPAIA.
@@ -41,12 +41,10 @@ class Pipeline:
     id: str
     summary: str
     parameters: Mapping[str, Parameter]
-    source: Source
     steps: tuple[PipelineStep, ...]
-    sinks: tuple[Sink, ...]
+    outputs: tuple[PipelineOutput, ...]
     inputs: Mapping[str, bool]
     value: Value
-    model: Model | None
     declaration: dict[str, Any] = field(compare=False, repr=False)
     empaia: EmpaiaPipelineSettings | None = None
 

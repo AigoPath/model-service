@@ -14,8 +14,6 @@ from components import (
     InputConverter,
     Output,
     Publisher,
-    Sink,
-    Source,
 )
 from model_service.reference.markdown import (
     GENERATED,
@@ -29,7 +27,7 @@ from model_service.reference.markdown import (
 
 
 if TYPE_CHECKING:
-    from components import Component, Slot, Value
+    from components import Component, Slot
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import Pipeline
     from model_service.registry import Registry
@@ -122,11 +120,6 @@ def _kind_facts(built: Component) -> list[list[str]]:
         [name.capitalize(), code(str(getattr(built, name)))]
         for name in type(built).declares
     ]
-    if isinstance(built, Source):
-        source = type(built)
-        rows.append(["Inputs (example options)", _inputs(built.inputs())])
-        rows.append(["Context", _fields(source.context)])
-        rows.append(["Frame", _fields(source.frame)])
     if isinstance(built, Chained):
         if inputs := built.inputs():
             rows.append(["Inputs (example options)", _inputs(inputs)])
@@ -134,27 +127,12 @@ def _kind_facts(built: Component) -> list[list[str]]:
             rows.append(["Reads from the run", ", ".join(map(code, sorted(reads)))])
     if isinstance(built, Gather | Output):
         rows.append(["Items in order", "yes" if built.ordered else "no"])
-    if isinstance(built, Sink):
-        sink = type(built)
-        rows.append(["Writes", f"[`{sink.format}`](formats.md#{sink.format})"])
-        rows.append(
-            ["Context read", ", ".join(map(code, sorted(sink.context_reads))) or "none"]
-        )
-        rows.append(
-            ["Frame fields read", ", ".join(map(code, sorted(sink.frame_reads)))]
-        )
-        rows.append(["Rows in order", "yes" if sink.ordered else "no"])
     if isinstance(built, InputConverter):
         rows.append(["EAD input type", code(built.ead_type)])
         rows.append(["Gives", "a file" if built.gives_file else "a value"])
     if isinstance(built, Publisher):
         publisher = type(built)
-        rows.append(
-            [
-                "Reads",
-                f"[`{publisher.reads_format}`](formats.md#{publisher.reads_format})",
-            ]
-        )
+        rows.append(["Reads", f"value type `{publisher.reads_type}`"])
         rows.append(["EAD output types", ", ".join(map(code, sorted(publisher.emits)))])
     return rows
 
@@ -176,23 +154,8 @@ def _example(component: type[Component]) -> str:
     return flow({"use": component.name, **options})
 
 
-def _fields(fields: dict[str, Value]) -> str:
-    """Context or frame fields as their names and declared types.
-
-    Args:
-        fields: Field name to its type.
-
-    Returns:
-        The fields, comma-separated, or `none`.
-    """
-    return (
-        ", ".join(f"`{name}` {code(str(value))}" for name, value in fields.items())
-        or "none"
-    )
-
-
 def _inputs(inputs: dict[str, bool]) -> str:
-    """A source's inputs and whether each is required.
+    """A component's inputs and whether each is required.
 
     Args:
         inputs: Input name to whether it is required.
@@ -285,4 +248,4 @@ def _components_of(pipeline: Pipeline) -> list[Component]:
     offered: list[Component] = []
     if pipeline.empaia is not None:
         offered = [*pipeline.empaia.inputs.values(), *pipeline.empaia.outputs.values()]
-    return [pipeline.source, *steps, *pipeline.sinks, *offered]
+    return [*steps, *(o.component for o in pipeline.outputs), *offered]

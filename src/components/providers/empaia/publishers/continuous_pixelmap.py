@@ -44,7 +44,7 @@ class ContinuousPixelmap(Publisher):
 
     name = "continuous_pixelmap"
     Options = ContinuousPixelmapOptions
-    reads_format = score_grid.FORMAT.name
+    reads_type = "scores"
     emits = frozenset({"continuous_pixelmap"})
     example_options: ClassVar[dict[str, Any]] = {"type": "continuous_pixelmap"}
     options: ContinuousPixelmapOptions
@@ -64,7 +64,7 @@ class ContinuousPixelmap(Publisher):
         """Refuse a grid of more than one channel.
 
         Args:
-            value: The scores reaching the sinks, `(channels, height, width)`.
+            value: The scores the output writes, `(channels, height, width)`.
 
         Returns:
             The problem, or None for one channel.

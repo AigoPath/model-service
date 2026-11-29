@@ -1,9 +1,10 @@
-"""`stitch`: the same score grid as `score_grid`, from a split's grid, and its placement.
+"""`stitch`: a score grid from a split's grid, and its placement.
 
-Both components get identical tiles and scores, with overlaps, partial edge
-tiles, skipped glass and a non-integer downsample; the files they write are
-read back through the `score_grid` reader and compared exactly. The map-mode
-cases cut a stitched map again and put it back.
+Random scores are stitched over cuts with overlaps, partial edge tiles, skipped
+glass and a non-integer downsample, and the file is read back through the
+`score_grid` reader; the exact grids of the catalog's pipelines are pinned by the
+golden outputs, and the round trips by the stage tests. The map-mode cases cut a
+stitched map again and put it back.
 """
 
 from __future__ import annotations
@@ -14,17 +15,14 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from components import Batch, Items, Placement, RunContext, Value
+from components import Items, Placement, RunContext, Value
 from components.gathers.stitch import Stitch
-from components.sinks.score_grid import ScoreGridSink
-from components.sources.slide_tiles import SlideTiles
 from components.splits.tiles import Tiles
 from model_service.formats import score_grid
 from model_service.value_types import get
 from tests.components.helpers import (
     fake_slide,
     positional_slide,
-    run_component,
 )
 from tests.components.helpers.splitting import run_split
 
@@ -106,52 +104,31 @@ def stitched(
             stitch.release()
 
 
-def both(
+def cut_and_stitch(
     tmp_path: Path,
     slide: Path,
     tile_options: dict[str, Any],
     shape: tuple[int, int, int],
     dtype: Any = np.float32,
     chunk: int = 5,
-) -> tuple[score_grid.ScoreGrid, score_grid.ScoreGrid, Items]:
-    inputs = {"slide": slide}
-    old_dir, new_dir = tmp_path / "old", tmp_path / "new"
-    old_dir.mkdir()
-    new_dir.mkdir()
-    old_tiles = run_component(
-        SlideTiles, inputs, options=tile_options, work_dir=old_dir
-    )
-    cut = run_split(Tiles.from_options(tile_options), inputs, new_dir)  # type: ignore[arg-type]
+) -> tuple[score_grid.ScoreGrid, Items]:
+    """Cut a slide with `tiles`, stitch random scores over the cut, read the file back."""
+    cut = run_split(Tiles.from_options(tile_options), {"slide": slide}, tmp_path)  # type: ignore[arg-type]
     scores = scores_for(len(cut.items), shape, dtype)
-    context = old_tiles.batch.context
-    batches = [
-        Batch(
-            scores[i : i + chunk],
-            {k: v[i : i + chunk] for k, v in context.items()},
-        )
-        for i in range(0, len(scores), chunk)
-    ]
-    old_path = run_component(
-        ScoreGridSink,
-        batches,
-        options={"output": "heatmap"},
-        work_dir=old_dir,
-        frame=old_tiles.frame,
+    result, grid = stitched(
+        tmp_path, cut.grid, cut.items.keys, cut.items.placements, scores, chunk=chunk
     )
-    result, new = stitched(
-        new_dir, cut.grid, cut.items.keys, cut.items.placements, scores, chunk=chunk
-    )
-    return score_grid.read(old_path), new, result
+    return grid, result
 
 
-def assert_same_grid(old: score_grid.ScoreGrid, new: score_grid.ScoreGrid) -> None:
-    np.testing.assert_array_equal(new.values, old.values)
-    np.testing.assert_array_equal(new.scored, old.scored)
-    assert (new.level, new.level_size, new.cell_size, new.mpp) == (
-        old.level,
-        old.level_size,
-        old.cell_size,
-        old.mpp,
+def assert_same_grid(a: score_grid.ScoreGrid, b: score_grid.ScoreGrid) -> None:
+    np.testing.assert_array_equal(a.values, b.values)
+    np.testing.assert_array_equal(a.scored, b.scored)
+    assert (a.level, a.level_size, a.cell_size, a.mpp) == (
+        b.level,
+        b.level_size,
+        b.cell_size,
+        b.mpp,
     )
 
 
@@ -188,17 +165,17 @@ def assert_same_grid(old: score_grid.ScoreGrid, new: score_grid.ScoreGrid) -> No
     ],
     ids=str,
 )
-def test_stitch_writes_the_same_grid_as_score_grid_on_a_slide(
+def test_stitch_covers_the_cells_of_the_tiles_on_a_slide(
     tmp_path: Path,
     tissue_slide: Path,
     tile_options: dict[str, Any],
     shape: Any,
     dtype: Any,
 ) -> None:
-    old, new, _ = both(tmp_path, tissue_slide, tile_options, shape, dtype)
+    new, _ = cut_and_stitch(tmp_path, tissue_slide, tile_options, shape, dtype)
 
-    assert_same_grid(old, new)
     assert new.scored.any()
+    assert new.values.shape[0] == shape[0]
 
 
 @pytest.mark.parametrize(
@@ -228,12 +205,11 @@ def test_stitch_writes_the_same_grid_as_score_grid_on_a_slide(
     ],
     ids=str,
 )
-def test_stitch_writes_the_same_grid_as_score_grid_on_a_pyramid_with_glass(
+def test_stitch_leaves_the_cells_of_skipped_glass_unscored_on_a_pyramid(
     tmp_path: Path, pyramid: Path, tile_options: dict[str, Any], shape: Any, dtype: Any
 ) -> None:
-    old, new, result = both(tmp_path, pyramid, tile_options, shape, dtype)
+    new, result = cut_and_stitch(tmp_path, pyramid, tile_options, shape, dtype)
 
-    assert_same_grid(old, new)
     # Glass tiles were skipped, so not every cell was scored (the one huge tile aside).
     if tile_options["tile_size"] < 1000:
         assert not new.scored.all()
@@ -249,8 +225,8 @@ def test_the_batch_size_does_not_change_the_grid(
     one.mkdir()
     many.mkdir()
 
-    _, by_one, _ = both(one, tissue_slide, options, (1, 8, 8), chunk=1)
-    _, by_many, _ = both(many, tissue_slide, options, (1, 8, 8), chunk=100)
+    by_one, _ = cut_and_stitch(one, tissue_slide, options, (1, 8, 8), chunk=1)
+    by_many, _ = cut_and_stitch(many, tissue_slide, options, (1, 8, 8), chunk=100)
 
     assert_same_grid(by_one, by_many)
 
@@ -260,7 +236,7 @@ def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.5}
 
-    _, new, result = both(tmp_path, pyramid, options, (1, 32, 32))
+    new, result = cut_and_stitch(tmp_path, pyramid, options, (1, 32, 32))
 
     assert len(result) == 1
     assert result.keys == ((),)

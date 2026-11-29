@@ -15,6 +15,7 @@ before anything is reported, so one load lists every mistake.
 from __future__ import annotations
 
 import re
+from collections.abc import Hashable
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -359,7 +360,7 @@ class _Loader:
             )
             return None
         try:
-            document = yaml.safe_load(text)
+            document = yaml.load(text, Loader=_UniqueKeysLoader)
         except yaml.YAMLError as error:
             mark = getattr(error, "problem_mark", None)
             problem = getattr(error, "problem", None) or "unreadable"
@@ -383,6 +384,42 @@ class _Loader:
             )
             return None
         return document
+
+
+class _UniqueKeysLoader(yaml.SafeLoader):  # type: ignore[misc]
+    """A safe YAML loader that refuses a mapping with the same key twice.
+
+    PyYAML keeps the last of two equal keys without a word, which would let
+    a second `heatmap:` under `outputs:` silently replace the first.
+    """
+
+    def construct_mapping(
+        self, node: yaml.MappingNode, deep: bool = False
+    ) -> dict[Hashable, Any]:
+        """Build a mapping, refusing a repeated key.
+
+        Args:
+            node: The YAML mapping node.
+            deep: Whether to build nested values at once.
+
+        Returns:
+            The mapping.
+
+        Raises:
+            yaml.constructor.ConstructorError: Naming the repeated key.
+        """
+        seen: set[Hashable] = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if isinstance(key, Hashable) and key in seen:
+                raise yaml.constructor.ConstructorError(
+                    "while constructing a mapping",
+                    node.start_mark,
+                    f"found the key {key!r} twice",
+                    key_node.start_mark,
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep)
 
 
 def _yaml_type(value: object) -> str:

@@ -16,9 +16,8 @@ if TYPE_CHECKING:
 ENCODER = model_file(output="type: embedding, summaries: [a, b], shape: [2, 4]")
 GRADER = model_file(input="type: embedding, shape: [2, 4]")
 CASCADE = """
-    source: {use: slide_tiles}
-    steps: [{model: first}, {model: second}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps: [{use: tiles}, {model: first}, {model: second}]
+    outputs: {heatmap: {use: stitch}}
 """
 
 
@@ -77,10 +76,11 @@ def test_a_cascade_mismatch_names_both_ends_and_where_sizes_came_from(
     write(root, "pipelines/a1.yaml", CASCADE)
 
     assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[1]: model `second` takes embedding "
-        "float32[2,8] (model second), but model `first` at steps[0] gives "
-        "embedding float32[2,4] (model first). A value embedding float32[2,8]. "
-        "Hint: pick a component that takes embedding float32[2,4], or put a "
+        "catalog/pipelines/a1.yaml:steps[2]: model `second` takes embedding "
+        "float32[2,8] (model second), but model `first` at steps[1] gives "
+        "embedding float32[2,4] at 0.5 mpp (model first). A value embedding "
+        "float32[2,8]. Hint: pick a component that takes embedding float32[2,4] "
+        "at 0.5 mpp, or put a "
         "step before it that gives embedding float32[2,8]"
     ]
 
@@ -98,8 +98,8 @@ def test_a_models_output_resolution_follows_its_input_resolution(root: Path) -> 
     write(root, "pipelines/a1.yaml", CASCADE)
 
     assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[1]: model `second` takes scores "
-        "float32[1,4,4] at 4 mpp (model second), but model `first` at steps[0] "
+        "catalog/pipelines/a1.yaml:steps[2]: model `second` takes scores "
+        "float32[1,4,4] at 4 mpp (model second), but model `first` at steps[1] "
         "gives scores float32[1,4,4] at 8 mpp (model first). A value scores "
         "float32[1,4,4] at 4 mpp. Hint: pick a component that takes scores "
         "float32[1,4,4] at 8 mpp, or put a step before it that gives scores "

@@ -8,17 +8,17 @@ parameters:
   skip_background: {default: true}
   min_tissue_fraction: {default: 0.0}
   threshold: {default: 0.5}
-source:
-  use: slide_tiles
-  stride_fraction: {parameter: stride_fraction}
-  skip_background: {parameter: skip_background}
-  min_tissue_fraction: {parameter: min_tissue_fraction}
-  region_of_interest: required
 steps:
+  - use: tiles
+    stride_fraction: {parameter: stride_fraction}
+    skip_background: {parameter: skip_background}
+    min_tissue_fraction: {parameter: min_tissue_fraction}
+    region_of_interest: required
   - {model: episeg-1}
-sinks:
-  - {use: region_fraction, output: purity, threshold: {parameter: threshold}}
-  - {use: score_grid, output: heatmap}
+  - {use: stitch}
+outputs:
+  purity: {use: region_fraction, threshold: {parameter: threshold}}
+  heatmap: {use: write}
 # The per-region numbers stay on the public API for now: the EMPAIA SDK cannot
 # post a collection of floats yet, so the app publishes the heatmap only.
 providers:

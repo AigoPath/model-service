@@ -1,7 +1,7 @@
 """The options tiling components share: tile geometry and how tiles are chosen.
 
-`slide_tiles` and `tiles` cut a slide level into a grid of model-sized tiles.
-Their option types live here so both describe them in the same words; those
+`tiles` cuts a slide level or a map into a grid of model-sized tiles. Its
+option types live here so any tiling component describes them in the same words; those
 descriptions are what users read in a pipeline's parameter schema when a
 parameter is bound to the option, and in EMPAIA's job form when an app offers it.
 """
@@ -59,9 +59,10 @@ class TileGeometryOptions(Options):
     """Options of a component that reads tiles at a model's geometry.
 
     A component whose `Options` derive from this takes `tile_size` and `mpp`
-    from the pipeline's first model step wherever the file leaves them out;
-    the catalog fills them in when the pipeline loads and refuses a value
-    that differs from the model's.
+    from the model directly after it wherever the file leaves them out; the
+    catalog fills them in when the pipeline loads and refuses a value that
+    differs from the model's. With another step in between, or no model after
+    it, the file must give both.
 
     Attributes:
         tile_size: Tile edge in pixels.
@@ -71,7 +72,7 @@ class TileGeometryOptions(Options):
     tile_size: int | None = Field(
         None,
         gt=0,
-        description="Tile edge in pixels; the first model step's when left out.",
+        description="Tile edge in pixels; the model directly after it takes when left out.",
         strict=True,
     )
     mpp: float | None = Field(
@@ -79,7 +80,7 @@ class TileGeometryOptions(Options):
         gt=0,
         allow_inf_nan=False,
         description=(
-            "Microns per pixel to read at (the closest slide level); the first "
-            "model step's when left out."
+            "Microns per pixel to read at (the closest slide level); the model "
+            "directly after it takes when left out."
         ),
     )

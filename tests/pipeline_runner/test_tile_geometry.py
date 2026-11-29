@@ -1,4 +1,4 @@
-"""Where `slide_tiles` reads and where `score_grid` puts each score, through a whole run.
+"""Where `tiles` reads and where `stitch` puts each score, through a whole run.
 
 The model is a landmark: it scores a tile with its origin pixel's red value,
 or a constant, so a misplaced tile or a wrong overlap mean shows in the grid.
@@ -54,9 +54,10 @@ def pipeline(root: Path, *, stride: float = 0.5, size: int = 1) -> Pipeline:
         catalog,
         "pipelines/a1.yaml",
         f"""
-        source: {{use: slide_tiles, skip_background: false, stride_fraction: {stride}}}
-        steps: [{{model: landmark}}]
-        sinks: [{{use: score_grid, output: heatmap}}]
+        steps:
+          - {{use: tiles, skip_background: false, stride_fraction: {stride}}}
+          - {{model: landmark}}
+        outputs: {{heatmap: {{use: stitch}}}}
         """,
     )
     return load_catalog(catalog, registry=REGISTRY).pipelines["a1"]
@@ -320,7 +321,7 @@ def test_a_region_file_that_is_not_geojson_is_an_invalid_input(tmp_path: Path) -
         )
 
 
-def test_the_regions_reach_the_sinks_with_their_ids(tmp_path: Path) -> None:
+def test_the_regions_reach_the_outputs_with_their_ids(tmp_path: Path) -> None:
     catalog = tmp_path / "catalog-regions"
     write(
         catalog,
@@ -331,20 +332,22 @@ def test_the_regions_reach_the_sinks_with_their_ids(tmp_path: Path) -> None:
         catalog,
         "pipelines/a1.yaml",
         """
-        source: {use: slide_tiles, skip_background: false}
-        steps: [{model: landmark}]
-        sinks: [{use: region_fraction, output: purity, threshold: 0.5}]
+        steps:
+          - {use: tiles, skip_background: false}
+          - {model: landmark}
+          - {use: stitch}
+        outputs: {purity: {use: region_fraction, threshold: 0.5}}
         """,
     )
-    slide = fake_slide(tmp_path / "slide.tiff", checkerboard(112, 80))
+    # A pink disc (centre 128, 128, radius 80) on glass; every tile scores 1.
+    slide = fake_slide(tmp_path / "slide.tiff")
     roi = tmp_path / "regions.geojson"
-    # Two tiles overlap the box, each with one 16 px score pixel in it: the
-    # tile at x 0 scores 0 (its origin is black), the one at x 16 scores 1.
     regions.write(
         roi,
         (
-            regions.Region("box", box(16, 0, 32, 16)),
-            regions.Region("outside", box(200, 200, 210, 210)),
+            regions.Region("inside", box(100, 100, 140, 140)),
+            regions.Region("straddling", box(20, 120, 60, 160)),
+            regions.Region("glass", box(0, 0, 20, 20)),
         ),
     )
     output = tmp_path / "purity.json"
@@ -354,11 +357,13 @@ def test_the_regions_reach_the_sinks_with_their_ids(tmp_path: Path) -> None:
             load_catalog(catalog, registry=REGISTRY).pipelines["a1"],
             {"slide": slide, "region_of_interest": roi},
             {"purity": output},
-            {"landmark": Landmark(size=2)},
+            {"landmark": Landmark(size=2, constant=1.0)},
         )
     )
 
+    # Glass inside a region does not lower its share; a region of glass has none.
     assert [(r.id, r.value) for r in region_values.read(output)] == [
-        ("box", 0.5),
-        ("outside", None),
+        ("inside", 1.0),
+        ("straddling", 1.0),
+        ("glass", None),
     ]

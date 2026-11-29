@@ -31,7 +31,6 @@ from components import (
     Placement,
     Publisher,
     Runtime,
-    Sink,
     Split,
     Step,
     Value,
@@ -45,7 +44,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from components import (
-        Batch,
         BatchFunction,
         Component,
         Key,
@@ -118,27 +116,6 @@ class GivesGrayImages(Step):
         return values
 
 
-class FailsWhenEmpty(Sink):
-    """Broken sink: writes nothing when no item came."""
-
-    name = "fails_when_empty"
-    format = "none"
-    takes: ClassVar[Value] = Value(None, "float32", None)
-    example_options: ClassVar[dict[str, Any]] = {"output": "x"}
-
-    def open(self, frame: dict[str, Any], run: Any) -> None:
-        self.path = run.work_dir / "out.npy"
-        self.parts: list[np.ndarray] = []
-
-    def add(self, batch: Batch) -> None:
-        self.parts.append(np.zeros(1))
-
-    def close(self) -> Path:
-        if self.parts:
-            np.save(self.path, np.concatenate(self.parts))
-        return self.path
-
-
 class _UndescribedOptions(Options):
     factor: float = 1.0
 
@@ -200,7 +177,7 @@ class PostsTooEarly(Publisher):
     """Broken publisher: posts during prepare, so a later failure can't undo it."""
 
     name = "posts_too_early"
-    reads_format = "value"
+    reads_type = "value"
     emits = frozenset({"float"})
     example_options: ClassVar[dict[str, Any]] = {"type": "float"}
 
@@ -327,10 +304,6 @@ class WritesElsewhere(Output):
         (
             GivesGrayImages,
             "step `gives_gray_images`: gives: image data has 3 channels, got 1",
-        ),
-        (
-            FailsWhenEmpty,
-            "sink `fails_when_empty`: wrote no artifact for no items",
         ),
         (Undocumented, "step `undocumented`: needs a docstring"),
         (Undocumented, "step `undocumented`: option `factor` needs a description"),

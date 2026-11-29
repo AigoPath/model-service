@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self
 
-from components import Value
+from model_service.catalog.chain import SLIDE
 from model_service.pipeline_runner.mappers import (
     ComponentMapper,
     Mapper,
@@ -32,12 +32,9 @@ from model_service.pipeline_runner.writers import GatherWriter, OutputWriter, Wr
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from components import Chained, Contract, Gather, Output, Split, Step
+    from components import Chained, Contract, Gather, Output, Split, Step, Value
     from model_service.catalog.models import Model
     from model_service.pipeline_runner.models import ModelHandle
-
-
-SLIDE = Value("slide", "object", (), "one")
 
 
 @dataclass(frozen=True)

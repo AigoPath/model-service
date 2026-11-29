@@ -1,58 +1,42 @@
 """The pipeline runner core: one resolved pipeline, run on one set of inputs.
 
-Each key the source gives is one task: the source loads its item (a value and
-its context) in the read pool, the steps turn the value in order (model steps
-await the model, component steps run in the pool), and the final value goes
-to the sinks with its context. Items reach unordered sinks as each task
-finishes, and in key order when any sink is ordered. A key whose item the
-source drops (a background tile) still counts toward progress.
+The pipeline's steps and outputs are added to a plan builder as new instances
+(a run owns the components it uses), which checks each takes the value before
+it and compiles the stages; the stage engine runs the plan. Wrapping failures
+and checking inputs happen here, digest checks in the replica before the run.
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import tempfile
-import time
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from components import Run
 from model_service.contracts.failures import (
     FailureCode,
     InvalidInvocation,
     RunFailure,
 )
-from model_service.pipeline_runner.models import model_call
-from model_service.pipeline_runner.outputs import Staging, check_destinations
-from model_service.pipeline_runner.streaming import Concurrency, stream_keys
-from model_service.pipeline_runner.timing import Timings
+from model_service.pipeline_runner.engine import run_plan
+from model_service.pipeline_runner.plan import PlanBuilder
+from model_service.pipeline_runner.streaming import Concurrency
 
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping, Sequence
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
 
-    import numpy as np
-
-    from components import Batch, Sink, Step
-    from model_service.catalog.models import Model
     from model_service.catalog.pipelines import Pipeline
     from model_service.pipeline_runner.models import ModelHandle
 
-    type Stage = tuple[str, Callable[[np.ndarray], Awaitable[np.ndarray]]]
-
 
 logger = logging.getLogger(__name__)
-PROGRESS_LOG_SECONDS = 60
 
 
 def _ignore(_: float) -> None:
     """Drop a progress report.
 
     Args:
-        _: The share of keys done.
+        _: The share of the run done.
     """
 
 
@@ -73,31 +57,39 @@ async def run_pipeline(
     Args:
         pipeline: The resolved pipeline, with the run's parameters applied.
         inputs: Input name to local path.
-        outputs: Output name (a sink's `output:`) to the path to write.
+        outputs: Output name to the path to write.
         models: Model ID to its handle, for every model step.
         concurrency: Read threads and keys in flight.
-        report_progress: Takes the share of the source's keys done, 0 to 1;
-            called once per key, so it must be cheap.
+        report_progress: Takes the share of the run done, 0 to 1: the stages
+            completed plus the current stage's share of its keys, over the
+            number of stages; called once per key, so it must be cheap.
 
     Returns:
         Output name to the written path.
 
     Raises:
         InvalidInvocation: For missing, unknown or unreadable inputs, or
-            outputs that don't match the sinks or replace an input.
+            outputs that don't match the pipeline's or replace an input.
         RunFailure: `model_failed`, `invalid_model_output`, or
             `run_internal_error` for anything else that went wrong.
+        ValueError: If a model step has no handle.
     """
     _check_inputs(pipeline, inputs)
-    check_destinations(
-        outputs, [s.options.output for s in pipeline.sinks], inputs.values()
-    )
     missing = sorted(set(pipeline.models) - set(models))
     if missing:
         raise ValueError(f"no handle for the models {missing}")
+    builder = PlanBuilder(models, pipeline.id)
+    for step in pipeline.steps:
+        step.apply(builder)
+    for output in pipeline.outputs:
+        output.apply(builder)
     try:
-        return await _Run(pipeline, models, concurrency, report_progress).run(
-            inputs, outputs
+        return await run_plan(
+            builder.build(),
+            inputs,
+            outputs,
+            concurrency=concurrency,
+            report_progress=report_progress,
         )
     except (InvalidInvocation, RunFailure):
         raise
@@ -130,236 +122,3 @@ def _check_inputs(pipeline: Pipeline, inputs: Mapping[str, Path]) -> None:
             f"inputs of {pipeline.id}: {', '.join(sorted(declared))}; "
             f"missing required {missing or 'none'}, unknown {unknown or 'none'}"
         )
-
-
-class _Run:
-    """One run's state: steps bound to handles, timings, progress."""
-
-    def __init__(
-        self,
-        pipeline: Pipeline,
-        models: Mapping[str, ModelHandle],
-        concurrency: Concurrency,
-        report_progress: Callable[[float], None],
-    ) -> None:
-        """Bind the model steps to their handles.
-
-        Args:
-            pipeline: The resolved pipeline.
-            models: Each model's handle, by ID.
-            concurrency: The read threads and keys in flight.
-            report_progress: Called with the share of keys done.
-        """
-        self.pipeline = pipeline
-        self.concurrency = concurrency
-        # Fewer tiles in flight than a model's batch leaves every batch
-        # waiting out `wait_s` half empty.
-        largest_batch = max(
-            (m.batching.max_size for m in pipeline.models.values()), default=1
-        )
-        self.in_flight = max(concurrency.in_flight, largest_batch)
-        self.report_progress = report_progress
-        self.timings = Timings()
-        self.models = models
-        self.steps = [
-            step.bind(self._call_model, self._run_step) for step in pipeline.steps
-        ]
-        self.ordered = any(sink.ordered for sink in pipeline.sinks)
-        self.done = 0
-
-    def _call_model(self, model: Model) -> Stage:
-        """The stage of a model step: one request per tile to its handle.
-
-        Args:
-            model: The model.
-
-        Returns:
-            The label timings use, and the async function of the values.
-        """
-        return f"model {model.id}", model_call(model, self.models[model.id])
-
-    def _run_step(self, step: Step) -> Stage:
-        """The stage of a component step: it runs in the read pool.
-
-        Args:
-            step: The component.
-
-        Returns:
-            The label timings use, and the async function of the values.
-        """
-
-        async def blocking(values: np.ndarray) -> np.ndarray:
-            """Run a component step in the read pool.
-
-            Args:
-                values: The values the step takes.
-
-            Returns:
-                The values it gives.
-            """
-            return await asyncio.get_running_loop().run_in_executor(
-                self.pool, step, values
-            )
-
-        return step.name, blocking
-
-    async def run(
-        self, inputs: Mapping[str, Path], outputs: Mapping[str, Path]
-    ) -> dict[str, Path]:
-        """Open the source and sinks, process every key, commit the outputs.
-
-        Args:
-            inputs: Local path by input name.
-            outputs: Destination by output name.
-
-        Returns:
-            The committed file by output name.
-        """
-        pipeline = self.pipeline
-        started = time.monotonic()
-        with ExitStack() as stack:
-            scratch = Path(stack.enter_context(tempfile.TemporaryDirectory()))
-            staging = stack.enter_context(Staging(outputs))
-            opened = stack.enter_context(
-                pipeline.source.open(dict(inputs), Run(scratch, pipeline.model))
-            )
-            # Entered after the source, so a cancelled run waits for the
-            # reads still in the pool before the slide closes under them.
-            self.pool = stack.enter_context(
-                ThreadPoolExecutor(max_workers=self.concurrency.read_threads)
-            )
-            keys = list(opened.keys)
-            sinks = _OpenSinks()
-            try:
-                for sink in pipeline.sinks:
-                    work_dir = staging.work_dir(sink.options.output)
-                    sinks.open(
-                        sink,
-                        opened.frame,
-                        Run(work_dir, pipeline.model, pipeline.value),
-                    )
-                await self._process(keys, opened.load)
-                artifacts = sinks.close(self.timings)
-                written = staging.commit(artifacts)
-            finally:
-                sinks.abort()
-                logger.info(
-                    "pipeline %s: %d of %d keys in %.1f s; per call: %s",
-                    pipeline.id,
-                    self.done,
-                    len(keys),
-                    time.monotonic() - started,
-                    self.timings,
-                )
-        if not keys:
-            self.report_progress(1.0)
-        return written
-
-    async def _process(
-        self, keys: Sequence[Any], load: Callable[[Sequence[Any]], Batch]
-    ) -> None:
-        """Process every key with at most `self.in_flight` keys at once.
-
-        Args:
-            keys: The source's keys, in run order.
-            load: The source's loader of some keys' items.
-        """
-        loop = asyncio.get_running_loop()
-        name = self.pipeline.source.name
-        total = len(keys)
-        last_log = time.monotonic()
-
-        def deliver(count: int, batch: Batch) -> None:
-            """Hand a finished key's items to the sinks and report progress.
-
-            Args:
-                count: Keys the items cover.
-                batch: The items, possibly none.
-            """
-            nonlocal last_log
-            if len(batch):
-                for sink in self.pipeline.sinks:
-                    self.timings.time(sink.name, sink.add, batch)
-            self.done += count
-            self.report_progress(self.done / total)
-            if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:
-                last_log = time.monotonic()
-                logger.info(
-                    "pipeline %s: %d of %d keys; per call: %s",
-                    self.pipeline.id,
-                    self.done,
-                    total,
-                    self.timings,
-                )
-
-        async def process(key: Any) -> tuple[int, Batch]:
-            """Load one key's item and run it through the steps.
-
-            Args:
-                key: The source's key.
-
-            Returns:
-                One, the keys done, and the items that reached the end.
-            """
-            batch = await loop.run_in_executor(
-                self.pool, self.timings.time, name, load, [key]
-            )
-            for label, step in self.steps:
-                if not len(batch):
-                    break
-                began = time.perf_counter()
-                batch = batch.with_values(await step(batch.values))
-                self.timings.add(label, time.perf_counter() - began)
-            return 1, batch
-
-        await stream_keys(
-            keys,
-            process,
-            lambda result: deliver(*result),
-            in_flight=self.in_flight,
-            ordered=self.ordered,
-        )
-
-
-class _OpenSinks:
-    """The sinks opened so far; those not closed are aborted on failure."""
-
-    def __init__(self) -> None:
-        """Start with no sink open."""
-        self._open: list[Sink] = []
-
-    def open(self, sink: Sink, frame: dict[str, Any], run: Run) -> None:
-        """Open a sink and remember it.
-
-        Args:
-            sink: The sink.
-            frame: The source's frame row.
-            run: The sink's run context.
-        """
-        sink.open(frame, run)
-        self._open.append(sink)
-
-    def close(self, timings: Timings) -> dict[str, Path]:
-        """Close every open sink, in order, and collect their artifacts.
-
-        Args:
-            timings: Where each close's duration is added.
-
-        Returns:
-            The artifact by output name.
-        """
-        # A sink whose close fails cleans up after itself; the rest are aborted.
-        artifacts = {}
-        while self._open:
-            sink = self._open.pop(0)
-            artifacts[sink.options.output] = timings.time(sink.name, sink.close)
-        return artifacts
-
-    def abort(self) -> None:
-        """Abort every sink still open, logging what fails."""
-        while self._open:
-            sink = self._open.pop()
-            try:
-                sink.abort()
-            except Exception:
-                logger.exception("sink %s failed to abort", sink.name)

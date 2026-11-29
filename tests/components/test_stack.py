@@ -1,7 +1,8 @@
-"""`stack`: the same embedding table as `embedding_table`, built from a split's grid and item metadata.
+"""`stack`: an embedding table built from a split's grid and item metadata.
 
-Both components get identical tiles and features; the files they write are
-read back through the `embedding_table` reader and compared exactly.
+Random features are stacked over cuts of a slide and the file is read back
+through the `embedding_table` reader; the exact tables of the catalog's
+pipelines are pinned by the golden outputs.
 """
 
 from __future__ import annotations
@@ -12,19 +13,15 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from components import Batch, Items, Placement, RunContext, Value
+from components import Items, Placement, RunContext, Value
 from components.gathers.stack import Stack
-from components.sinks.embedding_table import EmbeddingTableSink
-from components.sources.slide_tiles import SlideTiles
 from components.splits.tiles import Tiles
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.formats import embedding_table
 from model_service.value_types import get
 from tests.components.helpers import (
-    fake_model,
     fake_slide,
     positional_slide,
-    run_component,
 )
 from tests.components.helpers.splitting import run_split
 
@@ -106,57 +103,34 @@ def stacked(
     return embedding_table.read(path)
 
 
-def both(
+def cut_and_stack(
     tmp_path: Path,
     slide: Path,
     tile_options: dict[str, Any],
     summaries: tuple[str, ...],
     chunk: int = 5,
-) -> tuple[embedding_table.EmbeddingTable, embedding_table.EmbeddingTable]:
-    inputs = {"slide": slide}
-    old_dir, new_dir = tmp_path / "old", tmp_path / "new"
-    old_dir.mkdir()
-    new_dir.mkdir()
-    old_tiles = run_component(
-        SlideTiles, inputs, options=tile_options, work_dir=old_dir
-    )
-    cut = run_split(Tiles.from_options(tile_options), inputs, new_dir)  # type: ignore[arg-type]
+) -> embedding_table.EmbeddingTable:
+    """Cut a slide with `tiles`, stack random features over the cut, read the file back."""
+    cut = run_split(Tiles.from_options(tile_options), {"slide": slide}, tmp_path)  # type: ignore[arg-type]
     row = (5,) if len(summaries) == 1 else (len(summaries), 5)
-    features = features_for(len(cut.items), row)
-    context = old_tiles.batch.context
-    batches = [
-        Batch(
-            features[i : i + chunk], {k: v[i : i + chunk] for k, v in context.items()}
-        )
-        for i in range(0, len(features), chunk)
-    ]
-    old_path = run_component(
-        EmbeddingTableSink,
-        batches,
-        options={"output": "embeddings"},
-        model=fake_model({"type": "embedding", "summaries": summaries}),
-        work_dir=old_dir,
-        frame=old_tiles.frame,
-    )
-    new = stacked(
-        new_dir,
+    return stacked(
+        tmp_path,
         cut.grid,
         cut.items.keys,
         cut.items.placements,
-        features,
+        features_for(len(cut.items), row),
         summaries,
         chunk,
     )
-    return embedding_table.read(old_path), new
 
 
 def assert_same_table(
-    old: embedding_table.EmbeddingTable, new: embedding_table.EmbeddingTable
+    a: embedding_table.EmbeddingTable, b: embedding_table.EmbeddingTable
 ) -> None:
-    assert new.header == old.header
-    np.testing.assert_array_equal(new.coordinates, old.coordinates)
-    np.testing.assert_array_equal(new.features, old.features)
-    assert new.features.dtype == old.features.dtype
+    assert a.header == b.header
+    np.testing.assert_array_equal(a.coordinates, b.coordinates)
+    np.testing.assert_array_equal(a.features, b.features)
+    assert a.features.dtype == b.features.dtype
 
 
 @pytest.mark.parametrize("summaries", [("tile",), ("global", "local_mean")])
@@ -170,16 +144,19 @@ def assert_same_table(
     ],
     ids=str,
 )
-def test_stack_writes_the_same_table_as_embedding_table_on_a_slide(
+def test_stack_writes_a_row_per_tile_with_the_grids_header_on_a_slide(
     tmp_path: Path,
     tissue_slide: Path,
     tile_options: dict[str, Any],
     summaries: tuple[str, ...],
 ) -> None:
-    old, new = both(tmp_path, tissue_slide, tile_options, summaries)
+    table = cut_and_stack(tmp_path, tissue_slide, tile_options, summaries)
 
-    assert_same_table(old, new)
-    assert len(new.coordinates) > 0
+    assert len(table.coordinates) > 0
+    assert len(table.features) == len(table.coordinates)
+    assert table.header.summary_names == summaries
+    assert table.header.model_id == "fake-model"
+    assert table.header.tile_size == tile_options["tile_size"]
 
 
 @pytest.mark.parametrize(
@@ -191,15 +168,15 @@ def test_stack_writes_the_same_table_as_embedding_table_on_a_slide(
     ],
     ids=str,
 )
-def test_stack_writes_the_same_table_on_a_pyramid_with_glass_in_grid_order(
+def test_stack_writes_rows_in_grid_order_on_a_pyramid_with_glass(
     tmp_path: Path, pyramid: Path, tile_options: dict[str, Any]
 ) -> None:
-    old, new = both(tmp_path, pyramid, tile_options, ("global", "local_mean"))
+    table = cut_and_stack(tmp_path, pyramid, tile_options, ("global", "local_mean"))
 
-    assert_same_table(old, new)
     # Grid order is row by row: y, then x.
-    rows = [tuple(c[::-1]) for c in new.coordinates.tolist()]
+    rows = [tuple(c[::-1]) for c in table.coordinates.tolist()]
     assert rows == sorted(rows)
+    assert len(rows) > 0
 
 
 def test_the_batch_size_does_not_change_the_table(
@@ -209,8 +186,8 @@ def test_the_batch_size_does_not_change_the_table(
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
 
-    _, by_one = both(tmp_path / "a", tissue_slide, options, ("t",), chunk=1)
-    _, by_many = both(tmp_path / "b", tissue_slide, options, ("t",), chunk=100)
+    by_one = cut_and_stack(tmp_path / "a", tissue_slide, options, ("t",), chunk=1)
+    by_many = cut_and_stack(tmp_path / "b", tissue_slide, options, ("t",), chunk=100)
 
     assert_same_table(by_one, by_many)
 

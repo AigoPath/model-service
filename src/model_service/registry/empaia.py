@@ -1,7 +1,7 @@
 """How the EMPAIA converter or publisher of a declared type is picked.
 
 The components live in `components/providers/empaia/`. An input's declared EAD type
-picks its converter; an output's EAD type and its sink's data format pick its
+picks its converter; an output's EAD type and the value type it writes pick its
 publisher. The catalog picks them when a pipeline loads, and the EMPAIA
 provider picks the same ones again from what admission recorded,
 `{"type": <EAD type>, **options}` per input or output.
@@ -9,7 +9,7 @@ provider picks the same ones again from what admission recorded,
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from components import InputConverter, Publisher
 from components._kinds.slots import EMPAIA_INPUTS, EMPAIA_OUTPUTS
@@ -42,12 +42,12 @@ def converters_for(
 
 
 def publishers_for(
-    format_name: str, ead_type: str, registry: Registry | None = None
+    value_type: str, ead_type: str, registry: Registry | None = None
 ) -> list[type[Publisher]]:
-    """The publishers that read a data format and emit an EAD output type.
+    """The publishers that read a value type and emit an EAD output type.
 
     Args:
-        format_name: The sink's data format, e.g. `score_grid`.
+        value_type: The value type the output writes, e.g. `scores`.
         ead_type: The declared type, e.g. `continuous_pixelmap`.
         registry: The components to look in; this repo's by default.
 
@@ -55,7 +55,7 @@ def publishers_for(
         The matching publisher classes.
     """
     found = (registry or default_registry()).usable_in(EMPAIA_OUTPUTS)
-    return [c for c in found if c.reads_format == format_name and ead_type in c.emits]
+    return [c for c in found if c.reads_type == value_type and ead_type in c.emits]
 
 
 def converter(
@@ -76,17 +76,17 @@ def converter(
     """
     options = {k: v for k, v in use.items() if k != TYPE}
     (found,) = _one(converters_for(str(use.get(TYPE)), registry), use)
-    return cast("InputConverter", found.from_options(options))
+    return found.from_options(options)
 
 
 def publisher(
-    use: Mapping[str, Any], format_name: str, registry: Registry | None = None
+    use: Mapping[str, Any], value_type: str, registry: Registry | None = None
 ) -> Publisher:
-    """Build the publisher admission recorded, for a stored output's format.
+    """Build the publisher admission recorded, for the value type a stored output holds.
 
     Args:
         use: `{"type": <EAD type>, **options}`.
-        format_name: The stored output's data format.
+        value_type: The value type of the stored output, e.g. `scores`.
         registry: The components to look in; this repo's by default.
 
     Returns:
@@ -96,8 +96,8 @@ def publisher(
         LookupError: If no publisher, or more than one, fits.
         pydantic.ValidationError: If the options don't fit it.
     """
-    (found,) = _one(publishers_for(format_name, str(use.get(TYPE)), registry), use)
-    return cast("Publisher", found.from_options(dict(use)))
+    (found,) = _one(publishers_for(value_type, str(use.get(TYPE)), registry), use)
+    return found.from_options(dict(use))
 
 
 def _one[C](found: list[C], use: Mapping[str, Any]) -> list[C]:

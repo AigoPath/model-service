@@ -10,6 +10,7 @@ import importlib
 import pkgutil
 from dataclasses import replace
 
+from model_service.formats.known import format_of
 from model_service.value_types.declaration import ValueType, ValueTypeError
 
 
@@ -61,3 +62,29 @@ def get(name: str) -> ValueType:
     except KeyError:
         known = ", ".join(sorted(VALUE_TYPES))
         raise ValueTypeError(f"no value type {name!r}. Known: {known}") from None
+
+
+def of_format(name: str) -> ValueType | None:
+    """The value type a data format holds.
+
+    Args:
+        name: The format's name, e.g. `score_grid`.
+
+    Returns:
+        The type written in that format, or None if no type is.
+    """
+    return next((t for t in VALUE_TYPES.values() if t.format == name), None)
+
+
+def of_media_type(media_type: str) -> ValueType | None:
+    """The value type a stored output's media type holds.
+
+    Args:
+        media_type: The stored output's media type.
+
+    Returns:
+        The type written in that format, or None if the media type is of no
+        known format, or no type is written in it.
+    """
+    found = format_of(media_type)
+    return None if found is None else of_format(found.name)

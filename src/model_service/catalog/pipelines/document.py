@@ -1,51 +1,49 @@
 """Pipeline files: resolving one with every load-time check, and their schema.
 
-A pipeline file names a source, steps (which may call models) and
-sinks. One value flows through it: the source gives each tile, each step
-takes the value the one before gives, and every sink takes the last. The
-`parameters` block lists what callers may change; options bind to a
-parameter with `{parameter: <name>}`:
+A pipeline file lists steps (which may call models) and outputs. One value
+flows through it: it starts as the run's slide, each step takes the value the
+one before gives, and every output takes the last and writes it as a file. The
+`parameters` block lists what callers may change; options bind to a parameter
+with `{parameter: <name>}`:
 
 ```yaml
 summary: Scores each tile of a prostate slide into a heatmap.
 parameters:
   stride_fraction: {default: 0.5}
-source: {use: slide_tiles, stride_fraction: {parameter: stride_fraction}}
 steps:
+  - {use: tiles, stride_fraction: {parameter: stride_fraction}}
   - {model: prostate-classifier-1}
-sinks:
-  - {use: score_grid, output: heatmap}
+  - {use: stitch}
+outputs:
+  heatmap: {use: write}
 ```
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model
 
 from components import slots
-from model_service.catalog.pipelines import checks, parameters
+from model_service.catalog.pipelines import checks, outputs, parameters, references
 from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.providers import (
     providers_schema,
     resolve_providers,
 )
-from model_service.catalog.pipelines.steps import ComponentStep, ModelStep
 from model_service.catalog.schema import usable, with_bindings, with_use
 
 
 if TYPE_CHECKING:
     from components import Component
     from model_service.catalog.context import ResolveContext
-    from model_service.catalog.errors import YamlPath
-    from model_service.catalog.pipelines.steps import PipelineStep
     from model_service.registry import Registry
 
 
 FOLDER = "pipelines"
-SUMMARY = "Pipeline files: a source, steps (which may call models) and sinks."
+SUMMARY = "Pipeline files: steps (which may call models) and outputs."
 
 
 class Fields(BaseModel):
@@ -57,9 +55,8 @@ class Fields(BaseModel):
     Attributes:
         summary: One line saying what the pipeline does.
         parameters: What callers may change: `{<name>: {default: …}}`.
-        source: The source.
         steps: Steps, in order.
-        sinks: Sinks.
+        outputs: Outputs by name.
         providers: How the pipeline is offered beyond the public API, e.g. in EMPAIA.
     """
 
@@ -71,26 +68,23 @@ class Fields(BaseModel):
         description="What callers may change: `{<name>: {default: <value>}}`. "
         "An option binds to one with `{parameter: <name>}`.",
     )
-    source: Any = Field(None, description="A source: `{use: slide_tiles, …}`.")
     steps: Any = Field(
-        None, description="Steps in order: `{model: <id>}` or `{use: <step>, …}`."
+        None,
+        description="Steps in order: `{use: <component>, …}` or `{model: <id>}`. "
+        "The first step takes the run's slide.",
     )
-    sinks: Any = Field(None, description="Sinks: `[{use: score_grid, output: …}, …]`.")
+    outputs: Any = Field(
+        None,
+        description="Outputs by name, each taking the value the last step gives: "
+        "`{<name>: {use: <output>, …}}`.",
+    )
     providers: Any = Field(
         None, description="How the pipeline is offered: `{empaia: {…}}` for an app."
     )
 
 
-class ModelStepFields(BaseModel):
-    """A model step: calls a model on every tile."""
-
-    model_config = ConfigDict(extra="forbid", title="model step")
-
-    model: str = Field(description="A model ID, the name of a file in `models/`.")
-
-
 def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | None:
-    """Resolve the components of one pipeline file and run every load-time check.
+    """Resolve the steps and outputs of one pipeline file and run every load-time check.
 
     Args:
         document: The pipeline file after the environment's patch.
@@ -103,35 +97,33 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
     defaults, failed = parameters.declared(ctx, document.get("parameters"))
     binder = parameters.Binder(ctx, defaults, failed)
     ctx.binder = binder
-    source = ctx.component(slots.SOURCE, document.get("source"), ("source",))
-    steps = _steps(ctx, document.get("steps"))
-    sinks = ctx.components(
-        slots.SINKS, document.get("sinks"), ("sinks",), required=True
-    )
+    steps = references.steps(ctx, document.get("steps"))
+    written = outputs.outputs(ctx, document.get("outputs"))
     declared = binder.parameters()
     if (
         fields is None
         or declared is None
-        or source is None
         or steps is None
+        or written is None
         or ctx.errors
     ):
         return None
-    filled = checks.fill_geometry(ctx, source, steps)
-    end = checks.check_chain(ctx, filled, steps, sinks)
-    checks.check_outputs(ctx, sinks)
+    filled = checks.fill_geometry(ctx, steps)
+    end = checks.check_chain(ctx, filled)
     if ctx.errors or end is None:
         return None
+    checked = outputs.check(ctx, written, end)
+    if ctx.errors or checked is None:
+        return None
+    components = [s.component for s in filled if s.component is not None]
     pipeline = Pipeline(
         id=ctx.document_id,
         summary=fields.summary,
         parameters=declared,
-        source=filled,
-        steps=tuple(steps),
-        sinks=tuple(sinks),
-        inputs=filled.inputs(),
+        steps=tuple(filled),
+        outputs=checked,
+        inputs=checks.inputs([*components, *(o.component for o in checked)]),
         value=end.value,
-        model=end.model,
         declaration=document,
     )
     empaia = resolve_providers(ctx, document.get("providers"), pipeline)
@@ -141,7 +133,7 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
 
 
 def pipeline_schema(registry: Registry) -> type[BaseModel]:
-    """A pipeline file, with the sources, steps and sinks there are.
+    """A pipeline file, with the steps and outputs there are.
 
     Args:
         registry: The components files may name.
@@ -149,8 +141,9 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
     Returns:
         The file's model, for its JSON Schema.
     """
-    step = usable(registry, slots.MAP_STEPS, bindable) | ModelStepFields
-    sink = usable(registry, slots.SINKS, bindable)
+    step = usable(registry, slots.STEPS, bindable) | references.ModelRef
+    output = usable(registry, slots.OUTPUTS, bindable)
+    name = Annotated[str, StringConstraints(pattern=f"^{outputs.NAME.pattern}$")]
     info = Fields.model_fields
     return create_model(
         "pipeline",
@@ -160,17 +153,17 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
             dict[str, parameters.ParameterFields],
             Field(None, description=info["parameters"].description),
         ),
-        source=(
-            usable(registry, slots.SOURCE, bindable),
-            Field(description=info["source"].description),
-        ),
         steps=(
             list[step],  # type: ignore[valid-type]
             Field(None, description=info["steps"].description),
         ),
-        sinks=(
-            list[sink],  # type: ignore[valid-type]
-            Field(min_length=1, description=info["sinks"].description),
+        outputs=(
+            dict[name, output],  # type: ignore[valid-type]
+            Field(
+                min_length=1,
+                description=info["outputs"].description,
+                json_schema_extra={"additionalProperties": False},
+            ),
         ),
         providers=(
             providers_schema(registry),
@@ -189,50 +182,6 @@ def bindable(component: type[Component]) -> type[BaseModel]:
         The model.
     """
     return with_bindings(with_use(component))
-
-
-def _steps(ctx: ResolveContext, value: object) -> list[PipelineStep] | None:
-    """Resolve `steps:`; None if any step failed.
-
-    Args:
-        ctx: Collects errors and resolves references.
-        value: The `steps:` value.
-
-    Returns:
-        The model steps and component steps, in order, or None after an error.
-    """
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        ctx.not_a_list(slots.MAP_STEPS, ("steps",))
-        return None
-    steps: list[PipelineStep] = []
-    ok = True
-    for i, item in enumerate(value):
-        path: YamlPath = ("steps", i)
-        if isinstance(item, dict) and "model" in item:
-            extra = sorted(set(item) - {"model"})
-            if extra:
-                ctx.error(
-                    (*path, extra[0]),
-                    f"a model step takes no `{extra[0]}`",
-                    "`{model: <model id>}`",
-                    "move options into the model file",
-                )
-                ok = False
-                continue
-            model = ctx.model(item["model"], (*path, "model"))
-            if model is None:
-                ok = False
-                continue
-            steps.append(ModelStep(model))
-            continue
-        step = ctx.component(slots.MAP_STEPS, item, path)
-        if step is None:
-            ok = False
-            continue
-        steps.append(ComponentStep(step))
-    return steps if ok else None
 
 
 __all__ = ["FOLDER", "Fields", "build_pipeline", "pipeline_schema"]

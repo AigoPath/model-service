@@ -2,18 +2,16 @@
 
 - One base class per kind, one module each: `Loader` (loader.py), `Runtime`
   (runtime.py), `Step` (step.py), `Split` (split.py), `Gather` (gather.py),
-  `Output` (output.py), `Source` (source.py), `Sink` (sink.py),
-  `InputConverter` (converter.py), `Publisher` (publisher.py). They share
-  `Component` (component.py); the four that sit in a pipeline's chain also
-  share `Chained` (chained.py), which says what each takes and gives.
+  `Output` (output.py), `InputConverter` (converter.py), `Publisher`
+  (publisher.py). They share `Component` (component.py); the four that sit in
+  a pipeline's chain also share `Chained` (chained.py), which says what each
+  takes and gives.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
   where it sits on the slide.
 - run_context.py: `RunContext`, the run's slide, regions and tissue mask.
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
-- values.py: `Value` and `Dim`, what a component takes and gives, and `Batch`,
-  some items' values with the context the source adds.
-- run.py: `Run`, what a source or sink is told about its run.
+- values.py: `Value` and `Dim`, what a component takes and gives.
 - problems.py: `Problem`, the failed check a component's `hint()` explains.
 - slot.py: `Slot`, a catalog key that takes components of one kind; each
   kind's module defines its own slots, and slots.py gathers them.
@@ -37,20 +35,17 @@ from components._kinds.publisher import (
     Publisher,
     PublisherOptions,
 )
-from components._kinds.run import Run
 from components._kinds.run_context import RunContext
 from components._kinds.runtime import (
     BatchFunction,
     Runtime,
     RuntimeContext,
 )
-from components._kinds.sink import Sink, SinkOptions
 from components._kinds.slots import Slot
-from components._kinds.source import Opened, Source
 from components._kinds.split import Cut, Split
 from components._kinds.step import Step
 from components._kinds.tiling import TileGeometryOptions
-from components._kinds.values import Batch, Count, Dim, Value
+from components._kinds.values import Count, Dim, Value
 
 
 KINDS = (
@@ -60,15 +55,12 @@ KINDS = (
     Split,
     Gather,
     Output,
-    Source,
-    Sink,
     InputConverter,
     Publisher,
 )
 
 __all__ = [
     "KINDS",
-    "Batch",
     "BatchFunction",
     "ChainVisitor",
     "Chained",
@@ -87,21 +79,16 @@ __all__ = [
     "Items",
     "Key",
     "Loader",
-    "Opened",
     "Options",
     "Output",
     "Placement",
     "Problem",
     "Publisher",
     "PublisherOptions",
-    "Run",
     "RunContext",
     "Runtime",
     "RuntimeContext",
-    "Sink",
-    "SinkOptions",
     "Slot",
-    "Source",
     "Split",
     "Step",
     "TileGeometryOptions",

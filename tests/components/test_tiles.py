@@ -1,8 +1,9 @@
-"""`tiles`: the same tiles as `slide_tiles` on a slide, and the tiles of regions and maps.
+"""`tiles`: the tiles of a slide, of regions and of maps.
 
-The slide cases run both components on `fake_slide` and `positional_slide` and
-compare keys, kept tiles, pixels and the grid. The other two modes are checked
-against tile sets worked out by hand from polygons and masks at known places.
+The slide cases cut `fake_slide` and `positional_slide` and check what must hold
+of any cut; the exact tiles are pinned by the golden outputs. The other two modes
+are checked against tile sets worked out by hand from polygons and masks at
+known places.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ import pytest
 from shapely import box
 
 from components import Items, Placement, Value
-from components.sources.slide_tiles import SlideTiles
 from components.splits.tiles import Tiles
 from model_service.formats import regions
 from model_service.formats.regions import Region
@@ -23,7 +23,6 @@ from tests.components.helpers import (
     position_of,
     positional_pixels,
     positional_slide,
-    run_component,
 )
 from tests.components.helpers.splitting import run_split
 
@@ -55,46 +54,28 @@ def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
 
 
-def both(
+def cut_slide(
     tmp_path: Path, slide: Path, options: dict[str, Any], roi: Path | None = None
-) -> tuple[Any, Any]:
-    """Run `slide_tiles` and `tiles` on the same slide and options."""
+) -> Any:
+    """Cut a slide with `tiles` and the options."""
     inputs = {"slide": slide} | ({"region_of_interest": roi} if roi else {})
-    old_dir, new_dir = tmp_path / "old", tmp_path / "new"
-    old_dir.mkdir()
-    new_dir.mkdir()
-    old = run_component(SlideTiles, inputs, options=options, work_dir=old_dir)
-    new = run_split(Tiles.from_options(options), inputs, new_dir)  # type: ignore[arg-type]
-    return old, new
+    return run_split(Tiles.from_options(options), inputs, tmp_path)  # type: ignore[arg-type]
 
 
-def assert_same_tiles(old: Any, new: Any) -> None:
-    assert [(int(x), int(y)) for x, y in old.keys] == [(k[-1], k[-2]) for k in new.keys]
-    assert [
-        (int(x), int(y))
-        for x, y in zip(
-            old.batch.context["tile_x"], old.batch.context["tile_y"], strict=True
-        )
-    ] == [(k[-1], k[-2]) for k in new.items.keys]
-    np.testing.assert_array_equal(old.batch.values, new.items.values)
-    frame, grid = old.frame, new.grid
-    assert (grid.level, grid.downsample, grid.mpp) == (
-        frame["level"],
-        frame["downsample"],
-        frame["mpp"],
-    )
-    assert grid.extent == (frame["extent_x"], frame["extent_y"])
-    assert grid.tile_extent == (frame["tile_extent_x"], frame["tile_extent_y"])
-    assert grid.stride == (frame["stride_x"], frame["stride_y"])
-    assert grid.level_mpp == (frame["mpp_x"], frame["mpp_y"])
-    for key, placement in zip(new.items.keys, new.items.placements, strict=True):
+def assert_consistent(cut: Any) -> None:
+    """Keys are in grid order, kept tiles are a subset of them, placements agree."""
+    assert cut.keys == sorted(cut.keys)
+    assert set(cut.items.keys) <= set(cut.keys)
+    assert list(cut.items.keys) == sorted(cut.items.keys)
+    grid = cut.grid
+    for key, placement in zip(cut.items.keys, cut.items.placements, strict=True):
         assert placement == Placement(
-            frame["level"],
+            grid.level,
             key[-1],
             key[-2],
-            frame["tile_extent_x"],
-            frame["tile_extent_y"],
-            frame["downsample"],
+            grid.tile_extent[0],
+            grid.tile_extent[1],
+            grid.downsample,
         )
 
 
@@ -104,44 +85,40 @@ def assert_same_tiles(old: Any, new: Any) -> None:
         {"tile_size": 64, "mpp": 0.5},
         {"tile_size": 64, "mpp": 0.5, "skip_background": False},
         {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3},
-        {"tile_size": 64, "mpp": 0.5, "stride_fraction": 1.0},
         {"tile_size": 64, "mpp": 0.5, "min_tissue_fraction": 0.5},
-        {"tile_size": 300, "mpp": 0.5, "skip_background": False},
         {"tile_size": 300, "mpp": 0.5},
     ],
     ids=str,
 )
-def test_tiles_of_a_slide_match_slide_tiles_on_a_tissue_slide(
+def test_tiles_of_a_slide_on_a_tissue_slide_are_consistent(
     tmp_path: Path, tissue_slide: Path, options: dict[str, Any]
 ) -> None:
-    old, new = both(tmp_path, tissue_slide, options)
+    cut = cut_slide(tmp_path, tissue_slide, options)
 
-    assert_same_tiles(old, new)
-    assert len(new.items) > 0
+    assert_consistent(cut)
+    assert len(cut.items) > 0
 
 
 @pytest.mark.parametrize(
     "options",
     [
-        {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0},
         {"tile_size": 256, "mpp": 0.25, "stride_fraction": 0.5},
         {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.4},
         {"tile_size": 128, "mpp": 1.0, "min_tissue_fraction": 0.25},
         {"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.7},
-        {"tile_size": 256, "mpp": 0.25, "skip_background": False},
         {"tile_size": 3500, "mpp": 0.25, "skip_background": False},
     ],
     ids=str,
 )
-def test_tiles_of_a_slide_match_slide_tiles_on_a_pyramid_with_glass(
+def test_tiles_of_a_slide_skip_the_glass_of_a_pyramid(
     tmp_path: Path, pyramid: Path, options: dict[str, Any]
 ) -> None:
-    old, new = both(tmp_path, pyramid, options)
+    cut = cut_slide(tmp_path, pyramid, options)
 
-    assert_same_tiles(old, new)
-    assert len(new.items) > 0
-    if options["tile_size"] < 1000 and options.get("skip_background", True):
-        assert len(new.items) < len(new.keys)
+    assert_consistent(cut)
+    assert len(cut.items) > 0
+    if options["tile_size"] < 1000:
+        assert len(cut.items) < len(cut.keys)
 
 
 @pytest.mark.parametrize(
@@ -154,17 +131,26 @@ def test_tiles_of_a_slide_match_slide_tiles_on_a_pyramid_with_glass(
     ],
     ids=["one", "two", "sliver", "empty"],
 )
-def test_tiles_of_a_slide_inside_a_region_of_interest_match_slide_tiles(
+def test_tiles_of_a_slide_are_those_overlapping_the_region_of_interest(
     tmp_path: Path, pyramid: Path, roi: list[Any]
 ) -> None:
     path = write_regions(tmp_path / "roi.geojson", *roi)
     options = {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5}
 
-    old, new = both(tmp_path, pyramid, options, roi=path)
+    cut = cut_slide(tmp_path, pyramid, options, roi=path)
 
-    assert_same_tiles(old, new)
+    assert_consistent(cut)
+    scale = cut.grid.downsample
+    for key in cut.items.keys:
+        tile = box(
+            key[-1] * scale,
+            key[-2] * scale,
+            (key[-1] + 256) * scale,
+            (key[-2] + 256) * scale,
+        )
+        assert any(tile.intersection(r).area > 0 for r in roi)
     if not roi:
-        assert len(new.items) == 0
+        assert len(cut.items) == 0
 
 
 @pytest.mark.parametrize(

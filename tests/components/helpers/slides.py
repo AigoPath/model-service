@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -150,34 +150,6 @@ def positional_slide(
                 resolutionunit="CENTIMETER",
             )
     return path
-
-
-def fake_frame(**overrides: Any) -> dict[str, Any]:
-    """The frame row a slide-tile source gives, for sinks under test.
-
-    Field names follow ratiopath's slide rows. The defaults describe a
-    256 x 256 slide at 0.5 µm/px read as 64 px tiles with stride 32.
-
-    Args:
-        **overrides: Fields to change.
-
-    Returns:
-        The frame row.
-    """
-    return {
-        "extent_x": 256,
-        "extent_y": 256,
-        "tile_extent_x": 64,
-        "tile_extent_y": 64,
-        "stride_x": 32,
-        "stride_y": 32,
-        "level": 0,
-        "mpp_x": 0.5,
-        "mpp_y": 0.5,
-        "downsample": 1.0,
-        "mpp": 0.5,
-        "regions": None,
-    } | overrides
 
 
 def _tissue_on_glass() -> np.ndarray:

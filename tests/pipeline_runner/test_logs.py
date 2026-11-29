@@ -61,9 +61,8 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
                 root / "catalog",
                 "pipelines/a1.yaml",
                 """
-                source: {use: slide_tiles, skip_background: false}
-                steps: [{model: m1}]
-                sinks: [{use: score_grid, output: heatmap}]
+                steps: [{use: tiles, skip_background: false}, {model: m1}]
+                outputs: {heatmap: {use: stitch}}
                 """,
             )
             resolved = resolve_run(

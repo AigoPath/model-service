@@ -62,8 +62,8 @@ def _check_invocation(pipeline: Pipeline, invocation: Invocation) -> None:
     required = {name for name, needed in pipeline.inputs.items() if needed}
     if missing := sorted(required - invocation.inputs.keys()):
         raise InvalidInvocation(f"missing inputs: {', '.join(missing)}")
-    if invocation.output_path is not None and len(pipeline.sinks) != 1:
+    if invocation.output_path is not None and len(pipeline.outputs) != 1:
         raise InvalidInvocation(
             f"output_path needs a pipeline with one output; {pipeline.id} has "
-            f"{len(pipeline.sinks)}"
+            f"{len(pipeline.outputs)}"
         )

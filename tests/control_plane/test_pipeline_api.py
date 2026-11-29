@@ -9,7 +9,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from model_service.catalog import load_catalog
-from model_service.catalog.pipelines import load_resolved, resolve_run
+from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.control_plane.app_factory import create_app, pipeline_resolver
 from model_service.control_plane.scheduler.dispatch import (
@@ -182,7 +182,7 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     (sent,) = runner.requests
     expected = resolve_run(CATALOG, "prostate-heatmap", {"stride_fraction": 1.0})
     assert sent.pipeline == expected.document
-    assert load_resolved(sent.pipeline).pipeline.source.options.stride_fraction == 1.0  # type: ignore[attr-defined]
+    assert sent.pipeline["steps"][0]["stride_fraction"] == 1.0
     assert sent.invocation.output_path == "out.npz"
     assert sent.invocation.configuration == {
         "min_tissue_fraction": 0.0,

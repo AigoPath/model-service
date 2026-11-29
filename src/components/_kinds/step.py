@@ -103,6 +103,4 @@ class Step(Chained):
 
 PRE: Slot[Step] = Slot("model", "pre", Step)
 POST: Slot[Step] = Slot("model", "post", Step)
-# The only steps a pipeline file takes until its loader reads splits and gathers.
-MAP_STEPS: Slot[Step] = Slot("pipeline", "steps", Step)
-Step.slots = (PRE, POST, MAP_STEPS, STEPS)
+Step.slots = (PRE, POST, STEPS)

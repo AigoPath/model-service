@@ -1,6 +1,6 @@
 """Check EMPAIA admission, publication retry boundaries, and credential-limited deadlines.
 
-Jobs run pipeline `a1` (`slide_tiles` → model `m1` → `score_grid`,
+Jobs run pipeline `a1` (`tiles` → model `m1` → `stitch`,
 exposed as a continuous pixelmap) on the pipeline-runner core, over a fake
 App Service whose slide is `fake_slide()`.
 """
@@ -76,13 +76,13 @@ PIPELINE = """
       stride_fraction: {default: 0.5}
       skip_background: {default: true}
       min_tissue_fraction: {default: 0.0}
-    source:
-      use: slide_tiles
-      stride_fraction: {parameter: stride_fraction}
-      skip_background: {parameter: skip_background}
-      min_tissue_fraction: {parameter: min_tissue_fraction}
-    steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps:
+      - use: tiles
+        stride_fraction: {parameter: stride_fraction}
+        skip_background: {parameter: skip_background}
+        min_tissue_fraction: {parameter: min_tissue_fraction}
+      - {model: m1}
+    outputs: {heatmap: {use: stitch}}
     providers:
       empaia:
         name: Test heatmap

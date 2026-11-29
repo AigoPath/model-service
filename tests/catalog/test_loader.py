@@ -267,15 +267,14 @@ def test_an_pipeline_calling_a_broken_model_gets_no_second_error(root: Path) -> 
     write(root, "models/m1.yaml", MODEL)
     write(root, "models/broken.yaml", "input: {type: image, shape: [3, 8, 8]}\n")
     pipeline = """
-        source: {{use: grid}}
-        steps: [{{model: {model}}}]
-        sinks: [{{use: score_table, output: scores}}]
+        steps: [{{use: slow_tiles}}, {{model: {model}}}]
+        outputs: {{scores: {{use: score_table}}}}
     """
     write(root, "pipelines/on-broken.yaml", pipeline.format(model="broken"))
     write(root, "pipelines/unknown.yaml", pipeline.format(model="m9"))
 
     assert [e for e in errors(root) if "pipelines/" in e] == [
-        "catalog/pipelines/unknown.yaml:steps[0].model: no model `m9`. "
+        "catalog/pipelines/unknown.yaml:steps[1].model: no model `m9`. "
         "Models: m1. Hint: add catalog/models/m9.yaml or fix the name",
     ]
 

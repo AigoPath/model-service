@@ -55,7 +55,7 @@ def providers_schema(registry: Registry) -> type[BaseModel]:
     outputs = entry(
         "EmpaiaOutput",
         output_types,
-        "the type and the sink's data format pick the publisher.",
+        "the type and the value type the output writes pick the publisher.",
     )
     empaia = create_model(
         "EmpaiaApp",

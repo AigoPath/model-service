@@ -1,19 +1,22 @@
 """A pipeline resolved for one run: the document the control plane admits and the runner executes.
 
 At admission the control plane resolves the pipeline with the caller's parameters into one
-JSON document. It records the value of every parameter, every component with
-all of its options (defaults, filled-in geometry and the parameters' values
-included, bindings replaced by values), each model it calls with its
-declaration and digest, and a digest over all of it:
+JSON document. It records the value of every parameter, every step with all of
+its options (defaults, inferred tile geometry and the parameters' values
+included, bindings replaced by values), every output, each model it calls with
+its declaration and digest, and a digest over all of it:
 
 ```json
 {
   "id": "prostate-heatmap",
   "summary": "...",
   "parameters": {"stride_fraction": 0.5, "skip_background": true, ...},
-  "source": {"use": "slide_tiles", "tile_size": 512, "stride_fraction": 0.5, ...},
-  "steps": [{"model": "prostate-classifier-1"}],
-  "sinks": [{"use": "score_grid", "output": "heatmap"}],
+  "steps": [
+    {"use": "tiles", "tile_size": 512, "mpp": 0.468, "stride_fraction": 0.5, ...},
+    {"model": "prostate-classifier-1"},
+    {"use": "stitch", "mpp": null}
+  ],
+  "outputs": {"heatmap": {"use": "write"}},
   "models": {"prostate-classifier-1": {"digest": "...", "declaration": {...}}},
   "digest": "..."
 }
@@ -112,9 +115,8 @@ def resolve_run(
         "id": pipeline.id,
         "summary": pipeline.summary,
         "parameters": pipeline.parameter_values(),
-        "source": pipeline.source.spelled_out(),
         "steps": [s.spelled_out() for s in pipeline.steps],
-        "sinks": [s.spelled_out() for s in pipeline.sinks],
+        "outputs": {o.name: o.spelled_out() for o in pipeline.outputs},
         "models": {
             model_id: {DIGEST: model.digest, "declaration": model.declaration}
             for model_id, model in pipeline.models.items()
@@ -157,7 +159,7 @@ def load_resolved(
                     f"model {model_id!r} resolves to another digest here"
                 )
             served[model_id] = model
-        fields = ("summary", "source", "steps", "sinks")
+        fields = ("summary", "steps", "outputs")
         pipeline = _resolve_pipeline(
             pipeline_id, {k: body[k] for k in fields}, served, registry
         )
@@ -180,7 +182,7 @@ def _resolve_pipeline(
 
     Args:
         pipeline_id: The pipeline ID.
-        document: The source, steps and sinks with every option.
+        document: The steps and outputs with every option.
         served: The models it calls, by ID.
         registry: The components it may name.
 

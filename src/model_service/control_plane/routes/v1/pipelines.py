@@ -35,7 +35,6 @@ from model_service.control_plane.scheduler.public import (
     PipelineScheduleRequest,
     ScheduleResult,
 )
-from model_service.formats.known import get_format
 
 
 if TYPE_CHECKING:
@@ -119,7 +118,7 @@ class PipelineView:
         id: The pipeline ID, also its route.
         summary: What it does.
         inputs: What the components read, by name.
-        outputs: What the sinks write, by name.
+        outputs: What the pipeline writes, by name.
         parameters: What a run's `configuration` may set, by name.
         models: The models it calls, in step order.
         providers: Where else it is offered (the file's `providers`); empty for none.
@@ -143,12 +142,12 @@ def pipeline_view(pipeline: Pipeline) -> PipelineView:
     Returns:
         Its inputs, outputs with formats, parameters, models and providers.
     """
-    outputs = {}
-    for sink in pipeline.sinks:
-        found = get_format(sink.format)
-        outputs[sink.options.output] = PipelineOutputView(
-            OutputKind.SHARED_ARTIFACT, found.name, found.media_type
+    outputs = {
+        o.name: PipelineOutputView(
+            OutputKind.SHARED_ARTIFACT, o.format.name, o.format.media_type
         )
+        for o in pipeline.outputs
+    }
     return PipelineView(
         id=pipeline.id,
         summary=pipeline.summary,
@@ -192,7 +191,7 @@ def create_router(
         """List the deployed pipelines.
 
         Returns:
-            Every pipeline with its inputs, outputs, settings and models.
+            Every pipeline with its inputs, outputs, parameters and models.
         """
         return [pipeline_view(pipeline) for pipeline in catalog().pipelines.values()]
 

@@ -45,7 +45,6 @@ from model_service.control_plane.scheduler.public import (
     SubmissionIdentity,
 )
 from model_service.directories import remove_directory
-from model_service.formats.known import format_of
 from model_service.providers.empaia.app_service.gateway import (
     INPUT_ACCESS_KIND,
     PROVIDER_NAME,
@@ -77,6 +76,7 @@ from model_service.providers.empaia.jobs.payload import (
 )
 from model_service.providers.provider import ProviderAdapter
 from model_service.registry.empaia import converter, publisher
+from model_service.value_types import of_media_type
 
 
 if TYPE_CHECKING:
@@ -398,11 +398,8 @@ class EmpaiaProviderAdapter(ProviderAdapter):
             EmpaiaGatewayError: Not retryable if the result doesn't match the
                 pipeline.
         """
-        sinks = {
-            sink["output"]
-            for sink in cast("list[dict[str, Any]]", outcome.target.pipeline["sinks"])
-        }
-        if set(outcome.result.outputs) != sinks:
+        written = set(cast("dict[str, Any]", outcome.target.pipeline["outputs"]))
+        if set(outcome.result.outputs) != written:
             raise EmpaiaGatewayError.invalid(
                 "EMPAIA job result does not match its pipeline's outputs"
             )
@@ -522,7 +519,7 @@ async def _prepare(
     slide: str,
     output: Any,
 ) -> Commit:
-    """Pick an output's publisher by its stored format and prepare it.
+    """Pick an output's publisher by the value type of its stored file and prepare it.
 
     Args:
         gateway: The job's gateway.
@@ -539,7 +536,7 @@ async def _prepare(
             of the format the publisher reads, or unreadable.
     """
     found = (
-        format_of(output.media_type)
+        of_media_type(output.media_type)
         if isinstance(output, SharedArtifact) and output.media_type
         else None
     )

@@ -64,13 +64,13 @@ def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
           stride_fraction: {default: 0.5}
           skip_background: {default: true}
           min_tissue_fraction: {default: 0.0}
-        source:
-          use: slide_tiles
-          stride_fraction: {parameter: stride_fraction}
-          skip_background: {parameter: skip_background}
-          min_tissue_fraction: {parameter: min_tissue_fraction}
-        steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        steps:
+          - use: tiles
+            stride_fraction: {parameter: stride_fraction}
+            skip_background: {parameter: skip_background}
+            min_tissue_fraction: {parameter: min_tissue_fraction}
+          - {model: m1}
+        outputs: {heatmap: {use: stitch}}
         providers:
           empaia:
             name: Test heatmap

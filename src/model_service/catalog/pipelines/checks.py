@@ -1,226 +1,171 @@
-"""The load-time checks of a pipeline, each reporting through the context.
+"""The load-time checks of a pipeline's steps, each reporting through the context.
 
-- geometry: the source takes `tile_size`/`mpp` from the first model step that
-  takes tiles;
-- the chain: each step takes the value the one before it gives, and each sink
-  the last one;
-- the context and frame fields sinks read;
-- one sink per output name.
+- geometry: a tiling step takes `tile_size` and `mpp` from the model directly
+  after it, and a value it was given must agree with that model;
+- the chain: each step takes the value the one before it gives, starting from
+  the run's slide, and each output takes the last;
+- inputs: the slide, and what the components read beside it.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-from components import (
-    Problem,
-    Source,
-    TileGeometryOptions,
-    slots,
-)
+from components import Problem
 from model_service.catalog import chain
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Iterable, Sequence
 
-    from components import Component, Sink, Value
+    from components import Component
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.steps import PipelineStep
 
 
 def fill_geometry(
-    ctx: ResolveContext, source: Source, steps: Sequence[PipelineStep]
-) -> Source:
-    """Give the source the tile geometry of the first model step that takes tiles.
+    ctx: ResolveContext, steps: Sequence[PipelineStep]
+) -> list[PipelineStep]:
+    """Give each tiling step the tile geometry of the model directly after it.
 
-    A model takes tiles when its input is a square image of fixed size at a
-    known resolution.
-
-    A conflicting value is reported and replaced by the model's, so the
-    chain check doesn't report the same mistake again.
+    A tiling step leaves `tile_size` or `mpp` out to take them from the model
+    right after it, which must take square tiles of fixed size at a known
+    resolution. With another step in between, or no such model, the values are
+    required, and a value given must equal the model's. A conflict is
+    reported and replaced by the model's value, so the chain check doesn't
+    report the same mistake again.
 
     Args:
         ctx: Collects errors.
-        source: The source as the file gives it.
         steps: The resolved steps.
 
     Returns:
-        The source with that model's `tile_size` and `mpp`; as given if its
-        options aren't `TileGeometryOptions` or no model step takes tiles.
+        The steps, each tiling step with its geometry filled in; the others as
+        they are.
     """
-    models = [
-        (s.model.id, geometry)
-        for s in steps
-        if s.model is not None
-        and (geometry := s.model.input.tile_geometry()) is not None
+    return [
+        _filled(ctx, ("steps", i), step, steps[i + 1 :]) for i, step in enumerate(steps)
     ]
-    if not isinstance(source.options, TileGeometryOptions):
-        return source
-    given = {"tile_size": source.options.tile_size, "mpp": source.options.mpp}
-    if not models:
-        if None in given.values():
-            problem = Problem(
-                "missing_geometry",
-                "a model-free pipeline must set `tile_size` and `mpp`",
-                f"E.g. `source: {{use: {source.name}, tile_size: 256, mpp: 1.0}}`",
-                {"option": "tile_size"},
-            )
-            _report(ctx, ("source",), source, problem, "set `tile_size` and `mpp`")
-        return source
-    model_id, (tile_size, mpp) = models[0]
-    wanted = {"tile_size": tile_size, "mpp": mpp}
-    for key, value in given.items():
-        if value is not None and value != wanted[key]:
-            problem = Problem(
-                "geometry_conflict",
-                f"`{value}`, but model step `{model_id}` takes {wanted[key]}",
-                "The first model step's value",
-                {"option": key},
-            )
-            _report(ctx, ("source", key), source, problem, f"remove `{key}`")
-    options = source.options.model_dump(exclude_unset=True) | wanted
-    return cast("Source", source.from_options(options))
 
 
-def check_chain(
-    ctx: ResolveContext,
-    source: Source,
-    steps: Sequence[PipelineStep],
-    sinks: Sequence[Sink],
-) -> chain.End | None:
-    """Check each step takes what the one before it gives, and each sink the last.
-
-    Also checks the context and frame fields each sink reads.
-
-    Args:
-        ctx: Collects errors.
-        source: The source, geometry filled in.
-        steps: The resolved steps.
-        sinks: The resolved sinks.
-
-    Returns:
-        The value reaching the sinks and the model that produced it, or None
-        after an error.
-    """
-    gives = source.gives.resolve(source.options)
-    start = chain.End(gives, f"`{source.name}` at source")
-    if not chain.takes(
-        ctx, chain.Link(("source",), f"`{source.name}`", gives, gives), start
-    ):
-        return None
-    end = chain.follow(
-        ctx, start, [step.link(("steps", i)) for i, step in enumerate(steps)]
-    )
-    if end is None:
-        return None
-    ok = True
-    for i, sink in enumerate(sinks):
-        path: YamlPath = ("sinks", i)
-        takes = sink.takes.resolve(sink.options)
-        link = chain.Link(path, f"`{sink.name}`", takes, takes, sink)
-        ok = chain.takes(ctx, link, end) and ok
-        ok = (
-            _check_fields(
-                ctx, path, sink, source, "context", sink.context_reads, _context
-            )
-            and ok
-        )
-        ok = (
-            _check_fields(ctx, path, sink, source, "frame", sink.frame_reads, _frame)
-            and ok
-        )
-    return end if ok else None
-
-
-def check_outputs(ctx: ResolveContext, sinks: Sequence[Sink]) -> None:
-    """Refuse two sinks writing the same output.
-
-    Args:
-        ctx: Collects errors.
-        sinks: The resolved sinks.
-    """
-    seen: dict[str, int] = {}
-    for i, sink in enumerate(sinks):
-        output = sink.options.output
-        if output in seen:
-            ctx.error(
-                ("sinks", i, "output"),
-                f"output `{output}` is also written by sinks[{seen[output]}]",
-                "One sink per output name",
-                "rename one `output:`",
-            )
-        seen.setdefault(output, i)
-
-
-def _context(source: type[Source] | Source) -> Mapping[str, Value]:
-    """The per-tile context fields a source gives.
-
-    Args:
-        source: A source or its class.
-
-    Returns:
-        Field name to type.
-    """
-    return source.context
-
-
-def _frame(source: type[Source] | Source) -> Mapping[str, Value]:
-    """The frame fields a source gives.
-
-    Args:
-        source: A source or its class.
-
-    Returns:
-        Field name to type.
-    """
-    return source.frame
-
-
-def _check_fields(
+def _filled(
     ctx: ResolveContext,
     path: YamlPath,
-    sink: Sink,
-    source: Source,
-    noun: str,
-    reads: frozenset[str],
-    fields_of: Callable[[type[Source] | Source], Mapping[str, Value]],
-) -> bool:
-    """Report fields a sink reads that the source doesn't give.
+    step: PipelineStep,
+    after: Sequence[PipelineStep],
+) -> PipelineStep:
+    """One step with its tile geometry filled in, if it cuts tiles.
 
     Args:
         ctx: Collects errors.
-        path: Where the sink is in the file.
-        sink: The sink.
-        source: The pipeline's source.
-        noun: What the fields are called in the error, `context` or `frame`.
-        reads: The fields the sink reads.
-        fields_of: The fields of that kind a source gives.
+        path: Where the step is in the file.
+        step: The step.
+        after: The steps after it, in order.
 
     Returns:
-        True if the source gives every field.
+        The step with the geometry of the next step's model, or as it is.
     """
-    given = fields_of(source)
-    missing = sorted(reads - given.keys())
-    if not missing:
-        return True
-    givers = [
-        c.name
-        for c in ctx.registry.usable_in(slots.SOURCE)
-        if reads <= fields_of(c).keys()
-    ]
-    problem = Problem(
-        f"missing_{noun}_fields",
-        f"`{sink.name}` reads {noun} fields {', '.join(missing)}, which "
-        f"`{source.name}` doesn't give",
-        f"{noun.capitalize()} fields of `{source.name}`: "
-        f"{', '.join(sorted(given)) or 'none'}",
-        {"fields": missing},
-    )
-    example = f", e.g. {', '.join(givers)}" if givers else ""
-    _report(ctx, path, sink, problem, f"use a source that gives them{example}")
-    return False
+    options = step.geometry()
+    if options is None or step.component is None:
+        return step
+    given = {"tile_size": options.tile_size, "mpp": options.mpp}
+    taken = after[0].takes_tiles() if after else None
+    if taken is None:
+        unset = [key for key, value in given.items() if value is None]
+        if unset:
+            _report(
+                ctx,
+                path,
+                step.component,
+                Problem(
+                    "missing_geometry",
+                    f"`{step.component.name}` leaves out `{', '.join(unset)}`, "
+                    f"but {_why_not_inferred(after)}",
+                    f"E.g. `{{use: {step.component.name}, tile_size: 256, mpp: 1.0}}`",
+                    {"option": unset[0]},
+                ),
+                "set `tile_size` and `mpp`",
+            )
+        return step
+    wanted = {"tile_size": taken[0], "mpp": taken[1]}
+    model_id = after[0].label
+    for key, value in given.items():
+        if value is not None and value != wanted[key]:
+            _report(
+                ctx,
+                (*path, key),
+                step.component,
+                Problem(
+                    "geometry_conflict",
+                    f"`{value}`, but {model_id} right after it takes {wanted[key]}",
+                    f"The model's value, tile_size {taken[0]} and mpp {taken[1]}",
+                    {"option": key},
+                ),
+                f"remove `{key}`",
+            )
+    values = options.model_dump(exclude_unset=True) | wanted
+    return step.tuned(lambda component: component.from_options(values))
+
+
+def _why_not_inferred(after: Sequence[PipelineStep]) -> str:
+    """Why the model after a tiling step cannot give it its geometry.
+
+    Args:
+        after: The steps after the tiling step.
+
+    Returns:
+        A clause for the error: no step follows, another sits in between, or
+        the next model's input is not a square tile.
+    """
+    if not after:
+        return "no model follows it to take them from"
+    if after[0].model is not None:
+        return (
+            f"{after[0].label} right after it takes no square tile of fixed "
+            "size at a known resolution"
+        )
+    later = next((s for s in after if s.model is not None), None)
+    between = f"{after[0].label} sits right after it"
+    if later is None:
+        return f"{between} and no model follows"
+    return f"{between}, between it and {later.label}; only the model directly after takes part"
+
+
+def check_chain(ctx: ResolveContext, steps: Sequence[PipelineStep]) -> chain.End | None:
+    """Check each step takes what the one before it gives, from the slide on.
+
+    Args:
+        ctx: Collects errors.
+        steps: The resolved steps, geometry filled in.
+
+    Returns:
+        The value reaching the outputs, or None after an error.
+    """
+    end = chain.End(chain.SLIDE, "the run's slide")
+    for i, step in enumerate(steps):
+        link = step.link(("steps", i), end.value)
+        if not chain.takes(ctx, link, end):
+            return None
+        end = chain.End(link.gives.given(link.takes, end.value), link.named)
+    return end
+
+
+def inputs(components: Iterable[Component]) -> dict[str, bool]:
+    """The inputs a run gets: the slide, and what the components declare.
+
+    Args:
+        components: Every component of the pipeline, steps and outputs.
+
+    Returns:
+        Input name to whether a run must give it; a component that requires
+        an input wins over one that only reads it.
+    """
+    declared = {"slide": True}
+    for component in components:
+        for name, required in component.inputs().items():
+            declared[name] = declared.get(name, False) or required
+    return declared
 
 
 def _report(

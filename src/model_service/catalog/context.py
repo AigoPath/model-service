@@ -138,7 +138,7 @@ class ResolveContext:
         """Resolve a list of `{use: <name>, …}` values; each that fails is left out.
 
         Args:
-            slot: Where the list sits, e.g. `sinks:` or `post:`.
+            slot: Where the list sits, e.g. `pre:` or `post:`.
             value: The YAML value; None when the key is missing.
             path: The list's path in the document.
             required: Whether the list needs at least one entry.
@@ -207,7 +207,11 @@ class ResolveContext:
             return None
 
     def fields[M: BaseModel](
-        self, model: type[M], value: object, path: YamlPath = ()
+        self,
+        model: type[M],
+        value: object,
+        path: YamlPath = (),
+        owner: str = "this file",
     ) -> M | None:
         """Validate plain fields of the document with a pydantic model.
 
@@ -215,6 +219,7 @@ class ResolveContext:
             model: The fields' model.
             value: The mapping to validate.
             path: Where the mapping sits in the document.
+            owner: Who has the keys, for the error naming the keys that fit.
 
         Returns:
             The validated model, or None after recording what's wrong.
@@ -222,9 +227,7 @@ class ResolveContext:
         try:
             return model.model_validate(value)
         except ValidationError as error:
-            for loc, problem, hint in problems(
-                error, model, noun="key", owner="this file"
-            ):
+            for loc, problem, hint in problems(error, model, noun="key", owner=owner):
                 self._report((*path, *loc), problem, hint)
             return None
 

@@ -6,7 +6,8 @@ its components to it:
 ```yaml
 parameters:
   stride: {default: 0.5}
-source: {use: slide_tiles, stride_fraction: {parameter: stride}}
+steps:
+  - {use: tiles, stride_fraction: {parameter: stride}}
 ```
 
 The `Binder` fills a bound option with the parameter's default while the file
@@ -298,8 +299,7 @@ class Binder:
         self._ctx.error(
             (*PATH, name),
             f"parameter `{name}` is bound to no option",
-            f"Bind it with `<option>: {{parameter: {name}}}` in the source, a "
-            "step or a sink",
+            f"Bind it with `<option>: {{parameter: {name}}}` in a step or an output",
             "bind it or remove it",
         )
 

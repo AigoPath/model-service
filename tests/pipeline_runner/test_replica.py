@@ -74,9 +74,8 @@ def resolved(tmp_path: Path) -> ResolvedPipeline:
         root,
         "pipelines/a1.yaml",
         """
-        source: {use: slide_tiles, skip_background: false}
-        steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        steps: [{use: tiles, skip_background: false}, {model: m1}]
+        outputs: {heatmap: {use: stitch}}
         """,
     )
     return resolve_run(load_catalog(root, registry=REGISTRY), "a1")
@@ -214,9 +213,8 @@ def test_a_model_must_run_the_weights_its_file_pins(
         root,
         "pipelines/a1.yaml",
         """
-        source: {use: slide_tiles, skip_background: false}
-        steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        steps: [{use: tiles, skip_background: false}, {model: m1}]
+        outputs: {heatmap: {use: stitch}}
         """,
     )
     resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")
@@ -263,7 +261,7 @@ def test_a_document_changed_after_admission_is_refused(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:
     changed = copy.deepcopy(resolved.document)
-    changed["source"]["stride_fraction"] = 0.25
+    changed["steps"][0]["stride_fraction"] = 0.25
     run_request = request(resolved, storage)
     run_request = PipelineRunRequest(run_request.invocation, changed)
 

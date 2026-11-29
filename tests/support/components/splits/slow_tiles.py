@@ -3,25 +3,26 @@ from __future__ import annotations
 import threading
 import time
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 from pydantic import Field
 
-from components import Batch, Opened, Options, Source, Value
+from components import Cut, Grid, Items, Options, Placement, Split, Value
 
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
-    from pathlib import Path
+
+    from components import Key, RunContext
 
 
 class SlowTilesOptions(Options):
     load_s: float = Field(0.5, ge=0, description="Seconds each load takes.")
 
 
-class SlowTiles(Source):
-    """Test source: blank tiles that load slowly, like a slide read.
+class SlowTiles(Split):
+    """Test split: eight blank tiles that load slowly, like a slide read.
 
     Closing it while a load is still running raises, as closing an OpenSlide
     handle under a running read crashes the process.
@@ -29,36 +30,35 @@ class SlowTiles(Source):
 
     name = "slow_tiles"
     Options = SlowTilesOptions
+    takes: ClassVar[Value] = Value("slide", "object", (), "one")
     gives: ClassVar[Value] = Value("image", "uint8", (3, 64, 64))
-    frame: ClassVar[dict[str, Value]] = {
-        "extent_x": Value(None, "int64"),
-        "extent_y": Value(None, "int64"),
-    }
-
-    def inputs(self) -> dict[str, bool]:
-        """A slide, which it never reads."""
-        return {"slide": True}
+    options: SlowTilesOptions
 
     @contextmanager
-    def open(self, inputs: dict[str, Path], run: Any) -> Iterator[Opened]:
+    def cut(self, item: Items, value: Value, run: RunContext) -> Iterator[Cut]:
         """Give eight keys whose loads sleep; refuse to close under a load."""
-        assert isinstance(self.options, SlowTilesOptions)
         delay = self.options.load_s
         lock = threading.Lock()
         loading = 0
 
-        def load(chosen: Sequence[int]) -> Batch:
+        def load(chosen: Sequence[Key]) -> Items:
             nonlocal loading
             with lock:
                 loading += 1
             time.sleep(delay)
             with lock:
                 loading -= 1
-            return Batch(np.zeros((len(chosen), 3, 64, 64), np.uint8))
+            return Items(
+                tuple(chosen),
+                np.zeros((len(chosen), 3, 64, 64), np.uint8),
+                tuple(Placement(0, k[-1], k[-2], 64, 64, 1.0) for k in chosen),
+            )
 
-        frame = {"extent_x": 512, "extent_y": 64}
+        grid = Grid(
+            0, (512, 64), (64, 64), (64, 64), 0.5, 1.0, (0.5, 0.5), parent=item.keys[0]
+        )
         try:
-            yield Opened(frame=frame, keys=list(range(8)), load=load)
+            yield Cut(grid, [(0, 64 * i) for i in range(8)], load)
         finally:
             with lock:
                 if loading:

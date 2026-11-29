@@ -63,8 +63,8 @@ def test_every_catalog_file_fits_the_schema_it_names(path: Path) -> None:
         (
             "pipelines.schema.json",
             {
-                "source": {"use": "slide_tiles", "stride": 0.5},
-                "sinks": [{"use": "score_grid", "output": "heatmap"}],
+                "steps": [{"use": "tiles", "stride": 0.5}],
+                "outputs": {"heatmap": {"use": "stitch"}},
             },
         ),
     ],
@@ -77,8 +77,8 @@ def test_a_misspelt_option_is_flagged(schema: str, document: dict[str, Any]) -> 
 def pipeline_document(**source: Any) -> dict[str, Any]:
     return {
         "parameters": {"stride": {"default": 0.5}},
-        "source": {"use": "slide_tiles", **source},
-        "sinks": [{"use": "score_grid", "output": "heatmap"}],
+        "steps": [{"use": "tiles", **source}, {"model": "m1"}],
+        "outputs": {"heatmap": {"use": "stitch"}},
     }
 
 
@@ -94,12 +94,23 @@ def test_a_scalar_option_may_bind_a_parameter(schema: str) -> None:
 @pytest.mark.parametrize(
     "change",
     [
-        {"source": {"use": "slide_tiles", "stride_fraction": {"parameter": 1}}},
-        {"source": {"use": "slide_tiles", "stride_fraction": {"name": "stride"}}},
+        {"steps": [{"use": "tiles", "stride_fraction": {"parameter": 1}}]},
+        {"steps": [{"use": "tiles", "stride_fraction": {"name": "stride"}}]},
+        {"steps": [{"foo": "bar"}]},
+        {"outputs": {"Bad-Name": {"use": "stitch"}}},
+        {"outputs": {}},
         {"parameters": {"stride": {}}},
         {"parameters": {"stride": {"default": 0.5, "min": 0}}},
     ],
-    ids=["number", "wrong key", "no default", "extra key"],
+    ids=[
+        "number",
+        "wrong key",
+        "step of neither form",
+        "bad output name",
+        "no outputs",
+        "no default",
+        "extra key",
+    ],
 )
 def test_a_malformed_parameter_or_binding_is_flagged(change: dict[str, Any]) -> None:
     document = pipeline_document() | change

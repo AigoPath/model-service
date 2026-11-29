@@ -5,12 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import numpy as np
 import pytest
 
-from components import Step, Value
+from components import Value
 from model_service.catalog import CatalogInvalid, load_catalog
-from model_service.registry import Registry
 from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
@@ -22,10 +20,10 @@ if TYPE_CHECKING:
 CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 
 HEATMAP = """
-    source: {use: slide_tiles}
-    steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps: [{use: tiles}, {model: m1}]
+    outputs: {heatmap: {use: stitch}}
 """
+PATH = "catalog/pipelines/a1.yaml"
 
 
 @pytest.fixture
@@ -48,7 +46,9 @@ def errors(root: Path) -> list[str]:
 def heatmap_ids() -> list[str]:
     pipelines = load_catalog(CATALOG).pipelines
     return sorted(
-        i for i, e in pipelines.items() if any(s.name == "score_grid" for s in e.sinks)
+        i
+        for i, p in pipelines.items()
+        if any(o.component.name == "stitch" for o in p.outputs)
     )
 
 
@@ -61,19 +61,18 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
     heatmap = catalog.pipelines[pipeline_id]
     (model_id,) = heatmap.models
     served = catalog.models[model_id]
+    tiles = heatmap.steps[0]
 
-    assert heatmap.source.name == "slide_tiles"
-    assert (heatmap.source.options.tile_size, heatmap.source.options.mpp) == (
-        served.input.shape[-1],
-        served.input.mpp,
-    )
+    assert tiles.component is not None
+    assert tiles.component.name == "tiles"
+    assert tiles.spelled_out()["tile_size"] == served.input.shape[-1]
+    assert tiles.spelled_out()["mpp"] == served.input.mpp
     assert heatmap.value == Value(
         "scores",
         "float32",
         served.output.shape,
         resolution=served.gives.resolution,
     )
-    assert heatmap.model == served
 
 
 @pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
@@ -85,6 +84,7 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
     environment: Path | None, pipeline_id: str, score_map: tuple[int, int, int]
 ) -> None:
     heatmap = load_catalog(CATALOG, environment).pipelines[pipeline_id]
+    (model,) = heatmap.models.values()
 
     assert heatmap.parameter_values() == {
         "stride_fraction": 0.5,
@@ -93,11 +93,26 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
     }
     assert heatmap.inputs == {"slide": True, "region_of_interest": False}
     assert heatmap.value == Value(
-        "scores", "float32", score_map, resolution=heatmap.model.gives.resolution
+        "scores", "float32", score_map, resolution=model.gives.resolution
     )
-    assert [(s.name, s.options.output) for s in heatmap.sinks] == [
-        ("score_grid", "heatmap")
+    assert [(o.name, o.component.name) for o in heatmap.outputs] == [
+        ("heatmap", "stitch")
     ]
+
+
+def test_tumor_purity_stitches_then_measures_and_writes_the_map() -> None:
+    purity = load_catalog(CATALOG).pipelines["tumor-purity"]
+
+    assert [s.label for s in purity.steps] == [
+        "`tiles`",
+        "model `episeg-1`",
+        "`stitch`",
+    ]
+    assert [(o.name, o.format.name) for o in purity.outputs] == [
+        ("purity", "region_values"),
+        ("heatmap", "score_grid"),
+    ]
+    assert purity.inputs == {"slide": True, "region_of_interest": True}
 
 
 @pytest.mark.parametrize(
@@ -108,18 +123,82 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
         ("ignored", {"slide": True}),
     ],
 )
-def test_inputs_follow_from_the_source_options(
+def test_inputs_follow_from_the_components(
     root: Path, roi: str, inputs: dict[str, bool]
 ) -> None:
     write(
         root,
         "pipelines/a1.yaml",
-        HEATMAP.replace(
-            "{use: slide_tiles}", f"{{use: slide_tiles, region_of_interest: {roi}}}"
-        ),
+        HEATMAP.replace("{use: tiles}", f"{{use: tiles, region_of_interest: {roi}}}"),
     )
 
     assert pipeline(root).inputs == inputs
+
+
+def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
+    root: Path,
+) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            steps:
+              - {use: tiles, region_of_interest: ignored}
+              - {model: m1}
+              - {use: stitch}
+            outputs: {purity: {use: region_fraction}, map: {use: write}}
+        """,
+    )
+
+    assert pipeline(root).inputs == {"slide": True, "region_of_interest": False}
+
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            steps:
+              - {use: tiles, region_of_interest: required}
+              - {model: m1}
+              - {use: stitch}
+            outputs: {purity: {use: region_fraction}}
+        """,
+    )
+
+    assert pipeline(root).inputs == {"slide": True, "region_of_interest": True}
+
+
+def test_a_tiling_step_takes_its_geometry_from_the_model_after_it(root: Path) -> None:
+    write(root, "pipelines/a1.yaml", HEATMAP)
+
+    tiles = pipeline(root).steps[0].spelled_out()
+
+    assert (tiles["tile_size"], tiles["mpp"]) == (64, 0.5)
+
+
+def test_explicit_geometry_that_agrees_with_the_model_loads(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        HEATMAP.replace("{use: tiles}", "{use: tiles, tile_size: 64, mpp: 0.5}"),
+    )
+
+    assert pipeline(root).steps[0].spelled_out()["tile_size"] == 64
+
+
+def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            steps:
+              - {use: tiles, tile_size: 96, mpp: 0.5}
+              - {use: center_crop, size: 64}
+              - {model: m1}
+            outputs: {heatmap: {use: stitch}}
+        """,
+    )
+
+    assert pipeline(root).steps[0].spelled_out()["tile_size"] == 96
 
 
 @pytest.mark.parametrize(
@@ -128,37 +207,148 @@ def test_inputs_follow_from_the_source_options(
         pytest.param(
             {"pipelines/a1.yaml": HEATMAP.replace("model: m1", "model: m2")},
             [
-                "catalog/pipelines/a1.yaml:steps[0].model: no model `m2`. "
-                "Models: m1. Hint: add catalog/models/m2.yaml or "
-                "fix the name"
+                f"{PATH}:steps[1].model: no model `m2`. Models: m1. Hint: add "
+                "catalog/models/m2.yaml or fix the name"
             ],
             id="unknown model",
         ),
         pytest.param(
+            {"pipelines/a1.yaml": "steps: [{foo: 1}]\noutputs: {h: {use: stitch}}"},
+            [
+                f"{PATH}:steps[0]: the step is neither a component nor a model "
+                "step: ['foo']. A component `{use: <name>, <option>: <value>, …}` "
+                "or a model `{model: <model id>}`. Hint: start the entry with "
+                "`use: <component>` or with `model: <model id>`"
+            ],
+            id="a malformed step names both forms",
+        ),
+        pytest.param(
+            {"pipelines/a1.yaml": "steps: [tiles]\noutputs: {h: {use: stitch}}"},
+            [
+                f"{PATH}:steps[0]: the step is neither a component nor a model "
+                "step: tiles. A component `{use: <name>, <option>: <value>, …}` "
+                "or a model `{model: <model id>}`. Hint: start the entry with "
+                "`use: <component>` or with `model: <model id>`"
+            ],
+            id="a step that is no mapping",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": "steps: [{use: tiles, model: m1}]\n"
+                "outputs: {h: {use: stitch}}"
+            },
+            [
+                f"{PATH}:steps[0]: the step has both `use:` and `model:`. A "
+                "component `{use: <name>, <option>: <value>, …}` or a model "
+                "`{model: <model id>}`. Hint: start the entry with `use: "
+                "<component>` or with `model: <model id>`"
+            ],
+            id="a step of both forms",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": "steps: [{model: m1, tile_size: 3}]\n"
+                "outputs: {h: {use: stitch}}"
+            },
+            [
+                f"{PATH}:steps[0].tile_size: unknown key `tile_size`. Keys of a "
+                "model step: model. Hint: remove it"
+            ],
+            id="a model step with an option",
+        ),
+        pytest.param(
             {
                 "pipelines/a1.yaml": HEATMAP.replace(
-                    "{use: slide_tiles}", "{use: slide_tiles, tile_size: 128}"
+                    "{use: tiles}", "{use: tiles, tile_size: 128}"
                 )
             },
             [
-                "catalog/pipelines/a1.yaml:source.tile_size: `128`, but model step "
-                "`m1` takes 64. The first model step's value. Hint: leave "
-                "`tile_size` and `mpp` out so the first model step sets them; a "
-                "model-free pipeline sets both"
+                f"{PATH}:steps[0].tile_size: `128`, but model `m1` right after it "
+                "takes 64. The model's value, tile_size 64 and mpp 0.5. Hint: "
+                "leave `tile_size` and `mpp` out so the model after `tiles` sets "
+                "them; with a step in between, or no model, set both"
             ],
             id="geometry conflicts with the model",
         ),
         pytest.param(
             {
+                "pipelines/a1.yaml": HEATMAP.replace(
+                    "{use: tiles}", "{use: tiles, mpp: 1.0}"
+                )
+            },
+            [
+                f"{PATH}:steps[0].mpp: `1.0`, but model `m1` right after it takes "
+                "0.5. The model's value, tile_size 64 and mpp 0.5. Hint: leave "
+                "`tile_size` and `mpp` out so the model after `tiles` sets them; "
+                "with a step in between, or no model, set both"
+            ],
+            id="resolution conflicts with the model",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": """
+                    steps:
+                      - {use: tiles}
+                      - {use: center_crop, size: 64}
+                      - {model: m1}
+                    outputs: {heatmap: {use: stitch}}
+                """
+            },
+            [
+                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, but "
+                "`center_crop` sits right after it, between it and model `m1`; "
+                "only the model directly after takes part. E.g. `{use: tiles, "
+                "tile_size: 256, mpp: 1.0}`. Hint: leave `tile_size` and `mpp` "
+                "out so the model after `tiles` sets them; with a step in "
+                "between, or no model, set both"
+            ],
+            id="inference blocked by a step in between",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": """
+                    steps: [{use: tiles}]
+                    outputs: {heatmap: {use: write}}
+                """
+            },
+            [
+                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, but no "
+                "model follows it to take them from. E.g. `{use: tiles, "
+                "tile_size: 256, mpp: 1.0}`. Hint: leave `tile_size` and `mpp` "
+                "out so the model after `tiles` sets them; with a step in "
+                "between, or no model, set both"
+            ],
+            id="no model after the tiling step",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": """
+                    steps: [{model: m1}]
+                    outputs: {heatmap: {use: stitch}}
+                """
+            },
+            [
+                f"{PATH}:steps[0]: model `m1` takes image uint8[3,64,64] (one "
+                "item) at 0.5 mpp (model m1), but the run's slide gives slide "
+                "object (one item). A value image uint8[3,64,64] (one item) at "
+                "0.5 mpp. Hint: pick a component that takes slide object (one "
+                "item), or put a step before it that gives image "
+                "uint8[3,64,64] (one item) at 0.5 mpp"
+            ],
+            id="a model straight after the slide",
+        ),
+        pytest.param(
+            {
                 "models/m2.yaml": model_file(mpp=1.0),
                 "pipelines/a1.yaml": HEATMAP.replace(
-                    "[{model: m1}]", "[{model: m1}, {model: m2}]"
+                    "[{use: tiles}, {model: m1}]",
+                    "[{use: tiles}, {model: m1}, {model: m2}]",
                 ),
             },
             [
-                "catalog/pipelines/a1.yaml:steps[1]: model `m2` takes image "
-                "uint8[3,64,64] at 1 mpp (model m2), but model `m1` at steps[0] "
-                "gives scores float32[1,1,1] at 32 mpp (model m1). A value image "
+                f"{PATH}:steps[2]: model `m2` takes image uint8[3,64,64] at 1 mpp "
+                "(model m2), but model `m1` at steps[1] gives scores "
+                "float32[1,1,1] at 32 mpp (model m1). A value image "
                 "uint8[3,64,64] at 1 mpp. Hint: pick a component that takes "
                 "scores float32[1,1,1] at 32 mpp, or put a step before it that "
                 "gives image uint8[3,64,64] at 1 mpp"
@@ -168,109 +358,107 @@ def test_inputs_follow_from_the_source_options(
         pytest.param(
             {
                 "pipelines/a1.yaml": """
-                    source: {use: slide_tiles}
-                    sinks: [{use: score_grid, output: heatmap}]
+                    steps: [{use: tiles}, {model: m1}, {use: stitch}, {use: stitch}]
+                    outputs: {heatmap: {use: write}}
                 """
             },
             [
-                "catalog/pipelines/a1.yaml:source: a model-free pipeline must set "
-                "`tile_size` and `mpp`. E.g. `source: {use: slide_tiles, "
-                "tile_size: 256, mpp: 1.0}`. Hint: leave `tile_size` and `mpp` "
-                "out so the first model step sets them; a model-free pipeline "
-                "sets both",
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` takes "
-                "scores float32[?,?,?], but `slide_tiles` at source gives image uint8[3,?,?]. "
-                "A value scores float32[?,?,?]. Hint: pick a component that takes "
-                "image uint8[3,?,?], or put a step before it that gives scores "
-                "float32[?,?,?]",
+                f"{PATH}:steps[3]: `stitch` takes scores float32[c,?,?], but "
+                "`stitch` at steps[2] gives scores float32[1,?,?] (one item) at "
+                "32 mpp (model m1); it takes many items, the value is one item. "
+                "A value scores float32[c,?,?]. Hint: pick a component that "
+                "takes scores float32[1,?,?] (one item) at 32 mpp, or put a step "
+                "before it that gives scores float32[c,?,?]"
             ],
-            id="model-free without geometry or scores",
+            id="a gather after a gather",
         ),
         pytest.param(
-            {
-                "models/m1.yaml": model_file(output="type: scores, shape: [1, 4, 4]"),
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    "use: score_grid, output: heatmap", "use: score_table, output: t"
-                ),
-            },
+            {"pipelines/a1.yaml": HEATMAP.replace("{use: stitch}", "{use: stack}")},
             [
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes "
-                "scores float32[?,1,1], but model `m1` at steps[0] gives scores "
-                "float32[1,4,4] at 8 mpp (model m1). A value scores "
-                "float32[?,1,1]. Hint: pick a component that takes scores "
-                "float32[1,4,4] at 8 mpp, or put a step before it that gives "
-                "scores float32[?,1,1]",
+                f"{PATH}:outputs.heatmap: `stack` takes embedding float32[...], "
+                "but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp "
+                "(model m1). A value embedding float32[...]. Hint: put a model "
+                "step with `output: {type: embedding, …}` before it"
             ],
-            id="sink takes another shape",
+            id="an output takes another value type",
         ),
         pytest.param(
-            {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    "use: score_grid, output: heatmap",
-                    "use: embedding_table, output: embeddings",
-                )
-            },
+            {"pipelines/a1.yaml": HEATMAP.replace("{use: stitch}", "{use: write}")},
             [
-                "catalog/pipelines/a1.yaml:sinks[0]: `embedding_table` takes "
-                "embedding float32[...], but model `m1` at steps[0] gives scores "
-                "float32[1,1,1] at 32 mpp (model m1). A value embedding "
-                "float32[...]. Hint: "
-                "put a model step with `output: {type: embedding, …}` before it",
+                f"{PATH}:outputs.heatmap: `write` takes scores float32[1,1,1] (one "
+                "item) at 32 mpp (model m1), but model `m1` at steps[1] gives "
+                "scores float32[1,1,1] at 32 mpp (model m1); it takes one item, "
+                "the value is many items. A value scores float32[1,1,1] (one "
+                "item) at 32 mpp. Hint: pick a component that takes scores "
+                "float32[1,1,1] at 32 mpp, or put a step before it that gives "
+                "scores float32[1,1,1] (one item) at 32 mpp"
             ],
-            id="a sink takes another value type of the same dtype",
+            id="an output that takes one item cannot take tiles",
         ),
         pytest.param(
             {
                 "pipelines/a1.yaml": """
-                    source: {use: grid, tile_size: 64}
-                    steps: [{model: m1}]
-                    sinks: [{use: score_grid, output: heatmap}]
+                    steps: [{use: tiles}, {model: m1}, {use: stitch}]
+                    outputs: {heatmap: {use: score_table}}
                 """
             },
             [
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads context "
-                "fields tile_x, tile_y, which `grid` doesn't give. Context fields "
-                "of `grid`: x, y. Hint: use a source that gives them, e.g. "
-                "slide_tiles",
-                "catalog/pipelines/a1.yaml:sinks[0]: `score_grid` reads frame "
-                "fields level, mpp_x, mpp_y, stride_x, stride_y, which `grid` "
-                "doesn't give. Frame fields of `grid`: extent_x, extent_y, "
-                "tile_extent_x, tile_extent_y. Hint: use a source that gives "
-                "them, e.g. slide_tiles",
+                f"{PATH}:outputs.heatmap: `score_table` takes scores "
+                "float32[?,1,1], but `stitch` at steps[2] gives scores "
+                "float32[1,?,?] (one item) at 32 mpp (model m1); it takes many "
+                "items, the value is one item. A value scores float32[?,1,1]. "
+                "Hint: pick a component that takes scores float32[1,?,?] (one "
+                "item) at 32 mpp, or put a step before it that gives scores "
+                "float32[?,1,1]"
             ],
-            id="context and frame fields the source lacks",
+            id="an output that takes tiles cannot take the final map",
         ),
         pytest.param(
             {
                 "pipelines/a1.yaml": """
-                    source: {use: slide_tiles, tile_size: 64, mpp: 0.5}
-                    steps: [{use: mean_intensity}, {use: mean_intensity}]
-                    sinks: [{use: score_grid, output: heatmap}]
+                    steps: [{use: tiles}, {model: m1}]
+                    outputs:
+                      heatmap: {use: stitch}
+                      heatmap: {use: stitch}
                 """
             },
             [
-                "catalog/pipelines/a1.yaml:steps[1]: `mean_intensity` takes image "
-                "uint8[3,?,?], but `mean_intensity` at steps[0] gives scores "
-                "float32[1,1,1] (channels: 1). A value image uint8[3,?,?]. Hint: "
-                "pick a component that takes scores float32[1,1,1], or put a step "
-                "before it that gives image uint8[3,?,?]",
+                f"{PATH}: not valid YAML at line 5, column 3: found the key "
+                "'heatmap' twice. A mapping of keys to values. Hint: fix the "
+                "syntax near line 5"
             ],
-            id="a step after one that gives scores",
+            id="two outputs of one name",
         ),
         pytest.param(
             {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    "[{use: score_grid, output: heatmap}]",
-                    "[{use: score_grid, output: heatmap}, "
-                    "{use: score_table, output: heatmap}]",
-                )
+                "pipelines/a1.yaml": """
+                    steps: [{use: tiles}, {model: m1}]
+                    outputs: {heatmap: {parameter: x}}
+                """
             },
             [
-                "catalog/pipelines/a1.yaml:sinks[1].output: output `heatmap` is "
-                "also written by sinks[0]. One sink per output name. Hint: "
-                "rename one `output:`",
+                f"{PATH}:outputs.heatmap: an output cannot be bound to a "
+                "parameter. `outputs: {<name>: {use: <output>, …}}`; the name is "
+                "fixed. Hint: write the output component; bind its options instead"
             ],
-            id="two sinks with one output",
+            id="binding an output refused",
+        ),
+        pytest.param(
+            {"pipelines/a1.yaml": "steps: [{use: tiles}, {model: m1}]"},
+            [
+                f"{PATH}:outputs: missing `outputs:`. `outputs: {{<name>: {{use: "
+                "<output>, …}, …}`. Hint: add at least one output under `outputs:`"
+            ],
+            id="no outputs",
+        ),
+        pytest.param(
+            {"pipelines/a1.yaml": HEATMAP.replace("heatmap:", "Heat-Map:")},
+            [
+                f"{PATH}:outputs.Heat-Map: `Heat-Map` is not a snake_case name. "
+                "Names like `heatmap` or `tumor_purity`; the file is named after "
+                "it. Hint: rename the output"
+            ],
+            id="an output name that is no file name",
         ),
     ],
 )
@@ -283,83 +471,110 @@ def test_a_mistake_is_reported_where_it_is(
     assert errors(root) == expected
 
 
-@pytest.mark.parametrize(
-    "source", ["{use: slide_tiles, tile_size: true}", "{use: slide_tiles, mpp: .nan}"]
-)
-def test_a_source_option_of_the_wrong_kind_is_refused(root: Path, source: str) -> None:
-    write(root, "pipelines/a1.yaml", HEATMAP.replace("{use: slide_tiles}", source))
+MAP_PIPELINE = """
+    steps:
+      - {use: tiles, tile_size: 64, mpp: 0.5}
+      - {model: m1}
+      - {use: stitch}
+      - {use: tiles, tile_size: 8, mpp: MPP, skip_background: SKIP}
+      - {model: scores-model}
+      - {use: stitch}
+    outputs: {heatmap: {use: write}}
+"""
+
+
+def map_catalog(root: Path, mpp: str, skip: str) -> None:
+    write(
+        root,
+        "models/scores-model.yaml",
+        model_file(
+            input="type: scores, shape: [1, 8, 8], mpp: 32",
+            output="type: scores, shape: [1, 1, 1]",
+        ),
+    )
+    write(
+        root,
+        "pipelines/a1.yaml",
+        MAP_PIPELINE.replace("MPP", mpp).replace("SKIP", skip),
+    )
+
+
+def test_tiling_a_stitched_map_at_its_own_resolution_loads(root: Path) -> None:
+    map_catalog(root, "32", "false")
+
+    assert pipeline(root).value.type == "scores"
+
+
+def test_tiling_a_map_at_another_resolution_is_refused(root: Path) -> None:
+    map_catalog(root, "16", "false")
 
     (error,) = errors(root)
-    assert error.startswith("catalog/pipelines/a1.yaml:source.")
+    assert error.startswith(
+        f"{PATH}:steps[3]: `tiles` takes scores float32[c,?,?] (one item) at 16 "
+        "mpp, but `stitch` at steps[2] gives scores float32[1,?,?] (one item) "
+        "at 32 mpp"
+    )
 
 
-def test_a_step_that_gives_one_item_does_not_feed_a_sink_taking_many(
+def test_skipping_the_background_of_a_map_is_refused(root: Path) -> None:
+    map_catalog(root, "32", "true")
+
+    (error,) = errors(root)
+    assert error.startswith(
+        f"{PATH}:steps[3]: `tiles` cannot follow `stitch` at steps[2]"
+    )
+    assert "skip_background" in error
+
+
+@pytest.mark.parametrize(
+    "option", ["tile_size: true", "mpp: .nan", "stride_fraction: 5"]
+)
+def test_a_tiling_option_of_the_wrong_kind_is_refused(root: Path, option: str) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        HEATMAP.replace("{use: tiles}", f"{{use: tiles, {option}}}"),
+    )
+
+    (error,) = errors(root)
+    assert error.startswith(f"{PATH}:steps[0].{option.split(':')[0]}")
+
+
+def test_steps_that_are_no_list_are_refused(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        "steps: {use: tiles}\noutputs: {heatmap: {use: stitch}}",
+    )
+
+    assert errors(root) == [
+        f"{PATH}:steps: not a list. `steps: [{{use: <name>, …}}, …]`. Hint: write "
+        "`steps:` as a list"
+    ]
+
+
+def test_a_step_that_gives_one_item_does_not_feed_an_output_taking_many(
     root: Path,
 ) -> None:
-    class SlideScore(Step):
-        """Test step: one score map for the whole slide."""
-
-        name = "slide_score"
-        takes = Value("scores", "float32", (1, 1, 1))
-        gives = Value("scores", "float32", (1, 1, 1), "one")
-
-        def __call__(self, values: np.ndarray) -> np.ndarray:
-            return values
-
-    registry = Registry({(c.kind, c.name): c for c in [*REGISTRY, SlideScore]})
     write(
         root,
         "pipelines/a1.yaml",
         """
-            source: {use: slide_tiles}
-            steps: [{model: m1}, {use: slide_score}]
-            sinks: [{use: score_table, output: t}]
+            steps: [{use: tiles}, {model: m1}, {use: stitch}]
+            outputs: {t: {use: score_table}}
         """,
     )
 
-    with pytest.raises(CatalogInvalid) as raised:
-        load_catalog(root, registry=registry)
-
-    assert [str(e) for e in raised.value.errors] == [
-        "catalog/pipelines/a1.yaml:sinks[0]: `score_table` takes scores "
-        "float32[?,1,1], but `slide_score` at steps[1] gives scores float32[1,1,1] "
-        "(one item) at 32 mpp. A value scores float32[?,1,1]. Hint: pick a component "
-        "that takes scores float32[1,1,1] (one item) at 32 mpp, or put a step "
-        "before it that gives scores float32[?,1,1]"
-    ]
+    (error,) = errors(root)
+    assert "it takes many items, the value is one item" in error
 
 
-def test_a_value_of_another_type_is_refused_though_dtype_and_shape_fit(
-    root: Path,
-) -> None:
-    class Needs(Step):
-        """Test step: takes embeddings of the shape a score map has."""
+def test_the_resolved_final_value_is_what_the_outputs_take(root: Path) -> None:
+    write(root, "pipelines/a1.yaml", HEATMAP)
 
-        name = "needs_embedding"
-        takes = Value("embedding", "float32", (1, 1, 1))
-        gives = Value("embedding", "float32", (1, 1, 1))
+    resolved = pipeline(root)
 
-        def __call__(self, values: np.ndarray) -> np.ndarray:
-            return values
-
-    registry = Registry({(c.kind, c.name): c for c in [*REGISTRY, Needs]})
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-            source: {use: slide_tiles}
-            steps: [{model: m1}, {use: needs_embedding}]
-            sinks: [{use: embedding_table, output: e}]
-        """,
-    )
-
-    with pytest.raises(CatalogInvalid) as raised:
-        load_catalog(root, registry=registry)
-
-    assert [str(e) for e in raised.value.errors] == [
-        "catalog/pipelines/a1.yaml:steps[1]: `needs_embedding` takes embedding "
-        "float32[1,1,1], but model `m1` at steps[0] gives scores float32[1,1,1] "
-        "at 32 mpp (model m1). A value embedding float32[1,1,1]. Hint: pick a "
-        "component that takes scores float32[1,1,1] at 32 mpp, or put a step "
-        "before it that gives embedding float32[1,1,1]"
-    ]
+    assert resolved.value == Value("scores", "float32", (1, 1, 1), resolution=32.0)
+    (output,) = resolved.outputs
+    assert output.format.name == "score_grid"
+    assert output.writes.type == "scores"

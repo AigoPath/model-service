@@ -13,15 +13,17 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
+from model_service.catalog import chain
 from model_service.catalog.pipelines.parameters import InvalidParameters
 
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from components import Component
+    from components import Chained
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.declaration import Pipeline
+    from model_service.catalog.pipelines.outputs import PipelineOutput
     from model_service.catalog.pipelines.steps import PipelineStep
 
 
@@ -52,12 +54,12 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
             options.setdefault(binding.path, {})[binding.option] = (name, value)
     refused: set[str] = set()
 
-    def tuned[C: Component](path: YamlPath, component: C) -> C:
+    def tuned[C: Chained](path: YamlPath, component: C) -> C:
         """The component with the values of the parameters bound to it.
 
         Args:
             path: Where the component sits in the file.
-            component: A source, step or sink.
+            component: A step, split, gather or output.
 
         Returns:
             A copy with the new options, or the component itself if no
@@ -89,11 +91,23 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
         """
         return step.tuned(lambda component: tuned(("steps", index), component))
 
+    def tuned_output(output: PipelineOutput) -> PipelineOutput:
+        """The output with the values of the parameters bound to its component.
+
+        Args:
+            output: An output.
+
+        Returns:
+            The tuned output.
+        """
+        return output.tuned(
+            lambda component: tuned(("outputs", output.name), component)
+        )
+
     result = replace(
         pipeline,
-        source=tuned(("source",), pipeline.source),
         steps=tuple(tuned_step(i, s) for i, s in enumerate(pipeline.steps)),
-        sinks=tuple(tuned(("sinks", i), s) for i, s in enumerate(pipeline.sinks)),
+        outputs=tuple(tuned_output(o) for o in pipeline.outputs),
         parameters={
             name: replace(p, value=values[name]) if name in values else p
             for name, p in pipeline.parameters.items()
@@ -124,22 +138,28 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
 
 
 def _contracts(pipeline: Pipeline) -> dict[YamlPath, tuple[Any, ...]]:
-    """What the load-time chain check read of each component.
+    """What the load-time checks read of each component.
 
     Args:
         pipeline: A pipeline.
 
     Returns:
-        By path in the file: the inputs and value a source gives, the values
-        a step takes and gives, the value a sink takes.
+        By path in the file: the inputs a component reads and what the chain
+        check made of it: the values it takes and gives and what it refuses.
     """
-    source = pipeline.source
-    contracts: dict[YamlPath, tuple[Any, ...]] = {
-        ("source",): (source.inputs(), source.gives.resolve(source.options))
-    }
+    contracts: dict[YamlPath, tuple[Any, ...]] = {}
+    value = chain.SLIDE
     for i, step in enumerate(pipeline.steps):
-        link = step.link(("steps", i))
-        contracts[link.path] = (link.takes, link.gives)
-    for i, sink in enumerate(pipeline.sinks):
-        contracts[("sinks", i)] = (sink.takes.resolve(sink.options),)
+        link = step.link(("steps", i), value)
+        inputs = step.component.inputs() if step.component is not None else {}
+        contracts[link.path] = (inputs, link.takes, link.gives, link.refusal)
+        value = link.gives.given(link.takes, value)
+    for output in pipeline.outputs:
+        contract = output.component.link(value)
+        contracts[("outputs", output.name)] = (
+            output.component.inputs(),
+            contract.takes,
+            contract.gives,
+            contract.refusal,
+        )
     return contracts

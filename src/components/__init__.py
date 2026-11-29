@@ -11,7 +11,6 @@ that says where it may be used:
 - `outputs/`: a pipeline's `outputs:`;
 - `loaders/`: a model's `loader:`;
 - `runtimes/`: inside a model only;
-- `sources/`, `sinks/`: inside a pipeline only;
 - `providers/empaia/converters/`, `providers/empaia/publishers/`: a
   pipeline's EMPAIA settings under `providers.empaia`.
 
@@ -26,7 +25,6 @@ components. Importing this package scans nothing.
 
 from components._kinds import (
     KINDS,
-    Batch,
     BatchFunction,
     Chained,
     ChainVisitor,
@@ -45,21 +43,16 @@ from components._kinds import (
     Items,
     Key,
     Loader,
-    Opened,
     Options,
     Output,
     Placement,
     Problem,
     Publisher,
     PublisherOptions,
-    Run,
     RunContext,
     Runtime,
     RuntimeContext,
-    Sink,
-    SinkOptions,
     Slot,
-    Source,
     Split,
     Step,
     TileGeometryOptions,
@@ -70,7 +63,6 @@ from components._kinds import (
 
 __all__ = [
     "KINDS",
-    "Batch",
     "BatchFunction",
     "ChainVisitor",
     "Chained",
@@ -89,21 +81,16 @@ __all__ = [
     "Items",
     "Key",
     "Loader",
-    "Opened",
     "Options",
     "Output",
     "Placement",
     "Problem",
     "Publisher",
     "PublisherOptions",
-    "Run",
     "RunContext",
     "Runtime",
     "RuntimeContext",
-    "Sink",
-    "SinkOptions",
     "Slot",
-    "Source",
     "Split",
     "Step",
     "TileGeometryOptions",

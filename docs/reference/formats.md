@@ -2,13 +2,14 @@
 
 # Data formats
 
-A data format is a named, versioned file shape. Sinks write one, publishers read one, and callers open them with the same module under `src/model_service/formats/` or the RationAI SDK's `rationai.formats`. A stored output carries its media type; a reader refuses a version it doesn't know. `regions` goes the other way: callers send it as an input.
+A data format is a named, versioned file shape that a value type is written in. Outputs write one, publishers read one, and callers open them with the same module under `src/model_service/formats/` or the RationAI SDK's `rationai.formats`. A stored output carries its media type; a reader refuses a version it doesn't know. `regions` goes the other way: callers send it as an input.
 
 ## `embedding_table`
 
 - **Media type:** `application/vnd.rationai.embedding-table+hdf5; version=2`
 - **File suffix:** `.h5`
-- **Written by:** [`embedding_table`](components.md#embedding_table-sink)
+- **Value type:** `table`
+- **Written by:** [`stack`](components.md#stack-gather), [`write`](components.md#write-output)
 - **Published to EMPAIA by:** no publisher yet
 - **Code:** [`src/model_service/formats/embedding_table.py`](../../src/model_service/formats/embedding_table.py)
 
@@ -50,7 +51,8 @@ sink; `TableWriter` appends rows as they come.
 
 - **Media type:** `application/vnd.rationai.region-values+json; version=1`
 - **File suffix:** `.json`
-- **Written by:** [`region_fraction`](components.md#region_fraction-sink)
+- **Value type:** `region_values`
+- **Written by:** [`region_fraction`](components.md#region_fraction-output), [`write`](components.md#write-output)
 - **Published to EMPAIA by:** no publisher yet
 - **Code:** [`src/model_service/formats/region_values.py`](../../src/model_service/formats/region_values.py)
 
@@ -66,7 +68,8 @@ over glass. A run without regions has one entry, `slide`.
 
 - **Media type:** `application/vnd.rationai.regions+json; version=1`
 - **File suffix:** `.geojson`
-- **Written by:** no sink yet
+- **Value type:** `regions`
+- **Written by:** [`write`](components.md#write-output)
 - **Published to EMPAIA by:** no publisher yet
 - **Code:** [`src/model_service/formats/regions.py`](../../src/model_service/formats/regions.py)
 
@@ -84,7 +87,8 @@ converters write it from the annotations a user drew.
 
 - **Media type:** `application/vnd.rationai.score-grid+npz; version=1`
 - **File suffix:** `.npz`
-- **Written by:** [`score_grid`](components.md#score_grid-sink)
+- **Value type:** `scores`
+- **Written by:** [`stitch`](components.md#stitch-gather), [`write`](components.md#write-output)
 - **Published to EMPAIA by:** [`continuous_pixelmap`](components.md#continuous_pixelmap-publisher) as `continuous_pixelmap`
 - **Code:** [`src/model_service/formats/score_grid.py`](../../src/model_service/formats/score_grid.py)
 
@@ -112,7 +116,8 @@ it itself. Written by the `score_grid` sink.
 
 - **Media type:** `application/vnd.rationai.value+json; version=1`
 - **File suffix:** `.json`
-- **Written by:** no sink yet
+- **Value type:** `value`
+- **Written by:** [`write`](components.md#write-output)
 - **Published to EMPAIA by:** [`primitive`](components.md#primitive-publisher) as `bool`, `float`, `integer`, `string`
 - **Code:** [`src/model_service/formats/value.py`](../../src/model_service/formats/value.py)
 

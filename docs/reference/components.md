@@ -12,8 +12,6 @@ A catalog file names a component with `{use: <name>, …options}`; EMPAIA conver
 | [split](#splits) | pipeline `steps:` | `src/components/splits/` |
 | [gather](#gathers) | pipeline `steps:`, pipeline `outputs:` | `src/components/gathers/` |
 | [output](#outputs) | pipeline `outputs:` | `src/components/outputs/` |
-| [source](#sources) | pipeline `source:` | `src/components/sources/` |
-| [sink](#sinks) | pipeline `sinks:` | `src/components/sinks/` |
 | [converter](#converters) | EMPAIA provider settings `inputs:` | `src/components/providers/empaia/converters/` |
 | [publisher](#publishers) | EMPAIA provider settings `outputs:` | `src/components/providers/empaia/publishers/` |
 
@@ -324,13 +322,13 @@ than a tile.
 - **Takes:** `slide object (one item)`
 - **Gives:** `image uint8[3,tile_size,tile_size]`
 - **Inputs (example options):** `region_of_interest` (optional)
-- **Used in:** no catalog file yet
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/splits/tiles.py`](../../src/components/splits/tiles.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tile_size` | integer > 0 | not set | Tile edge in pixels; the first model step's when left out. |
-| `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the first model step's when left out. |
+| `tile_size` | integer > 0 | not set | Tile edge in pixels; the model directly after it takes when left out. |
+| `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the model directly after it takes when left out. |
 | `region_of_interest` | `required` or `optional` or `ignored` | `optional` | Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles of a slide that overlap a region are read. A map's tiles do not follow it. |
 | `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `skip_background` | boolean | `true` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
@@ -364,7 +362,7 @@ skipped have no row. A table with no tile is empty.
 - **Takes:** `embedding float32[...]`
 - **Gives:** `table float32[...] (one item)`
 - **Items in order:** yes
-- **Used in:** no catalog file yet
+- **Used in:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/gathers/stack.py`](../../src/components/gathers/stack.py)
 
 ### `stitch` (gather)
@@ -383,7 +381,7 @@ map back on the level that map sits on.
 - **Takes:** `scores float32[c,?,?]`
 - **Gives:** `scores float32[c,?,?] (one item)`
 - **Items in order:** no
-- **Used in:** no catalog file yet
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)
 - **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
 
 | Option | Type | Default | Description |
@@ -417,7 +415,7 @@ pixel belongs to a region when its centre is inside the polygon.
 - **Inputs (example options):** `region_of_interest` (optional)
 - **Reads from the run:** `tissue`
 - **Items in order:** no
-- **Used in:** no catalog file yet
+- **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
 - **Code:** [`src/components/outputs/region_fraction.py`](../../src/components/outputs/region_fraction.py)
 
 | Option | Type | Default | Description |
@@ -439,116 +437,8 @@ written the same way.
 - **Takes:** `scores float32[?,?,?] (one item)`
 - **Gives:** `float32[...] (one item)`
 - **Items in order:** no
-- **Used in:** no catalog file yet
-- **Code:** [`src/components/outputs/write.py`](../../src/components/outputs/write.py)
-
-## Sources
-
-Produces a pipeline's items from its inputs, e.g. tiles of a slide.
-
-A source whose options derive from `TileGeometryOptions` takes
-`tile_size` and `mpp` from the pipeline's first model step wherever the
-file leaves them out; the catalog fills them in when the pipeline loads.
-
-### `slide_tiles` (source)
-
-Grid tiles of one slide level, without background or tiles outside the ROI.
-
-Every grid position is a key, so skipped tiles still count toward
-progress. The grid covers at least one tile, even on a slide smaller
-than a tile.
-
-- **Usable in:** pipeline `source:`
-- **Example:** `{use: slide_tiles, tile_size: 64, mpp: 0.5, skip_background: false}`
-- **Gives:** `image uint8[3,tile_size,tile_size]`
-- **Inputs (example options):** `slide` (required), `region_of_interest` (optional)
-- **Context:** `tile_x` `int64`, `tile_y` `int64`
-- **Frame:** `extent_x` `int64`, `extent_y` `int64`, `tile_extent_x` `int64`, `tile_extent_y` `int64`, `stride_x` `int64`, `stride_y` `int64`, `level` `int64`, `mpp_x` `float64`, `mpp_y` `float64`, `downsample` `float64`, `mpp` `float64`, `regions` `object`
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
-- **Code:** [`src/components/sources/slide_tiles.py`](../../src/components/sources/slide_tiles.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `tile_size` | integer > 0 | not set | Tile edge in pixels; the first model step's when left out. |
-| `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the first model step's when left out. |
-| `region_of_interest` | `required` or `optional` or `ignored` | `optional` | Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles that overlap a region are read. |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
-
-## Sinks
-
-Writes a run's results into a file of one data format.
-
-### `embedding_table` (sink)
-
-Writes each tile's features and position as a row of an embedding table.
-
-Writes `<output>.h5` in the `embedding_table` format: tile corners on the
-level read and float32 features, one vector per summary of the
-model, rows in grid order. Tiles the source skipped get no row; when it
-skipped all of them, the table is empty.
-
-- **Usable in:** pipeline `sinks:`
-- **Example:** `{use: embedding_table, output: embeddings}`
-- **Takes:** `embedding float32[...]`
-- **Writes:** [`embedding_table`](formats.md#embedding_table)
-- **Context read:** `tile_x`, `tile_y`
-- **Frame fields read:** `downsample`, `extent_x`, `extent_y`, `level`, `mpp`, `mpp_x`, `mpp_y`, `stride_x`, `tile_extent_x`
-- **Rows in order:** yes
-- **Used in:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
-- **Code:** [`src/components/sinks/embedding_table.py`](../../src/components/sinks/embedding_table.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `output` | string | required | The output name callers and providers refer to. |
-
-### `region_fraction` (sink)
-
-The share of each region's scored pixels whose score reaches the threshold.
-
-Writes `<output>.json` in the `region_values` format, one value per region
-in the regions' order. A pixel counts when its centre lies in the region,
-and only tiles the source read are scored, so background the source
-skipped is left out of both counts. Where tiles overlap, a pixel counts
-once per tile, so the share is weighted by overlap, evenly inside the
-grid. Without regions the whole slide is one region, `slide`.
-
-- **Usable in:** pipeline `sinks:`
-- **Example:** `{use: region_fraction, output: purity}`
-- **Takes:** `scores float32[1,?,?]`
-- **Writes:** [`region_values`](formats.md#region_values)
-- **Context read:** `tile_x`, `tile_y`
-- **Frame fields read:** `downsample`, `regions`, `tile_extent_x`, `tile_extent_y`
-- **Rows in order:** no
 - **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
-- **Code:** [`src/components/sinks/region_fraction.py`](../../src/components/sinks/region_fraction.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `output` | string | required | The output name callers and providers refer to. |
-| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a pixel counts, from 0 to 1. |
-
-### `score_grid` (sink)
-
-Averages each tile's scores over the cells the tile covers into a score grid.
-
-Writes `<output>.npz` in the `score_grid` format: float32 scores in 0..1
-of shape (channels, rows, columns), with which cells any tile covered.
-
-- **Usable in:** pipeline `sinks:`
-- **Example:** `{use: score_grid, output: heatmap}`
-- **Takes:** `scores float32[?,?,?]`
-- **Writes:** [`score_grid`](formats.md#score_grid)
-- **Context read:** `tile_x`, `tile_y`
-- **Frame fields read:** `extent_x`, `extent_y`, `level`, `mpp_x`, `mpp_y`, `stride_x`, `stride_y`, `tile_extent_x`, `tile_extent_y`
-- **Rows in order:** no
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)
-- **Code:** [`src/components/sinks/score_grid.py`](../../src/components/sinks/score_grid.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `output` | string | required | The output name callers and providers refer to. |
+- **Code:** [`src/components/outputs/write.py`](../../src/components/outputs/write.py)
 
 ## Converters
 
@@ -655,7 +545,8 @@ is refused: model-service does not download slides.
 Publishes a stored output of one data format as an EMPAIA output type.
 
 The pipeline's `providers.empaia` names the EAD type of each output; the
-publisher that reads the sink's format and emits that type is picked.
+publisher that reads the value type the output writes and emits that type
+is picked.
 
 ### `continuous_pixelmap` (publisher)
 
@@ -670,7 +561,7 @@ a multi-channel grid is refused when the pipeline loads.
 
 - **Usable in:** EMPAIA provider settings `outputs:`
 - **Example:** `{outputs: {<output>: {type: continuous_pixelmap}}}`
-- **Reads:** [`score_grid`](formats.md#score_grid)
+- **Reads:** value type `scores`
 - **EAD output types:** `continuous_pixelmap`
 - **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)
 - **Code:** [`src/components/providers/empaia/publishers/continuous_pixelmap.py`](../../src/components/providers/empaia/publishers/continuous_pixelmap.py)
@@ -690,7 +581,7 @@ anything is posted.
 
 - **Usable in:** EMPAIA provider settings `outputs:`
 - **Example:** `{outputs: {<output>: {type: float}}}`
-- **Reads:** [`value`](formats.md#value)
+- **Reads:** value type `value`
 - **EAD output types:** `bool`, `float`, `integer`, `string`
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/publishers/primitive.py`](../../src/components/providers/empaia/publishers/primitive.py)

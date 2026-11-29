@@ -43,7 +43,7 @@ class EmpaiaPipelineSettings:
         triggers: The slides EMPAIA preprocesses with it.
         inputs: The converter of each input, in the pipeline's input order.
         slide: The input that is the slide, which other entries reference.
-        outputs: The publisher of each published output, in sink order.
+        outputs: The publisher of each published output, in the order of the pipeline's outputs.
         viewer: The case browser's display settings.
     """
 
@@ -112,7 +112,7 @@ def resolve_providers(
             f"preprocessing starts a job with the slide alone, but {pipeline.id} "
             f"requires {', '.join(needed)}",
             "Standalone mode only, or an optional input",
-            "drop `preprocessing:` or make the input optional in the source",
+            "drop `preprocessing:` or make the input optional in its component",
         )
     if inputs is None or slide is None or parameters is None or outputs is None:
         return None
@@ -158,7 +158,7 @@ def _inputs(
             (*PATH, "inputs", name),
             f"{pipeline.id} has no input `{name}`",
             f"Inputs: {', '.join(pipeline.inputs)}",
-            "list only inputs the source reads",
+            "list only inputs the components read",
         )
         ok = False
     converters: dict[str, InputConverter] = {}
@@ -296,7 +296,7 @@ def _viewer(ctx: ResolveContext, fields: EmpaiaFields, pipeline: Pipeline) -> No
 def _outputs(
     ctx: ResolveContext, fields: EmpaiaFields, pipeline: Pipeline
 ) -> dict[str, Publisher] | None:
-    """Pick each listed output's publisher by its sink's format and declared type.
+    """Pick each listed output's publisher by the value type it writes and its declared type.
 
     Args:
         ctx: Collects errors.
@@ -306,34 +306,35 @@ def _outputs(
     Returns:
         The publisher by output name, or None after an error.
     """
-    sinks = {s.options.output: s for s in pipeline.sinks}
+    written = {o.name: o for o in pipeline.outputs}
     publishers: dict[str, Publisher] = {}
     ok = True
     for name, declared in fields.outputs.items():
         path: YamlPath = (*PATH, "outputs", name)
-        sink = sinks.get(name)
-        if sink is None:
+        output = written.get(name)
+        if output is None:
             ctx.error(
                 path,
                 f"{pipeline.id} has no output `{name}`",
-                f"Outputs: {', '.join(sinks)}",
-                "list sink outputs only",
+                f"Outputs: {', '.join(written)}",
+                "list outputs of the pipeline only",
             )
             ok = False
             continue
+        kind = str(output.writes.type)
         ead_type = declared.get(TYPE)
-        found = publishers_for(sink.format, str(ead_type), ctx.registry)
+        found = publishers_for(kind, str(ead_type), ctx.registry)
         if len(found) != 1:
             fits = sorted(
                 t
                 for c in ctx.registry.usable_in(slots.EMPAIA_OUTPUTS)
-                if c.reads_format == sink.format
+                if c.reads_type == kind
                 for t in c.emits
             )
             ctx.error(
                 (*path, TYPE),
-                f"no publisher takes `{sink.format}` as EMPAIA type `{ead_type}`",
-                f"Types for `{sink.format}`: {', '.join(fits) or 'none yet'}",
+                f"no publisher takes `{kind}` as EMPAIA type `{ead_type}`",
+                f"Types for `{kind}`: {', '.join(fits) or 'none yet'}",
                 "pick one of them, or leave the output out of EMPAIA",
             )
             ok = False
@@ -342,7 +343,7 @@ def _outputs(
         if publisher is None:
             ok = False
             continue
-        if (problem := publisher.check(pipeline.value)) is not None:
+        if (problem := publisher.check(output.writes)) is not None:
             ctx.error(
                 (*path, TYPE),
                 problem.message,

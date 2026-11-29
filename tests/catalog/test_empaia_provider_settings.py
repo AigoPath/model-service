@@ -17,9 +17,10 @@ CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 APP = """
     parameters:
       stride_fraction: {default: 0.5}
-    source: {use: slide_tiles, stride_fraction: {parameter: stride_fraction}}
-    steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps:
+      - {use: tiles, stride_fraction: {parameter: stride_fraction}}
+      - {model: m1}
+    outputs: {heatmap: {use: stitch}}
     providers:
       empaia:
         name: Test heatmap
@@ -87,14 +88,14 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
     [
         pytest.param(
             (
-                "{use: slide_tiles,",
-                "{use: slide_tiles, region_of_interest: required,",
+                "{use: tiles,",
+                "{use: tiles, region_of_interest: required,",
             ),
             [
                 f"{PREFIX}.modes.preprocessing: preprocessing starts a job with "
                 "the slide alone, but a1 requires region_of_interest. Standalone "
                 "mode only, or an optional input. Hint: drop `preprocessing:` or "
-                "make the input optional in the source"
+                "make the input optional in its component"
             ],
             id="preprocessing with a required region of interest",
         ),
@@ -111,8 +112,8 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
         pytest.param(
             ("{type: continuous_pixelmap}", "{type: nominal_pixelmap}"),
             [
-                f"{PREFIX}.outputs.heatmap.type: no publisher takes `score_grid` "
-                "as EMPAIA type `nominal_pixelmap`. Types for `score_grid`: "
+                f"{PREFIX}.outputs.heatmap.type: no publisher takes `scores` "
+                "as EMPAIA type `nominal_pixelmap`. Types for `scores`: "
                 "continuous_pixelmap. Hint: pick one of them, or leave the output "
                 "out of EMPAIA"
             ],
@@ -122,7 +123,7 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
             ("heatmap: {type:", "scores: {type:"),
             [
                 f"{PREFIX}.outputs.scores: a1 has no output `scores`. Outputs: "
-                "heatmap. Hint: list sink outputs only"
+                "heatmap. Hint: list outputs of the pipeline only"
             ],
             id="an output no sink writes",
         ),
@@ -137,8 +138,8 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
         ),
         pytest.param(
             (
-                "outputs:",
-                "inputs:\n          slide: {type: rectangle}\n        outputs:",
+                "        outputs:\n",
+                "        inputs:\n          slide: {type: rectangle}\n        outputs:\n",
             ),
             [
                 f"{PREFIX}.inputs: an EMPAIA app needs exactly one `wsi` input, "
@@ -149,8 +150,8 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
         ),
         pytest.param(
             (
-                "outputs:\n",
-                "viewer: {outputs: {heatmp: {render: shader}}}\n        outputs:\n",
+                "        outputs:\n",
+                "        viewer: {outputs: {heatmp: {render: shader}}}\n        outputs:\n",
             ),
             [
                 f"{PREFIX}.viewer.outputs.heatmp: the viewer names output "
@@ -161,8 +162,8 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
         ),
         pytest.param(
             (
-                "outputs:\n",
-                "viewer: {inputs: {slid: {render: none}}}\n        outputs:\n",
+                "        outputs:\n",
+                "        viewer: {inputs: {slid: {render: none}}}\n        outputs:\n",
             ),
             [
                 f"{PREFIX}.viewer.inputs.slid: the viewer names input `slid`, "
@@ -173,8 +174,8 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
         ),
         pytest.param(
             (
-                "outputs:\n",
-                "viewer: {outputs: {heatmap: {shader: {type: heatmap, params: "
+                "        outputs:\n",
+                "        viewer: {outputs: {heatmap: {shader: {type: heatmap, params: "
                 "{color: {r: 1}}}}}}\n        outputs:\n",
             ),
             [f"{PREFIX}.viewer.outputs.heatmap.shader.params: "],

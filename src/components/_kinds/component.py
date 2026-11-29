@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from abc import ABC
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from components._kinds.options import Options as BaseOptions
 from components._kinds.values import Value
@@ -112,8 +112,19 @@ class Component(ABC):
         """
         return frozenset()
 
+    def fresh(self) -> Self:
+        """A new instance with the same options.
+
+        A run owns the components it uses, because a gather or an output keeps
+        state while it runs; a resolved pipeline hands each run new ones.
+
+        Returns:
+            An instance that shares no state with this one.
+        """
+        return type(self)(self.options)
+
     @classmethod
-    def from_options(cls, values: dict[str, Any]) -> Component:
+    def from_options(cls, values: dict[str, Any]) -> Self:
         """Validate raw option values and build the component.
 
         Args:

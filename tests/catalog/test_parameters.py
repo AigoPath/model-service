@@ -20,30 +20,54 @@ FILE = "catalog/pipelines/a1.yaml"
 STRIDE = """
     parameters:
       stride: {default: 0.5}
-    source: {use: slide_tiles, stride_fraction: {parameter: stride}}
-    steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps:
+      - {use: tiles, stride_fraction: {parameter: stride}}
+      - {model: m1}
+    outputs: {heatmap: {use: stitch}}
 """
 
 ONE_VALUE_FOR_TWO_FRACTIONS = """
     parameters:
       fraction: {default: 0.5}
-    source:
-      use: slide_tiles
-      stride_fraction: {parameter: fraction}
-      min_tissue_fraction: {parameter: fraction}
-    steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps:
+      - use: tiles
+        stride_fraction: {parameter: fraction}
+        min_tissue_fraction: {parameter: fraction}
+      - {model: m1}
+    outputs: {heatmap: {use: stitch}}
 """
 
 MEAN = """
     parameters:
       p: {default: 1}
-    source: {use: slide_tiles, tile_size: 64, mpp: 0.5}
     steps:
+      - {use: tiles, tile_size: 64, mpp: 0.5}
       - {use: mean_intensity, channels: {parameter: p}, scale: {parameter: p}}
-    sinks: [{use: score_table, output: t}]
+    outputs: {t: {use: score_table}}
 """
+
+TWO_TILINGS = """
+    parameters:
+      first: {default: 0.5}
+      second: {default: 1.0}
+    steps:
+      - {use: tiles, stride_fraction: {parameter: first}}
+      - {model: m1}
+      - {use: stitch}
+      - {use: tiles, tile_size: 8, mpp: 32, stride_fraction: {parameter: second}, skip_background: false}
+      - {model: scores-model}
+      - {use: stitch}
+    outputs: {heatmap: {use: write}}
+"""
+SHARED = TWO_TILINGS.replace("{parameter: second}", "{parameter: first}").replace(
+    "      second: {default: 1.0}\n", ""
+)
+
+
+def stride(resolved: Pipeline, step: int) -> Any:
+    component = resolved.steps[step].component
+    assert component is not None
+    return component.options.stride_fraction  # type: ignore[attr-defined]
 
 
 @pytest.fixture
@@ -68,14 +92,14 @@ def errors(root: Path, text: str) -> list[str]:
 def test_a_bound_option_takes_its_parameters_default(root: Path) -> None:
     resolved = pipeline(root, STRIDE.replace("0.5}", "0.25}"))
 
-    assert resolved.source.options.stride_fraction == 0.25
+    assert stride(resolved, 0) == 0.25
     assert resolved.parameter_values() == {"stride": 0.25}
 
 
 def test_options_neither_written_nor_bound_keep_the_components_defaults(
     root: Path,
 ) -> None:
-    options = pipeline(root, STRIDE).source.options
+    options = pipeline(root, STRIDE).steps[0].component.options  # type: ignore[union-attr]
 
     assert options.skip_background is True
     assert options.min_tissue_fraction == 0.0
@@ -108,8 +132,9 @@ def test_a_parameter_shared_by_two_options_reaches_both(root: Path) -> None:
         {"fraction": 0.75}
     )
 
-    assert tuned.source.options.stride_fraction == 0.75
-    assert tuned.source.options.min_tissue_fraction == 0.75
+    options = tuned.steps[0].component.options  # type: ignore[union-attr]
+    assert options.stride_fraction == 0.75
+    assert options.min_tissue_fraction == 0.75
 
 
 def test_a_caller_sets_parameters_by_name_and_nothing_else(root: Path) -> None:
@@ -117,9 +142,9 @@ def test_a_caller_sets_parameters_by_name_and_nothing_else(root: Path) -> None:
 
     tuned = original.with_parameters({"stride": 1.0})
 
-    assert tuned.source.options.stride_fraction == 1.0
+    assert stride(tuned, 0) == 1.0
     assert tuned.parameter_values() == {"stride": 1.0}
-    assert original.source.options.stride_fraction == 0.5
+    assert stride(original, 0) == 0.5
     with pytest.raises(
         ValueError, match=r"unknown parameters of a1: tile_size; parameters: stride"
     ):
@@ -135,12 +160,12 @@ TILE_SIZE = """
     parameters:
       tile: {default: 64}
       roi: {default: optional}
-    source:
-      use: slide_tiles
-      tile_size: {parameter: tile}
-      region_of_interest: {parameter: roi}
-    steps: [{model: m1}]
-    sinks: [{use: score_grid, output: heatmap}]
+    steps:
+      - use: tiles
+        tile_size: {parameter: tile}
+        region_of_interest: {parameter: roi}
+      - {model: m1}
+    outputs: {heatmap: {use: stitch}}
 """
 
 
@@ -166,11 +191,12 @@ def test_a_value_that_keeps_what_a_component_takes_and_gives_is_taken(
 ) -> None:
     tuned = pipeline(root, TILE_SIZE).with_parameters({"roi": "optional"})
 
-    assert tuned.source.options.region_of_interest == "optional"
+    assert tuned.steps[0].component.options.region_of_interest == "optional"  # type: ignore[union-attr]
 
 
 def test_an_enumeration_option_binds_and_its_default_is_checked(root: Path) -> None:
-    assert pipeline(root, TILE_SIZE).source.options.region_of_interest == "optional"
+    loaded = pipeline(root, TILE_SIZE)
+    assert loaded.steps[0].component.options.region_of_interest == "optional"  # type: ignore[union-attr]
     assert errors(root, TILE_SIZE.replace("{default: optional}", "{default: maybe}"))[
         0
     ].startswith(f"{FILE}:parameters.roi.default: `maybe` is invalid")
@@ -200,19 +226,19 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
             STRIDE.replace("{parameter: stride}", "0.5"),
             [
                 f"{FILE}:parameters.stride: parameter `stride` is bound to no "
-                "option. Bind it with `<option>: {parameter: stride}` in the "
-                "source, a step or a sink. Hint: bind it or remove it"
+                "option. Bind it with `<option>: {parameter: stride}` in a "
+                "step or an output. Hint: bind it or remove it"
             ],
             id="a parameter bound nowhere",
         ),
         pytest.param(
             STRIDE.replace("{parameter: stride}", "{parameter: strid}"),
             [
-                f"{FILE}:source.stride_fraction.parameter: no parameter `strid`. "
+                f"{FILE}:steps[0].stride_fraction.parameter: no parameter `strid`. "
                 "Parameters: stride. Hint: did you mean `stride`?",
                 f"{FILE}:parameters.stride: parameter `stride` is bound to no "
-                "option. Bind it with `<option>: {parameter: stride}` in the "
-                "source, a step or a sink. Hint: bind it or remove it",
+                "option. Bind it with `<option>: {parameter: stride}` in a "
+                "step or an output. Hint: bind it or remove it",
             ],
             id="a binding to an undeclared parameter",
         ),
@@ -221,7 +247,7 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
             [
                 f"{FILE}:parameters.stride.default: `2` is invalid: input should "
                 "be less than or equal to 1; it is bound to option `stride_fraction` of "
-                "`slide_tiles` at source. stride_fraction: How far apart tiles "
+                "`tiles` at steps[0]. stride_fraction: How far apart tiles "
                 "are, as a share of the tile size: from 0.05 up to 1. 1 places "
                 "tiles side by side; 0.5 overlaps them by half, for a finer "
                 "result that takes about four times as long. Hint: change "
@@ -241,8 +267,8 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
         pytest.param(
             MEAN,
             [
-                f"{FILE}:steps[0].scale: parameter `p` is bound to option "
-                "`channels` of `mean_intensity` at steps[0], an integer, and to "
+                f"{FILE}:steps[1].scale: parameter `p` is bound to option "
+                "`channels` of `mean_intensity` at steps[1], an integer, and to "
                 "option `scale`, a number. Options bound to one parameter must "
                 "take one type. Hint: bind them to separate parameters"
             ],
@@ -251,7 +277,7 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
         pytest.param(
             STRIDE.replace("{parameter: stride}", "{parameter: stride, default: 1}"),
             [
-                f"{FILE}:source.stride_fraction.default: unknown key `default`. "
+                f"{FILE}:steps[0].stride_fraction.default: unknown key `default`. "
                 "Keys of a binding: parameter. Hint: remove it"
             ],
             id="a binding with more than a parameter name",
@@ -267,21 +293,20 @@ def test_a_parameter_mistake_is_reported_where_it_is(
 def test_an_option_the_component_does_not_have_cannot_be_bound(root: Path) -> None:
     found = errors(root, STRIDE.replace("stride_fraction", "stride_frac"))
 
-    assert found[0].startswith(f"{FILE}:source.stride_frac: unknown option")
+    assert found[0].startswith(f"{FILE}:steps[0].stride_frac: unknown option")
 
 
 def test_a_pipeline_without_parameters_has_none(root: Path) -> None:
     resolved = pipeline(
         root,
         """
-        source: {use: slide_tiles, stride_fraction: 0.25}
-        steps: [{model: m1}]
-        sinks: [{use: score_grid, output: heatmap}]
+        steps: [{use: tiles, stride_fraction: 0.25}, {model: m1}]
+        outputs: {heatmap: {use: stitch}}
         """,
     )
 
     assert resolved.parameters == {}
-    assert resolved.source.options.stride_fraction == 0.25
+    assert stride(resolved, 0) == 0.25
 
 
 def test_the_environment_patch_changes_a_default(tmp_path: Path) -> None:
@@ -313,3 +338,64 @@ def test_the_repo_catalog_offers_todays_public_names() -> None:
     }
     assert values["virchow2-embeddings"]["stride_fraction"] == 1.0
     assert values["tumor-purity"]["threshold"] == 0.5
+
+
+@pytest.fixture
+def two_tilings_root(root: Path) -> Path:
+    write(
+        root,
+        "models/scores-model.yaml",
+        model_file(
+            input="type: scores, shape: [1, 8, 8], mpp: 32",
+            output="type: scores, shape: [1, 1, 1]",
+        ),
+    )
+    return root
+
+
+def test_two_tiling_steps_bound_to_separate_parameters_are_set_separately(
+    two_tilings_root: Path,
+) -> None:
+    resolved = pipeline(two_tilings_root, TWO_TILINGS)
+
+    tuned = resolved.with_parameters({"second": 0.25})
+
+    assert (stride(tuned, 0), stride(tuned, 3)) == (0.5, 0.25)
+    assert tuned.parameter_values() == {"first": 0.5, "second": 0.25}
+    assert [
+        (n, [b.path for b in p.bindings]) for n, p in resolved.parameters.items()
+    ] == [
+        ("first", [("steps", 0)]),
+        ("second", [("steps", 3)]),
+    ]
+
+
+def test_two_tiling_steps_bound_to_one_parameter_are_set_together(
+    two_tilings_root: Path,
+) -> None:
+    resolved = pipeline(two_tilings_root, SHARED)
+
+    tuned = resolved.with_parameters({"first": 0.25})
+
+    assert (stride(tuned, 0), stride(tuned, 3)) == (0.25, 0.25)
+    (first,) = resolved.parameters.values()
+    assert [b.path for b in first.bindings] == [("steps", 0), ("steps", 3)]
+
+
+def test_an_output_option_binds_like_a_step_option(root: Path) -> None:
+    resolved = pipeline(
+        root,
+        """
+        parameters:
+          threshold: {default: 0.5}
+        steps: [{use: tiles}, {model: m1}, {use: stitch}]
+        outputs: {purity: {use: region_fraction, threshold: {parameter: threshold}}}
+        """,
+    )
+
+    tuned = resolved.with_parameters({"threshold": 0.75})
+
+    assert tuned.outputs[0].spelled_out()["threshold"] == 0.75
+    assert [b.path for b in resolved.parameters["threshold"].bindings] == [
+        ("outputs", "purity")
+    ]

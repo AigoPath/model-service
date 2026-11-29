@@ -15,10 +15,6 @@ Gathers: collect an empty batch and some batches into one item that fits what
 they give, and abort cleanly.
 Outputs: write an artifact in their destination with some items, and with
 no items unless they take one item.
-Sinks: read only context and frame fields a slide source gives, and write an
-artifact with zero items and with some.
-Sources: give the declared frame fields, and load the declared value and
-context.
 Loaders: name a revision, fetch a local weights file through their entry in
 `offline.LOADERS` to a path that exists, and report the revision they promise.
 Runtimes: load the tiny weights of their entry in `offline.RUNTIMES` into a
@@ -37,13 +33,12 @@ import asyncio
 import json
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 from pydantic import ValidationError
 
 from components import (
-    Batch,
     Chained,
     EmpaiaInput,
     EmpaiaOutput,
@@ -55,8 +50,6 @@ from components import (
     RunContext,
     Runtime,
     RuntimeContext,
-    Sink,
-    Source,
     Split,
     Step,
     Value,
@@ -65,9 +58,8 @@ from components._kinds.problems import Problem
 from model_service.value_types import VALUE_TYPES
 from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
-from tests.components.helpers.models import fake_model
 from tests.components.helpers.running import fake_values, run_component
-from tests.components.helpers.slides import fake_frame, fake_slide
+from tests.components.helpers.slides import fake_slide
 
 
 if TYPE_CHECKING:
@@ -98,10 +90,6 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
                 failures += chain.gather(built, work_dir)
             elif isinstance(built, Output):
                 failures += chain.output(built, work_dir)
-            elif isinstance(built, Sink):
-                failures += _sink(component, work_dir)
-            elif isinstance(built, Source):
-                failures += _source(built, work_dir)
             elif isinstance(built, Loader):
                 failures += _loader(built, work_dir)
             elif isinstance(built, Runtime):
@@ -243,91 +231,6 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
     taken = Value(takes.type, takes.dtype, (), takes.count)
     want = replace(contract.gives.given(contract.takes, taken), count="many")
     return failures + _value_matches(want, np.asarray(out.values), "gives")
-
-
-def _sink(component: type[Component], work_dir: Path) -> list[str]:
-    """Check a sink reads slide frame fields and writes a file with or without items.
-
-    Args:
-        component: The sink class.
-        work_dir: An empty directory for its files.
-
-    Returns:
-        What failed with the first model output kind tried, or nothing.
-    """
-    assert issubclass(component, Sink)
-    unknown = sorted(component.frame_reads - fake_frame().keys())
-    if unknown:
-        return [f"frame_reads {unknown} are not fields a slide source gives"]
-    unknown = sorted(component.context_reads - {"tile_x", "tile_y"})
-    if unknown:
-        return [f"context_reads {unknown} are not fields a slide source gives"]
-    # A sink may need one model output kind (an embedding table needs
-    # embeddings), so it conforms if it works with either.
-    first: list[str] = []
-    for kind in ("scores", "embedding"):
-        failures = _sink_with(component, work_dir / kind, fake_model({"type": kind}))
-        if not failures:
-            return []
-        first = first or failures
-    return first
-
-
-def _sink_with(component: type[Sink], work_dir: Path, model: Any) -> list[str]:
-    """Run a sink with no items and with some, and check it wrote an artifact.
-
-    Args:
-        component: The sink class.
-        work_dir: A directory to create the runs' directories in.
-        model: The fake model the run gets.
-
-    Returns:
-        What failed.
-    """
-    failures = []
-    for label, batches in (("no items", []), ("two items", None)):
-        directory = work_dir / label.replace(" ", "-")
-        directory.mkdir(parents=True)
-        try:
-            path = run_component(component, batches, model=model, work_dir=directory)
-        except Exception as error:
-            failures.append(f"raised {type(error).__name__}: {error}")
-            continue
-        if not path.exists():
-            failures.append(f"wrote no artifact for {label} ({path} is missing)")
-    return failures
-
-
-def _source(source: Source, work_dir: Path) -> list[str]:
-    """Check a source gives its frame fields and loads its declared value and context.
-
-    Args:
-        source: The source, built from its example options.
-        work_dir: An empty directory for its fake inputs.
-
-    Returns:
-        What failed.
-    """
-    result = run_component(source, work_dir=work_dir)
-    failures = [
-        f"the frame lacks the declared field `{name}`"
-        for name in source.frame
-        if name not in result.frame
-    ]
-    batch = result.batch
-    if not isinstance(batch, Batch):
-        return [*failures, f"load returned {type(batch).__name__}, not a Batch"]
-    if len(batch) > len(result.keys):
-        failures.append(f"loaded {len(batch)} items for {len(result.keys)} keys")
-    failures += _value_matches(
-        source.gives.resolve(source.options), batch.values, "gives"
-    )
-    for name, want in source.context.items():
-        if name not in batch.context:
-            failures.append(f"declares context `{name}` but the batch lacks it")
-        else:
-            failures += _value_matches(want, batch.context[name], f"context `{name}`")
-    return failures
 
 
 def _value_matches(declared: Value, values: np.ndarray, what: str) -> list[str]:
@@ -500,11 +403,17 @@ def _publisher(publisher: Publisher, work_dir: Path) -> list[str]:
             f"io_fragment's `type` must be one it emits ({sorted(publisher.emits)}); "
             f"got {fragment!r}"
         )
-    sample = sample_artifact(publisher.reads_format, work_dir)
+    kind = VALUE_TYPES.get(publisher.reads_type)
+    if kind is None or kind.format is None:
+        return [
+            *failures,
+            f"reads_type `{publisher.reads_type}` is not a value type with a data format",
+        ]
+    sample = sample_artifact(kind.format, work_dir)
     if sample is None:
         return [
             *failures,
-            f"tests.components.helpers.empaia.SAMPLES has no `{publisher.reads_format}` "
+            f"tests.components.helpers.empaia.SAMPLES has no `{kind.format}` "
             "file to publish; add a writer for the format",
         ]
     artifact, media_type = sample

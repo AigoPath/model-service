@@ -42,7 +42,7 @@ class EmpaiaOutput:
     """One output of an EMPAIA app, as a publisher sees it.
 
     Attributes:
-        name: The EAD io key, the sink's output name.
+        name: The EAD io key, the pipeline output's name.
         slide: The io key of the app's `wsi` input, which the output
             references; None if the app has none.
     """
@@ -55,17 +55,19 @@ class Publisher(Component):
     """Publishes a stored output of one data format as an EMPAIA output type.
 
     The pipeline's `providers.empaia` names the EAD type of each output; the
-    publisher that reads the sink's format and emits that type is picked.
+    publisher that reads the value type the output writes and emits that type
+    is picked.
 
     Attributes:
-        reads_format: The data format of the output it publishes.
+        reads_type: The name of the value type of the output it publishes; the
+            output's file is in that type's data format.
         emits: The EAD types it can publish as.
     """
 
     kind: ClassVar[str] = "publisher"
     folder: ClassVar[str] = "providers/empaia/publishers"
     Options: ClassVar[type[Options]] = PublisherOptions
-    reads_format: ClassVar[str]
+    reads_type: ClassVar[str]
     emits: ClassVar[frozenset[str]]
     options: PublisherOptions
 
@@ -81,10 +83,10 @@ class Publisher(Component):
         """
 
     def check(self, value: Value) -> Problem | None:
-        """Check, at load, that what the sink writes fits the EAD type.
+        """Check, at load, that what the output writes fits the EAD type.
 
         Args:
-            value: The value reaching the sinks, every size the catalog knows.
+            value: The value the output writes, every size the catalog knows.
 
         Returns:
             What doesn't fit, or None.

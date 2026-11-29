@@ -1,7 +1,7 @@
 """Small catalogs of models and pipelines, written into a test's directory.
 
 `REGISTRY` holds this repo's components plus the test-only ones, so pipelines
-can mix `slide_tiles` with test sinks and steps.
+can mix `tiles` with test outputs and steps.
 """
 
 from __future__ import annotations

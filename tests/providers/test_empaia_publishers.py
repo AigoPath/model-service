@@ -78,7 +78,7 @@ async def publish_grid(
     tile_size: int = 256,
 ) -> None:
     pixelmap = publisher(
-        {"type": "continuous_pixelmap", "tile_size": tile_size}, "score_grid"
+        {"type": "continuous_pixelmap", "tile_size": tile_size}, "scores"
     )
     commit = await pixelmap.prepare(gateway, HEATMAP, path, media_type)
     assert gateway.published == []
@@ -225,7 +225,7 @@ def pipeline_success(
             "a1",
             ("m1",),
             "digest",
-            {"sinks": [{"use": "x", "output": name} for name in sinks]},
+            {"outputs": {name: {"use": "x"} for name in sinks}},
         ),
     )
 

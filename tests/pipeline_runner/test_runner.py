@@ -18,7 +18,7 @@ from model_service.catalog import load_catalog
 from model_service.contracts.failures import InvalidInvocation, RunFailure
 from model_service.formats import score_grid
 from model_service.pipeline_runner import Concurrency, run_pipeline
-from tests.components.helpers import fake_model, fake_slide, run_component
+from tests.components.helpers import fake_model, fake_slide
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
@@ -29,16 +29,16 @@ if TYPE_CHECKING:
 
 
 KEYS = 49
-HEATMAP = "[{use: score_grid, output: heatmap}]"
-ALL_TILES = "{use: slide_tiles, skip_background: false}"
+HEATMAP = "{heatmap: {use: stitch}}"
+ALL_TILES = "{use: tiles, skip_background: false}"
 
 
 def pipeline(
     tmp_path: Path,
-    sinks: str = HEATMAP,
+    outputs: str = HEATMAP,
     *,
-    source: str = "{use: slide_tiles}",
-    steps: str = "[{model: m1}]",
+    tiles: str = "{use: tiles}",
+    steps: str = "{model: m1}",
     model_output: str = "type: scores, shape: [1, 1, 1]",
 ) -> Pipeline:
     root = tmp_path / "catalog"
@@ -47,9 +47,8 @@ def pipeline(
         root,
         "pipelines/a1.yaml",
         f"""
-        source: {source}
-        steps: {steps}
-        sinks: {sinks}
+        steps: [{tiles}, {steps}]
+        outputs: {outputs}
         """,
     )
     return load_catalog(root, registry=REGISTRY).pipelines["a1"]
@@ -151,7 +150,7 @@ def test_a_run_keeps_a_full_model_batch_in_flight(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     model = PeakModel()
-    resolved = pipeline(tmp_path, HEATMAP, source=ALL_TILES)
+    resolved = pipeline(tmp_path, HEATMAP, tiles=ALL_TILES)
 
     run(
         resolved,
@@ -169,8 +168,8 @@ def test_a_model_free_pipeline_runs_without_handles(
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        source="{use: slide_tiles, tile_size: 64, mpp: 0.5, skip_background: false}",
-        steps="[{use: mean_intensity}]",
+        tiles="{use: tiles, tile_size: 64, mpp: 0.5, skip_background: false}",
+        steps="{use: mean_intensity}",
     )
 
     written = run(resolved, slide, {"heatmap": out / "heatmap.npz"})
@@ -212,8 +211,8 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        "[{use: embedding_table, output: embeddings}]",
-        source=ALL_TILES,
+        "{embeddings: {use: stack}}",
+        tiles=ALL_TILES,
         model_output="type: embedding, summaries: [tile]",
     )
 
@@ -253,14 +252,14 @@ def test_cancelling_a_run_leaves_no_output(
     assert list(out.iterdir()) == []
 
 
-def test_cancelling_a_run_waits_for_running_reads_before_closing_the_source(
+def test_cancelling_a_run_waits_for_running_reads_before_closing_the_split(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        "[{use: score_table, output: table}]",
-        source="{use: slow_tiles, load_s: 0.5}",
-        steps="[{use: mean_intensity}]",
+        "{table: {use: score_table}}",
+        tiles="{use: slow_tiles, load_s: 0.5}",
+        steps="{use: mean_intensity}",
     )
 
     async def cancel_while_reading() -> None:
@@ -276,21 +275,19 @@ def test_cancelling_a_run_waits_for_running_reads_before_closing_the_source(
     assert list(out.iterdir()) == []
 
 
-def test_several_sinks_write_all_their_outputs_or_none(
+def test_several_outputs_write_all_of_them_or_none(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     outputs = {"heatmap": out / "heatmap.npz", "table": out / "table.npz"}
-    two_sinks = (
-        "[{use: score_grid, output: heatmap}, {use: score_table, output: table%s}]"
-    )
-    run(pipeline(tmp_path, two_sinks % ""), slide, outputs)
+    two_outputs = "{heatmap: {use: stitch}, table: {use: score_table%s}}"
+    run(pipeline(tmp_path, two_outputs % ""), slide, outputs)
     before = {name: path.read_bytes() for name, path in outputs.items()}
 
     # The failing run scores differently, so a heatmap it replaced would show.
     other_scores = FakeModel(output=np.full((1, 1, 1), 0.25, np.float32))
     with pytest.raises(RunFailure, match="failed unexpectedly") as raised:
         run(
-            pipeline(tmp_path, two_sinks % ", fail_on_close: true"),
+            pipeline(tmp_path, two_outputs % ", fail_on_close: true"),
             slide,
             outputs,
             other_scores,
@@ -301,15 +298,15 @@ def test_several_sinks_write_all_their_outputs_or_none(
     assert sorted(p.name for p in out.iterdir()) == ["heatmap.npz", "table.npz"]
 
 
-def test_an_ordered_sink_gets_rows_in_key_order(
+def test_an_ordered_output_gets_rows_in_key_order(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        "[{use: key_log, output: keys}, {use: score_grid, output: heatmap}]",
-        source=ALL_TILES,
+        "{keys: {use: key_log}, heatmap: {use: stitch}}",
+        tiles=ALL_TILES,
     )
-    keys = run_component(resolved.source, work_dir=tmp_path).keys
+    corners = [(x, y) for y in range(0, 193, 32) for x in range(0, 193, 32)]
 
     written = run(
         resolved,
@@ -319,9 +316,7 @@ def test_an_ordered_sink_gets_rows_in_key_order(
         concurrency=Concurrency(in_flight=8),
     )
 
-    assert [tuple(row) for row in np.load(written["keys"]).tolist()] == [
-        (int(x), int(y)) for x, y in keys
-    ]
+    assert [tuple(row) for row in np.load(written["keys"]).tolist()] == corners
 
 
 def test_the_run_logs_the_time_each_step_takes(
@@ -331,8 +326,8 @@ def test_the_run_logs_the_time_each_step_takes(
         run(pipeline(tmp_path, HEATMAP), slide, {"heatmap": out / "heatmap.npz"})
 
     summary = caplog.records[-1].getMessage()
-    assert f"{KEYS} of {KEYS} keys" in summary
-    for stage in ("slide_tiles", "model m1", "score_grid"):
+    assert "1 stages" in summary
+    for stage in ("tiles", "model m1", "output heatmap"):
         assert f"{stage} " in summary and " ms" in summary
 
 
@@ -394,13 +389,11 @@ def test_a_directory_given_as_an_output_is_refused_and_left_intact(
 def test_two_outputs_with_the_same_destination_are_refused(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    two_sinks = (
-        "[{use: score_grid, output: heatmap}, {use: score_table, output: table}]"
-    )
+    two_outputs = "{heatmap: {use: stitch}, table: {use: score_table}}"
     same = {"heatmap": out / "a.npz", "table": out / "sub" / ".." / "a.npz"}
 
     with pytest.raises(InvalidInvocation, match="same path"):
-        run(pipeline(tmp_path, two_sinks), slide, same)
+        run(pipeline(tmp_path, two_outputs), slide, same)
 
     assert list(out.iterdir()) == []
 
@@ -441,9 +434,8 @@ def test_a_head_takes_the_value_the_model_before_it_gives(
         root,
         "pipelines/a1.yaml",
         f"""
-        source: {ALL_TILES}
-        steps: [{{model: encoder}}, {{model: head}}]
-        sinks: {HEATMAP}
+        steps: [{ALL_TILES}, {{model: encoder}}, {{model: head}}]
+        outputs: {HEATMAP}
         """,
     )
     resolved = load_catalog(root, registry=REGISTRY).pipelines["a1"]
@@ -462,3 +454,26 @@ def test_a_head_takes_the_value_the_model_before_it_gives(
     assert head.taken == {("float32", (2, 4))}
     assert grid.scored.all()
     assert 0 < grid.values.min() <= grid.values.max() <= 1
+
+
+def test_a_pipeline_runs_again_with_components_of_its_own(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    resolved = pipeline(tmp_path, "{heatmap: {use: stitch}, table: {use: key_log}}")
+
+    first = run(resolved, slide, {"heatmap": out / "a.npz", "table": out / "a.npy"})
+    second = run(resolved, slide, {"heatmap": out / "b.npz", "table": out / "b.npy"})
+
+    assert first["heatmap"].read_bytes() == second["heatmap"].read_bytes()
+    assert first["table"].read_bytes() == second["table"].read_bytes()
+
+
+def test_a_model_step_without_a_handle_is_a_programming_error(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    with pytest.raises(ValueError, match="no handle for the models"):
+        asyncio.run(
+            run_pipeline(
+                pipeline(tmp_path), {"slide": slide}, {"heatmap": out / "h.npz"}, {}
+            )
+        )

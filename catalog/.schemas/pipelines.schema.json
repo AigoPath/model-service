@@ -44,7 +44,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/EmpaiaOutput"
           },
-          "description": "EAD type per published sink output, `{type: <type>, …options}`.",
+          "description": "EAD type per published pipeline output, `{type: <type>, …options}`.",
           "minProperties": 1,
           "title": "Outputs",
           "type": "object"
@@ -90,7 +90,7 @@
     },
     "EmpaiaOutput": {
       "additionalProperties": true,
-      "description": "`{type: <EAD type>, …options}`: the type and the sink's data format pick the publisher.",
+      "description": "`{type: <EAD type>, …options}`: the type and the value type the output writes pick the publisher.",
       "properties": {
         "type": {
           "description": "The EAD type.",
@@ -112,9 +112,9 @@
       "type": "object"
     },
     "JsonValue": {},
-    "ModelStepFields": {
+    "ModelRef": {
       "additionalProperties": false,
-      "description": "A model step: calls a model on every tile.",
+      "description": "A model step: calls a model on every item.",
       "properties": {
         "model": {
           "description": "A model ID, the name of a file in `models/`.",
@@ -538,52 +538,61 @@
       "title": "ViewerShader",
       "type": "object"
     },
-    "sink_embedding_table": {
+    "gather_stack": {
       "additionalProperties": false,
-      "description": "Writes each tile's features and position as a row of an embedding table.",
+      "description": "Stacks each tile's embedding as a row of one table.",
       "properties": {
-        "output": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "description": "The output name callers and providers refer to.",
-          "title": "Output"
-        },
         "use": {
-          "const": "embedding_table",
-          "description": "The sink `embedding_table`.",
+          "const": "stack",
+          "description": "The gather `stack`.",
           "title": "Use",
           "type": "string"
         }
       },
       "required": [
-        "output",
         "use"
       ],
-      "title": "embedding_table (sink)",
+      "title": "stack (gather)",
       "type": "object"
     },
-    "sink_region_fraction": {
+    "gather_stitch": {
       "additionalProperties": false,
-      "description": "The share of each region's scored pixels whose score reaches the threshold.",
+      "description": "Places each tile's score map on one map, averaging where tiles overlap.",
       "properties": {
-        "output": {
+        "mpp": {
           "anyOf": [
             {
-              "type": "string"
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
             },
             {
               "$ref": "#/$defs/ParameterRef"
             }
           ],
-          "description": "The output name callers and providers refer to.",
-          "title": "Output"
+          "default": null,
+          "description": "Microns per pixel of the stitched map, to store one that is only a mask small; it must be a whole multiple of the tiles' scores' resolution, and each score map is averaged in blocks to reach it. Left out, the map keeps the scores' resolution.",
+          "title": "Mpp"
         },
+        "use": {
+          "const": "stitch",
+          "description": "The gather `stitch`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "title": "stitch (gather)",
+      "type": "object"
+    },
+    "output_region_fraction": {
+      "additionalProperties": false,
+      "description": "The share of each region's tissue whose score reaches the threshold.",
+      "properties": {
         "threshold": {
           "anyOf": [
             {
@@ -601,51 +610,37 @@
         },
         "use": {
           "const": "region_fraction",
-          "description": "The sink `region_fraction`.",
+          "description": "The output `region_fraction`.",
           "title": "Use",
           "type": "string"
         }
       },
       "required": [
-        "output",
         "use"
       ],
-      "title": "region_fraction (sink)",
+      "title": "region_fraction (output)",
       "type": "object"
     },
-    "sink_score_grid": {
+    "output_write": {
       "additionalProperties": false,
-      "description": "Averages each tile's scores over the cells the tile covers into a score grid.",
+      "description": "Writes the final value, which must be one item, in its value type's format.",
       "properties": {
-        "output": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "description": "The output name callers and providers refer to.",
-          "title": "Output"
-        },
         "use": {
-          "const": "score_grid",
-          "description": "The sink `score_grid`.",
+          "const": "write",
+          "description": "The output `write`.",
           "title": "Use",
           "type": "string"
         }
       },
       "required": [
-        "output",
         "use"
       ],
-      "title": "score_grid (sink)",
+      "title": "write (output)",
       "type": "object"
     },
-    "source_slide_tiles": {
+    "split_tiles": {
       "additionalProperties": false,
-      "description": "Grid tiles of one slide level, without background or tiles outside the ROI.",
+      "description": "Grid tiles of a slide level or a map, without background or tiles outside the regions.",
       "properties": {
         "tile_size": {
           "anyOf": [
@@ -661,7 +656,7 @@
             }
           ],
           "default": null,
-          "description": "Tile edge in pixels; the first model step's when left out.",
+          "description": "Tile edge in pixels; the model directly after it takes when left out.",
           "title": "Tile Size"
         },
         "mpp": {
@@ -678,7 +673,7 @@
             }
           ],
           "default": null,
-          "description": "Microns per pixel to read at (the closest slide level); the first model step's when left out.",
+          "description": "Microns per pixel to read at (the closest slide level); the model directly after it takes when left out.",
           "title": "Mpp"
         },
         "region_of_interest": {
@@ -696,7 +691,7 @@
             }
           ],
           "default": "optional",
-          "description": "Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles that overlap a region are read.",
+          "description": "Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles of a slide that overlap a region are read. A map's tiles do not follow it.",
           "title": "Region Of Interest"
         },
         "stride_fraction": {
@@ -743,8 +738,8 @@
           "title": "Min Tissue Fraction"
         },
         "use": {
-          "const": "slide_tiles",
-          "description": "The source `slide_tiles`.",
+          "const": "tiles",
+          "description": "The split `tiles`.",
           "title": "Use",
           "type": "string"
         }
@@ -752,7 +747,7 @@
       "required": [
         "use"
       ],
-      "title": "slide_tiles (source)",
+      "title": "tiles (split)",
       "type": "object"
     },
     "step_center_crop": {
@@ -1023,7 +1018,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Pipeline files: a source, steps (which may call models) and sinks.",
+  "description": "Pipeline files: steps (which may call models) and outputs.",
   "properties": {
     "summary": {
       "default": "",
@@ -1040,13 +1035,9 @@
       "title": "Parameters",
       "type": "object"
     },
-    "source": {
-      "$ref": "#/$defs/source_slide_tiles",
-      "description": "A source: `{use: slide_tiles, …}`."
-    },
     "steps": {
       "default": null,
-      "description": "Steps in order: `{model: <id>}` or `{use: <step>, …}`.",
+      "description": "Steps in order: `{use: <component>, …}` or `{model: <id>}`. The first step takes the run's slide.",
       "items": {
         "anyOf": [
           {
@@ -1059,7 +1050,10 @@
                 "resize": "#/$defs/step_resize",
                 "sigmoid": "#/$defs/step_sigmoid",
                 "softmax": "#/$defs/step_softmax",
-                "threshold_regions": "#/$defs/step_threshold_regions"
+                "stack": "#/$defs/gather_stack",
+                "stitch": "#/$defs/gather_stitch",
+                "threshold_regions": "#/$defs/step_threshold_regions",
+                "tiles": "#/$defs/split_tiles"
               },
               "propertyName": "use"
             },
@@ -1086,44 +1080,60 @@
                 "$ref": "#/$defs/step_softmax"
               },
               {
+                "$ref": "#/$defs/gather_stack"
+              },
+              {
+                "$ref": "#/$defs/gather_stitch"
+              },
+              {
                 "$ref": "#/$defs/step_threshold_regions"
+              },
+              {
+                "$ref": "#/$defs/split_tiles"
               }
             ]
           },
           {
-            "$ref": "#/$defs/ModelStepFields"
+            "$ref": "#/$defs/ModelRef"
           }
         ]
       },
       "title": "Steps",
       "type": "array"
     },
-    "sinks": {
-      "description": "Sinks: `[{use: score_grid, output: …}, …]`.",
-      "items": {
-        "discriminator": {
-          "mapping": {
-            "embedding_table": "#/$defs/sink_embedding_table",
-            "region_fraction": "#/$defs/sink_region_fraction",
-            "score_grid": "#/$defs/sink_score_grid"
+    "outputs": {
+      "additionalProperties": false,
+      "description": "Outputs by name, each taking the value the last step gives: `{<name>: {use: <output>, …}}`.",
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z][a-z0-9]*(_[a-z0-9]+)*$": {
+          "discriminator": {
+            "mapping": {
+              "region_fraction": "#/$defs/output_region_fraction",
+              "stack": "#/$defs/gather_stack",
+              "stitch": "#/$defs/gather_stitch",
+              "write": "#/$defs/output_write"
+            },
+            "propertyName": "use"
           },
-          "propertyName": "use"
-        },
-        "oneOf": [
-          {
-            "$ref": "#/$defs/sink_embedding_table"
-          },
-          {
-            "$ref": "#/$defs/sink_region_fraction"
-          },
-          {
-            "$ref": "#/$defs/sink_score_grid"
-          }
-        ]
+          "oneOf": [
+            {
+              "$ref": "#/$defs/output_region_fraction"
+            },
+            {
+              "$ref": "#/$defs/gather_stack"
+            },
+            {
+              "$ref": "#/$defs/gather_stitch"
+            },
+            {
+              "$ref": "#/$defs/output_write"
+            }
+          ]
+        }
       },
-      "minItems": 1,
-      "title": "Sinks",
-      "type": "array"
+      "title": "Outputs",
+      "type": "object"
     },
     "providers": {
       "$ref": "#/$defs/Providers",
@@ -1132,8 +1142,7 @@
     }
   },
   "required": [
-    "source",
-    "sinks"
+    "outputs"
   ],
   "title": "pipeline",
   "type": "object"

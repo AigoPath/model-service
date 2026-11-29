@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from concurrent.futures import wait
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -22,7 +23,7 @@ from model_service.pipeline_runner.streaming import stream_keys
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-    from concurrent.futures import Executor
+    from concurrent.futures import Executor, Future
 
     from components import Cut, Grid, Key, RunContext
     from model_service.pipeline_runner.plan import Stage
@@ -177,6 +178,7 @@ class StageRunner:
             progress: Where it reports.
         """
         loop = asyncio.get_running_loop()
+        reads: set[Future[Items]] = set()
         keys = list(cut.keys)
         total = len(keys)
         done = 0
@@ -212,9 +214,10 @@ class StageRunner:
             Returns:
                 The items that reached the end of the stage.
             """
-            items = await loop.run_in_executor(
-                self._pool, self._timings.time, split_label, cut.load, [key]
-            )
+            read = self._pool.submit(self._timings.time, split_label, cut.load, [key])
+            reads.add(read)
+            read.add_done_callback(reads.discard)
+            items = await asyncio.wrap_future(read)
             for mapper in stage.tail:
                 if not len(items):
                     break
@@ -225,13 +228,17 @@ class StageRunner:
 
         if not keys:
             progress.share(1.0)
-        await stream_keys(
-            keys,
-            process,
-            deliver,
-            in_flight=max(self._concurrency.in_flight, stage.batch_size),
-            ordered=sink.ordered,
-        )
+        try:
+            await stream_keys(
+                keys,
+                process,
+                deliver,
+                in_flight=max(self._concurrency.in_flight, stage.batch_size),
+                ordered=sink.ordered,
+            )
+        finally:
+            # Cancelling a key leaves its thread reading; the cut must not close under it.
+            await loop.run_in_executor(None, wait, list(reads))
 
 
 def _empty(meta: dict[str, object]) -> Items:

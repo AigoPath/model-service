@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from components import TileGeometryOptions
 from model_service.catalog.errors import render_path
 from model_service.catalog.pipelines import FOLDER
 from model_service.catalog.pipelines.document import Fields
-from model_service.formats.known import get_format
 from model_service.reference.markdown import (
     GENERATED,
     code,
@@ -21,7 +19,7 @@ from model_service.reference.markdown import (
 
 if TYPE_CHECKING:
     from model_service.catalog import Catalog
-    from model_service.catalog.pipelines import Pipeline, PipelineStep
+    from model_service.catalog.pipelines import Pipeline, PipelineOutput, PipelineStep
     from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
 
 
@@ -68,8 +66,6 @@ def _pipeline(pipeline: Pipeline) -> list[str]:
     written = pipeline.declaration
     file = f"catalog/{FOLDER}/{pipeline.id}.yaml"
     rows = [
-        ["Source", code(written["source"])],
-        ["Tiles", _tiles(pipeline)],
         [
             "Steps",
             ", ".join(
@@ -79,7 +75,7 @@ def _pipeline(pipeline: Pipeline) -> list[str]:
             or "none",
         ],
         ["Inputs", _inputs(pipeline)],
-        ["Outputs", ", ".join(_output(s) for s in pipeline.sinks)],
+        ["Outputs", ", ".join(_output(o) for o in pipeline.outputs)],
         ["EMPAIA", _empaia(pipeline.empaia) if pipeline.empaia else "not offered"],
         ["File", f"[`{file}`](../../{file})"],
     ]
@@ -108,21 +104,6 @@ def _pipeline(pipeline: Pipeline) -> list[str]:
     ]
 
 
-def _tiles(pipeline: Pipeline) -> str:
-    """The tile geometry after the first model step filled it in.
-
-    Args:
-        pipeline: The resolved pipeline.
-
-    Returns:
-        `<size> px at <mpp> µm/px`, or a note that the source decides.
-    """
-    options = pipeline.source.options
-    if not isinstance(options, TileGeometryOptions):
-        return "as the source reads them"
-    return f"{options.tile_size} px at {options.mpp} µm/px"
-
-
 def _step(step: PipelineStep, written: object) -> str:
     """A step as the pipeline's table lists it.
 
@@ -131,11 +112,15 @@ def _step(step: PipelineStep, written: object) -> str:
         written: The step as the file wrote it.
 
     Returns:
-        A link to a model step's model, or the step as written.
+        A link to a model step's model, or the step as written, with the
+        tile geometry the model gave a tiling step.
     """
-    if step.model is None:
+    if step.model is not None:
+        return f"model [`{step.model.id}`](models.md#{step.model.id})"
+    options = step.geometry()
+    if options is None:
         return code(written)
-    return f"model [`{step.model.id}`](models.md#{step.model.id})"
+    return f"{code(written)} ({options.tile_size} px at {options.mpp} µm/px)"
 
 
 def _inputs(pipeline: Pipeline) -> str:
@@ -153,18 +138,17 @@ def _inputs(pipeline: Pipeline) -> str:
     )
 
 
-def _output(sink: object) -> str:
-    """A sink's output with a link to its data format.
+def _output(output: PipelineOutput) -> str:
+    """An output with a link to its data format.
 
     Args:
-        sink: The sink.
+        output: The output.
 
     Returns:
-        `<output>: <format> (.<extension>)` in Markdown.
+        `<name>: <format> (.<extension>)` in Markdown.
     """
-    name = sink.options.output  # type: ignore[attr-defined]
-    found = get_format(sink.format)  # type: ignore[attr-defined]
-    return f"`{name}`: [`{found.name}`](formats.md#{found.name}) (`.{found.extension}`)"
+    found = output.format
+    return f"`{output.name}`: [`{found.name}`](formats.md#{found.name}) (`.{found.extension}`)"
 
 
 def _empaia(app: EmpaiaPipelineSettings) -> str:

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class Timings:
-    """Call counts and total seconds per stage (source, each step, each sink).
+    """Call counts and total seconds per stage (each split, step, gather and output).
 
     Safe to update from the read pool's threads.
     """
@@ -27,7 +27,7 @@ class Timings:
         """Record one call of a stage.
 
         Args:
-            stage: The stage's name, e.g. `slide_tiles` or `model m1`.
+            stage: The stage's name, e.g. `tiles` or `model m1`.
             seconds: How long the call took.
         """
         with self._lock:
