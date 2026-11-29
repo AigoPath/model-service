@@ -153,21 +153,18 @@ def decode(path: Path, media_type: str) -> dict[str, np.ndarray]:
     raise ValueError(f"no decoder for {media_type}")
 
 
-def run_case(
-    case: Case, work_dir: Path, catalog: Path = CATALOG
-) -> dict[str, dict[str, np.ndarray]]:
-    """Run a case's pipeline from a catalog folder and decode what it wrote.
+def run_case(case: Case, work_dir: Path) -> dict[str, dict[str, np.ndarray]]:
+    """Run a case's pipeline from the repo's catalog and decode what it wrote.
 
     Args:
         case: The case.
         work_dir: An empty folder; it becomes the run's shared storage.
-        catalog: The catalog folder holding the pipeline and its models.
 
     Returns:
         The decoded content of each output file, by output name. A pipeline
         that takes `tissue_mask` is given `tissue_mask()`.
     """
-    resolved = resolve_run(load_catalog(catalog), case.pipeline)
+    resolved = resolve_run(load_catalog(CATALOG), case.pipeline)
     positional_slide(work_dir / "slide.tiff", glass=GLASS)
     inputs = {"slide": "slide.tiff"}
     if case.region:

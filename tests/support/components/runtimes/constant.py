@@ -24,9 +24,9 @@ class Constant(Runtime):
 
     name = "constant"
     Options = ConstantOptions
+    options: ConstantOptions
 
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
         """Ignore the weights and return a constant model."""
-        assert isinstance(self.options, ConstantOptions)
         value = self.options.value
         return lambda tiles: np.full((len(tiles), 1), value, dtype=np.float32)

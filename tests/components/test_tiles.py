@@ -29,6 +29,8 @@ from tests.components.helpers.splitting import run_split
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from components import Step
+
 
 def write_regions(path: Path, *shapes: Any) -> Path:
     regions.write(path, tuple(Region(f"r{i}", shape) for i, shape in enumerate(shapes)))
@@ -47,13 +49,13 @@ def cut_slide(
 ) -> Any:
     """Cut a slide with `tiles` and the options, after the narrowing steps asked for."""
     inputs = {"slide": slide} | ({"region_of_interest": roi} if roi else {})
-    narrowing = [TissueOtsu.from_options({})] if tissue else []
+    narrowing: list[Step] = [TissueOtsu.from_options({})] if tissue else []
     if roi:
         narrowing.append(Roi.from_options({"required": True}))
     return run_split(
-        Tiles.from_options(options),  # type: ignore[arg-type]
+        Tiles.from_options(options),
         inputs,
-        narrowing=narrowing,  # type: ignore[arg-type]
+        narrowing=narrowing,
     )
 
 
@@ -169,7 +171,7 @@ def test_the_stride_is_a_share_of_the_tile_rounded_and_at_least_one_pixel(
         "stride_fraction": fraction,
     }
 
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
 
     assert cut.grid.stride == (stride, stride)
 
@@ -179,7 +181,7 @@ def test_the_grid_covers_a_tile_even_when_the_slide_is_smaller(
 ) -> None:
     options = {"tile_size": 400, "mpp": 0.5}
 
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
 
     assert cut.keys == [(0, 0)]
     assert cut.grid.extent == (256, 256)
@@ -191,7 +193,7 @@ def test_a_tile_reads_the_pixels_at_its_key_and_placement(
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.25}
 
-    cut = run_split(Tiles.from_options(options), {"slide": positional})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": positional})
 
     for key, tile, placement in zip(
         cut.items.keys[::17],
@@ -210,7 +212,7 @@ def test_a_tile_of_a_coarser_level_is_placed_in_that_levels_pixels(
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.475}
 
-    cut = run_split(Tiles.from_options(options), {"slide": positional})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": positional})
 
     placement = cut.items.placements[5]
     key = cut.items.keys[5]
@@ -233,7 +235,7 @@ def test_every_tile_carries_the_band_of_the_item_it_was_cut_from(
     options = {"tile_size": 16, "mpp": 0.5}
     slide = Items.one(None, TISSUE_LEVEL, validity=BAND)
 
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, slide)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, slide)
 
     assert len(cut.items) > 0
     assert cut.items.validity is BAND
@@ -250,7 +252,7 @@ def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
     slide = Items.one(None, level, validity=band)
     options = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
 
-    cut = run_split(Tiles.from_options(options), {"slide": positional}, slide)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": positional}, slide)
 
     assert {key[-1] for key in cut.items.keys} == {0, 256, 512, 768}
     assert len(cut.keys) == 12 * 9
@@ -262,7 +264,7 @@ def test_the_tiles_of_a_slide_are_keyed_by_row_then_column(
 ) -> None:
     options = {"tile_size": 128, "mpp": 0.5, "stride_fraction": 1.0}
 
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
 
     assert cut.keys == [(0, 0), (0, 128), (128, 0), (128, 128)]
     assert cut.keys == sorted(cut.keys)

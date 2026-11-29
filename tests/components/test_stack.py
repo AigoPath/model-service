@@ -75,7 +75,7 @@ def cut_and_stack(
     chunk: int = 5,
 ) -> embedding_table.EmbeddingTable:
     """Cut a slide with `tiles`, stack random features over the cut, read the file back."""
-    cut = run_split(Tiles.from_options(tile_options), {"slide": slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(tile_options), {"slide": slide})
     row = (5,) if len(summaries) == 1 else (len(summaries), 5)
     return stacked(
         tmp_path,
@@ -159,7 +159,7 @@ def test_a_slide_of_glass_gives_an_empty_table_with_its_header(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
     table = stacked(
         tmp_path, cut.grid, [], [], np.zeros((0, 2, 5), np.float32), ("a", "b")
     )
@@ -175,7 +175,7 @@ def test_the_result_is_one_table_file_placed_over_the_level_holding_its_rows(
     tmp_path: Path, pyramid: Path
 ) -> None:
     options = {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": pyramid})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": pyramid})
     stack = a_stack()
     features = features_for(len(cut.items), (4,))
 
@@ -202,7 +202,7 @@ def test_the_result_is_one_table_file_placed_over_the_level_holding_its_rows(
 
 def test_release_removes_the_table_file(tissue_slide: Path) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
     stack = a_stack()
 
     stack.open(cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)))
@@ -226,7 +226,7 @@ def tables_in_the_temp_folder() -> set[Path]:
 
 def test_a_header_the_file_cannot_hold_leaves_no_file(tissue_slide: Path) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
     unstorable = Producer("m", ("a\x00b",))
     before = tables_in_the_temp_folder()
 
@@ -240,7 +240,7 @@ def an_open_stack(
     tissue_slide: Path, summaries: tuple[str, ...] = ("s",)
 ) -> tuple[Stack, Items]:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
     stack = a_stack()
     stack.open(
         cut.grid,

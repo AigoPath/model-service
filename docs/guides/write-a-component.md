@@ -294,11 +294,12 @@ def test_threshold_keeps_scores_at_or_above_the_cutoff() -> None:
 
 The other helpers cover the rest of the kinds:
 
-- `run_split(MySplit, {"slide": path}, tmp_path)` cuts the run's slide (or an
-  item you pass, with the value it is declared as) and returns the grid, every
-  key and the items loaded, from `tests.components.helpers.splitting`.
-- `fake_model(output={"type": "embedding", "summaries": ["global"]})` stands
-  in for a model's declaration and calls.
+- `run_split(MySplit.from_options(options), {"slide": path})` cuts the run's
+  slide (or an item you pass) and returns the grid, every key and the items
+  loaded, from `tests.components.helpers.splitting`.
+- `FakeHandle(compute)` stands in for a served model whose output is
+  `compute(tile)`; `positional_slide(path)` writes a slide whose pixels spell
+  their own position, so a test can tell where each tile came from.
 
 Regenerate the reference docs so they list your component, then run the
 whole suite:

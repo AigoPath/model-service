@@ -214,26 +214,22 @@ CATALOG_MODELS: Mapping[str, Callable[[np.ndarray], np.ndarray]] = {
 }
 
 
-def handles_for(
-    resolved: ResolvedPipeline,
-    models: Mapping[str, Callable[[np.ndarray], np.ndarray]] | None = None,
-) -> dict[str, FakeHandle]:
+def handles_for(resolved: ResolvedPipeline) -> dict[str, FakeHandle]:
     """A handle per model a resolved pipeline uses, matching its declarations.
 
     Args:
         resolved: The pipeline as the control plane resolved it.
-        models: Function by model ID; the catalog's fakes by default.
 
     Returns:
         Handle by model ID, whose `describe()` passes the replica's checks.
 
     Raises:
-        KeyError: If the pipeline uses a model without a function.
+        KeyError: If the pipeline uses a model without a function in
+            `CATALOG_MODELS`.
     """
-    functions = CATALOG_MODELS if models is None else models
     return {
         model_id: FakeHandle(
-            functions[model_id],
+            CATALOG_MODELS[model_id],
             digest,
             resolved.pipeline.models[model_id].loader.expected_revision()
             or FAKE_WEIGHTS,

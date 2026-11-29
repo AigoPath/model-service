@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from model_service.contracts.result import RunResult
     from model_service.control_plane.scheduler.internal_state import ExecutionRecord
     from model_service.control_plane.scheduler.public import SubmissionIdentity
-    from model_service.control_plane.scheduler.targets import CapacityLimits
 
 
 TEST_CIPHER = ProtectedContextCipher.from_base64(
@@ -176,17 +175,15 @@ class InMemoryExecutionRepository(ExecutionRepository):
         self,
         *,
         clock: Callable[[], datetime] = utc_now,
-        per_model_limit: int = 1,
-        capacity_limits: CapacityLimits | None = None,
         processing_policy: RetryPolicy | None = None,
         finish_policy: RetryPolicy | None = None,
     ) -> None:
         """Build the repository over a new `MemoryStorage` with the test cipher.
 
+        Every capacity key has one slot.
+
         Args:
             clock: The storage's clock.
-            per_model_limit: Slots of every capacity key, unless `capacity_limits` is given.
-            capacity_limits: Slots per capacity key.
             processing_policy: Processing retry policy; 3 attempts by default.
             finish_policy: Provider finish retry policy; 3 attempts by default.
         """
@@ -199,7 +196,7 @@ class InMemoryExecutionRepository(ExecutionRepository):
         super().__init__(
             self.storage,
             cipher=TEST_CIPHER,
-            capacity_limits=capacity_limits or fixed_limit(per_model_limit),
+            capacity_limits=lambda _key: 1,
             processing_policy=processing_policy or default_policy,
             finish_policy=finish_policy or default_policy,
         )
@@ -225,10 +222,3 @@ class FakeDispatch:
         if inspect.isawaitable(value):
             return await value
         return value
-
-
-def fixed_limit(limit: int) -> CapacityLimits:
-    """The same capacity limit for every key."""
-    if limit <= 0:
-        raise ValueError("per-model limits must be positive")
-    return lambda _key: limit

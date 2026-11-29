@@ -19,7 +19,6 @@ def fake_slide(
     *,
     mpp: float = 0.5,
     pyramid: bool = False,
-    tile: int = 128,
 ) -> Path:
     """Write an Aperio-style tiled TIFF that OpenSlide and pyvips can open.
 
@@ -29,7 +28,6 @@ def fake_slide(
             256 x 256 slide of noisy pink tissue on white glass.
         mpp: Microns per pixel at level 0.
         pyramid: Whether to write lower-resolution levels too.
-        tile: The TIFF tile edge in pixels.
 
     Returns:
         The path written.
@@ -48,8 +46,8 @@ def fake_slide(
     image.tiffsave(
         str(path),
         tile=True,
-        tile_width=tile,
-        tile_height=tile,
+        tile_width=128,
+        tile_height=128,
         compression="deflate",
         xres=1000 / mpp,
         yres=1000 / mpp,
@@ -114,7 +112,6 @@ def positional_slide(
     downsamples: Sequence[float] = (1, 1.9, 4, 16, 32),
     mpp: float = 0.25,
     glass: Sequence[tuple[int, int, int, int]] = (),
-    tile: int = 256,
 ) -> Path:
     """Write a pyramidal Aperio-style TIFF whose pixels spell their position.
 
@@ -131,7 +128,6 @@ def positional_slide(
         glass: Rectangles `(x0, y0, x1, y1)` in level-0 pixels painted white on
             every level, so tissue detection has background to skip; their
             pixels no longer spell a position.
-        tile: The TIFF tile edge in pixels.
 
     Returns:
         The path written.
@@ -156,7 +152,7 @@ def positional_slide(
             per_cm = 10_000 / (mpp * downsample)
             writer.write(
                 pixels,
-                tile=(tile, tile),
+                tile=(256, 256),
                 compression="deflate",
                 predictor=True,
                 photometric="rgb",

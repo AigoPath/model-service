@@ -28,9 +28,9 @@ PIXELMAP_ID = "11111111-1111-4111-8111-111111111111"
 SLIDE_ID = "22222222-2222-4222-8222-222222222222"
 
 
-def created(body: dict[str, object], id: str = PIXELMAP_ID) -> dict[str, object]:
+def created(body: dict[str, object]) -> dict[str, object]:
     """The App Service's answer to creating an output."""
-    return {**body, "id": id, "created_at": 1, "updated_at": 1}
+    return {**body, "id": PIXELMAP_ID, "created_at": 1, "updated_at": 1}
 
 
 def slide_info(width: int = 384, height: int = 256, levels: int = 6) -> SlideInfo:
@@ -63,9 +63,10 @@ def slide_data(width: int = 384, height: int = 256) -> dict[str, object]:
     return slide_info(width, height).model_dump(mode="json")
 
 
-def write_score_grid(path: Path, width: int = 384, height: int = 256) -> Path:
-    """A one-channel score grid over a slide's level 0, every cell scored 0.5."""
-    rows, columns = -(-height // 64), -(-width // 64)
+def write_score_grid(path: Path) -> Path:
+    """A one-channel score grid over level 0 of `slide_info()`, every cell scored 0.5."""
+    width, height = 384, 256
+    rows, columns = height // 64, width // 64
     score_grid.write(
         path,
         score_grid.ScoreGrid(

@@ -10,7 +10,6 @@
 - `run_component(component, data)`: run a step once;
 - `splitting.run_split(split, inputs)`: cut an item with a split and
   load every position;
-- `FakeGateway(directory)`: a fake EMPAIA job for converters and publishers;
 - `conformance.check(component, work_dir)`: the suite of the component's kind;
 - `offline.LOADERS`, `offline.RUNTIMES`: what the suite needs, by component
   name, to run a loader or runtime without a network.
@@ -19,13 +18,7 @@ Heavy libraries (pyvips, onnx, timm) are imported only when a helper needs them.
 """
 
 from tests.components.helpers import conformance, offline
-from tests.components.helpers.empaia import FakeGateway
-from tests.components.helpers.handles import (
-    CATALOG_MODELS,
-    FakeHandle,
-    brightness,
-    handles_for,
-)
+from tests.components.helpers.handles import FakeHandle, brightness, handles_for
 from tests.components.helpers.running import run_component
 from tests.components.helpers.slides import (
     GLASS,
@@ -39,9 +32,7 @@ from tests.components.helpers.slides import (
 
 
 __all__ = [
-    "CATALOG_MODELS",
     "GLASS",
-    "FakeGateway",
     "FakeHandle",
     "brightness",
     "conformance",

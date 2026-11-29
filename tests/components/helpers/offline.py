@@ -123,10 +123,9 @@ def timm_vit(directory: Path) -> TinyWeights:
 LOADERS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "local": path_options,
     "mlflow": file_uri_options,
-    # Test components: tests/support/components, the broken ones in
-    # test_conformance.py, and the copied template in test_templates.py.
+    # Test components: tests/support/components and the copied template in
+    # test_templates.py.
     "local_file": path_options,
-    "loses_its_weights": path_options,
     "copied_loader": path_options,
 }
 
@@ -134,6 +133,5 @@ RUNTIMES: dict[str, Callable[[Path], TinyWeights]] = {
     "onnx": onnx_graph,
     "timm": timm_vit,
     "constant": empty_weights,
-    "loses_a_row": empty_weights,
     "copied_runtime": empty_weights,
 }

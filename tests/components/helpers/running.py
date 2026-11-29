@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from components import Component
 
 
-def fake_values(value: Value, items: int, seed: int = 0) -> np.ndarray:
+def fake_values(value: Value, items: int) -> np.ndarray:
     """Random values as declared; unknown sizes become 1.
 
     A value of any rank (`Value(None, dtype, None)`) gets one dimension.
@@ -21,12 +21,11 @@ def fake_values(value: Value, items: int, seed: int = 0) -> np.ndarray:
     Args:
         value: A resolved declaration.
         items: Items to make.
-        seed: Seed of the random values.
 
     Returns:
         `(items, *shape)`: uint8 and int values take 0..255, floats 0..1.
     """
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(0)
     dims = tuple(d if isinstance(d, int) else 1 for d in value.shape or (None,))
     dtype = np.dtype(value.dtype)
     shape = (items, *dims)
@@ -72,8 +71,8 @@ def run_component(
         The step's output values.
 
     Raises:
-        TypeError: For kinds that are not maps of values; split, gather and
-            output have their own helpers in `chain.py`.
+        TypeError: For kinds that are not steps; split and gather have their
+            own helpers in `chain.py`.
     """
     built = instance(component, options)
     if not isinstance(built, Step):

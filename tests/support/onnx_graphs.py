@@ -23,18 +23,16 @@ IR_VERSION = 8
 def scores(
     path: Path,
     *,
-    scale: float = 8.0,
     shift: float = -4.0,
     sigmoid: bool = True,
     per_pixel: bool = False,
     input_name: str = "input",
     output_name: str = "output",
 ) -> Path:
-    """A classifier: `sigmoid(scale * mean / 255 + shift)` per tile, `(N, 1)`.
+    """A classifier: `sigmoid(8 * mean / 255 + shift)` per tile, `(N, 1)`.
 
     Args:
         path: Where to write the graph.
-        scale: Multiplies the mean brightness in [0, 1].
         shift: Added after scaling; `inf` makes every score infinite.
         sigmoid: False returns the logits.
         per_pixel: Average over channels only, giving an `(N, 1, T, T)` map.
@@ -64,32 +62,11 @@ def scores(
         out_shape = ["N", 1]
     constants = {
         "c255": np.float32(255),
-        "scale": np.float32(scale),
+        "scale": np.float32(8),
         "shift": np.float32(shift),
         "flat": np.array([-1, 1], dtype=np.int64),
     }
     return _save(path, nodes, constants, input_name, output_name, out_shape)
-
-
-def tokens(path: Path) -> Path:
-    """An encoder: `T` tokens of dimension 3 per tile, `(N, T, 3)`.
-
-    Token `i` is the mean of pixel row `i` per channel, scaled to [0, 1].
-
-    Args:
-        path: Where to write the graph.
-
-    Returns:
-        The path.
-    """
-    nodes = [
-        helper.make_node("Cast", ["input"], ["x"], to=TensorProto.FLOAT),
-        helper.make_node("ReduceMean", ["x"], ["rows"], axes=[3], keepdims=0),
-        helper.make_node("Div", ["rows", "c255"], ["unit"]),
-        helper.make_node("Transpose", ["unit"], ["output"], perm=[0, 2, 1]),
-    ]
-    constants = {"c255": np.float32(255)}
-    return _save(path, nodes, constants, "input", "output", ["N", "T", 3])
 
 
 def linear_head(path: Path, weight: np.ndarray, bias: np.ndarray) -> Path:

@@ -39,7 +39,6 @@ def model_file(
     mpp: float = 0.5,
     output: str = "type: scores, shape: [1, 1, 1]",
     input: str | None = None,
-    post: str = "[]",
 ) -> str:
     """A model file that resolves without weights on disk.
 
@@ -49,7 +48,7 @@ def model_file(
     return f"""
         loader: {{use: local, path: /weights/model.onnx}}
         runtime: {{use: onnx}}
-        post: {post}
+        post: []
         input: {{{given}}}
         output: {{{output}}}
         batching: {{max_size: 8, wait_s: 0.01}}
