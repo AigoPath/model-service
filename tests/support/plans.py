@@ -157,6 +157,7 @@ def build(
         output=checked,
         inputs={"slide": True},
         declaration={},
+        reload=lambda _: pipeline,
     )
     return compile_plan(pipeline, handles or {})
 

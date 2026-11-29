@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from model_service.catalog import CatalogInvalid, load_catalog
+from model_service.catalog.pipelines import InvalidParameters, resolve_run
+from model_service.contracts.failures import InvalidInvocation
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
@@ -151,10 +153,52 @@ def test_a_caller_sets_parameters_by_name_and_nothing_else(root: Path) -> None:
         original.with_parameters({"tile_size": 128})
 
 
+def test_a_value_the_options_cross_field_check_refuses_names_the_parameter(
+    root: Path,
+) -> None:
+    write(
+        root,
+        "models/m1.yaml",
+        model_file(input="type: image, dtype: float32, shape: [3, 64, 64], mpp: 0.5"),
+    )
+    resolved = pipeline(root, SOURCE_OF_NORMALISATION)
+
+    with pytest.raises(
+        InvalidParameters,
+        match=r"invalid parameters of a1: source; .*give `preset`, or both `mean` and `std`",
+    ):
+        resolved.with_parameters({"source": None})
+
+
+def test_a_run_never_records_a_value_that_did_not_run(root: Path) -> None:
+    write(
+        root,
+        "models/m1.yaml",
+        model_file(input="type: image, dtype: float32, shape: [3, 64, 64], mpp: 0.5"),
+    )
+    write(root, "pipelines/a1.yaml", SOURCE_OF_NORMALISATION)
+    catalog = load_catalog(root, registry=REGISTRY)
+
+    with pytest.raises(InvalidInvocation, match="invalid parameters of a1: source"):
+        resolve_run(catalog, "a1", {"source": None})
+    assert resolve_run(catalog, "a1").document["parameters"] == {"source": "imagenet"}
+
+
 def test_a_value_that_fails_a_bound_option_names_the_parameter(root: Path) -> None:
     with pytest.raises(ValueError, match="invalid parameters of a1: stride"):
         pipeline(root, STRIDE).with_parameters({"stride": 2})
 
+
+SOURCE_OF_NORMALISATION = """
+    parameters:
+      source: {default: imagenet}
+    steps:
+      - {use: tiles, tile_size: 64, mpp: 0.5}
+      - {use: normalize, preset: {parameter: source}}
+      - {model: m1}
+      - {use: stitch}
+    output: heatmap
+"""
 
 TILE_SIZE = """
     parameters:
@@ -181,21 +225,26 @@ MODE = """
 """
 
 
-@pytest.mark.parametrize(
-    ("values", "names"),
-    [({"tile": 128}, "tile"), ({"need": True}, "need")],
-    ids=["a tile size the model does not take", "another input"],
-)
-def test_a_value_that_changes_what_a_component_takes_or_gives_is_refused(
-    root: Path, values: dict[str, Any], names: str
+def test_a_value_the_model_does_not_take_is_refused_by_the_load_checks(
+    root: Path,
+) -> None:
+    with pytest.raises(
+        InvalidParameters,
+        match=r"invalid parameters of a1: tile; .*steps\[1\]\.tile_size: `128`, "
+        r"but model `m1` right after it takes 64",
+    ):
+        pipeline(root, TILE_SIZE).with_parameters({"tile": 128})
+
+
+def test_a_value_that_makes_an_input_required_is_taken_and_the_run_needs_it(
+    root: Path,
 ) -> None:
     resolved = pipeline(root, TILE_SIZE)
 
-    with pytest.raises(
-        ValueError,
-        match=f"invalid parameters of a1: {names}; .* takes or gives",
-    ):
-        resolved.with_parameters(values)
+    tuned = resolved.with_parameters({"need": True})
+
+    assert resolved.inputs == {"slide": True, "region_of_interest": False}
+    assert tuned.inputs == {"slide": True, "region_of_interest": True}
 
 
 def test_a_value_that_keeps_what_a_component_takes_and_gives_is_taken(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 type YamlPath = tuple[str | int, ...]
@@ -36,6 +36,8 @@ class CatalogError:
         what: What's wrong, without a final period.
         fits: What would fit instead, without a final period.
         hint: How to fix it, without a final period.
+        at: The path as parts, to match it against where a component or a
+            binding sits; empty for a whole file.
     """
 
     file: str
@@ -43,6 +45,7 @@ class CatalogError:
     what: str
     fits: str
     hint: str
+    at: YamlPath = field(default=(), compare=False, repr=False)
 
     def __str__(self) -> str:
         """Render in the standard format."""

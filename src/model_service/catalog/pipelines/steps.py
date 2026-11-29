@@ -17,8 +17,6 @@ from typing import TYPE_CHECKING, Any
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from components import Chained, Contract, Problem, TileGeometryOptions, Value
     from model_service.catalog.models import Model
 
@@ -89,17 +87,6 @@ class PipelineStep(ABC):
             One for a model step, none for a component step.
         """
         return ()
-
-    def tuned(self, tune: Callable[[Chained], Chained]) -> PipelineStep:
-        """The step with its component rebuilt for new options.
-
-        Args:
-            tune: Rebuilds a component.
-
-        Returns:
-            The tuned step; a model step is returned as it is.
-        """
-        return self
 
     def tile_geometry(self) -> TileGeometryOptions | None:
         """The tile geometry options of the step, if it cuts tiles.
@@ -195,17 +182,6 @@ class ComponentStep(PipelineStep):
             A tuple of the one component.
         """
         return (self.component,)
-
-    def tuned(self, tune: Callable[[Chained], Chained]) -> ComponentStep:
-        """The step with its component tuned.
-
-        Args:
-            tune: Rebuilds the component.
-
-        Returns:
-            A new step.
-        """
-        return ComponentStep(tune(self.component))
 
     def tile_geometry(self) -> TileGeometryOptions | None:
         """The component's tile geometry options, if it cuts tiles.

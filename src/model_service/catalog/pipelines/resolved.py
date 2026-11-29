@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any, cast
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models import resolve_model
-from model_service.catalog.pipelines.document import FOLDER, build_pipeline
+from model_service.catalog.pipelines.document import FOLDER, resolve_pipeline
 from model_service.catalog.pipelines.parameters import InvalidParameters
 from model_service.contracts.failures import InvalidInvocation, UnknownPipelineError
 from model_service.registry import default_registry
@@ -200,10 +200,7 @@ def _resolve_pipeline(
         pipeline_id,
         models=served,
     )
-    pipeline = build_pipeline(document, ctx)
-    if ctx.errors or pipeline is None:
-        raise CatalogInvalid(ctx.errors)
-    return pipeline
+    return resolve_pipeline(document, ctx)
 
 
 def _digest(body: Mapping[str, Any]) -> str:

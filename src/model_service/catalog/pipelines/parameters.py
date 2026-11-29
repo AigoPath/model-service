@@ -10,11 +10,12 @@ steps:
   - {use: tiles, stride_fraction: {parameter: stride}}
 ```
 
-The `Binder` fills a bound option with the parameter's default while the file
-loads and records where every parameter is bound. The parameter's schema is
-merged from the options bound to it, so one parameter can serve several
-components. `Pipeline.with_parameters` rebuilds the bound options from a
-caller's values.
+The `Binder` fills a bound option with the parameter's value while the file
+loads and records where every parameter is bound. The value is the default,
+or the caller's: `Pipeline.with_parameters` loads the file again with the
+caller's values, so every load-time check runs on what the run uses. The
+parameter's schema is merged from the options bound to it, so one parameter
+can serve several components.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
 
     from components import Component
     from model_service.catalog.context import ResolveContext
-    from model_service.catalog.errors import YamlPath
+    from model_service.catalog.errors import CatalogError, YamlPath
 
 
 NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
@@ -81,7 +82,7 @@ class Parameter:
 
     Attributes:
         default: The file's value, patched by the environment.
-        value: The value this run uses: the default until `with_parameters`.
+        value: The value this run uses: the default, or the caller's.
         schema: The JSON Schema of its values, merged from the bound options.
         bindings: The options it sets, in file order.
     """
@@ -112,6 +113,7 @@ class Binder:
         ctx: ResolveContext,
         declared: Mapping[str, Any],
         failed: Collection[str] = (),
+        values: Mapping[str, Any] | None = None,
     ) -> None:
         """Start with the declared parameters.
 
@@ -120,9 +122,12 @@ class Binder:
             declared: Each parameter's name and default.
             failed: Parameters whose declaration was reported as wrong; bindings
                 to them are not reported again.
+            values: The caller's value for a parameter, instead of its default.
         """
         self._ctx = ctx
         self._declared = declared
+        self._supplied = frozenset(values or {})
+        self._values = {**declared, **(values or {})}
         self._failed = frozenset(failed)
         self._named: set[str] = set()
         self._uses: dict[str, list[_Use]] = {}
@@ -130,7 +135,7 @@ class Binder:
     def bind(
         self, component: type[Component], options: dict[str, Any], path: YamlPath
     ) -> dict[str, Any] | None:
-        """Replace each `{parameter: <name>}` option with the parameter's default.
+        """Replace each `{parameter: <name>}` option with the parameter's value.
 
         Args:
             component: The component the options are for.
@@ -139,7 +144,7 @@ class Binder:
 
         Returns:
             The options, or None after an error: a binding that is malformed or
-            names an undeclared parameter, or a default the option refuses.
+            names an undeclared parameter, or a value the option refuses.
         """
         bound = dict(options)
         ok = True
@@ -171,7 +176,7 @@ class Binder:
             if self._refused(name, component, option, path):
                 ok = False
                 continue
-            bound[option] = self._declared[name]
+            bound[option] = self._values[name]
         return bound if ok else None
 
     def parameters(self) -> dict[str, Parameter] | None:
@@ -195,14 +200,14 @@ class Binder:
                 ok = False
                 continue
             found[name] = Parameter(
-                default, default, schema, tuple(u.binding for u in uses)
+                default, self._values[name], schema, tuple(u.binding for u in uses)
             )
         return found if ok and not self._ctx.errors else None
 
     def _refused(
         self, name: str, component: type[Component], option: str, path: YamlPath
     ) -> bool:
-        """Report a default the bound option does not take.
+        """Report a value the bound option does not take.
 
         Args:
             name: The parameter.
@@ -211,21 +216,23 @@ class Binder:
             path: Where the component sits in the file.
 
         Returns:
-            Whether the option refused the default.
+            Whether the option refused the value.
         """
+        value = self._values[name]
         try:
-            component.Options.model_validate({option: self._declared[name]})
+            component.Options.model_validate({option: value})
         except ValidationError as error:
             for loc, problem, _ in problems(
                 error, component.Options, noun="option", owner=f"`{component.name}`"
             ):
                 if loc == (option,):
+                    default = name not in self._supplied
                     self._ctx.error(
-                        (*PATH, name, "default"),
+                        (*PATH, name, "default") if default else (*path, option),
                         f"{problem.message}; it is bound to option `{option}` of "
                         f"`{component.name}` at {render_path(path)}",
                         problem.fits,
-                        "change `default`",
+                        "change `default`" if default else "send another value",
                     )
                     return True
         return False
@@ -343,6 +350,33 @@ def declared(ctx: ResolveContext, value: object) -> tuple[dict[str, Any], set[st
         else:
             found[name] = fields.default
     return found, failed
+
+
+def blamed(
+    parameters: Mapping[str, Parameter],
+    supplied: Collection[str],
+    errors: list[CatalogError],
+) -> list[str]:
+    """The supplied parameters a load's errors point at.
+
+    Args:
+        parameters: The pipeline's parameters, as it loaded with its defaults.
+        supplied: The names of the values the caller sent.
+        errors: What loading with them reported.
+
+    Returns:
+        The names whose bound component an error sits at or under, sorted; all
+        the supplied names if an error sits elsewhere, e.g. at a step that
+        no longer follows the one a value changed.
+    """
+    hit = {
+        name
+        for name in supplied
+        for binding in parameters[name].bindings
+        for error in errors
+        if error.at[: len(binding.path)] == binding.path
+    }
+    return sorted(hit or supplied)
 
 
 def option_schema(component: type[Component], option: str) -> dict[str, Any]:

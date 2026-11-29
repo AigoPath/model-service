@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_mod
 
 from components import slots
 from model_service.catalog import chain
+from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.pipelines import checks, output, parameters, references
 from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.providers import (
@@ -38,6 +39,8 @@ from model_service.catalog.schema import usable, with_bindings, with_use
 
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from components import Component
     from model_service.catalog.context import ResolveContext
     from model_service.registry import Registry
@@ -85,21 +88,26 @@ class Fields(BaseModel):
     )
 
 
-def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | None:
+def build_pipeline(
+    document: dict[str, Any],
+    ctx: ResolveContext,
+    values: Mapping[str, Any] | None = None,
+) -> Pipeline | None:
     """Resolve the steps of one pipeline file and run every load-time check.
 
     Args:
         document: The pipeline file after the environment's patch.
         ctx: Resolves components and models and collects errors.
+        values: A caller's value for a parameter, bound in place of its
+            default; every check runs on it.
 
     Returns:
         The `Pipeline`, or None if anything failed.
     """
     fields = ctx.fields(Fields, document)
     defaults, failed = parameters.declared(ctx, document.get("parameters"))
-    binder = parameters.Binder(ctx, defaults, failed)
-    ctx.binder = binder
-    steps = references.steps(ctx, document.get("steps"))
+    binder = parameters.Binder(ctx, defaults, failed, values)
+    steps = references.steps(ctx.binding(binder), document.get("steps"))
     declared = binder.parameters()
     if fields is None or declared is None or steps is None or ctx.errors:
         return None
@@ -119,11 +127,36 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         output=checked,
         inputs=checks.inputs(filled),
         declaration=document,
+        reload=lambda again: resolve_pipeline(document, ctx.fresh(), again),
     )
     empaia = resolve_providers(ctx, document.get("providers"), pipeline)
     if ctx.errors:
         return None
     return replace(pipeline, empaia=empaia)
+
+
+def resolve_pipeline(
+    document: dict[str, Any],
+    ctx: ResolveContext,
+    values: Mapping[str, Any] | None = None,
+) -> Pipeline:
+    """`build_pipeline`, raising what it found.
+
+    Args:
+        document: The pipeline file after the environment's patch.
+        ctx: Resolves components and models and collects errors.
+        values: A caller's value for a parameter, bound in place of its default.
+
+    Returns:
+        The `Pipeline`.
+
+    Raises:
+        CatalogInvalid: With every error found.
+    """
+    pipeline = build_pipeline(document, ctx, values)
+    if ctx.errors or pipeline is None:
+        raise CatalogInvalid(ctx.errors)
+    return pipeline
 
 
 def pipeline_schema(registry: Registry) -> type[BaseModel]:
@@ -168,4 +201,4 @@ def bindable(component: type[Component]) -> type[BaseModel]:
     return with_bindings(with_use(component))
 
 
-__all__ = ["FOLDER", "Fields", "build_pipeline", "pipeline_schema"]
+__all__ = ["FOLDER", "Fields", "build_pipeline", "pipeline_schema", "resolve_pipeline"]

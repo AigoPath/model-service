@@ -63,6 +63,7 @@ class ResolveContext:
         document_id: str = "",
         models: Mapping[str, Model] | None = None,
         failed_models: Set[str] = frozenset(),
+        binder: OptionBinder | None = None,
     ) -> None:
         """Bind the registry, the models and file attribution.
 
@@ -72,6 +73,7 @@ class ResolveContext:
             document_id: The document's ID, its file name without `.yaml`.
             models: The models a pipeline may refer to, by ID.
             failed_models: IDs of model files that failed to resolve.
+            binder: Binds options to values declared in the document.
         """
         self.document_id = document_id
         self.registry = registry
@@ -79,7 +81,41 @@ class ResolveContext:
         self.failed_models = failed_models
         self.file_of = file_of
         self.errors: list[CatalogError] = []
-        self.binder: OptionBinder | None = None
+        self.binder = binder
+
+    def fresh(self, binder: OptionBinder | None = None) -> ResolveContext:
+        """A context for the same document with no errors yet.
+
+        Args:
+            binder: Binds options to values the document declares.
+
+        Returns:
+            A new context with this one's registry, models and file attribution.
+        """
+        return ResolveContext(
+            self.registry,
+            self.file_of,
+            self.document_id,
+            self.models,
+            self.failed_models,
+            binder,
+        )
+
+    def binding(self, binder: OptionBinder) -> ResolveContext:
+        """A context that binds options and records into this one's errors.
+
+        The binder reports through the context it was made with, so the
+        context that resolves components shares that one's error list.
+
+        Args:
+            binder: Binds options to values the document declares.
+
+        Returns:
+            A new context.
+        """
+        bound = self.fresh(binder)
+        bound.errors = self.errors
+        return bound
 
     def error(self, path: YamlPath, what: str, fits: str, hint: str) -> None:
         """Record one mistake at `path`.
@@ -91,7 +127,7 @@ class ResolveContext:
             hint: How to fix it.
         """
         self.errors.append(
-            CatalogError(self.file_of(path), render_path(path), what, fits, hint)
+            CatalogError(self.file_of(path), render_path(path), what, fits, hint, path)
         )
 
     def component[K: Component](

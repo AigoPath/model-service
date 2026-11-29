@@ -5,11 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from model_service.catalog.pipelines import tuning
+from model_service.catalog.errors import CatalogInvalid
+from model_service.catalog.pipelines.parameters import InvalidParameters, blamed
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from model_service.catalog.chain import Link
     from model_service.catalog.models import Model
@@ -36,6 +37,8 @@ class Pipeline:
         inputs: Input name to whether a run must give it: the slide, and the
             union of what the components read.
         declaration: The file after the environment's patch.
+        reload: Loads the file again with the parameter values it is given,
+            raising `CatalogInvalid` for what fails.
         empaia: The EMPAIA app it becomes, from `providers.empaia`; None if
             it is not offered in EMPAIA.
     """
@@ -48,6 +51,7 @@ class Pipeline:
     output: PipelineOutput
     inputs: Mapping[str, bool]
     declaration: dict[str, Any] = field(compare=False, repr=False)
+    reload: Callable[[Mapping[str, Any]], Pipeline] = field(compare=False, repr=False)
     empaia: EmpaiaPipelineSettings | None = None
 
     @property
@@ -82,18 +86,33 @@ class Pipeline:
         }
 
     def with_parameters(self, values: Mapping[str, Any]) -> Pipeline:
-        """The pipeline with a caller's parameter values applied.
+        """The pipeline loaded again with a caller's parameter values.
+
+        The file goes through the whole load: each value is bound where its
+        parameter is bound and every check runs on it.
 
         Args:
             values: Parameter name to value.
 
         Returns:
-            A new pipeline whose bound options hold the values; this one is
-            unchanged.
+            A new pipeline; this one is unchanged.
 
         Raises:
-            InvalidParameters: For a name that is not a parameter, a value a
-                bound option refuses, or one that changes what a component
-                takes or gives; the message names the parameters.
+            InvalidParameters: For a name that is not a parameter, or values
+                the load refuses; the message names the parameters and what
+                the load reported.
         """
-        return tuning.apply(self, values)
+        unknown = sorted(set(values) - set(self.parameters))
+        if unknown:
+            raise InvalidParameters(
+                f"unknown parameters of {self.id}: {', '.join(unknown)}; "
+                f"parameters: {', '.join(self.parameters) or 'none'}"
+            )
+        try:
+            return self.reload({**self.parameter_values(), **values})
+        except CatalogInvalid as error:
+            names = blamed(self.parameters, values, error.errors)
+            raise InvalidParameters(
+                f"invalid parameters of {self.id}: {', '.join(names)}; "
+                + "; ".join(map(str, error.errors))
+            ) from error
