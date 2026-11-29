@@ -115,9 +115,9 @@ def _step(step: PipelineStep, written: object) -> str:
         A link to a model step's model, or the step as written, with the
         tile geometry the model gave a tiling step.
     """
-    if step.model is not None:
-        return f"model [`{step.model.id}`](models.md#{step.model.id})"
-    options = step.geometry()
+    if models := step.models():
+        return ", ".join(f"model [`{m.id}`](models.md#{m.id})" for m in models)
+    options = step.tile_geometry()
     if options is None:
         return code(written)
     return f"{code(written)} ({options.tile_size} px at {options.mpp} µm/px)"

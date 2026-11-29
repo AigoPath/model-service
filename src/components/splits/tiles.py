@@ -74,6 +74,14 @@ class Tiles(Split):
             )
         return None
 
+    def tile_geometry(self) -> TilesOptions:
+        """The options, whose `tile_size` and `mpp` the model after `tiles` may fill in.
+
+        Returns:
+            The options.
+        """
+        return self.options
+
     def link(self, incoming: Value) -> Contract:
         """What `tiles` takes and gives after the value that decides its mode.
 

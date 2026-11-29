@@ -4,23 +4,21 @@ A pipeline is one chain through which a value flows: each component takes the
 value before it and gives the next. The kinds that sit in the chain are the
 step (a map: one item in, one out), the split (one item to many) and the
 gather (many to one). Each answers for its own item count in `link`, so the
-catalog checks a chain without asking which kind is which.
+catalog checks a chain without asking which kind is which; the runner is the
+one place that sorts them, to build its stages.
 """
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, Protocol
+from typing import TYPE_CHECKING, ClassVar
 
 from components._kinds.component import Component
 from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
-    from components._kinds.gather import Gather
-    from components._kinds.split import Split
-    from components._kinds.step import Step
+    from components._kinds.tiling import TileGeometryOptions
     from components._kinds.values import Value
 
 
@@ -40,38 +38,6 @@ class Contract:
     refusal: str | None = None
 
 
-class ChainVisitor(Protocol):
-    """What walks a chain and treats each kind of link in its own way.
-
-    A link calls the method of its own kind, so the walker never asks which
-    kind it holds; a stage compiler is one.
-    """
-
-    def step(self, step: Step) -> None:
-        """Take a map step.
-
-        Args:
-            step: The step.
-        """
-        ...
-
-    def split(self, split: Split) -> None:
-        """Take a split.
-
-        Args:
-            split: The split.
-        """
-        ...
-
-    def gather(self, gather: Gather) -> None:
-        """Take a gather.
-
-        Args:
-            gather: The gather.
-        """
-        ...
-
-
 class Chained(Component):
     """A component in a pipeline's chain: it takes a value and gives one.
 
@@ -83,14 +49,6 @@ class Chained(Component):
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
     takes: ClassVar[Value]
     gives: ClassVar[Value]
-
-    @abstractmethod
-    def accept(self, visitor: ChainVisitor) -> None:
-        """Hand this link to the visitor's method for its kind.
-
-        Args:
-            visitor: What walks the chain.
-        """
 
     def link(self, incoming: Value) -> Contract:
         """What this component takes and gives after the value `incoming`.
@@ -109,5 +67,41 @@ class Chained(Component):
             self.takes.resolve(self.options), self.gives.resolve(self.options)
         )
 
+    def tile_geometry(self) -> TileGeometryOptions | None:
+        """The tile geometry options, if this component cuts tiles at a model's size.
+
+        Returns:
+            The options, or None for a component that cuts no such tiles.
+        """
+        return None
+
+    def facts(self) -> list[tuple[str, str]]:
+        """The reference rows of a chained component: what it takes and gives, and its inputs.
+
+        Returns:
+            Label and Markdown value, built from the example options.
+        """
+        rows = [
+            (name.capitalize(), f"`{getattr(self, name)}`") for name in self.declares
+        ]
+        if inputs := self.inputs():
+            rows.append(("Inputs (example options)", _inputs(inputs)))
+        return rows
+
 
 STEPS: Slot[Chained] = Slot("pipeline", "steps", Chained, what="step, split or gather")
+
+
+def _inputs(inputs: dict[str, bool]) -> str:
+    """A component's inputs and whether each is required.
+
+    Args:
+        inputs: Input name to whether it is required.
+
+    Returns:
+        The inputs, comma-separated.
+    """
+    return ", ".join(
+        f"`{name}` ({'required' if required else 'optional'})"
+        for name, required in inputs.items()
+    )

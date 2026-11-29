@@ -68,9 +68,7 @@ SHARED = TWO_TILINGS.replace("{parameter: second}", "{parameter: first}").replac
 
 
 def stride(resolved: Pipeline, step: int) -> Any:
-    component = resolved.steps[step].component
-    assert component is not None
-    return component.options.stride_fraction  # type: ignore[attr-defined]
+    return resolved.steps[step].components()[0].options.stride_fraction  # type: ignore[attr-defined]
 
 
 @pytest.fixture
@@ -102,7 +100,7 @@ def test_a_bound_option_takes_its_parameters_default(root: Path) -> None:
 def test_options_neither_written_nor_bound_keep_the_components_defaults(
     root: Path,
 ) -> None:
-    options = pipeline(root, STRIDE).steps[0].component.options  # type: ignore[union-attr]
+    options = pipeline(root, STRIDE).steps[0].components()[0].options
 
     assert options.min_valid_fraction == 0.0
 
@@ -134,7 +132,7 @@ def test_a_parameter_shared_by_two_options_reaches_both(root: Path) -> None:
         {"fraction": 0.75}
     )
 
-    options = tuned.steps[0].component.options  # type: ignore[union-attr]
+    options = tuned.steps[0].components()[0].options
     assert options.stride_fraction == 0.75
     assert options.min_valid_fraction == 0.75
 
@@ -205,12 +203,12 @@ def test_a_value_that_keeps_what_a_component_takes_and_gives_is_taken(
 ) -> None:
     tuned = pipeline(root, TILE_SIZE).with_parameters({"need": False})
 
-    assert tuned.steps[0].component.options.required is False  # type: ignore[union-attr]
+    assert tuned.steps[0].components()[0].options.required is False  # type: ignore[attr-defined]
 
 
 def test_an_enumeration_option_binds_and_its_default_is_checked(root: Path) -> None:
     loaded = pipeline(root, MODE)
-    assert loaded.steps[0].component.options.mode == "a"  # type: ignore[union-attr]
+    assert loaded.steps[0].components()[0].options.mode == "a"  # type: ignore[attr-defined]
     assert errors(root, MODE.replace("{default: a}", "{default: maybe}"))[0].startswith(
         f"{FILE}:parameters.choice.default: `maybe` is invalid"
     )

@@ -13,10 +13,18 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 
 from components import Placement, Step, Validity, Value
-from model_service.catalog import load_catalog
+from model_service.catalog import chain, load_catalog
+from model_service.catalog.context import ResolveContext
+from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models import Model
+from model_service.catalog.pipelines import (
+    ComponentStep,
+    ModelStep,
+    Pipeline,
+    output,
+)
 from model_service.pipeline_runner.engine import run_plan
-from model_service.pipeline_runner.plan import PlanBuilder
+from model_service.pipeline_runner.plan import compile_plan
 from tests.components.helpers import FakeHandle
 from tests.support.pipeline_catalog import REGISTRY, write
 
@@ -35,6 +43,8 @@ if TYPE_CHECKING:
 class Narrow(Step):
     """A step that narrows the band of the slide with a yes/no raster.
 
+    A plan keeps this instance, so the test can read what it saw.
+
     Attributes:
         given: The band it gave last.
     """
@@ -50,6 +60,9 @@ class Narrow(Step):
         step.pixels, step.placement = pixels, placement
         step.given = Validity()
         return step
+
+    def fresh(self) -> Narrow:
+        return self
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values
@@ -77,6 +90,9 @@ class Probe(Step):
         probe = cls.from_options({})
         probe.seen, probe.keys = [], []
         return probe
+
+    def fresh(self) -> Probe:
+        return self
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values
@@ -110,7 +126,7 @@ def handle(compute: Callable[[np.ndarray], np.ndarray]) -> FakeHandle:
 def build(
     steps: Sequence[Chained | Model], handles: Mapping[str, Any] | None = None
 ) -> Plan:
-    """A plan of steps (components and models).
+    """A plan of steps (components and models), checked as a pipeline file is.
 
     Args:
         steps: Components and models, in order; the last gives the output.
@@ -118,14 +134,31 @@ def build(
 
     Returns:
         The plan, to run once.
+
+    Raises:
+        CatalogInvalid: If the steps do not form a chain ending in a file.
     """
-    builder = PlanBuilder(handles or {}, "test")
-    for step in steps:
-        if isinstance(step, Model):
-            builder.add_model(step)
-        else:
-            builder.add(step)
-    return builder.build()
+    wrapped = tuple(
+        ModelStep(s) if isinstance(s, Model) else ComponentStep(s) for s in steps
+    )
+    ctx = ResolveContext(REGISTRY, lambda _: "test.yaml", "test")
+    walk = chain.follow(
+        ctx, chain.End(chain.SLIDE, "the run's slide"), "steps", wrapped
+    )
+    checked = output.check(ctx, "output", walk.end) if walk else None
+    if walk is None or checked is None:
+        raise CatalogInvalid(ctx.errors)
+    pipeline = Pipeline(
+        id="test",
+        summary="",
+        parameters={},
+        steps=wrapped,
+        links=walk.links,
+        output=checked,
+        inputs={"slide": True},
+        declaration={},
+    )
+    return compile_plan(pipeline, handles or {})
 
 
 def run(

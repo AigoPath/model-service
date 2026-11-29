@@ -25,7 +25,6 @@ from components._kinds import (
     KINDS,
     BatchFunction,
     Chained,
-    ChainVisitor,
     Commit,
     Component,
     Contract,
@@ -61,7 +60,6 @@ from components._kinds import (
 __all__ = [
     "KINDS",
     "BatchFunction",
-    "ChainVisitor",
     "Chained",
     "Commit",
     "Component",

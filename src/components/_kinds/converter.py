@@ -52,6 +52,26 @@ class InputConverter(Component):
     ead_type: ClassVar[str]
     gives_file: ClassVar[bool] = True
 
+    @classmethod
+    def example(cls) -> dict[str, Any]:
+        """The converter as `providers.empaia` names it, by its input's `type:`.
+
+        Returns:
+            The `inputs:` block of one input.
+        """
+        return {"inputs": {"<name>": {"type": cls.ead_type, **cls.example_options}}}
+
+    def facts(self) -> list[tuple[str, str]]:
+        """The EAD input type and whether it gives a file.
+
+        Returns:
+            Label and Markdown value.
+        """
+        return [
+            ("EAD input type", f"`{self.ead_type}`"),
+            ("Gives", "a file" if self.gives_file else "a value"),
+        ]
+
     @abstractmethod
     def io_fragment(self, item: EmpaiaInput) -> dict[str, Any]:
         """The EAD `io` entry of the input.

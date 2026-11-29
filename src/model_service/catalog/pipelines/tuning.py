@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import ValidationError
 
 from model_service.catalog import chain
+from model_service.catalog.chain import Link
 from model_service.catalog.pipelines.parameters import InvalidParameters
 
 
@@ -90,9 +91,12 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
         """
         return step.tuned(lambda component: tuned(("steps", index), component))
 
+    steps = tuple(tuned_step(i, s) for i, s in enumerate(pipeline.steps))
+    links = _links(steps)
     result = replace(
         pipeline,
-        steps=tuple(tuned_step(i, s) for i, s in enumerate(pipeline.steps)),
+        steps=steps,
+        links=links,
         parameters={
             name: replace(p, value=values[name]) if name in values else p
             for name, p in pipeline.parameters.items()
@@ -102,11 +106,13 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
         raise InvalidParameters(
             f"invalid parameters of {pipeline.id}: {', '.join(sorted(refused))}"
         )
-    before = _contracts(pipeline)
+    # What the load-time checks read of a step: its inputs and its contract.
     changed = {
-        path
-        for path, contract in _contracts(result).items()
-        if contract != before[path]
+        new.path
+        for old_step, old, step, new in zip(
+            pipeline.steps, pipeline.links, steps, links, strict=True
+        )
+        if (old_step.inputs(), old.contract) != (step.inputs(), new.contract)
     }
     if changed:
         names = sorted(
@@ -122,21 +128,18 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
     return result
 
 
-def _contracts(pipeline: Pipeline) -> dict[YamlPath, tuple[Any, ...]]:
-    """What the load-time checks read of each component.
+def _links(steps: tuple[PipelineStep, ...]) -> tuple[Link, ...]:
+    """The steps' links after the load-time walk, without its checks.
 
     Args:
-        pipeline: A pipeline.
+        steps: The tuned steps.
 
     Returns:
-        By path in the file: the inputs a component reads and what the chain
-        check made of it: the values it takes and gives and what it refuses.
+        One link per step, each after the value the one before gives.
     """
-    contracts: dict[YamlPath, tuple[Any, ...]] = {}
+    links: list[Link] = []
     value = chain.SLIDE
-    for i, step in enumerate(pipeline.steps):
-        link = step.link(("steps", i), value)
-        inputs = step.component.inputs() if step.component is not None else {}
-        contracts[link.path] = (inputs, link.takes, link.gives, link.refusal)
-        value = link.gives.given(link.takes, value)
-    return contracts
+    for i, step in enumerate(steps):
+        links.append(Link.of(("steps", i), step, value))
+        value = links[-1].outgoing
+    return tuple(links)

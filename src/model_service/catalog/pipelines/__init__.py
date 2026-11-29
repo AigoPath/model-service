@@ -31,7 +31,6 @@ from model_service.catalog.pipelines.steps import (
     ComponentStep,
     ModelStep,
     PipelineStep,
-    PlanTarget,
 )
 
 
@@ -45,7 +44,6 @@ __all__ = [
     "Pipeline",
     "PipelineOutput",
     "PipelineStep",
-    "PlanTarget",
     "ResolvedPipeline",
     "ResolvedPipelineInvalid",
     "build_pipeline",

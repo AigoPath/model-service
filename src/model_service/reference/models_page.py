@@ -7,14 +7,13 @@ from typing import TYPE_CHECKING
 
 import yaml
 
-from model_service.catalog.models import FOLDER, ScoresOutput
+from model_service.catalog.models import FOLDER
 from model_service.catalog.models.fields import Fields
 from model_service.reference.markdown import GENERATED, code, facts, table
 
 
 if TYPE_CHECKING:
     from model_service.catalog import Catalog
-    from model_service.catalog.models import Model
 
 
 def models_page(catalog: Catalog, environments: Path) -> str:
@@ -63,7 +62,7 @@ def models_page(catalog: Catalog, environments: Path) -> str:
             ["Takes", code(str(model.takes))],
             ["Gives", code(str(model.gives))],
             ["Output", model.output.describe()],
-            ["Raw reply", _reply(model)],
+            ["Raw reply", model.output.describe_reply()],
             [
                 "Batching",
                 f"up to {model.batching.max_size} tiles, waiting "
@@ -76,23 +75,6 @@ def models_page(catalog: Catalog, environments: Path) -> str:
         ]
         parts += [f"## `{model_id}`", facts(rows)]
     return "\n\n".join(parts) + "\n"
-
-
-def _reply(model: Model) -> str:
-    """What the raw-inference route replies for a model.
-
-    Args:
-        model: The model.
-
-    Returns:
-        The reply format, in words.
-    """
-    output = model.output
-    if isinstance(output, ScoresOutput):
-        if output.one_per_tile:
-            return "the score as a JSON float"
-        return f"LZ4-compressed {output.dtype} bytes"
-    return "LZ4-compressed features with an `x-output-shape` header"
 
 
 def _patches(environments: Path, model_id: str) -> str:

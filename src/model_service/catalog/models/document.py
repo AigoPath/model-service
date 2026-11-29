@@ -129,14 +129,15 @@ def _chain(
     Returns:
         True if both chains hold.
     """
-    if chain.follow(ctx, chain.End(takes, "`input:`"), _links("pre", pre)) is None:
+    if chain.follow(ctx, chain.End(takes, "`input:`"), "pre", pre) is None:
         return False
     if not post:
         return True
     first = post[0].takes.resolve(post[0].options)
-    end = chain.follow(ctx, chain.End(first, "the weights"), _links("post", post))
-    if end is None:
+    walk = chain.follow(ctx, chain.End(first, "the weights"), "post", post)
+    if walk is None:
         return False
+    end = walk.end
     want = declared(ctx.document_id, output)
     if want.fits(end.value):
         return True
@@ -147,28 +148,6 @@ def _chain(
         "fix `output:` or the `post:` steps",
     )
     return False
-
-
-def _links(key: str, steps: Sequence[Step]) -> list[chain.Link]:
-    """A model's `pre:` or `post:` steps as links of its chain.
-
-    Args:
-        key: `pre` or `post`.
-        steps: The steps.
-
-    Returns:
-        One link per step.
-    """
-    return [
-        chain.Link(
-            (key, i),
-            f"`{step.name}`",
-            step.takes.resolve(step.options),
-            step.gives.resolve(step.options),
-            step,
-        )
-        for i, step in enumerate(steps)
-    ]
 
 
 def model_schema(registry: Registry) -> type[BaseModel]:

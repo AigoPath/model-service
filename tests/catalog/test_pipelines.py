@@ -61,8 +61,7 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
     served = catalog.models[model_id]
     tiles = heatmap.steps[2]
 
-    assert tiles.component is not None
-    assert tiles.component.name == "tiles"
+    assert tiles.name == "tiles"
     assert tiles.spelled_out()["tile_size"] == served.input.shape[-1]
     assert tiles.spelled_out()["mpp"] == served.input.mpp
     assert heatmap.output.value.type == "scores"
@@ -106,8 +105,7 @@ def test_each_catalog_pipeline_ends_with_the_gather_that_makes_its_output(
     pipeline = load_catalog(CATALOG).pipelines[pipeline_id]
 
     assert (pipeline.output.name, pipeline.output.format.name) == (name, format_name)
-    assert pipeline.steps[-1].component is not None
-    assert pipeline.steps[-1].component.kind == "gather"
+    assert pipeline.steps[-1].components()[0].kind == "gather"
 
 
 @pytest.mark.parametrize(

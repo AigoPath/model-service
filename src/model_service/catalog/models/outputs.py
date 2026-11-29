@@ -186,6 +186,16 @@ class ScoresOutput(Block):
         limits = f", in [{self.range[0]:g}, {self.range[1]:g}]" if self.range else ""
         return f"scores, {self.dtype} ({shape}) per tile{limits}"
 
+    def describe_reply(self) -> str:
+        """What the raw-inference route replies, in words.
+
+        Returns:
+            The reply format.
+        """
+        if self.one_per_tile:
+            return "the score as a JSON float"
+        return f"LZ4-compressed {self.dtype} bytes"
+
 
 class EmbeddingOutput(Block):
     """One feature vector per summary for each tile.
@@ -322,6 +332,14 @@ class EmbeddingOutput(Block):
             Type, dtype and summaries.
         """
         return f"embedding, {self.dtype}: {', '.join(self.summaries)}"
+
+    def describe_reply(self) -> str:
+        """What the raw-inference route replies, in words.
+
+        Returns:
+            The reply format.
+        """
+        return "LZ4-compressed features with an `x-output-shape` header"
 
 
 type Output = Annotated[ScoresOutput | EmbeddingOutput, Field(discriminator="type")]

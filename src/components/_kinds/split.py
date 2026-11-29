@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from contextlib import AbstractContextManager
 
-    from components._kinds.chained import ChainVisitor
     from components._kinds.items import Grid, Items, Key
     from components._kinds.run_context import RunContext
     from components._kinds.values import Value
@@ -67,14 +66,6 @@ class Split(Chained):
                 f"{cls.__qualname__} is a split: `takes` must be one item and "
                 '`gives` many, e.g. `Value("slide", "object", (), "one")`'
             )
-
-    def accept(self, visitor: ChainVisitor) -> None:
-        """Hand this split to the visitor.
-
-        Args:
-            visitor: What walks the chain.
-        """
-        visitor.split(self)
 
     @abstractmethod
     def cut(

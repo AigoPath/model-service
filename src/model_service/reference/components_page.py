@@ -7,13 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from components import (
-    KINDS,
-    Chained,
-    Gather,
-    InputConverter,
-    Publisher,
-)
+from components import KINDS
 from model_service.reference.markdown import (
     GENERATED,
     code,
@@ -88,8 +82,8 @@ def _component(component: type[Component], used: list[str]) -> str:
     built = component.from_options(component.example_options)
     rows = [
         ["Usable in", _slots(component.slots)],
-        ["Example", code(_example(component))],
-        *_kind_facts(built),
+        ["Example", code(flow(component.example()))],
+        *built.facts(),
         ["Used in", ", ".join(used) or "no catalog file yet"],
         ["Code", _source_link(component)],
     ]
@@ -103,65 +97,6 @@ def _component(component: type[Component], used: list[str]) -> str:
             options,
         )
         if p
-    )
-
-
-def _kind_facts(built: Component) -> list[list[str]]:
-    """The rows that depend on the kind: values, context, formats, EAD types.
-
-    Args:
-        built: The component, built from its example options.
-
-    Returns:
-        Table rows of label and value.
-    """
-    rows = [
-        [name.capitalize(), code(str(getattr(built, name)))]
-        for name in type(built).declares
-    ]
-    if isinstance(built, Chained) and (inputs := built.inputs()):
-        rows.append(["Inputs (example options)", _inputs(inputs)])
-    if isinstance(built, Gather):
-        rows.append(["Items in order", "yes" if built.ordered else "no"])
-    if isinstance(built, InputConverter):
-        rows.append(["EAD input type", code(built.ead_type)])
-        rows.append(["Gives", "a file" if built.gives_file else "a value"])
-    if isinstance(built, Publisher):
-        publisher = type(built)
-        rows.append(["Reads", f"value type `{publisher.reads_type}`"])
-        rows.append(["EAD output types", ", ".join(map(code, sorted(publisher.emits)))])
-    return rows
-
-
-def _example(component: type[Component]) -> str:
-    """The component as a catalog file names it, with its example options.
-
-    Args:
-        component: The component class.
-
-    Returns:
-        The YAML flow mapping a file would write.
-    """
-    options: dict[str, Any] = dict(component.example_options)
-    if issubclass(component, InputConverter):
-        return flow({"inputs": {"<name>": {"type": component.ead_type, **options}}})
-    if issubclass(component, Publisher):
-        return flow({"outputs": {"<output>": options}})
-    return flow({"use": component.name, **options})
-
-
-def _inputs(inputs: dict[str, bool]) -> str:
-    """A component's inputs and whether each is required.
-
-    Args:
-        inputs: Input name to whether it is required.
-
-    Returns:
-        The inputs, comma-separated.
-    """
-    return ", ".join(
-        f"`{name}` ({'required' if required else 'optional'})"
-        for name, required in inputs.items()
     )
 
 
@@ -238,9 +173,9 @@ def _components_of(pipeline: Pipeline) -> list[Component]:
         pipeline: The pipeline.
 
     Returns:
-        Its components, model steps left out.
+        Its steps' components, model steps left out, and the EMPAIA app's.
     """
-    steps = [s.component for s in pipeline.steps if s.component is not None]
+    steps = [c for s in pipeline.steps for c in s.components()]
     offered: list[Component] = []
     if pipeline.empaia is not None:
         offered = [*pipeline.empaia.inputs.values(), *pipeline.empaia.outputs.values()]

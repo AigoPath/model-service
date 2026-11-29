@@ -9,7 +9,6 @@ from components._kinds.chained import STEPS, Chained
 
 
 if TYPE_CHECKING:
-    from components._kinds.chained import ChainVisitor
     from components._kinds.items import Grid, Items
     from components._kinds.run_context import RunContext
     from components._kinds.values import Value
@@ -53,13 +52,13 @@ class Gather(Chained):
                 '`gives` one, e.g. `Value("scores", "float32", (1, 1, 1), "one")`'
             )
 
-    def accept(self, visitor: ChainVisitor) -> None:
-        """Hand this gather to the visitor.
+    def facts(self) -> list[tuple[str, str]]:
+        """What it takes and gives, and whether it needs items in key order.
 
-        Args:
-            visitor: What walks the chain.
+        Returns:
+            Label and Markdown value.
         """
-        visitor.gather(self)
+        return [*super().facts(), ("Items in order", "yes" if self.ordered else "no")]
 
     @abstractmethod
     def open(self, grid: Grid, value: Value, run: RunContext) -> None:

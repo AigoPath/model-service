@@ -1,9 +1,9 @@
 """The pipeline runner core: one resolved pipeline, run on one set of inputs.
 
-The pipeline's steps are added to a plan builder as new instances (a run owns
-the components it uses), which checks each takes the value before it and
-compiles the stages; the stage engine runs the plan. Wrapping failures
-and checking inputs happen here, digest checks in the replica before the run.
+The pipeline compiles into stages with new instances of its components (a run
+owns the components it uses) and the stage engine runs the plan. Wrapping
+failures and checking inputs happen here, digest checks in the replica before
+the run.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from model_service.contracts.failures import (
     InvalidInvocation,
     RunFailure,
 )
-from model_service.pipeline_runner.engine import run_plan
-from model_service.pipeline_runner.plan import PlanBuilder
+from model_service.pipeline_runner.engine import ignore_progress, run_plan
+from model_service.pipeline_runner.plan import compile_plan
 from model_service.pipeline_runner.streaming import Concurrency
 
 
@@ -32,14 +32,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _ignore(_: float) -> None:
-    """Drop a progress report.
-
-    Args:
-        _: The share of the run done.
-    """
-
-
 async def run_pipeline(
     pipeline: Pipeline,
     inputs: Mapping[str, Path],
@@ -47,7 +39,7 @@ async def run_pipeline(
     models: Mapping[str, ModelHandle],
     *,
     concurrency: Concurrency = Concurrency(),  # noqa: B008 - frozen dataclass
-    report_progress: Callable[[float], None] = _ignore,
+    report_progress: Callable[[float], None] = ignore_progress,
 ) -> Path:
     """Run a pipeline and write its output, or nothing.
 
@@ -75,15 +67,10 @@ async def run_pipeline(
         ValueError: If a model step has no handle.
     """
     _check_inputs(pipeline, inputs)
-    missing = sorted(set(pipeline.models) - set(models))
-    if missing:
-        raise ValueError(f"no handle for the models {missing}")
-    builder = PlanBuilder(models, pipeline.id)
-    for step in pipeline.steps:
-        step.apply(builder)
+    plan = compile_plan(pipeline, models)
     try:
         return await run_plan(
-            builder.build(),
+            plan,
             inputs,
             output,
             concurrency=concurrency,

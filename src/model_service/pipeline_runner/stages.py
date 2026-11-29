@@ -1,10 +1,11 @@
-"""Running one stage: its maps, its split, and the stream of pieces into a collector.
+"""Running one stage: its maps, its split, and the stream of pieces into its gather.
 
-A stage maps its starting item (the head), cuts it with its split, and streams
-the pieces through the rest of its maps under today's concurrency rules: at
-most the in-flight count of keys at once, results delivered as they finish or
-in key order when the collector needs that, and a key the split drops still counts
-toward progress. The collector is the gather that ends the stage, or the final item.
+A stage maps its starting item, cuts it with its split, and streams the pieces
+through the rest of its maps under today's concurrency rules: at most the
+in-flight count of keys at once, results delivered as they finish or in key
+order when the gather needs that, and a key the split drops still counts
+toward progress. The gather collects them into the one item the next stage
+starts from.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import asyncio
 import logging
 import time
 from concurrent.futures import wait
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -25,8 +26,9 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
     from concurrent.futures import Executor, Future
 
-    from components import Cut, Grid, Key, RunContext, Validity
-    from model_service.pipeline_runner.plan import Stage
+    from components import Cut, Key, RunContext
+    from model_service.pipeline_runner.mappers import Mapper
+    from model_service.pipeline_runner.plan import Fan, Stage
     from model_service.pipeline_runner.streaming import Concurrency
     from model_service.pipeline_runner.timing import Timings
 
@@ -35,90 +37,24 @@ logger = logging.getLogger(__name__)
 PROGRESS_LOG_SECONDS = 60
 
 
-class Collector(Protocol):
-    """Where a stage's items go: a gather collecting them, or the pipeline's final item.
+def stage_progress(
+    report: Callable[[float], None], index: int, stages: int
+) -> Callable[[float], None]:
+    """A stage's share of the run's progress: completed stages plus its own share.
 
-    Attributes:
-        ordered: True if items must arrive in key order.
+    Args:
+        report: Takes the share of the whole run done, 0 to 1.
+        index: How many stages are done before this one.
+        stages: The number of stages in the run.
+
+    Returns:
+        Takes the share of the stage's keys done, 0 to 1; skipped keys count.
     """
 
-    ordered: bool
+    def share(done: float) -> None:
+        report((index + done) / stages)
 
-    def open(self, grid: Grid | None) -> None:
-        """Start collecting; called once, before any batch.
-
-        Args:
-            grid: How the stage's split cut its item; None if it had none.
-        """
-        ...
-
-    def add(self, items: Items) -> None:
-        """Collect one batch.
-
-        Args:
-            items: The items.
-        """
-        ...
-
-
-class FinalItem:
-    """Where a stage with no gather ends: the one item the pipeline writes.
-
-    Attributes:
-        ordered: Always False; there is one item.
-        item: The item, once the stage has delivered it.
-    """
-
-    ordered = False
-    item: Items
-
-    def open(self, grid: Grid | None) -> None:
-        """Accept the stage's start.
-
-        Args:
-            grid: How the stage's split cut its item.
-
-        Raises:
-            ValueError: If the stage cut its item, so it ends in many.
-        """
-        if grid is not None:
-            raise ValueError(
-                "a stage that ends the pipeline without a gather has no split"
-            )
-
-    def add(self, items: Items) -> None:
-        """Hold the stage's one item.
-
-        Args:
-            items: The stage's result.
-        """
-        self.item = items
-
-
-class StageProgress:
-    """A stage's share of the run's progress: completed stages plus its own share."""
-
-    def __init__(
-        self, report: Callable[[float], None], index: int, stages: int
-    ) -> None:
-        """Place the stage among the run's.
-
-        Args:
-            report: Takes the share of the whole run done, 0 to 1.
-            index: How many stages are done before this one.
-            stages: The number of stages in the run.
-        """
-        self._report = report
-        self._index = index
-        self._stages = stages
-
-    def share(self, done: float) -> None:
-        """Report how far the stage is.
-
-        Args:
-            done: The share of the stage's keys done, 0 to 1. Skipped keys count.
-        """
-        self._report((self._index + done) / self._stages)
+    return share
 
 
 class StageRunner:
@@ -149,38 +85,65 @@ class StageRunner:
         self._name = name
 
     async def run(
-        self, stage: Stage, start: Items, collector: Collector, progress: StageProgress
-    ) -> Validity:
-        """Run a stage from its starting item into a collector, opening the collector.
+        self, stage: Stage, start: Items, progress: Callable[[float], None]
+    ) -> Items:
+        """Run a stage from its starting item to its result.
 
-        The caller closes the collector after, or aborts it if this raises.
+        If anything fails after the gather opened, it aborts the gather.
 
         Args:
             stage: The stage.
             start: The one item it starts from.
-            collector: Where its items go.
-            progress: Where it reports.
+            progress: Takes the share of the stage's keys done.
 
         Returns:
-            The band of the item the stage cut, which a gather's result keeps.
+            The gather's one item, with the band of the item the stage cut; for
+            a stage without a fan, the item its maps made.
         """
         items = start
-        for mapper in stage.head:
-            items = await self._timed(
-                mapper.label, mapper.apply(items, self._run, self._pool)
-            )
-        cutting = stage.cutting
-        if cutting is None:
-            collector.open(None)
-            collector.add(items)
-            progress.share(1.0)
-            return items.validity
-        with cutting.split.cut(items, cutting.takes, self._run) as cut:
-            collector.open(cut.grid)
-            # A gather writing a header needs the producer even if every piece is dropped.
-            collector.add(_empty(stage.producer_meta))
-            await self._stream(stage, cutting.split.name, cut, collector, progress)
-        return items.validity
+        for mapper in stage.before_split:
+            items = await self._map(mapper, items)
+        fan = stage.fan
+        if fan is None:
+            progress(1.0)
+            return items
+        opened = False
+        try:
+            with fan.split.cut(items, fan.cuts, self._run) as cut:
+                fan.gather.open(cut.grid, fan.collects, self._run)
+                opened = True
+                # A gather writing a header needs the producer even if every piece is dropped.
+                self._collect(fan, _empty(fan.producer_meta))
+                await self._stream(fan, cut, progress)
+            result = self._timings.time(fan.gather.name, fan.gather.close)
+        except BaseException:
+            if opened:
+                fan.gather.abort()
+            raise
+        return result.with_validity(items.validity)
+
+    def _collect(self, fan: Fan, items: Items) -> None:
+        """Hand a batch to the gather, timed.
+
+        Args:
+            fan: The stage's fan.
+            items: The batch.
+        """
+        self._timings.time(fan.gather.name, fan.gather.add, items)
+
+    async def _map(self, mapper: Mapper, items: Items) -> Items:
+        """Apply a map to some items, timed.
+
+        Args:
+            mapper: The map.
+            items: The items.
+
+        Returns:
+            What it gives.
+        """
+        return await self._timed(
+            mapper.label, mapper.apply(items, self._run, self._pool)
+        )
 
     async def _timed[T](self, label: str, call: Awaitable[T]) -> T:
         """Await a call and record how long it took.
@@ -199,21 +162,14 @@ class StageRunner:
             self._timings.add(label, time.perf_counter() - began)
 
     async def _stream(
-        self,
-        stage: Stage,
-        split_label: str,
-        cut: Cut,
-        collector: Collector,
-        progress: StageProgress,
+        self, fan: Fan, cut: Cut, progress: Callable[[float], None]
     ) -> None:
-        """Stream the pieces of a cut through the stage's maps into the collector.
+        """Stream the pieces of a cut through the fan's maps into its gather.
 
         Args:
-            stage: The stage.
-            split_label: The name timings use for loads.
+            fan: The stage's fan.
             cut: The open split.
-            collector: Where the items go.
-            progress: Where it reports.
+            progress: Takes the share of keys done.
         """
         loop = asyncio.get_running_loop()
         reads: set[Future[Items]] = set()
@@ -223,16 +179,16 @@ class StageRunner:
         last_log = time.monotonic()
 
         def deliver(items: Items) -> None:
-            """Hand a finished key's items to the collector and report progress.
+            """Hand a finished key's items to the gather and report progress.
 
             Args:
                 items: The items, possibly none.
             """
             nonlocal done, last_log
             if len(items):
-                collector.add(items)
+                self._collect(fan, items)
             done += 1
-            progress.share(done / total)
+            progress(done / total)
             if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:
                 last_log = time.monotonic()
                 logger.info(
@@ -252,27 +208,27 @@ class StageRunner:
             Returns:
                 The items that reached the end of the stage.
             """
-            read = self._pool.submit(self._timings.time, split_label, cut.load, [key])
+            read = self._pool.submit(
+                self._timings.time, fan.split.name, cut.load, [key]
+            )
             reads.add(read)
             read.add_done_callback(reads.discard)
             items = await asyncio.wrap_future(read)
-            for mapper in stage.tail:
+            for mapper in fan.after_split:
                 if not len(items):
                     break
-                items = await self._timed(
-                    mapper.label, mapper.apply(items, self._run, self._pool)
-                )
+                items = await self._map(mapper, items)
             return items
 
         if not keys:
-            progress.share(1.0)
+            progress(1.0)
         try:
             await stream_keys(
                 keys,
                 process,
                 deliver,
-                in_flight=max(self._concurrency.in_flight, stage.batch_size),
-                ordered=collector.ordered,
+                in_flight=max(self._concurrency.in_flight, fan.batch_size),
+                ordered=fan.gather.ordered,
             )
         finally:
             # Cancelling a key leaves its thread reading; the cut must not close under it.

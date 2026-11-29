@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.formats.media_type import Format
+    from model_service.value_types import ValueType
 
 
 NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
@@ -49,9 +50,14 @@ class PipelineOutput:
     value: Value
 
     @property
+    def value_type(self) -> ValueType:
+        """The value type of the final value."""
+        return get(self.value.type or "")
+
+    @property
     def format(self) -> Format:
         """The data format of the file it is written in."""
-        return get(self.value.type or "").file_format()
+        return self.value_type.file_format()
 
 
 def check(ctx: ResolveContext, name: str, end: chain.End) -> PipelineOutput | None:

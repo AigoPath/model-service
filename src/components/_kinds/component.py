@@ -95,6 +95,30 @@ class Component(ABC):
         """
         self.options = options
 
+    @property
+    def label(self) -> str:
+        """The name in backticks, how errors and docs refer to the component."""
+        return f"`{self.name}`"
+
+    @classmethod
+    def example(cls) -> dict[str, Any]:
+        """How a catalog file names the component, with its example options.
+
+        Returns:
+            The YAML value a file would write; the generated components page
+            shows it.
+        """
+        return {"use": cls.name, **cls.example_options}
+
+    def facts(self) -> list[tuple[str, str]]:
+        """Reference rows of what is particular to this kind.
+
+        Returns:
+            Label and Markdown value, built from the example options; the
+            generated components page lists them.
+        """
+        return []
+
     def inputs(self) -> dict[str, bool]:
         """The run inputs this component reads beside the slide; they may follow from options.
 

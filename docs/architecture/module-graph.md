@@ -33,7 +33,7 @@ flowchart LR
   end
 
   subgraph sg_runner["Pipeline runner (Ray Serve: pipeline_runner.serve)"]
-    runner["pipeline_runner<br/>run · plan · engine · replica · serve"]
+    runner["pipeline_runner<br/>run · plan · stages · engine · replica · serve"]
     slides["slides<br/>tile_reader · tissue · mask_file"]
   end
 

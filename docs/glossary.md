@@ -49,7 +49,7 @@ The three things a pipeline's chain does to a value. A **split** (`tiles`) turns
 one item into many, a **map** (a step, or a model) turns each item into one and
 keeps the count, a **gather** (`stitch`, `stack`) turns many into one. Each
 answers for its own count in `link()`, so the chain check asks no one which
-kind is which.
+kind is which; only the runner's `compile_plan` sorts them, to build its stages.
 
 **Item metadata**:
 What a value type declares beside an item's data, and a gather or model adds:

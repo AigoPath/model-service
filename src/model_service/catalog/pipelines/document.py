@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model
 
 from components import slots
+from model_service.catalog import chain
 from model_service.catalog.pipelines import checks, output, parameters, references
 from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.providers import (
@@ -103,20 +104,20 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
     if fields is None or declared is None or steps is None or ctx.errors:
         return None
     filled = checks.fill_geometry(ctx, steps)
-    end = checks.check_chain(ctx, filled)
-    if ctx.errors or end is None:
+    walk = chain.follow(ctx, chain.End(chain.SLIDE, "the run's slide"), "steps", filled)
+    if ctx.errors or walk is None:
         return None
-    checked = output.check(ctx, fields.output, end)
+    checked = output.check(ctx, fields.output, walk.end)
     if ctx.errors or checked is None:
         return None
-    components = [s.component for s in filled if s.component is not None]
     pipeline = Pipeline(
         id=ctx.document_id,
         summary=fields.summary,
         parameters=declared,
         steps=tuple(filled),
+        links=walk.links,
         output=checked,
-        inputs=checks.inputs(components),
+        inputs=checks.inputs(filled),
         declaration=document,
     )
     empaia = resolve_providers(ctx, document.get("providers"), pipeline)

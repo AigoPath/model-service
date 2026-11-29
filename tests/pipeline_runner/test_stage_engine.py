@@ -311,35 +311,3 @@ def test_a_run_keeps_a_full_model_batch_in_flight(tmp_path: Path, slide: Path) -
 
     # `model_file`'s batch is 8, so the run raised its single key in flight to 8.
     assert most == 8
-
-
-def test_a_model_without_a_handle_is_refused_when_the_plan_is_built(
-    tmp_path: Path,
-) -> None:
-    models = load_models(
-        tmp_path / "catalog", {"id": model_file(200, 0.475, output=SCORES_200)}
-    )
-
-    with pytest.raises(ValueError, match="no handle for the model 'id'"):
-        build([Tiles.from_options(TILING), models["id"]])
-
-
-def test_a_step_that_does_not_take_the_value_before_it_names_both_ends() -> None:
-    with pytest.raises(ValueError, match=r"`stitch` takes .* slide"):
-        build([Stitch.from_options({})])
-
-
-def test_a_plan_whose_final_value_is_many_items_is_refused(tmp_path: Path) -> None:
-    models = load_models(
-        tmp_path / "catalog", {"id": model_file(200, 0.475, output=SCORES_200)}
-    )
-
-    with pytest.raises(ValueError, match="ends with one item"):
-        build(
-            [Tiles.from_options(TILING), models["id"]], {"id": handle(identity_scores)}
-        )
-
-
-def test_a_plan_whose_final_value_has_no_file_format_is_refused() -> None:
-    with pytest.raises(ValueError, match="no file format"):
-        build([TissueOtsu.from_options({})])
