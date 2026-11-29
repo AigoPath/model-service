@@ -108,7 +108,8 @@ def usable(
     if not models:
         return Any
     if len(models) == 1:
-        return models[0]
+        (model,) = models
+        return model
     return Annotated[Union[tuple(models)], Field(discriminator="use")]  # noqa: UP007
 
 

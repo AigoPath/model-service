@@ -353,7 +353,8 @@ def write_item(path: Path, item: Items) -> None:
         path: The file to write.
         item: One table, whose data is a `TableFile`.
     """
-    shutil.move(item.values[0].path, path)
+    (table,) = item.values
+    shutil.move(table.path, path)
 
 
 VALUE_TYPE = ValueType(

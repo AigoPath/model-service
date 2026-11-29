@@ -14,7 +14,7 @@ both, gets an error naming both forms.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,6 +37,7 @@ class ComponentRef(BaseModel):
     """A component step: `use` names the component, the other keys are its options."""
 
     model_config = ConfigDict(extra="allow", title="component step")
+    owner: ClassVar[str] = "a component step"
 
     use: str = Field(description="A step, split or gather of `components/`.")
 
@@ -59,6 +60,7 @@ class ModelRef(BaseModel):
     """A model step: calls a model on every item."""
 
     model_config = ConfigDict(extra="forbid", title="model step")
+    owner: ClassVar[str] = "a model step"
 
     model: str = Field(description="A model ID, the name of a file in `models/`.")
 
@@ -116,7 +118,9 @@ def _step(ctx: ResolveContext, item: object, path: YamlPath) -> PipelineStep | N
     if len(keys) != 1:
         _malformed(ctx, item, path)
         return None
-    reference = ctx.fields(REFERENCES[keys[0]], item, path, "a model step")
+    (key,) = keys
+    form = REFERENCES[key]
+    reference = ctx.fields(form, item, path, form.owner)
     return None if reference is None else reference.resolve(ctx, path)
 
 

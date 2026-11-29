@@ -161,11 +161,11 @@ def write_item(path: Path, item: Items) -> None:
         path: The file to write.
         item: One score map `(channels, rows, columns)`.
     """
-    (placement,) = item.placements
+    (values,), (placement,) = item.values, item.placements
     write(
         path,
         ScoreGrid(
-            values=np.asarray(item.values[0], dtype=np.float32),
+            values=np.asarray(values, dtype=np.float32),
             scored=np.asarray(item.scored_cells()),
             level=placement.level,
             level_size=placement.level_size,

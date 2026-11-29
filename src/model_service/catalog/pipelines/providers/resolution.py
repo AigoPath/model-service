@@ -185,7 +185,8 @@ def _inputs(
             )
             ok = False
             continue
-        built = ctx.build(found[0], declared, path, slots.EMPAIA_INPUTS)
+        (converter,) = found
+        built = ctx.build(converter, declared, path, slots.EMPAIA_INPUTS)
         if built is None:
             ok = False
             continue
@@ -209,7 +210,8 @@ def _slide(
         return None
     slides = [n for n, c in inputs.items() if c.ead_type == WSI]
     if len(slides) == 1:
-        return slides[0]
+        (slide,) = slides
+        return slide
     ctx.error(
         (*PATH, "inputs"),
         f"an EMPAIA app needs exactly one `wsi` input, found {len(slides)}",
@@ -338,7 +340,8 @@ def _outputs(
             )
             ok = False
             continue
-        publisher = ctx.build(found[0], declared, path, slots.EMPAIA_OUTPUTS)
+        (component,) = found
+        publisher = ctx.build(component, declared, path, slots.EMPAIA_OUTPUTS)
         if publisher is None:
             ok = False
             continue

@@ -83,7 +83,7 @@ def write_item(path: Path, item: Items) -> None:
         path: The file to write.
         item: One item whose data is a scalar.
     """
-    scalar = item.values[0]
+    (scalar,) = item.values
     write(path, scalar.item() if isinstance(scalar, np.generic) else scalar)
 
 
