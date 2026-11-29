@@ -10,9 +10,9 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from model_service.contracts.failures import InvalidInvocation
-from model_service.slides.tile_reader import open_slide
-from model_service.slides.tissue import MAX_PIXELS, TISSUE_MPP
+from components import InvalidInvocation
+from components.slides.tile_reader import open_slide
+from components.slides.tissue import MAX_PIXELS, TISSUE_MPP
 
 
 if TYPE_CHECKING:

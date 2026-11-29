@@ -8,7 +8,8 @@ from typing import Never, cast
 import pytest
 from fastapi import HTTPException
 
-from model_service.contracts.failures import InvalidInvocation, RunFailure
+from components import InvalidInvocation
+from model_service.contracts.failures import RunFailure
 from model_service.contracts.pipeline_http import ErrorCode
 from model_service.pipeline_runner.http_errors import answer_http
 

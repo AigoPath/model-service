@@ -13,7 +13,9 @@ that says where it may be used:
   pipeline's EMPAIA settings under `providers.empaia`.
 
 `value_types/` declares the value types a `Value` names, one module each with
-its data format; it is scanned on import and holds no components.
+its data format; it is scanned on import and holds no components. `slides/`
+reads slides, tissue and mask files for the components that need them; it
+holds no components either.
 
 Also here: `_kinds/`, the kind base classes and the types they use (import
 them from this package, not from there); `_templates/`, one file per kind to
@@ -22,6 +24,10 @@ are test code, in `tests/components/helpers/`.
 
 `model_service.registry` scans the folders above and nothing else lists
 components. Importing this package scans nothing.
+
+Nothing here imports `model_service` at run time, except `providers/`: the
+EMPAIA converters and publishers adapt the EMPAIA provider's gateway and use
+its types.
 """
 
 from components._kinds import (
@@ -38,6 +44,7 @@ from components._kinds import (
     Gather,
     Grid,
     InputConverter,
+    InvalidInvocation,
     Items,
     Key,
     Loader,
@@ -77,6 +84,7 @@ __all__ = [
     "Gather",
     "Grid",
     "InputConverter",
+    "InvalidInvocation",
     "Items",
     "Key",
     "Loader",

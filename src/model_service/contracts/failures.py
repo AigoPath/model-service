@@ -1,4 +1,7 @@
-"""The errors every process shares, each safe to show to a caller."""
+"""The errors every process shares, each safe to show to a caller.
+
+`InvalidInvocation` lives in `components`, which raises it for unusable inputs.
+"""
 
 from __future__ import annotations
 
@@ -26,10 +29,6 @@ def failure_status(retryable: bool) -> int:
         503 for a retryable failure, 422 for one that will fail again.
     """
     return 503 if retryable else 422
-
-
-class InvalidInvocation(ValueError):
-    """Inputs, access, parameters or deadline don't fit what is run."""
 
 
 class UnknownModelError(KeyError):

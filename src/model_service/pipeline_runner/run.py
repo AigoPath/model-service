@@ -11,11 +11,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from model_service.contracts.failures import (
-    FailureCode,
-    InvalidInvocation,
-    RunFailure,
-)
+from components import InvalidInvocation
+from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.pipeline_runner.engine import Concurrency, ignore_progress, run_plan
 from model_service.pipeline_runner.plan import compile_plan
 

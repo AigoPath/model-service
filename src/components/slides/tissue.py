@@ -18,7 +18,7 @@ import numpy as np
 import pyvips
 from ratiopath.masks.tissue_mask import tissue_mask
 
-from model_service.contracts.failures import InvalidInvocation
+from components import InvalidInvocation
 
 
 if TYPE_CHECKING:

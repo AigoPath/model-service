@@ -11,6 +11,7 @@ import pytest
 from components import (
     Gather,
     Grid,
+    InvalidInvocation,
     Items,
     Placement,
     RunContext,
@@ -24,7 +25,6 @@ from components.splits.tiles import Tiles
 from components.steps.score_threshold import ScoreThreshold
 from components.steps.sigmoid import Sigmoid
 from components.value_types import regions
-from model_service.contracts.failures import InvalidInvocation
 from model_service.registry import default_registry
 from tests.components.helpers import fake_slide
 

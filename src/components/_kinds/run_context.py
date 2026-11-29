@@ -74,7 +74,7 @@ class RunContext:
             InvalidInvocation: The input is not a readable slide.
         """
         if self._slide is None:
-            from model_service.slides.tile_reader import open_slide
+            from components.slides.tile_reader import open_slide
 
             self._slide = self._stack.enter_context(
                 open_slide(self.inputs[SLIDE], SLIDE)
@@ -125,7 +125,7 @@ class RunContext:
         if not self._regions_read:
             path = self.inputs.get(REGION_OF_INTEREST)
             if path is not None:
-                from model_service.slides.tile_reader import read_regions
+                from components.slides.tile_reader import read_regions
 
                 self._regions = read_regions(path)
             self._regions_read = True

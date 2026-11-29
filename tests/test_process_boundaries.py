@@ -4,10 +4,14 @@ The processes: the control plane (`control_plane/`), the generic model host
 (`model_host/`) and the pipeline runner (`pipeline_runner/`); `catalog/`,
 `registry/` and `contracts/` are shared and stay light, and so does the
 top-level `components` package every process scans, with its value types.
+`components` imports nothing from `model_service` at run time, inside functions
+included, except `components/providers/`, whose EMPAIA converters and
+publishers adapt the provider's gateway.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -43,6 +47,26 @@ def loaded_modules(module: str, then: str = "") -> set[str]:
     return set(json.loads(result.stdout.splitlines()[-1]))
 
 
+def runtime_imports(path: Path) -> list[str]:
+    """The modules a file imports outside `if TYPE_CHECKING:` blocks, at any depth."""
+    found: list[str] = []
+
+    def visit(node: ast.AST) -> None:
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "TYPE_CHECKING":
+            for child in node.orelse:
+                visit(child)
+            return
+        if isinstance(node, ast.Import):
+            found.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found.append(node.module)
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(ast.parse(path.read_text()))
+    return found
+
+
 def under(modules: set[str], *packages: str) -> list[str]:
     """The modules that are one of `packages` or inside them."""
     return sorted(
@@ -67,7 +91,7 @@ class ProcessBoundaryTests(unittest.TestCase):
                 "openslide",
                 "model_service.model_host.serve",
                 "model_service.pipeline_runner",
-                "model_service.slides",
+                "components.slides",
             ),
             [],
         )
@@ -106,6 +130,18 @@ class ProcessBoundaryTests(unittest.TestCase):
 
         self.assertEqual(under(modules, "model_service"), [])
 
+    def test_components_never_import_the_service_outside_providers(self) -> None:
+        root = SRC / "components"
+        offenders = [
+            f"{path.relative_to(SRC)}: {module}"
+            for path in sorted(root.rglob("*.py"))
+            if not path.is_relative_to(root / "providers")
+            for module in runtime_imports(path)
+            if module == "model_service" or module.startswith("model_service.")
+        ]
+
+        self.assertEqual(offenders, [])
+
     def test_the_value_types_load_without_heavy_libraries(self) -> None:
         """The catalog checks values by type name, so the scan must stay light."""
         modules = loaded_modules("components.value_types")
@@ -141,7 +177,7 @@ class ProcessBoundaryTests(unittest.TestCase):
             under(
                 modules,
                 "model_service.pipeline_runner",
-                "model_service.slides",
+                "components.slides",
                 "openslide",
                 "pyvips",
             ),

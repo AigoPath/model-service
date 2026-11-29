@@ -14,7 +14,8 @@
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
 - values.py: `Value` and `Dim`, what a component takes and gives.
-- problems.py: `Problem`, a failed check on a component's use.
+- problems.py: `Problem`, a failed check on a component's use, and
+  `InvalidInvocation`, the caller's error a run's unusable input raises.
 - slot.py: `Slot`, a catalog key that takes components of one kind; each
   kind's module defines its own slots, and slots.py gathers them.
 
@@ -37,7 +38,7 @@ from components._kinds.items import (
 )
 from components._kinds.loader import Loader
 from components._kinds.options import Options
-from components._kinds.problems import Problem
+from components._kinds.problems import InvalidInvocation, Problem
 from components._kinds.publisher import (
     Commit,
     EmpaiaOutput,
@@ -82,6 +83,7 @@ __all__ = [
     "Gather",
     "Grid",
     "InputConverter",
+    "InvalidInvocation",
     "Items",
     "Key",
     "Loader",

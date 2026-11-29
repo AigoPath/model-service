@@ -13,10 +13,11 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from components import InvalidInvocation
 from components.value_types import scores as score_grid
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
-from model_service.contracts.failures import InvalidInvocation, RunFailure
+from model_service.contracts.failures import RunFailure
 from model_service.contracts.invocation import (
     ExecutionContext,
     InputAccessContext,

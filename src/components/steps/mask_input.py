@@ -47,7 +47,7 @@ class MaskInput(SlideNarrowing):
             InvalidInvocation: The input is not a readable image, or has no
                 level small enough to read whole.
         """
-        from model_service.slides.mask_file import read_mask
+        from components.slides.mask_file import read_mask
 
         level, pixels = read_mask(run.inputs[TISSUE_MASK], TISSUE_MASK, run.slide())
         return band.narrow_raster(pixels, run.level_placement(level))

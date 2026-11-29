@@ -15,7 +15,8 @@ import numpy as np
 import pytest
 from shapely import box
 
-from components import Items, Placement, Validity, Value
+from components import InvalidInvocation, Items, Placement, Validity, Value
+from components.slides.tissue import find_tissue
 from components.splits.tiles import Tiles
 from components.steps.mask_input import MaskInput
 from components.steps.roi import Roi
@@ -23,8 +24,6 @@ from components.steps.score_threshold import ScoreThreshold
 from components.steps.tissue_otsu import TissueOtsu
 from components.value_types import regions
 from components.value_types.regions import Region
-from model_service.contracts.failures import InvalidInvocation
-from model_service.slides.tissue import find_tissue
 from tests.components.helpers import fake_slide, mask_file, positional_slide
 from tests.components.helpers.splitting import run_split
 

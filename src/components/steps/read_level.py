@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, Items, MapStep, Options, Value
+from components import Contract, InvalidInvocation, Items, MapStep, Options, Value
 
 
 if TYPE_CHECKING:
@@ -99,8 +99,7 @@ class ReadLevel(MapStep):
             InvalidInvocation: If the level has more pixels than tissue
                 detection reads.
         """
-        from model_service.contracts.failures import InvalidInvocation
-        from model_service.slides.tissue import MAX_PIXELS
+        from components.slides.tissue import MAX_PIXELS
 
         level = slide.closest_level(self.options.mpp)
         width, height = slide.level_dimensions[level]

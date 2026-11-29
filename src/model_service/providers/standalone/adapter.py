@@ -21,8 +21,8 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from components import InvalidInvocation
 from model_service.contracts.caller_request import RunRequest
-from model_service.contracts.failures import InvalidInvocation
 from model_service.contracts.invocation import (
     SHARED_STORAGE,
     ExecutionContext,

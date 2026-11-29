@@ -40,7 +40,7 @@ class TissueOtsu(SlideNarrowing):
             InvalidInvocation: The slide has no level coarse enough for
                 tissue detection or is too uniform for it.
         """
-        from model_service.slides.tissue import find_tissue
+        from components.slides.tissue import find_tissue
 
         tissue = find_tissue(run.slide())
         return band.narrow_raster(tissue.pixels, run.level_placement(tissue.level))

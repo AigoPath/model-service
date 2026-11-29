@@ -28,12 +28,9 @@ from typing import TYPE_CHECKING
 
 from pydantic import TypeAdapter, ValidationError
 
+from components import InvalidInvocation
 from model_service.catalog.pipelines import ResolvedPipelineInvalid, load_resolved
-from model_service.contracts.failures import (
-    FailureCode,
-    InvalidInvocation,
-    RunFailure,
-)
+from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.contracts.log_context import logging_execution
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.pipeline_runner.engine import Concurrency

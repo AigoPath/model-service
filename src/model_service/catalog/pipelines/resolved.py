@@ -37,12 +37,13 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
+from components import InvalidInvocation
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.models import resolve_model
 from model_service.catalog.pipelines.document import FOLDER, resolve_pipeline
 from model_service.catalog.pipelines.parameters import InvalidParameters
-from model_service.contracts.failures import InvalidInvocation, UnknownPipelineError
+from model_service.contracts.failures import UnknownPipelineError
 from model_service.registry import default_registry
 
 

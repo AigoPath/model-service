@@ -1,7 +1,7 @@
 """`tiles`: cuts the slide into model-sized tiles.
 
 The geometry is the team's code: `ratiopath.tiling.grid_tiles` places the
-tiles, and `model_service.slides.tile_reader.TileReader` picks the level
+tiles, and `components.slides.tile_reader.TileReader` picks the level
 closest to `mpp` and reads them. Which tiles are cut is the slide's validity
 band's call, and `tiles` leaves out what it rules out.
 
@@ -137,7 +137,7 @@ class Tiles(Split):
         """
         import numpy as np
 
-        from model_service.slides.tile_reader import TileReader
+        from components.slides.tile_reader import TileReader
 
         tile_size, mpp, stride = geometry(self.options)
         reader = TileReader(run.slide(), mpp)

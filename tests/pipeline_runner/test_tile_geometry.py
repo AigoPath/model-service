@@ -15,10 +15,10 @@ import numpy as np
 import pytest
 from shapely import box
 
+from components import InvalidInvocation
 from components.value_types import regions
 from components.value_types import scores as score_grid
 from model_service.catalog import load_catalog
-from model_service.contracts.failures import InvalidInvocation
 from model_service.pipeline_runner import run_pipeline
 from tests.components.helpers import fake_slide
 from tests.support.pipeline_catalog import REGISTRY, model_file, write

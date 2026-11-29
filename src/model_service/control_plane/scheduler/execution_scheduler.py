@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from model_service.contracts.failures import InvalidInvocation
+from components import InvalidInvocation
 from model_service.contracts.log_context import EXECUTION_ID
 from model_service.control_plane.pipeline_requests import prepared_run
 from model_service.control_plane.scheduler.internal_state import (

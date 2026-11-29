@@ -12,11 +12,8 @@ from fastapi import HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from model_service.contracts.failures import (
-    InvalidInvocation,
-    RunFailure,
-    failure_status,
-)
+from components import InvalidInvocation
+from model_service.contracts.failures import RunFailure, failure_status
 from model_service.contracts.pipeline_http import ErrorCode
 
 

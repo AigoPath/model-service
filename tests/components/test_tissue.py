@@ -11,9 +11,8 @@ from unittest import mock
 import numpy as np
 from ratiopath.openslide import OpenSlide
 
-from components import Placement, Validity
-from model_service.contracts.failures import InvalidInvocation
-from model_service.slides import tissue
+from components import InvalidInvocation, Placement, Validity
+from components.slides import tissue
 from tests.components.helpers import fake_slide
 
 

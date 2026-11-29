@@ -20,11 +20,12 @@ import pytest
 from ratiopath.openslide import OpenSlide
 from shapely.geometry import box
 
+from components import InvalidInvocation
 from components.value_types import regions
 from components.value_types import scores as score_grid
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
-from model_service.contracts.failures import FailureCode, InvalidInvocation, RunFailure
+from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.contracts.invocation import (
     InputAccessContext,
     Invocation,

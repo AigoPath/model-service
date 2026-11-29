@@ -14,13 +14,10 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from fastapi import FastAPI
 
+from components import InvalidInvocation
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
-from model_service.contracts.failures import (
-    FailureCode,
-    InvalidInvocation,
-    RunFailure,
-)
+from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.contracts.invocation import (
     INVOCATION,
     ExecutionContext,

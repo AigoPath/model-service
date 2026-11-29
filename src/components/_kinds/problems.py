@@ -1,4 +1,4 @@
-"""What a check found wrong with a component's use."""
+"""What a check found wrong with a component's use, and the error a run's bad input raises."""
 
 from __future__ import annotations
 
@@ -19,3 +19,7 @@ class Problem:
     code: str
     message: str
     fits: str
+
+
+class InvalidInvocation(ValueError):
+    """Inputs, access, parameters or deadline don't fit what is run."""

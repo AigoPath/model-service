@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from model_service.contracts.failures import InvalidInvocation
+from components import InvalidInvocation
 
 
 if TYPE_CHECKING:

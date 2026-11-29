@@ -17,12 +17,12 @@ from ratiopath.tiling import grid_tiles
 
 from components.gathers.stack import Stack
 from components.gathers.stitch import Stitch
+from components.slides.tissue import find_tissue
 from components.splits.tiles import Tiles
 from components.steps.score_threshold import ScoreThreshold
 from components.steps.tissue_otsu import TissueOtsu
 from components.value_types import scores as score_grid
 from components.value_types import table as embedding_table
-from model_service.slides.tissue import find_tissue
 from tests.components.helpers import position_of, positional_slide
 from tests.support.pipeline_catalog import model_file
 from tests.support.plans import build, handle, load_models, run

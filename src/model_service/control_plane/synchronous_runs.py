@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from model_service.contracts.failures import InvalidInvocation
+from components import InvalidInvocation
 from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.control_plane.pipeline_requests import prepared_run
 

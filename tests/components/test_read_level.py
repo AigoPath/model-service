@@ -7,9 +7,16 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from components import Items, Placement, RunContext, Validity, Value, slots
+from components import (
+    InvalidInvocation,
+    Items,
+    Placement,
+    RunContext,
+    Validity,
+    Value,
+    slots,
+)
 from components.steps.read_level import ReadLevel
-from model_service.contracts.failures import InvalidInvocation
 from tests.components.helpers import positional_pixels, positional_slide
 
 

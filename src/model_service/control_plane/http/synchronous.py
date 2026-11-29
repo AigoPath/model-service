@@ -9,11 +9,8 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
-from model_service.contracts.failures import (
-    InvalidInvocation,
-    UnknownPipelineError,
-    failure_status,
-)
+from components import InvalidInvocation
+from model_service.contracts.failures import UnknownPipelineError, failure_status
 from model_service.control_plane.http.errors import (
     ApiErrorCode,
     http_error,
