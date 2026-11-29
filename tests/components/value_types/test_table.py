@@ -9,6 +9,7 @@ import h5py
 import numpy as np
 import pytest
 
+from components import Items, Placement
 from components.value_types import table as embedding_table
 
 
@@ -106,3 +107,20 @@ def test_what_the_table_writer_writes_reads_back(
     assert copy.features.tobytes() == features.tobytes()
     with h5py.File(tmp_path / "b.h5") as file:
         assert file.attrs["tile_count"] == len(features)
+
+
+# ---- writing an item as `stitch` or `stack` leaves it ----
+
+LEVEL_1 = Placement(1, 0, 0, 300, 200, 2.0, (300, 200), (0.52, 0.51))
+
+
+def test_a_finished_table_file_is_moved_into_place(tmp_path: Path) -> None:
+    made = tmp_path / "made.h5"
+    made.write_bytes(b"table")
+
+    embedding_table.write_item(
+        tmp_path / "table.h5", Items.one(embedding_table.TableFile(made), LEVEL_1)
+    )
+
+    assert (tmp_path / "table.h5").read_bytes() == b"table"
+    assert not made.exists()
