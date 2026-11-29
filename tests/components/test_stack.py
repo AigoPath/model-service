@@ -286,6 +286,19 @@ def test_an_aborted_stack_leaves_no_file(
     assert list(own_temp_folder.iterdir()) == []
 
 
+def test_a_header_the_file_cannot_hold_leaves_no_file(
+    tissue_slide: Path, own_temp_folder: Path
+) -> None:
+    options = {"tile_size": 64, "mpp": 0.5}
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
+    unstorable = Producer("m", ("a\x00b",))
+
+    with RunContext({}) as run, pytest.raises(ValueError, match="NULL"):
+        a_stack().open(cut.grid, Value("embedding", "float32", (4,)), unstorable, run)
+
+    assert list(own_temp_folder.iterdir()) == []
+
+
 def an_open_stack(
     tissue_slide: Path, summaries: tuple[str, ...] = ("s",)
 ) -> tuple[Stack, Items]:

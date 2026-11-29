@@ -80,24 +80,29 @@ class Stack(Gather):
         self._last: Key | None = None
         handle, name = tempfile.mkstemp(suffix=".h5")
         os.close(handle)
-        self._path = Path(name)
+        path = Path(name)
         level = grid.source
-        self._writer = TableWriter(
-            self._path,
-            Header(
-                model_id=producer.model_id,
-                summary_names=producer.summary_names,
-                slide_level=level.level,
-                level_downsample=level.downsample,
-                slide_width=level.width,
-                slide_height=level.height,
-                mpp_x=level.level_mpp[0],
-                mpp_y=level.level_mpp[1],
-                model_mpp=grid.mpp,
-                tile_size=grid.tile_extent[0],
-                stride=grid.stride[0],
-            ),
-        )
+        try:
+            writer = TableWriter(
+                path,
+                Header(
+                    model_id=producer.model_id,
+                    summary_names=producer.summary_names,
+                    slide_level=level.level,
+                    level_downsample=level.downsample,
+                    slide_width=level.width,
+                    slide_height=level.height,
+                    mpp_x=level.level_mpp[0],
+                    mpp_y=level.level_mpp[1],
+                    model_mpp=grid.mpp,
+                    tile_size=grid.tile_extent[0],
+                    stride=grid.stride[0],
+                ),
+            )
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        self._path, self._writer = path, writer
 
     def add(self, items: Items) -> None:
         """Append a batch of tiles' features as rows.
