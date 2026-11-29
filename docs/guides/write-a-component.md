@@ -19,8 +19,6 @@ catalog file may name the component, and its folder there must match it:
 | A new way to cut one item into many (tiles of a slide, of regions, of a map) | split | `splits/` |
 | A new way to collect many items into one (stitch, stack) | gather | `gathers/` |
 | A new file from a pipeline's final value | output | `outputs/`, plus a module in `src/model_service/formats/` if the format is new |
-| A new way to produce items from a slide | source | `sources/` |
-| A new kind of output file | sink | `sinks/`, plus a module in `src/model_service/formats/` if the format is new |
 | A new EMPAIA input or output type | converter, publisher | `providers/empaia/converters/`, `providers/empaia/publishers/` |
 
 Each kind's base class in `src/components/_kinds/` names both: its `slots`
@@ -35,8 +33,6 @@ Start from your kind's template in
 [split](../../src/components/_templates/split.py),
 [gather](../../src/components/_templates/gather.py),
 [output](../../src/components/_templates/output.py),
-[source](../../src/components/_templates/source.py),
-[sink](../../src/components/_templates/sink.py),
 [converter](../../src/components/_templates/converter.py) or
 [publisher](../../src/components/_templates/publisher.py). Copy it into the
 folder, then replace `my_component`, `MyComponent` and the `<placeholders>`.
@@ -45,7 +41,7 @@ Each template passes its kind's conformance suite as copied
 failure points at your change. The scan skips `_templates/`, so the
 templates never show up as components.
 
-Each kind's base class in `src/components/_kinds/` (`step.py`, `sink.py`, ...)
+Each kind's base class in `src/components/_kinds/` (`step.py`, `output.py`, ...)
 documents the methods to write, and [Components](../reference/components.md) links
 the code of every existing component, often the closest example.
 
@@ -125,8 +121,8 @@ What each part is for:
   shape of `None` is any rank; in `gives` it keeps the shape taken. The
   catalog check uses them to tell a file author that your step doesn't fit
   before anything runs. A step sees only the values, never the tile
-  positions; those ride beside it as context, which only sources add and
-  sinks read (`context_reads`).
+  positions; those ride beside each item as its placement, which splits and
+  gathers set and read.
 - The class docstring is the component's reference page.
 - Import heavy libraries (torch, ONNX Runtime, OpenSlide) inside methods,
   never at the top of the module. The control plane imports every component to check
@@ -219,9 +215,6 @@ declared dimensions, then runs the component the way its kind is used:
   some batches into one item that fits what it gives, and aborts cleanly; an
   output writes an artifact in its destination with some items, and with none
   unless it takes one item;
-- a source gives its frame fields and loads its declared value and context
-  from a fake slide; a sink reads only context and frame fields a slide
-  source gives, and writes a file with no items and with some;
 - a loader fetches a local weights file to a path that exists, and its
   `revision()` is a non-empty string that matches `expected_revision()`;
 - a runtime loads tiny weights into a function that keeps the batch length;
@@ -263,16 +256,11 @@ def test_threshold_keeps_scores_at_or_above_the_cutoff() -> None:
 
 The other helpers cover the rest of the kinds:
 
-- `run_component(MySource, work_dir=tmp_path)` writes a `fake_slide()` for
-  each input the source takes and returns its frame, keys and loaded items.
-- `run_component(MySink, batches, work_dir=tmp_path)` feeds a sink batches
-  (`Batch(values, {"tile_x": …, "tile_y": …})`; `fake_batch` makes one) and
-  a `fake_frame()` and returns the artifact it wrote.
 - `run_split(MySplit, {"slide": path}, tmp_path)` cuts the run's slide (or an
   item you pass, with the value it is declared as) and returns the grid, every
   key and the items loaded, from `tests.components.helpers.splitting`.
 - `fake_model(output={"type": "embedding", "summaries": ["global"]})` stands
-  in for a model, for a sink's `run.model` and model calls.
+  in for a model's declaration and calls.
 
 Regenerate the reference docs so they list your component, then run the
 whole suite:

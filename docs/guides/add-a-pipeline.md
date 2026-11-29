@@ -1,10 +1,12 @@
 # Add a pipeline
 
 A pipeline is one slide-in, results-out job, written as one YAML file in
-`catalog/pipelines/`. A source produces items from the slide, steps transform
-them (a `{model: <id>}` step calls a model on each tile), and sinks
-collect the results into files of a [data format](../reference/formats.md).
-The file name is the pipeline's ID: `POST /v1/pipelines/<id>/run` runs it.
+`catalog/pipelines/`. One value flows through a list of steps, starting as the
+slide: a `tiles` step cuts it into tiles, a `{model: <id>}` step calls a model
+on each, a `stitch` or `stack` step collects the tiles into one map or table,
+and `outputs` write the final value as files of a
+[data format](../reference/formats.md). The file name is the pipeline's ID:
+`POST /v1/pipelines/<id>/run` runs it.
 
 You need a model for it to call. If yours isn't deployed yet,
 [add it](add-a-model.md) first.
@@ -21,48 +23,64 @@ parameters:
   stride_fraction: {default: 0.5}
   skip_background: {default: true}
   min_tissue_fraction: {default: 0.0}
-source:
-  use: slide_tiles
-  stride_fraction: {parameter: stride_fraction}
-  skip_background: {parameter: skip_background}
-  min_tissue_fraction: {parameter: min_tissue_fraction}
 steps:
+  - use: tiles
+    stride_fraction: {parameter: stride_fraction}
+    skip_background: {parameter: skip_background}
+    min_tissue_fraction: {parameter: min_tissue_fraction}
   - {model: prostate-classifier-1}
-sinks:
-  - {use: score_grid, output: heatmap}
+outputs:
+  heatmap: {use: stitch}
 ```
 
 Copy it to `catalog/pipelines/my-heatmap.yaml`, keep the first line, and
 change what differs:
 
-- `steps` names your model. One value flows down the list: the source
-  gives each tile, every step takes what the step before it gives, and the
-  sinks take the last value. The source reads tiles at the first model
-  step's tile size and `mpp` (its `input.shape` and `input.mpp`), so the
-  geometry can't drift from what the model expects. A model after another
-  needs only that the value before it fits what it takes:
-  `[{model: virchow2}, {model: tissue-head}]`.
-- `source` options are written as values (`stride_fraction: 1.0` places tiles
-  side by side, 0.5 overlaps them by half) or bound to a parameter.
-  Options you neither write nor bind keep the component's default.
+- `steps` is a list of component steps (`{use: <name>, …options}`) and model
+  steps (`{model: <id>}`); an entry that is neither gets an error naming both
+  forms. One value flows down the list: the first step takes the run's slide,
+  every step takes what the step before it gives, and the outputs take the
+  last value. A step is a split (one item to many, like `tiles`), a map (each
+  item to one, like a model) or a gather (many to one, like `stitch`).
+- `tiles` leaves `tile_size` and `mpp` out to take them from the model
+  directly after it (its `input.shape` and `input.mpp`), so the geometry can't
+  drift from what the model expects. With another step in between, or no model
+  after it, write both; a value that contradicts the model right after it is a
+  load error. The resolved document records the geometry that was inferred.
+  A model after another needs only that the value before it fits what it
+  takes: `[tiles, {model: virchow2}, {model: tissue-head}]`.
+- Options are written as values (`stride_fraction: 1.0` places tiles side by
+  side, 0.5 overlaps them by half) or bound to a parameter. Options you
+  neither write nor bind keep the component's default.
   `region_of_interest: required` makes callers send regions: a
   [`regions`](../reference/formats.md#regions) GeoJSON file of polygons
-  with IDs. The source reads only tiles that overlap one.
+  with IDs. `tiles` reads only tiles that overlap one. The pipeline's inputs
+  are the slide and whatever its components read beside it.
 - `parameters` is the pipeline's interface: what a caller may change, each
   with its default. Bind an option with `option: {parameter: <name>}`; a
   bound option holds no value of its own. Several options, in one component
-  or in two, can share a parameter, as long as they take one type. The
-  parameter's JSON Schema, bounds and description come from the options
-  bound to it (the tightest bounds win), so a parameter that is bound
-  nowhere, a binding to a parameter the file doesn't declare, a default a
-  bound option refuses and options of different types bound together are
-  load errors. Write a parameter name in `snake_case`; callers and EMPAIA use it.
-- `sinks` names what the run writes. `score_grid` averages each tile's
-  scores into a grid over the slide; `embedding_table` writes one feature row
-  per tile and needs an encoder, a model with `output: {type: embedding}`.
+  or in two (two `tiles` steps can share a stride or have one each), can share
+  a parameter, as long as they take one type. The parameter's JSON Schema,
+  bounds and description come from the options bound to it (the tightest
+  bounds win), so a parameter that is bound nowhere, a binding to a parameter
+  the file doesn't declare, a default a bound option refuses and options of
+  different types bound together are load errors. Write a parameter name in
+  `snake_case`; callers and EMPAIA use it. An output's name is a fixed key,
+  not a parameter.
+- `outputs` maps each output's name to the component that writes it, from the
+  final value. `stitch` averages each tile's scores into a map over the slide
+  and is written as a `score_grid`; `stack` writes one feature row per tile
+  into an `embedding_table` and needs an encoder, a model with
+  `output: {type: embedding}`. `write` writes a final value of one item in
+  its value type's format; steps ending in a gather, then `write` and
+  `region_fraction`, give a map and the share of each region's tissue over a
+  threshold (`tumor-purity`). Several outputs are allowed only when they
+  serve one purpose: per-region measurements and the map they were measured
+  on, not an embedding table and a head's scores. Output names are unique;
+  repeating a key is a load error.
 
-[Components](../reference/components.md) lists every source, step and sink
-with its options and the value it takes and gives.
+[Components](../reference/components.md) lists every step, split, gather and
+output with its options and the value it takes and gives.
 
 ## 2. Check it
 
@@ -70,12 +88,13 @@ with its options and the value it takes and gives.
 uv run pytest tests/catalog
 ```
 
-The check follows the value from the source through each step to the
-sinks, with the real shapes of your models, and reports the first step that
-takes something else. A score map sink after an encoder, for example:
+The check follows the value from the slide through each step to the
+outputs, with the real shapes of your models, and reports the first step that
+takes something else. An output that takes a score map after an encoder, for
+example:
 
 ```text
-catalog/pipelines/my-heatmap.yaml:sinks[0]: `score_grid` takes scores float32[?,?,?], but model `virchow2` at steps[0] gives embedding float32[2,?] (model virchow2). A value scores float32[?,?,?]. Hint: pick a component that takes embedding float32[2,?], or put a step before it that gives scores float32[?,?,?]
+catalog/pipelines/my-heatmap.yaml:outputs.heatmap: `stack` takes embedding float32[...], but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp (model m1). A value embedding float32[...]. Hint: put a model step with `output: {type: embedding, …}` before it
 ```
 
 A value is compared by its type, dtype, shape, item count and resolution; one
