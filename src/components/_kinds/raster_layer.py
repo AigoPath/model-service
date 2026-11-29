@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -11,6 +12,7 @@ import numpy as np
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
+    from components._kinds.cells import Cells
     from components._kinds.items import Placement
 
 
@@ -24,10 +26,9 @@ class RasterLayer:
     layer answers on its own and is never resampled into another.
 
     Levels of a slide file are sized on their own, so the downsample between
-    two levels only approximates how their pixels line up. When the layer's
-    placement and the window both give `level_size`, the layer maps through
-    those real sizes, which is how the original service scaled a tissue mask
-    onto a tile's level.
+    two levels only approximates how their pixels line up. The layer maps
+    through the levels' real sizes (`level_size`), which is how the original
+    service scaled a tissue mask onto a tile's level.
 
     Attributes:
         pixels: `(rows, columns)`, True where the spot is valid.
@@ -41,8 +42,8 @@ class RasterLayer:
         """Whether more than `min_fraction` of the window's pixels are valid.
 
         The window is mapped into the raster with its origin and size scaled
-        and truncated separately, the way the original service cut a tissue
-        mask for a tile. A window with no pixel in the raster does not pass.
+        separately, the origin floored and the size truncated, the way the
+        original service cut a tissue mask for a tile. A window with no pixel in the raster does not pass.
 
         Args:
             window: A tile, on the level it is read from.
@@ -57,8 +58,8 @@ class RasterLayer:
         extent_x, extent_y = self._extent_in(window)
         scale_x = columns / extent_x
         scale_y = rows / extent_y
-        left = int((window.x - own.x * extent_x / own.width) * scale_x)
-        top = int((window.y - own.y * extent_y / own.height) * scale_y)
+        left = math.floor((window.x - own.x * extent_x / own.width) * scale_x)
+        top = math.floor((window.y - own.y * extent_y / own.height) * scale_y)
         width = int(window.width * scale_x)
         height = int(window.height * scale_y)
         seen = self.pixels[
@@ -66,39 +67,22 @@ class RasterLayer:
         ]
         return seen.size > 0 and float(seen.mean()) > min_fraction
 
-    def sample(
-        self,
-        window: Placement,
-        shape: tuple[int, int],
-        rows: slice = slice(None),
-        columns: slice = slice(None),
-    ) -> NDArray[np.bool_]:
-        """The raster at the centres of a map's pixels.
+    def sample(self, cells: Cells) -> NDArray[np.bool_]:
+        """The raster at the centres of a map's cells.
 
         Args:
-            window: Where the map sits, on a slide level.
-            shape: The map's rows and columns.
-            rows: Which rows of the map to answer for.
-            columns: Which columns of the map to answer for.
+            cells: The cells asked about.
 
         Returns:
             True where the raster says valid; False where the raster does not
-            reach. The array covers only the rows and columns asked for.
+            reach. The array covers only the cells asked for.
         """
         own_rows, own_columns = self.pixels.shape
         own = self.placement
-        extent_x, extent_y = self._extent_in(window)
-        out_rows, out_columns = shape
-        x = (np.arange(*columns.indices(out_columns)) + 0.5) * (
-            window.width / out_columns
-        )
-        y = (np.arange(*rows.indices(out_rows)) + 0.5) * (window.height / out_rows)
-        column = np.floor(
-            (window.x + x - own.x * extent_x / own.width) * (own_columns / extent_x)
-        )
-        row = np.floor(
-            (window.y + y - own.y * extent_y / own.height) * (own_rows / extent_y)
-        )
+        extent_x, extent_y = self._extent_in(cells.window)
+        x, y = cells.centres()
+        column = np.floor((x - own.x * extent_x / own.width) * (own_columns / extent_x))
+        row = np.floor((y - own.y * extent_y / own.height) * (own_rows / extent_y))
         inside_x = (column >= 0) & (column < own_columns)
         inside_y = (row >= 0) & (row < own_rows)
         picked = self.pixels[
@@ -114,12 +98,8 @@ class RasterLayer:
             window: A placement on the level the answer is wanted in.
 
         Returns:
-            The span through the levels' real sizes when both are known,
-            otherwise through their downsamples.
+            The span, mapped through the two levels' real sizes.
         """
         own = self.placement
-        if own.level_size is not None and window.level_size is not None:
-            (own_w, own_h), (level_w, level_h) = own.level_size, window.level_size
-            return own.width * level_w / own_w, own.height * level_h / own_h
-        ratio = own.downsample / window.downsample
-        return own.width * ratio, own.height * ratio
+        (own_w, own_h), (level_w, level_h) = own.level_size, window.level_size
+        return own.width * level_w / own_w, own.height * level_h / own_h

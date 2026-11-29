@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field, model_validator
 
+from components import fits_summaries, summary_shape
 from model_service.catalog.models.block import Block
 
 
@@ -240,9 +241,7 @@ class EmbeddingOutput(Block):
         if self.shape is None:
             return self
         count = len(self.summaries)
-        if len(self.shape) != (1 if count == 1 else 2) or (
-            count > 1 and self.shape[0] != count
-        ):
+        if not fits_summaries(count, self.shape):
             wanted = "[dim]" if count == 1 else f"[{count}, dim]"
             raise ValueError(
                 f"`shape` is {list(self.shape)}, but {count} "
@@ -278,8 +277,7 @@ class EmbeddingOutput(Block):
         """
         if self.shape is not None:
             return self.shape
-        count = len(self.summaries)
-        return (None,) if count == 1 else (count, None)
+        return summary_shape(len(self.summaries))
 
     def resolution(self, mpp: float | None, taken: tuple[object, ...]) -> None:
         """An embedding has no place on the slide.

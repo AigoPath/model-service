@@ -1,17 +1,19 @@
 """Value types write an item in their data format; a reader of that format reads it back.
 
-The scores and table writers need the metadata a gather leaves on its result,
-so those items are built here as `stitch` and `stack` make them.
+The scores and table writers need what a gather leaves on its result (a map's
+`scored` mask, a table's producer and rows), so those items are built here as
+`stitch` and `stack` make them.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
-from components import Grid, Items, Placement
+from components import Grid, Items, Placement, Producer, Rows
 from model_service.formats import embedding_table, score_grid, value
 from model_service.value_types import ValueTypeError, get
 
@@ -20,25 +22,20 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+LEVEL_1 = Placement(1, 0, 0, 300, 200, 2.0, (300, 200), (0.52, 0.51))
 GRID = Grid(
-    level=1,
+    source=LEVEL_1,
     extent=(300, 200),
     tile_extent=(64, 64),
     stride=(32, 32),
     mpp=0.5,
-    downsample=2.0,
-    level_mpp=(0.52, 0.51),
 )
 
 
 def test_scores_are_written_as_a_score_grid(tmp_path: Path) -> None:
     values = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4) / 24
     scored = np.array([[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 0, 0]], bool)
-    item = Items.one(
-        values,
-        Placement(1, 0, 0, 300, 200, 2.0, 1 / 80),
-        meta={"scored": scored, "cell_size": 80.0, "level_mpp": (0.52, 0.51)},
-    )
+    item = Items.one(values, replace(LEVEL_1, scale=1 / 80), scored=scored)
     path = tmp_path / "map.npz"
 
     get("scores").write(path, item)
@@ -59,8 +56,7 @@ def test_scores_without_a_scored_mask_count_every_cell_and_take_the_cell_size_fr
 ) -> None:
     item = Items.one(
         np.zeros((1, 2, 2), np.float32),
-        Placement(0, 0, 0, 16, 16, 1.0, 0.125),
-        meta={"level_mpp": (0.5, 0.5)},
+        Placement(0, 0, 0, 16, 16, 1.0, (16, 16), (0.5, 0.5), 0.125),
     )
 
     get("scores").write(tmp_path / "map.npz", item)
@@ -70,13 +66,14 @@ def test_scores_without_a_scored_mask_count_every_cell_and_take_the_cell_size_fr
     assert grid.cell_size == 8.0
 
 
-def test_scores_need_the_levels_resolution_to_be_written(tmp_path: Path) -> None:
-    item = Items.one(
-        np.zeros((1, 2, 2), np.float32), Placement(0, 0, 0, 16, 16, 1.0, 0.125)
-    )
+def test_a_score_map_names_the_whole_level_it_lies_on(tmp_path: Path) -> None:
+    # A map over the top-left 160 x 96 px of a 300 x 200 level.
+    corner = replace(LEVEL_1, width=160, height=96, scale=1 / 32)
+    item = Items.one(np.zeros((1, 3, 5), np.float32), corner)
 
-    with pytest.raises(ValueError, match="level_mpp"):
-        get("scores").write(tmp_path / "map.npz", item)
+    get("scores").write(tmp_path / "map.npz", item)
+
+    assert score_grid.read(tmp_path / "map.npz").level_size == (300, 200)
 
 
 def table_item(rows: int, summaries: tuple[str, ...]) -> Items:
@@ -87,13 +84,9 @@ def table_item(rows: int, summaries: tuple[str, ...]) -> Items:
     )
     return Items.one(
         features,
-        Placement(1, 0, 0, 300, 200, 2.0),
-        meta={
-            "model_id": "virchow2",
-            "summary_names": summaries,
-            "coordinates": coordinates,
-            "grid": GRID,
-        },
+        LEVEL_1,
+        producer=Producer("virchow2", summaries),
+        rows=Rows(GRID, coordinates),
     )
 
 
@@ -120,7 +113,8 @@ def test_a_table_is_written_as_an_embedding_table_with_a_header_from_the_grid(
         stride=32,
     )
     np.testing.assert_array_equal(table.features, item.values[0])
-    np.testing.assert_array_equal(table.coordinates, item.meta["coordinates"])
+    assert item.rows is not None
+    np.testing.assert_array_equal(table.coordinates, item.rows.coordinates)
 
 
 def test_an_empty_table_has_the_formats_empty_shape(tmp_path: Path) -> None:
@@ -134,9 +128,11 @@ def test_an_empty_table_has_the_formats_empty_shape(tmp_path: Path) -> None:
 
 
 def test_a_table_over_a_map_names_its_tile_in_level_pixels(tmp_path: Path) -> None:
-    grid = Grid(0, (40, 30), (16, 16), (8, 8), 0.5, 1.0, (0.5, 0.5), scale=0.5)
+    cells = Placement(0, 0, 0, 80, 60, 1.0, (256, 256), (0.5, 0.5), 0.5)
+    grid = Grid(cells, (40, 30), (16, 16), (8, 8), 0.5)
     item = table_item(1, ("a",))
-    item = Items(item.keys, item.values, item.placements, {**item.meta, "grid": grid})
+    assert item.rows is not None
+    item = replace(item, rows=Rows(grid, item.rows.coordinates))
 
     get("table").write(tmp_path / "table.h5", item)
 
@@ -145,8 +141,15 @@ def test_a_table_over_a_map_names_its_tile_in_level_pixels(tmp_path: Path) -> No
     assert (header.tile_size, header.stride) == (32, 16)
 
 
+def test_a_table_without_its_producer_cannot_be_written(tmp_path: Path) -> None:
+    item = replace(table_item(1, ("a",)), producer=None)
+
+    with pytest.raises(ValueError, match="producing model"):
+        get("table").write(tmp_path / "table.h5", item)
+
+
 def test_a_value_is_written_in_its_format(tmp_path: Path) -> None:
-    place = Placement(0, 0, 0, 10, 10, 1.0)
+    place = replace(LEVEL_1, width=10, height=10)
 
     get("value").write(tmp_path / "v.json", Items.one(np.float64(0.25), place))
 
@@ -157,7 +160,7 @@ def test_a_value_is_written_in_its_format(tmp_path: Path) -> None:
 def test_a_type_without_a_file_format_cannot_be_written(
     tmp_path: Path, name: str
 ) -> None:
-    item = Items.one(np.zeros((3, 2, 2), np.uint8), Placement(0, 0, 0, 2, 2, 1.0))
+    item = Items.one(np.zeros((3, 2, 2), np.uint8), replace(LEVEL_1, width=2, height=2))
 
     with pytest.raises(ValueTypeError, match=f"`{name}`.*no file format"):
         get(name).write(tmp_path / "x", item)

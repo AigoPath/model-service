@@ -89,9 +89,17 @@ class Tiles(Split):
             incoming: The value at the end of the chain so far.
 
         Returns:
-            The contract of the slide or map mode.
+            The contract of the slide or map mode; one that refuses a value
+            of another type.
         """
-        return mode_for(incoming).contract(self.options, incoming)
+        mode = mode_for(incoming)
+        if mode is None:
+            return Contract(
+                incoming,
+                self.gives.resolve(self.options),
+                refusal=f"it cuts the slide, an image map or a scores map, not {incoming}",
+            )
+        return mode.contract(self.options, incoming)
 
     def cut(
         self, item: Items, value: Value, run: RunContext
@@ -108,6 +116,10 @@ class Tiles(Split):
 
         Raises:
             InvalidInvocation: The slide is unreadable.
-            ValueError: If `tile_size` or `mpp` was never filled in.
+            ValueError: If `tile_size` or `mpp` was never filled in, or
+                `value` is of a type `tiles` cannot cut.
         """
-        return mode_for(value).cut(self.options, item, run)
+        mode = mode_for(value)
+        if mode is None:
+            raise ValueError(f"tiles cannot cut {value}")
+        return mode.cut(self.options, item, run)

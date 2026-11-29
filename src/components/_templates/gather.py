@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Gather, Items, Placement, Value
+from components import Gather, Items, Value
 
 
 if TYPE_CHECKING:
@@ -60,7 +60,7 @@ class MyComponent(Gather):
         """Average the tiles into one map held in a temporary file.
 
         Returns:
-            One item, keyed like the item that was cut and placed over its level.
+            One item, keyed like the item that was cut and placed over it.
         """
         handle, name = tempfile.mkstemp(suffix=".npy")
         os.close(handle)
@@ -70,11 +70,10 @@ class MyComponent(Gather):
         )
         mean[:] = self._total / max(self._count, 1)
         grid = self._grid
-        width, height = grid.extent
-        placement = Placement(
-            grid.level, 0, 0, width, height, grid.downsample, grid.scale
-        )
-        return Items.one(mean, placement, key=grid.parent)
+        # The mean map spans the whole cut item, so its scale is its width
+        # over the item's width in level pixels.
+        scale = self._total.shape[-1] / grid.source.width
+        return Items.one(mean, grid.placement(scale), key=grid.parent)
 
     def release(self) -> None:
         """Delete the temporary file."""

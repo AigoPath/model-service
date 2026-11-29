@@ -6,9 +6,11 @@
   `Component` (component.py); the three that sit in a pipeline's chain also
   share `Chained` (chained.py), which says what each takes and gives.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
-  where it sits on the slide.
+  where it sits on the slide, and what an item carries beside its data
+  (`Producer`, `Rows`).
 - validity.py: `Validity`, the band of places where an item's value means
-  anything (rasters in raster_layer.py, regions in region_overlap.py).
+  anything (rasters in raster_layer.py, regions in region_overlap.py, the
+  map cells both read in cells.py).
 - run_context.py: `RunContext`, the run's slide and the inputs the caller gave.
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
@@ -25,7 +27,16 @@ from components._kinds.chained import Chained, Contract
 from components._kinds.component import Component
 from components._kinds.converter import EmpaiaInput, InputConverter
 from components._kinds.gather import Gather
-from components._kinds.items import Grid, Items, Key, Placement
+from components._kinds.items import (
+    Grid,
+    Items,
+    Key,
+    Placement,
+    Producer,
+    Rows,
+    fits_summaries,
+    summary_shape,
+)
 from components._kinds.loader import Loader
 from components._kinds.options import Options
 from components._kinds.problems import Problem
@@ -46,7 +57,7 @@ from components._kinds.split import Cut, Split
 from components._kinds.step import MapStep, Step
 from components._kinds.tiling import TileGeometryOptions
 from components._kinds.validity import Validity
-from components._kinds.values import Count, Dim, Value
+from components._kinds.values import Dim, Value
 
 
 KINDS = (
@@ -66,7 +77,6 @@ __all__ = [
     "Commit",
     "Component",
     "Contract",
-    "Count",
     "Cut",
     "Dim",
     "EmpaiaInput",
@@ -81,8 +91,10 @@ __all__ = [
     "Options",
     "Placement",
     "Problem",
+    "Producer",
     "Publisher",
     "PublisherOptions",
+    "Rows",
     "RunContext",
     "Runtime",
     "RuntimeContext",
@@ -92,4 +104,6 @@ __all__ = [
     "TileGeometryOptions",
     "Validity",
     "Value",
+    "fits_summaries",
+    "summary_shape",
 ]

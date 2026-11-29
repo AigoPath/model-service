@@ -252,11 +252,11 @@ def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
     assert len(result) == 1
     assert result.keys == ((),)
     assert result.placements[0] == Placement(
-        1, 0, 0, 1600, 1200, 1.9, 1 / new.cell_size
+        1, 0, 0, 1600, 1200, 1.9, (1600, 1200), new.mpp, 1 / new.cell_size
     )
     assert new.cell_size == 4.0
-    assert result.meta["level_mpp"] == new.mpp
-    np.testing.assert_array_equal(result.meta["scored"], new.scored)
+    assert new.level_size == (1600, 1200)
+    np.testing.assert_array_equal(result.scored, new.scored)
     assert result.values.shape == (1, 1, *new.values.shape[1:])
 
 
@@ -328,11 +328,14 @@ MAP_OPTIONS = {
 }
 
 
+# Over the corner of level 0 of `tissue_slide`, 256 x 256 px at 0.5 µm/px.
+MAP_PLACEMENT = Placement(0, 0, 0, 80, 60, 1.0, (256, 256), (0.5, 0.5), MAP_SCALE)
+
+
 def a_map(scored: np.ndarray | None = None) -> Items:
     rng = np.random.default_rng(4)
     cells = rng.random((2, 30, 40)).astype(np.float32)
-    meta = {} if scored is None else {"scored": scored}
-    return Items.one(cells, Placement(0, 0, 0, 80, 60, 1.0, MAP_SCALE), meta=meta)
+    return Items.one(cells, MAP_PLACEMENT, scored=scored)
 
 
 def test_a_stitch_over_the_tiles_of_a_map_puts_the_map_back_at_its_scale(
@@ -359,9 +362,9 @@ def test_a_stitch_over_the_tiles_of_a_map_puts_the_map_back_at_its_scale(
 
     # The grid covers whole tiles, so past the map's edge the tiles' padding is averaged in.
     np.testing.assert_array_equal(grid.values[:, :30, :40], original.values[0])
-    assert result.placements[0] == Placement(0, 0, 0, 80, 60, 1.0, MAP_SCALE)
+    assert result.placements[0] == MAP_PLACEMENT
     assert grid.cell_size == 1 / MAP_SCALE
-    assert grid.level_size == (80, 60)
+    assert grid.level_size == (256, 256)
 
 
 def test_a_stitch_over_a_map_marks_only_the_cells_of_the_tiles_it_got(

@@ -13,11 +13,11 @@ import os
 import tempfile
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Contract, Gather, Items, Key, Placement, Problem, Value
+from components import Contract, Gather, Items, Key, Problem, Producer, Rows, Value
 from model_service.contracts.failures import FailureCode, RunFailure
 
 
@@ -25,21 +25,6 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
     from components import Grid, RunContext
-
-
-def row_shape_fits(summaries: int, shape: tuple[int, ...]) -> bool:
-    """Whether features of this shape are one vector per summary.
-
-    Args:
-        summaries: How many summaries the model gives.
-        shape: One tile's features.
-
-    Returns:
-        True for `(dim,)` with one summary, `(summaries, dim)` otherwise.
-    """
-    if summaries == 1:
-        return len(shape) == 1
-    return len(shape) == 2 and shape[0] == summaries
 
 
 class Stack(Gather):
@@ -104,7 +89,7 @@ class Stack(Gather):
         self._rows = 0
         self._coordinates: list[np.ndarray] = []
         self._last: Key | None = None
-        self._meta: dict[str, Any] = {}
+        self._producer: Producer | None = None
         handle, name = tempfile.mkstemp(suffix=".rows")
         self._path = Path(name)
         self._file = os.fdopen(handle, "wb")
@@ -114,8 +99,8 @@ class Stack(Gather):
 
         Args:
             items: Each tile's features, in key order after the tiles before,
-                with the producing model's `model_id` and `summary_names`
-                (an empty batch with them is enough).
+                with the model that produced them (an empty batch with it is
+                enough).
 
         Raises:
             ValueError: If a tile's key is before one added earlier.
@@ -123,9 +108,7 @@ class Stack(Gather):
                 between tiles or are not one vector per summary.
         """
         assert self._file is not None
-        self._meta.update(
-            {k: items.meta[k] for k in ("model_id", "summary_names") if k in items.meta}
-        )
+        self._producer = items.producer or self._producer
         if len(items) == 0:
             return
         keys = list(items.keys)
@@ -136,8 +119,7 @@ class Stack(Gather):
         self._last = keys[-1]
         shape = tuple(items.values.shape[1:])
         if self._row_shape is None:
-            summaries = len(self._meta.get("summary_names", ()))
-            if summaries and not row_shape_fits(summaries, shape):
+            if self._producer is not None and not self._producer.fits(shape):
                 raise _changed_shape()
             self._row_shape = shape
         elif shape != self._row_shape:
@@ -153,18 +135,18 @@ class Stack(Gather):
 
         Returns:
             One item keyed like the item that was cut, whose data is the
-            table, placed over the level, with `grid`, `coordinates`,
-            `model_id` and `summary_names`.
+            table, placed over what was cut, with the producing model and
+            its `Rows`: the grid and each row's tile corner.
 
         Raises:
-            ValueError: If no batch came with the producing model's metadata.
+            ValueError: If no batch named the producing model.
         """
         assert self._file is not None
         self._file.close()
-        if "model_id" not in self._meta:
+        if self._producer is None:
             raise ValueError(
-                "stack never got the producing model's `model_id` and "
-                "`summary_names`, which an embedding table's header needs"
+                "stack never got the producing model, whose ID and summary "
+                "names an embedding table's header needs"
             )
         assert self._path is not None
         if self._rows:
@@ -180,10 +162,13 @@ class Stack(Gather):
             table = np.empty((0, *self._row_dims), np.float32)
             coordinates = np.empty((0, 2), np.int64)
         grid = self._grid
-        width, height = grid.in_level(grid.extent)
-        placement = Placement(grid.level, 0, 0, width, height, grid.downsample)
-        meta = {**self._meta, "coordinates": coordinates, "grid": grid}
-        return Items.one(table, placement, key=grid.parent, meta=meta)
+        return Items.one(
+            table,
+            grid.placement(),
+            key=grid.parent,
+            producer=self._producer,
+            rows=Rows(grid, coordinates),
+        )
 
     def release(self) -> None:
         """Delete the spool file the table is mapped from."""

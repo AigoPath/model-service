@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from components._kinds.chained import STEPS, Chained
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from components._kinds.items import Grid, Items, Key
     from components._kinds.run_context import RunContext
-    from components._kinds.values import Value
+    from components._kinds.values import Count, Value
 
 
 @dataclass
@@ -51,21 +51,7 @@ class Split(Chained):
 
     kind: ClassVar[str] = "split"
     folder: ClassVar[str] = "splits"
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Check a concrete split takes one item and gives many.
-
-        Raises:
-            TypeError: If the declared counts say otherwise.
-        """
-        super().__init_subclass__(**kwargs)
-        if "name" in cls.__dict__ and (
-            cls.takes.count != "one" or cls.gives.count != "many"
-        ):
-            raise TypeError(
-                f"{cls.__qualname__} is a split: `takes` must be one item and "
-                '`gives` many, e.g. `Value("slide", "object", (), "one")`'
-            )
+    counts: ClassVar[tuple[Count, Count]] = ("one", "many")
 
     @abstractmethod
     def cut(

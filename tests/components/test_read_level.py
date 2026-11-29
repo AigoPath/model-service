@@ -59,7 +59,8 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
     assert (placement.level, placement.x, placement.y) == (level, 0, 0)
     assert (placement.width, placement.height, placement.scale) == (width, height, 1.0)
     assert placement.downsample == pytest.approx(downsample, rel=2e-3)
-    assert item.meta["level_mpp"] == pytest.approx((0.25 * downsample,) * 2, rel=2e-3)
+    assert placement.level_size == (width, height)
+    assert placement.level_mpp == pytest.approx((0.25 * downsample,) * 2, rel=2e-3)
 
 
 def test_the_item_keeps_the_slides_key(tmp_path: Path, pyramid: Path) -> None:
@@ -74,7 +75,8 @@ def test_the_item_keeps_the_slides_key(tmp_path: Path, pyramid: Path) -> None:
 
 def test_the_image_keeps_the_slides_band(tmp_path: Path, pyramid: Path) -> None:
     band = Validity().narrow_raster(
-        np.ones((2, 2), bool), Placement(0, 0, 0, 3040, 2280, 1.0)
+        np.ones((2, 2), bool),
+        Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), (0.25, 0.25)),
     )
     with RunContext(tmp_path, {"slide": pyramid}) as run:
         item = a_read_level(8.0).map(run.slide_item().with_validity(band), run)
@@ -117,7 +119,8 @@ class HugeSlide:
 
 
 def test_a_level_too_large_to_hold_in_memory_is_refused(tmp_path: Path) -> None:
-    huge = Items.one(HugeSlide(), Placement(0, 0, 0, 80_000, 60_000, 1.0))
+    placement = Placement(0, 0, 0, 80_000, 60_000, 1.0, (80_000, 60_000), (0.25, 0.25))
+    huge = Items.one(HugeSlide(), placement)
 
     with (
         RunContext(tmp_path, {}) as run,

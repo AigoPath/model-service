@@ -4,20 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from model_service.value_types.declaration import ValueType, array_problem
+from model_service.value_types.declaration import ValueType
 from model_service.value_types.raw import RawEncoding
-
-
-def check(data: object) -> str | None:
-    """Check one item is a uint8 array of 3 channels, height and width.
-
-    Args:
-        data: One item's data.
-
-    Returns:
-        A sentence, or None.
-    """
-    return array_problem(data, "image", "uint8", (3,), channels=3)
 
 
 class ImageEncoding(RawEncoding):
@@ -41,11 +29,6 @@ class ImageEncoding(RawEncoding):
 
 VALUE_TYPE = ValueType(
     name="image",
-    description=(
-        "uint8 RGB pixels, shaped (3, height, width); an image read from a "
-        "slide level has that level's `level_mpp`."
-    ),
-    check=check,
-    fields=("level_mpp",),
+    description=("uint8 RGB pixels, shaped (3, height, width)."),
     raw_encoding=ImageEncoding(),
 )

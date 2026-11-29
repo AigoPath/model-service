@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from components._kinds.cells import Cells
 from components._kinds.raster_layer import RasterLayer
 from components._kinds.region_overlap import covered_pixels, overlaps
 
@@ -113,13 +114,10 @@ class Validity:
         Returns:
             True for each valid pixel, over the rows and columns asked for.
         """
-        counts = (
-            len(range(*rows.indices(shape[0]))),
-            len(range(*columns.indices(shape[1]))),
-        )
-        valid = np.ones(counts, bool)
+        cells = Cells.of(placement, shape, rows, columns)
+        valid = np.ones(cells.counts, bool)
         for layer in self.layers:
-            valid &= layer.sample(placement, shape, rows, columns)
+            valid &= layer.sample(cells)
         if self.regions is not None:
-            valid &= covered_pixels(self.regions, placement, shape, rows, columns)
+            valid &= covered_pixels(self.regions, cells)
         return valid

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from components import Placement
 from components._kinds.run_context import TISSUE_MASK
 from components.steps._narrowing import SlideNarrowing
 
@@ -50,16 +49,5 @@ class MaskInput(SlideNarrowing):
         """
         from model_service.slides.mask_file import read_mask
 
-        slide = run.slide()
-        level, pixels = read_mask(run.inputs[TISSUE_MASK], TISSUE_MASK, slide)
-        width, height = slide.level_dimensions[level]
-        placement = Placement(
-            level,
-            0,
-            0,
-            width,
-            height,
-            float(slide.level_downsamples[level]),
-            level_size=(width, height),
-        )
-        return band.narrow_raster(pixels, placement)
+        level, pixels = read_mask(run.inputs[TISSUE_MASK], TISSUE_MASK, run.slide())
+        return band.narrow_raster(pixels, run.level_placement(level))

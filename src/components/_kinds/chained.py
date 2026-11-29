@@ -11,7 +11,7 @@ one place that sorts them, to build its stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.component import Component
 from components._kinds.slot import Slot
@@ -19,7 +19,7 @@ from components._kinds.slot import Slot
 
 if TYPE_CHECKING:
     from components._kinds.tiling import TileGeometryOptions
-    from components._kinds.values import Value
+    from components._kinds.values import Count, Value
 
 
 @dataclass(frozen=True)
@@ -44,11 +44,34 @@ class Chained(Component):
     Attributes:
         takes: The value it takes.
         gives: The value it gives.
+        counts: The item counts a kind's `takes` and `gives` must declare,
+            e.g. one and many for a split; None for a kind that takes the
+            count it follows.
     """
 
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
     takes: ClassVar[Value]
     gives: ClassVar[Value]
+    counts: ClassVar[tuple[Count, Count] | None] = None
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Check a concrete component declares the item counts of its kind.
+
+        Raises:
+            TypeError: If `takes` or `gives` declares another count.
+        """
+        super().__init_subclass__(**kwargs)
+        if (
+            "name" in cls.__dict__
+            and cls.counts is not None
+            and (cls.takes.count, cls.gives.count) != cls.counts
+        ):
+            takes, gives = (_items(count) for count in cls.counts)
+            raise TypeError(
+                f"{cls.__qualname__} is a {cls.kind}: `takes` must be {takes} and "
+                f"`gives` {gives}; a Value's count is its fourth field, e.g. "
+                '`Value("slide", "object", (), "one")`'
+            )
 
     def link(self, incoming: Value) -> Contract:
         """What this component takes and gives after the value `incoming`.
@@ -90,6 +113,18 @@ class Chained(Component):
 
 
 STEPS: Slot[Chained] = Slot("pipeline", "steps", Chained, what="step, split or gather")
+
+
+def _items(count: Count) -> str:
+    """A count in words.
+
+    Args:
+        count: `one` or `many`.
+
+    Returns:
+        `one item` or `many items`.
+    """
+    return "one item" if count == "one" else "many items"
 
 
 def _inputs(inputs: dict[str, bool]) -> str:

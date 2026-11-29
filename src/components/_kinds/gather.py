@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from components._kinds.chained import STEPS, Chained
 
@@ -11,16 +11,16 @@ from components._kinds.chained import STEPS, Chained
 if TYPE_CHECKING:
     from components._kinds.items import Grid, Items
     from components._kinds.run_context import RunContext
-    from components._kinds.values import Value
+    from components._kinds.values import Count, Value
 
 
 class Gather(Chained):
     """Collects the items a split cut into one item.
 
     The runner calls `open` once, `add` for each batch, then `close`. When the
-    split keeps no tile, the runner still adds one empty batch, carrying what
-    the producer adds to every batch (a model's `model_id` and
-    `summary_names`), so a gather can write a header for an empty result. The
+    split keeps no tile, the runner still adds one empty batch, naming the
+    model that would have made the items (`Items.producer`), so a gather can
+    write a header for an empty result. The
     result is a single item whose data may be a memory-mapped file; the
     runner calls `release` once the next stage has read it. A failed run calls
     `abort` instead of `close`. A pipeline ends with a gather when its
@@ -35,22 +35,8 @@ class Gather(Chained):
 
     kind: ClassVar[str] = "gather"
     folder: ClassVar[str] = "gathers"
+    counts: ClassVar[tuple[Count, Count]] = ("many", "one")
     ordered: ClassVar[bool] = False
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Check a concrete gather takes many items and gives one.
-
-        Raises:
-            TypeError: If the declared counts say otherwise.
-        """
-        super().__init_subclass__(**kwargs)
-        if "name" in cls.__dict__ and (
-            cls.takes.count != "many" or cls.gives.count != "one"
-        ):
-            raise TypeError(
-                f"{cls.__qualname__} is a gather: `takes` must be many items and "
-                '`gives` one, e.g. `Value("scores", "float32", (1, 1, 1), "one")`'
-            )
 
     def facts(self) -> list[tuple[str, str]]:
         """What it takes and gives, and whether it needs items in key order.
@@ -75,7 +61,8 @@ class Gather(Chained):
         """Collect one batch.
 
         Args:
-            items: The items' data, placements and metadata.
+            items: The items' data and placements, and what they carry beside
+                the data, e.g. their `producer`.
         """
 
     @abstractmethod

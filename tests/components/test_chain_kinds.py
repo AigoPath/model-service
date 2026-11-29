@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
@@ -12,6 +13,7 @@ from components import (
     Grid,
     Items,
     Placement,
+    Producer,
     RunContext,
     Split,
     Step,
@@ -32,6 +34,10 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from components import Cut
+
+
+# Level 0 of a 256 x 256 slide at 0.5 µm/px.
+LEVEL = Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5))
 
 
 def tiles(**options: Any) -> Tiles:
@@ -81,10 +87,13 @@ def test_tiles_of_many_items_do_not_fit() -> None:
     assert not tiles().link(taken).takes.fits(taken)
 
 
-def test_a_value_of_another_type_gets_the_slide_contract_and_so_a_mismatch() -> None:
+def test_a_value_of_a_type_tiles_cannot_cut_is_refused_by_name() -> None:
     taken = Value("embedding", "float32", (8,), "one")
 
-    assert not tiles().link(taken).takes.fits(taken)
+    assert tiles().link(taken).refusal == (
+        "it cuts the slide, an image map or a scores map, not embedding "
+        "float32[8] (one item)"
+    )
 
 
 def test_tiles_read_nothing_from_the_run_beside_the_slide() -> None:
@@ -106,24 +115,24 @@ def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
 def test_a_step_maps_items_keeping_their_keys_and_placements(tmp_path: Path) -> None:
     sigmoid = Sigmoid.from_options({})
     assert isinstance(sigmoid, Sigmoid)
-    placements = tuple(Placement(0, i, 0, 4, 4, 1.0) for i in range(3))
+    placements = tuple(replace(LEVEL, x=i, width=4, height=4) for i in range(3))
     items = Items(
         ((0, 0), (0, 4), (0, 8)),
         np.zeros((3, 1, 4, 4), np.float32),
         placements,
-        {"model_id": "m"},
+        producer=Producer("m", ()),
     )
     with RunContext(tmp_path, {}) as run:
         mapped = sigmoid.map(items, run)
 
     assert mapped.keys == items.keys
     assert mapped.placements == placements
-    assert mapped.meta == {"model_id": "m"}
+    assert mapped.producer == Producer("m", ())
     np.testing.assert_allclose(mapped.values, 0.5)
 
 
 def test_items_need_one_key_and_placement_per_value() -> None:
-    placement = Placement(0, 0, 0, 4, 4, 1.0)
+    placement = replace(LEVEL, width=4, height=4)
 
     with pytest.raises(ValueError, match="one each per item"):
         Items(((0,),), np.zeros((2, 4)), (placement, placement))
@@ -137,7 +146,7 @@ def test_one_item_made_of_a_memory_map_stays_that_memory_map(tmp_path: Path) -> 
         tmp_path / "map.npy", mode="w+", dtype=np.float32, shape=(1, 8, 8)
     )
 
-    items = Items.one(mapped, Placement(0, 0, 0, 8, 8, 1.0), key=(3,))
+    items = Items.one(mapped, replace(LEVEL, width=8, height=8), key=(3,))
 
     assert items.keys == ((3,),)
     assert items.values.shape == (1, 1, 8, 8)
@@ -148,7 +157,7 @@ def test_one_item_made_of_a_memory_map_stays_that_memory_map(tmp_path: Path) -> 
 
 
 def test_the_origin_at_level_zero_is_derived_from_the_levels_integers() -> None:
-    placement = Placement(1, 10, 20, 100, 50, 1.9)
+    placement = Placement(1, 10, 20, 100, 50, 1.9, (1600, 1200), (0.475, 0.475))
 
     assert placement.origin_level0 == pytest.approx((19.0, 38.0))
 
@@ -224,7 +233,9 @@ def test_the_run_hands_out_one_slide(tmp_path: Path) -> None:
         item = run.slide_item()
         assert item.keys == ((),)
         assert item.values[0] is run.slide()
-        assert item.placements == (Placement(0, 0, 0, 256, 256, 1.0),)
+        assert item.placements == (
+            Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5)),
+        )
 
 
 def test_the_run_reads_the_region_of_interest_once(tmp_path: Path) -> None:

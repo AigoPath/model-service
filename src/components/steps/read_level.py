@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, Items, MapStep, Options, Placement, Value
+from components import Contract, Items, MapStep, Options, Value
 
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ class ReadLevel(MapStep):
     `steps: [read_level, <whole-slide model>]` gives a model the whole level
     instead of tiles. The image is held in memory, so the level must fit: a
     level above the size tissue detection allows is refused. The item is
-    placed over that level at scale 1 with the level's `level_mpp`.
+    placed over that level at scale 1.
     """
 
     name = "read_level"
@@ -71,25 +71,19 @@ class ReadLevel(MapStep):
 
         Args:
             items: The one item whose data is the open slide.
-            run: The run's artifacts; unused.
+            run: The run's artifacts, for the level's size and resolution.
 
         Returns:
-            One item with the slide's key and band, the image, its placement on
-            the level read and the level's `level_mpp`.
+            One item with the slide's key and band, the image and its
+            placement on the level read.
 
         Raises:
             InvalidInvocation: The level is too large to read whole.
         """
-        slide = items.values[0]
+        (slide,), (key,) = items.values, items.keys
         level, image = self._read(slide)
-        width, height = slide.level_dimensions[level]
-        placement = Placement(
-            level, 0, 0, width, height, float(slide.level_downsamples[level])
-        )
-        mpp_x, mpp_y = slide.slide_resolution(level)
-        meta = {"level_mpp": (float(mpp_x), float(mpp_y))}
         return Items.one(
-            image, placement, key=items.keys[0], meta=meta, validity=items.validity
+            image, run.level_placement(level), key=key, validity=items.validity
         )
 
     def _read(self, slide: OpenSlide) -> tuple[int, np.ndarray]:

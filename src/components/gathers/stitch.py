@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, Gather, Items, Options, Placement, Value
+from components import Contract, Gather, Items, Options, Value
 
 
 if TYPE_CHECKING:
@@ -94,9 +94,9 @@ class Stitch(Gather):
     `steps: [tiles, <model>, stitch]`. The map covers the grid of tiles, so it
     reaches past the level's edge when the last tile does; a `scored` mask
     marks the cells any tile covered, so a cell scored 0 differs from one never
-    scored. The result is placed over the level the tiles were cut from, with
-    the scale of its cells in `Placement.scale`; tiles cut from a map put the
-    map back on the level that map sits on.
+    scored. The result is placed over what the tiles were cut from, with the
+    scale of its cells in `Placement.scale`: the whole level for a slide, the
+    map's own placement for tiles cut from a map.
     """
 
     name = "stitch"
@@ -191,8 +191,8 @@ class Stitch(Gather):
 
         Returns:
             One item keyed like the item that was cut: the map, backed by a
-            temporary file, with its `scored` mask, `cell_size` in level
-            pixels and the level's `level_mpp`.
+            temporary file, with its `scored` mask, placed over what was cut
+            at the scale of its cells.
         """
         assert self._mask is not None
         finalized = self._mask.finalize()
@@ -203,16 +203,12 @@ class Stitch(Gather):
         scale_y, scale_x = self._mask.span / np.asarray(values.shape[1:])
         cell = float(min(scale_x, scale_y))
         grid = self._grid
-        width, height = grid.in_level(grid.extent)
-        placement = Placement(
-            grid.level, 0, 0, width, height, grid.downsample, grid.scale / cell
+        return Items.one(
+            values,
+            grid.placement(grid.scale / cell),
+            key=grid.parent,
+            scored=counts.reshape(values.shape[1:]) > 0,
         )
-        meta = {
-            "scored": counts.reshape(values.shape[1:]) > 0,
-            "cell_size": cell / grid.scale,
-            "level_mpp": grid.level_mpp,
-        }
-        return Items.one(values, placement, key=grid.parent, meta=meta)
 
     def release(self) -> None:
         """Remove the memory maps backing the result."""

@@ -19,7 +19,7 @@ keep state while they run, so a plan is built for one run.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from components import Gather, Split, Step
 from model_service.catalog.pipelines import ComponentStep, ModelStep
@@ -33,7 +33,7 @@ from model_service.pipeline_runner.mappers import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from components import Value
+    from components import Producer, Value
     from model_service.catalog.pipelines import Pipeline
     from model_service.pipeline_runner.models import ModelHandle
     from model_service.value_types import ValueType
@@ -63,12 +63,10 @@ class Fan:
         return max((m.batch_size for m in self.after_split), default=1)
 
     @property
-    def producer_meta(self) -> dict[str, Any]:
-        """What the maps of each piece add to its metadata, even to a piece never made."""
-        meta: dict[str, Any] = {}
-        for mapper in self.after_split:
-            meta.update(mapper.meta)
-        return meta
+    def producer(self) -> Producer | None:
+        """The last model among the maps of each piece, named even when no piece is made."""
+        producers = [m.producer for m in self.after_split if m.producer is not None]
+        return producers[-1] if producers else None
 
 
 @dataclass(frozen=True)

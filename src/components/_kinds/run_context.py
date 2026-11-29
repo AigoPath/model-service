@@ -85,15 +85,37 @@ class RunContext:
             )
         return self._slide
 
+    def level_placement(self, level: int) -> Placement:
+        """The whole of a slide level, as a placement.
+
+        Args:
+            level: The slide level.
+
+        Returns:
+            A placement over the level at scale 1, with the level's real size,
+            downsample and resolution.
+        """
+        slide = self.slide()
+        width, height = slide.level_dimensions[level]
+        mpp_x, mpp_y = slide.slide_resolution(level)
+        return Placement(
+            level,
+            0,
+            0,
+            width,
+            height,
+            float(slide.level_downsamples[level]),
+            (width, height),
+            (float(mpp_x), float(mpp_y)),
+        )
+
     def slide_item(self) -> Items:
         """The slide as the one item a pipeline starts from.
 
         Returns:
             One item whose data is the open slide, placed over level 0.
         """
-        slide = self.slide()
-        width, height = slide.level_dimensions[0]
-        return Items.one(slide, Placement(0, 0, 0, width, height, 1.0))
+        return Items.one(self.slide(), self.level_placement(0))
 
     def regions(self) -> tuple[Region, ...] | None:
         """The regions of interest the run was given, read on first use.

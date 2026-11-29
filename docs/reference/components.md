@@ -235,7 +235,7 @@ Reads the slide level closest to `mpp` as one RGB image.
 `steps: [read_level, <whole-slide model>]` gives a model the whole level
 instead of tiles. The image is held in memory, so the level must fit: a
 level above the size tissue detection allows is refused. The item is
-placed over that level at scale 1 with the level's `level_mpp`.
+placed over that level at scale 1.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: read_level, mpp: 0.5}`
@@ -399,9 +399,9 @@ grid covers at least one tile, even over an item smaller than a tile.
 Collects the items a split cut into one item.
 
 The runner calls `open` once, `add` for each batch, then `close`. When the
-split keeps no tile, the runner still adds one empty batch, carrying what
-the producer adds to every batch (a model's `model_id` and
-`summary_names`), so a gather can write a header for an empty result. The
+split keeps no tile, the runner still adds one empty batch, naming the
+model that would have made the items (`Items.producer`), so a gather can
+write a header for an empty result. The
 result is a single item whose data may be a memory-mapped file; the
 runner calls `release` once the next stage has read it. A failed run calls
 `abort` instead of `close`. A pipeline ends with a gather when its
@@ -433,9 +433,9 @@ Places each tile's score map on one map, averaging where tiles overlap.
 `steps: [tiles, <model>, stitch]`. The map covers the grid of tiles, so it
 reaches past the level's edge when the last tile does; a `scored` mask
 marks the cells any tile covered, so a cell scored 0 differs from one never
-scored. The result is placed over the level the tiles were cut from, with
-the scale of its cells in `Placement.scale`; tiles cut from a map put the
-map back on the level that map sits on.
+scored. The result is placed over what the tiles were cut from, with the
+scale of its cells in `Placement.scale`: the whole level for a slide, the
+map's own placement for tiles cut from a map.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stitch}`

@@ -2,10 +2,10 @@
 
 A mode answers for one kind of incoming value: the contract it makes with the
 chain (what it takes, gives and refuses) and how it cuts the item. `tiles`
-picks the mode by the incoming value's type and asks it; nothing else asks
-which mode is at work. The slide mode reads tiles of the run's slide through
-the team's `TileReader`; the map mode cuts an array a gather made, in the
-cells of the map. Both leave out what the item's validity band rules out.
+picks the mode by the incoming value's type (`mode_for`) and asks it; nothing
+else asks which mode is at work, and a type no mode cuts is refused. The slide
+mode reads tiles of the run's slide through the team's `TileReader`; the map
+mode cuts an array a gather made, in the cells of the map. Both leave out what the item's validity band rules out.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from components._kinds.chained import Contract
-from components._kinds.items import Grid, Items, Key, Placement
+from components._kinds.items import Grid, Items, Key
 from components._kinds.split import Cut
 from components._kinds.values import Value
 
@@ -164,19 +164,15 @@ class SlideMode(TileMode):
         from model_service.slides.tile_reader import TileReader
 
         tile_size, mpp, stride = geometry(options)
-        slide = run.slide()
-        reader = TileReader(slide, mpp)
-        extent_x, extent_y = slide.level_dimensions[reader.level]
-        mpp_x, mpp_y = slide.slide_resolution(reader.level)
-        parent = item.keys[0]
+        reader = TileReader(run.slide(), mpp)
+        (parent,) = item.keys
+        level = run.level_placement(reader.level)
         grid = Grid(
-            level=reader.level,
-            extent=(extent_x, extent_y),
+            source=level,
+            extent=(level.width, level.height),
             tile_extent=(tile_size, tile_size),
             stride=(stride, stride),
             mpp=float(mpp),
-            downsample=reader.downsample,
-            level_mpp=(float(mpp_x), float(mpp_y)),
             parent=parent,
         )
 
@@ -189,21 +185,7 @@ class SlideMode(TileMode):
             Returns:
                 The tiles kept, with their placements.
             """
-            placed = [
-                (
-                    key,
-                    Placement(
-                        reader.level,
-                        key[-1],
-                        key[-2],
-                        tile_size,
-                        tile_size,
-                        reader.downsample,
-                        level_size=(extent_x, extent_y),
-                    ),
-                )
-                for key in chosen
-            ]
+            placed = [(key, grid.tile(key)) for key in chosen]
             kept = [
                 (key, placement)
                 for key, placement in placed
@@ -233,16 +215,19 @@ class MapMode(TileMode):
 
     Attributes:
         takes: The map it cuts, one item at the resolution `mpp` names.
+        pad: The value of a tile's cells past the map's edge.
     """
 
-    def __init__(self, takes: Value) -> None:
+    def __init__(self, takes: Value, pad: float) -> None:
         """Hold the kind of map this mode cuts.
 
         Args:
             takes: The map's declaration; a name in its shape is a size the
                 tiles keep.
+            pad: The value of a tile's cells past the map's edge.
         """
         self.takes = takes
+        self.pad = pad
 
     def contract(self, options: TilesOptions, incoming: Value) -> Contract:
         """Take the map at `mpp`, give tiles of the same type.
@@ -268,9 +253,9 @@ class MapMode(TileMode):
 
         Args:
             options: The options of `tiles`.
-            item: The map item; its `scored` metadata and band mark the cells
+            item: The map item; its `scored` mask and band mark the cells
                 with data.
-            run: The run's artifacts, for the level's resolution.
+            run: The run's artifacts; unused.
 
         Yields:
             The open cut.
@@ -278,27 +263,17 @@ class MapMode(TileMode):
         import numpy as np
 
         tile_size, mpp, stride = geometry(options)
-        cells: np.ndarray = item.values[0]
-        placement = item.placements[0]
-        scored = item.meta.get("scored")
-        band = item.validity
+        (cells,), (placement,), (parent,) = item.values, item.placements, item.keys
         channels, height, width = cells.shape
         span = placement.over(height, width)
-        mpp_x, mpp_y = run.slide().slide_resolution(placement.level)
-        parent = item.keys[0]
         grid = Grid(
-            level=placement.level,
+            source=placement,
             extent=(width, height),
             tile_extent=(tile_size, tile_size),
             stride=(stride, stride),
             mpp=float(mpp),
-            downsample=placement.downsample,
-            level_mpp=(float(mpp_x), float(mpp_y)),
-            scale=placement.scale,
             parent=parent,
         )
-        # White, as a slide read past its edge is; scores outside the map are 0.
-        pad = 255 if cells.dtype == np.uint8 else 0
 
         def has_data(y: int, x: int) -> bool:
             """Whether a window holds a cell that is scored and valid.
@@ -311,10 +286,8 @@ class MapMode(TileMode):
                 True when some cell of the window is both.
             """
             rows, columns = slice(y, y + tile_size), slice(x, x + tile_size)
-            valid = band.pixels(span, (height, width), rows, columns)
-            if scored is not None:
-                valid &= scored[rows, columns]
-            return bool(valid.any())
+            valid = item.validity.pixels(span, (height, width), rows, columns)
+            return bool((valid & item.scored_cells(rows, columns)).any())
 
         def load(chosen: Sequence[Key]) -> Items:
             """Cut the chosen windows, dropping the ones with no scored valid cell.
@@ -331,7 +304,7 @@ class MapMode(TileMode):
                 y, x = key[-2], key[-1]
                 if not has_data(y, x):
                     continue
-                tile = np.full((channels, tile_size, tile_size), pad, cells.dtype)
+                tile = np.full((channels, tile_size, tile_size), self.pad, cells.dtype)
                 window = cells[:, y : y + tile_size, x : x + tile_size]
                 tile[:, : window.shape[1], : window.shape[2]] = window
                 kept.append(key)
@@ -341,39 +314,35 @@ class MapMode(TileMode):
                 np.stack(tiles)
                 if tiles
                 else np.empty((0, channels, tile_size, tile_size), cells.dtype),
-                tuple(
-                    Placement(
-                        placement.level,
-                        placement.x + round(key[-1] / placement.scale),
-                        placement.y + round(key[-2] / placement.scale),
-                        round(tile_size / placement.scale),
-                        round(tile_size / placement.scale),
-                        placement.downsample,
-                        placement.scale,
-                        placement.level_size,
-                    )
-                    for key in kept
-                ),
+                tuple(grid.tile(key) for key in kept),
                 validity=item.validity,
             )
 
         yield Cut(grid, grid_keys(parent, grid.extent, tile_size, stride), load)
 
 
-MODES: dict[str, TileMode] = {
-    "slide": SlideMode(),
-    "image": MapMode(Value("image", "uint8", (3, None, None), "one")),
-    "scores": MapMode(Value("scores", "float32", ("c", None, None), "one")),
-}
+SLIDE = SlideMode()
+# White, as a slide read past its edge is; scores outside the map are 0.
+IMAGE_MAP = MapMode(Value("image", "uint8", (3, None, None), "one"), pad=255)
+SCORES_MAP = MapMode(Value("scores", "float32", ("c", None, None), "one"), pad=0)
 
 
-def mode_for(incoming: Value) -> TileMode:
-    """The mode that cuts a value; a value of another type gets the slide's, which refuses it.
+def mode_for(incoming: Value) -> TileMode | None:
+    """The mode that cuts a value of this type.
 
     Args:
         incoming: The value at the end of the chain so far.
 
     Returns:
-        The mode.
+        The slide's mode, an image map's or a scores map's; None for a value
+        of any other type, which `tiles` cannot cut.
     """
-    return MODES.get(incoming.type or "", MODES["slide"])
+    match incoming.type:
+        case "slide":
+            return SLIDE
+        case "image":
+            return IMAGE_MAP
+        case "scores":
+            return SCORES_MAP
+        case _:
+            return None

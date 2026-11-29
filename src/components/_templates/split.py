@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Cut, Grid, Items, Options, Placement, Split, Value
+from components import Cut, Grid, Items, Options, Split, Value
 
 
 if TYPE_CHECKING:
@@ -59,38 +59,36 @@ class MyComponent(Split):
         """
         size = self.options.tile_size
         slide = run.slide()
-        width, height = slide.level_dimensions[0]
-        mpp_x, mpp_y = slide.slide_resolution(0)
-        parent = item.keys[0]
+        level = run.level_placement(0)
+        (parent,) = item.keys
         grid = Grid(
-            level=0,
-            extent=(width, height),
+            source=level,
+            extent=(level.width, level.height),
             tile_extent=(size, size),
             stride=(size, size),
-            mpp=float(mpp_x),
-            downsample=1.0,
-            level_mpp=(float(mpp_x), float(mpp_y)),
+            mpp=level.level_mpp[0],
             parent=parent,
         )
         keys = [
             (*parent, y, x)
-            for y in range(0, max(height - size, 0) + 1, size)
-            for x in range(0, max(width - size, 0) + 1, size)
+            for y in range(0, max(level.height - size, 0) + 1, size)
+            for x in range(0, max(level.width - size, 0) + 1, size)
         ]
 
         def load(chosen: Sequence[Key]) -> Items:
+            # Leave out the tiles the band rules out, e.g. background after
+            # `tissue_otsu`; their keys still count toward progress.
+            kept = [key for key in chosen if item.validity.passes(grid.tile(key))]
             tiles = [
                 slide.read_tile(
                     x=key[-1], y=key[-2], extent_x=size, extent_y=size, level=0
                 ).transpose(2, 0, 1)
-                for key in chosen
+                for key in kept
             ]
             return Items(
-                tuple(chosen),
+                tuple(kept),
                 np.stack(tiles) if tiles else np.empty((0, 3, size, size), np.uint8),
-                tuple(
-                    Placement(0, key[-1], key[-2], size, size, 1.0) for key in chosen
-                ),
+                tuple(grid.tile(key) for key in kept),
                 validity=item.validity,
             )
 

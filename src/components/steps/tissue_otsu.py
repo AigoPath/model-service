@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from components import Placement
 from components.steps._narrowing import SlideNarrowing
 
 
@@ -43,16 +42,5 @@ class TissueOtsu(SlideNarrowing):
         """
         from model_service.slides.tissue import find_tissue
 
-        slide = run.slide()
-        tissue = find_tissue(slide)
-        width, height = slide.level_dimensions[tissue.level]
-        placement = Placement(
-            tissue.level,
-            0,
-            0,
-            width,
-            height,
-            float(slide.level_downsamples[tissue.level]),
-            level_size=(width, height),
-        )
-        return band.narrow_raster(tissue.pixels, placement)
+        tissue = find_tissue(run.slide())
+        return band.narrow_raster(tissue.pixels, run.level_placement(tissue.level))

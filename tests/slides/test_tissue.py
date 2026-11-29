@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
@@ -56,11 +57,13 @@ class TissueTests(unittest.TestCase):
             width, height = slide.level_dimensions[0]
             band = Validity().narrow_raster(
                 tissue.find_tissue(slide).pixels,
-                Placement(0, 0, 0, width, height, 1.0),
+                level := Placement(
+                    0, 0, 0, width, height, 1.0, (width, height), (0.5, 0.5)
+                ),
             )
 
         def tile(x: int, y: int) -> Placement:
-            return Placement(0, x, y, 200, 200, 1.0)
+            return replace(level, x=x, y=y, width=200, height=200)
 
         self.assertTrue(band.passes(tile(300, 300), 0.0))
         self.assertFalse(band.passes(tile(300, 300), 0.6))

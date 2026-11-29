@@ -145,16 +145,28 @@ What each part is for:
 A pipeline is one chain through which a value flows, and three kinds change
 how many items there are: a split takes one item and gives many, a gather takes
 many and gives one, a step (a map) keeps the count. They share what a step
-declares (`takes`, `gives`, `link()`), and each fixes its own count: a class
-that declares a split taking many fails when it is created, and a step takes
-whatever count it follows. A split whose input decides what it does, as `tiles`
+declares (`takes`, `gives`, `link()`), and each fixes its own count (`counts`
+on the kind): a class that declares a split taking many fails when it is
+created, and a step takes whatever count it follows. A split whose input decides what it does, as `tiles`
 does for a slide or a map, overrides `link(incoming)`, which returns
 the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
 the value) for the value before it.
 
-Items are `Items` (keys, data, `Placement`s, metadata) and a split describes
-how it cut as a `Grid`. A component reads the run through `RunContext`: the
-lazy `slide()` and the `regions()` of interest; it declares what it reads in
+Items are `Items`: keys, data and `Placement`s, plus typed fields for what
+some values carry beside their data (`scored`, `producer`, `rows`, below). A
+`Placement` is a window of a slide level in that level's pixels, with the
+level's downsample, its whole size (`level_size`) and its microns per pixel
+(`level_mpp`), and the data's `scale` (data pixels per level pixel).
+`run.level_placement(level)` gives the placement of a whole level, so a split
+or a narrowing step never reads those numbers off the slide itself.
+
+A split describes how it cut as a `Grid`: the `source` placement of what it
+cut (the whole level for a slide, the map's own placement for a map), the
+extent of the item's data, and the tile size and stride in the item's pixels.
+`grid.tile(key)` is the placement of the tile at a key and
+`grid.placement(scale)` the placement of what a gather makes from the tiles,
+over the source. A component reads the run through `RunContext`: the lazy
+`slide()` and the `regions()` of interest; it declares what it reads in
 `inputs()` (extra run inputs, with whether each is required).
 
 Every `Items` also carries a `validity`: a `Validity` band of the places where
@@ -168,19 +180,22 @@ puts a model's band back (a replica never sees it) and a gather's result gets
 the band of the item that was cut.
 
 - A split's `cut(item, value, run)` is a context manager giving a `Cut`: the
-  grid, every key in order, and `load(keys)`, which may drop positions
-  (skipped keys still count toward progress).
+  grid, every key in order, and `load(keys)`, which drops the positions
+  `item.validity.passes(grid.tile(key))` rules out (skipped keys still count
+  toward progress). The split template shows it.
 - A gather's `open(grid, value, run)`, `add(items)` and `close()` collect into
   one item whose data may be a memory-mapped file; `release()` removes the
   file once the next stage has read it, and `abort()` is called instead of
   `close` when the run fails. A gather that ends the pipeline makes its output:
   the runner writes the result in its value type's format.
-- A gather leaves on its result the metadata its value type names (`fields` in
-  `src/model_service/value_types/`): `stitch` the `scored` mask, the cell size
-  in level pixels and the level's `level_mpp`; `stack` the `grid`, the rows'
-  `coordinates` and the producing model's `model_id` and `summary_names`. The
-  runner adds the model's two to every batch it gives a gather, an empty one
-  included, because an empty table still has a header.
+- A gather places its result with `grid.placement(scale)` and leaves on it
+  what its value type's writer needs: `stitch` the `scored` mask (which cells
+  any tile covered); `stack` the `producer` (the model's ID and summary names)
+  and the `Rows` (the grid and each row's tile corner). A model step names
+  itself as the `producer` of the items it gives and keeps the rest, so a
+  stitched map run through a model that keeps its cells still has its
+  `scored` mask. The runner gives a gather one empty batch naming the
+  producer when no tile was kept, because an empty table still has a header.
 
 ### How a final value becomes a file
 
@@ -188,7 +203,7 @@ A pipeline's `output:` is the value its last step gives: one item whose value
 type has a data format. The loader refuses anything else, and the error tells
 the author to end the steps with a gather such as `stitch` or `stack`. The
 value type writes its own items: `ValueType.write(path, item)` takes one item
-of the type with the metadata above and writes the type's data format
+of the type with the fields above and writes the type's data format
 (`file_format()` names it, with its extension and media type); a type without
 a file format (`slide`, `image`, `embedding`) refuses. The code is the `write`
 function of the type's module in `src/model_service/value_types/`, next to the
@@ -217,10 +232,11 @@ A component that limits where later work runs is an ordinary map step from the
 slide to the slide that returns its input with a narrower band, so adding a
 way to make masks changes neither the runner nor the loader. Derive from
 `SlideNarrowing` (`components/steps/_narrowing.py`, a `MapStep` with
-`narrows = True`) and write `narrowed(band, run)`, which returns `band.narrow_raster(pixels, placement)` or
-`band.narrow_regions(polygons)`. Place a raster over the level it was made on:
-give its `Placement` the `level_size` of that level, so a window on another
-level maps through the levels' real sizes. A step reads the flowing value and
+`narrows = True`) and write `narrowed(band, run)`, which returns
+`band.narrow_raster(pixels, placement)` or `band.narrow_regions(polygons)`.
+Place a raster over the level it was made on with
+`run.level_placement(level)`: a window on another level maps through the two
+levels' real sizes. A step reads the flowing value and
 the run's inputs and never an earlier step's output; the band is the only side
 channel, and it only narrows. A mask that arrives as a run input declares it in
 `inputs()` (`mask_input` does).

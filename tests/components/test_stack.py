@@ -1,4 +1,4 @@
-"""`stack`: an embedding table built from a split's grid and item metadata.
+"""`stack`: an embedding table built from a split's grid and the producing model.
 
 Random features are stacked over cuts of a slide and the file is read back
 through the `embedding_table` reader; the exact tables of the catalog's
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from components import Items, Placement, RunContext, Value
+from components import Items, Placement, Producer, RunContext, Value
 from components.gathers.stack import Stack
 from components.splits.tiles import Tiles
 from model_service.contracts.failures import FailureCode, RunFailure
@@ -80,19 +80,19 @@ def stacked(
 ) -> embedding_table.EmbeddingTable:
     """Run `stack` over the features in chunks and read back what it writes."""
     stack = a_stack()
-    meta = {"model_id": "fake-model", "summary_names": summaries}
+    producer = Producer("fake-model", summaries)
     path = tmp_path / "embeddings.h5"
     with RunContext(tmp_path, {}) as run:
         stack.open(grid, Value("embedding", "float32", features.shape[1:]), run)
         if len(features) == 0:
-            stack.add(Items((), features, (), meta))
+            stack.add(Items((), features, (), producer=producer))
         for i in range(0, len(features), chunk):
             stack.add(
                 Items(
                     tuple(keys[i : i + chunk]),
                     features[i : i + chunk],
                     tuple(placements[i : i + chunk]),
-                    meta,
+                    producer=producer,
                 )
             )
         result = stack.close()
@@ -223,23 +223,22 @@ def test_the_result_is_one_table_item_placed_over_the_level_with_the_rows_coordi
                 cut.items.keys,
                 features,
                 cut.items.placements,
-                {"model_id": "m", "summary_names": ("s",)},
+                producer=Producer("m", ("s",)),
             )
         )
         result = stack.close()
         try:
             assert len(result) == 1
             assert result.keys == ((),)
-            assert result.placements[0] == Placement(1, 0, 0, 1600, 1200, 1.9)
+            assert result.placements[0] == cut.grid.source
+            assert (cut.grid.source.width, cut.grid.source.height) == (1600, 1200)
             np.testing.assert_array_equal(result.values[0], features)
-            assert result.meta["grid"] == cut.grid
-            assert result.meta["coordinates"].tolist() == [
+            assert result.rows is not None
+            assert result.rows.grid == cut.grid
+            assert result.rows.coordinates.tolist() == [
                 [k[-1], k[-2]] for k in cut.items.keys
             ]
-            assert (result.meta["model_id"], result.meta["summary_names"]) == (
-                "m",
-                ("s",),
-            )
+            assert result.producer == Producer("m", ("s",))
         finally:
             stack.release()
 
@@ -258,7 +257,7 @@ def test_the_table_is_a_memory_map_that_release_removes(
                 cut.items.keys,
                 features_for(len(cut.items), (4,)),
                 cut.items.placements,
-                {"model_id": "m", "summary_names": ("s",)},
+                producer=Producer("m", ("s",)),
             )
         )
         result = stack.close()
@@ -282,7 +281,7 @@ def test_an_aborted_stack_leaves_no_file(
                 cut.items.keys,
                 features_for(len(cut.items), (4,)),
                 cut.items.placements,
-                {"model_id": "m", "summary_names": ("s",)},
+                producer=Producer("m", ("s",)),
             )
         )
         stack.abort()
@@ -304,9 +303,13 @@ def an_open_stack(tmp_path: Path, tissue_slide: Path) -> tuple[Stack, Grid, Item
 
 def test_tiles_must_arrive_in_key_order(tmp_path: Path, tissue_slide: Path) -> None:
     stack, _, items = an_open_stack(tmp_path, tissue_slide)
-    meta = {"model_id": "m", "summary_names": ("s",)}
-    first = Items(items.keys[3:6], features_for(3, (4,)), items.placements[3:6], meta)
-    earlier = Items(items.keys[0:3], features_for(3, (4,)), items.placements[0:3], meta)
+    made = Producer("m", ("s",))
+    first = Items(
+        items.keys[3:6], features_for(3, (4,)), items.placements[3:6], producer=made
+    )
+    earlier = Items(
+        items.keys[0:3], features_for(3, (4,)), items.placements[0:3], producer=made
+    )
     stack.add(first)
 
     with pytest.raises(ValueError, match="key order"):
@@ -318,12 +321,21 @@ def test_features_that_change_shape_between_tiles_fail_the_run(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     stack, _, items = an_open_stack(tmp_path, tissue_slide)
-    meta = {"model_id": "m", "summary_names": ("s",)}
-    stack.add(Items(items.keys[:2], features_for(2, (4,)), items.placements[:2], meta))
+    made = Producer("m", ("s",))
+    stack.add(
+        Items(
+            items.keys[:2], features_for(2, (4,)), items.placements[:2], producer=made
+        )
+    )
 
     with pytest.raises(RunFailure) as failure:
         stack.add(
-            Items(items.keys[2:4], features_for(2, (6,)), items.placements[2:4], meta)
+            Items(
+                items.keys[2:4],
+                features_for(2, (6,)),
+                items.placements[2:4],
+                producer=made,
+            )
         )
     stack.abort()
 
@@ -335,11 +347,16 @@ def test_features_that_are_not_one_vector_per_summary_fail_the_run(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     stack, _, items = an_open_stack(tmp_path, tissue_slide)
-    meta = {"model_id": "m", "summary_names": ("a", "b")}
+    made = Producer("m", ("a", "b"))
 
     with pytest.raises(RunFailure) as failure:
         stack.add(
-            Items(items.keys[:2], features_for(2, (4,)), items.placements[:2], meta)
+            Items(
+                items.keys[:2],
+                features_for(2, (4,)),
+                items.placements[:2],
+                producer=made,
+            )
         )
     stack.abort()
 
@@ -351,7 +368,7 @@ def test_a_stack_that_never_heard_of_its_model_cannot_write_the_header(
 ) -> None:
     stack, _, _ = an_open_stack(tmp_path, tissue_slide)
 
-    with pytest.raises(ValueError, match="model_id"):
+    with pytest.raises(ValueError, match="producing model"):
         stack.close()
     stack.abort()
 
@@ -360,7 +377,9 @@ def test_a_stack_over_the_tiles_of_a_map_names_the_table_in_level_pixels(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     cells = np.zeros((1, 30, 40), np.float32)
-    item = Items.one(cells, Placement(0, 0, 0, 80, 60, 1.0, 0.5))
+    item = Items.one(
+        cells, Placement(0, 0, 0, 80, 60, 1.0, (256, 256), (0.5, 0.5), 0.5)
+    )
     options = {
         "tile_size": 16,
         "mpp": 0.5,

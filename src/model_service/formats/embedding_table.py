@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
 
+from components import fits_summaries
 from model_service.formats.media_type import Format, UnsupportedFormat, require
 
 
@@ -216,9 +217,7 @@ class TableWriter:
         rows = len(coordinates)
         shape = features.shape[1:]
         if self._features is None:
-            if len(shape) != (1 if self._summaries == 1 else 2) or (
-                self._summaries > 1 and shape[0] != self._summaries
-            ):
+            if not fits_summaries(self._summaries, shape):
                 raise RowShapeError(
                     f"features shaped {shape} per tile; {self._summaries} "
                     "summaries make one row per summary"

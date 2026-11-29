@@ -44,15 +44,12 @@ class PipelineOutput:
     Attributes:
         name: The output's name, also its artifact's name.
         value: The final value, one item, with every size the catalog knows.
+        value_type: The value type of the final value, which has a file format.
     """
 
     name: str
     value: Value
-
-    @property
-    def value_type(self) -> ValueType:
-        """The value type of the final value."""
-        return get(self.value.type or "")
+    value_type: ValueType
 
     @property
     def format(self) -> Format:
@@ -72,12 +69,13 @@ def check(ctx: ResolveContext, name: str, end: chain.End) -> PipelineOutput | No
         The output, or None after an error.
     """
     value = end.value
+    value_type = _written_type(value)
     if value.count != "one":
         why = "many items, and a file holds one"
-    elif not _has_format(value):
+    elif value_type is None:
         why = f"and the value type `{value.type}` has no data format"
     else:
-        return PipelineOutput(name, value)
+        return PipelineOutput(name, value, value_type)
     ctx.error(
         PATH,
         f"`output: {name}` cannot be written: {end.giver} gives {value}, {why}",
@@ -88,17 +86,19 @@ def check(ctx: ResolveContext, name: str, end: chain.End) -> PipelineOutput | No
     return None
 
 
-def _has_format(value: Value) -> bool:
-    """Whether a value's type is written in a data format.
+def _written_type(value: Value) -> ValueType | None:
+    """The value type of a final value, if it is written in a data format.
 
     Args:
         value: The final value.
 
     Returns:
-        True if its type names a format.
+        Its type, or None for a value of any type or of a type without a format.
     """
+    if value.type is None:
+        return None
     try:
-        get(value.type or "").file_format()
+        value_type = get(value.type)
     except ValueTypeError:
-        return False
-    return True
+        return None
+    return value_type if value_type.format is not None else None

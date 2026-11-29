@@ -39,9 +39,9 @@ _Avoid_: Row, element
 
 **Placement**:
 Where an item sits on a slide: integer coordinates and extent on a real slide
-level, that level's downsample, and the resolution of the data in data pixels
-per level pixel. Level-0 positions are derived from the integers, never stored
-as floats.
+level, that level's downsample, whole size and microns per pixel, and the
+resolution of the data in data pixels per level pixel. Level-0 positions are
+derived from the integers, never stored as floats.
 _Avoid_: Position, coordinates (as a stored pair)
 
 **Split, map, gather**:
@@ -54,11 +54,13 @@ A step that works on items and the run rather than bare arrays (a `MapStep`,
 such as `read_level` or `score_threshold`) is a map only a pipeline can use.
 
 **Item metadata**:
-What a value type declares beside an item's data, and a gather or model adds:
-a stitched map's `scored` mask, its cell size and the level's resolution; an
-embedding's `model_id` and `summary_names`; a table's `grid` and row
-coordinates. It is how a value is written in its value type's format without
-the writer knowing the pipeline.
+What items carry beside their data, as typed fields of `Items`: a stitched
+map's `scored` mask, the `producer` (the model's ID and summary names) and a
+table's `rows` (the grid and each row's tile corner). Where an item sits,
+with the level's size and resolution, is its `Placement`. Together they are
+how a value is written in its value type's format without the writer knowing
+the pipeline. A model step keeps what its items carried and names itself as
+the producer.
 
 **Run context**:
 The run's own artifacts that any component may read, beside the flowing value:
@@ -132,9 +134,8 @@ _Avoid_: Column, field (for the value itself)
 **Value type**:
 The kind of data a value is, named in `Value.type`: `slide`, `image`,
 `scores`, `embedding`, `table` or `value`. A
-module in `src/model_service/value_types/` declares each, with a check of its
-data, the metadata its items carry and the data format and raw-route encoding
-that go with it. A step that names no type takes any and gives the type it
+module in `src/model_service/value_types/` declares each, with the data
+format and raw-route encoding that go with it. A step that names no type takes any and gives the type it
 took.
 _Avoid_: Kind (a component's kind is another thing), data type
 

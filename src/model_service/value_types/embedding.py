@@ -7,24 +7,12 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from model_service.value_types.declaration import ValueType, array_problem
+from model_service.value_types.declaration import ValueType
 from model_service.value_types.raw import RawEncoding, RawReply
 
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-
-def check(data: object) -> str | None:
-    """Check one item is a floating-point vector, or one vector per summary.
-
-    Args:
-        data: One item's data.
-
-    Returns:
-        A sentence, or None.
-    """
-    return array_problem(data, "embedding", "floating", (1, 2))
 
 
 class EmbeddingEncoding(RawEncoding):
@@ -69,7 +57,5 @@ VALUE_TYPE = ValueType(
         "A feature vector, or one vector per summary; it carries the "
         "producing model's ID and summary names."
     ),
-    check=check,
-    fields=("model_id", "summary_names"),
     raw_encoding=EmbeddingEncoding(),
 )

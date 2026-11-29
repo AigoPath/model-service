@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
     from concurrent.futures import Executor, Future
 
-    from components import Cut, Key, RunContext
+    from components import Cut, Key, Producer, RunContext
     from model_service.pipeline_runner.mappers import Mapper
     from model_service.pipeline_runner.plan import Fan, Stage
     from model_service.pipeline_runner.streaming import Concurrency
@@ -113,7 +113,7 @@ class StageRunner:
                 fan.gather.open(cut.grid, fan.collects, self._run)
                 opened = True
                 # A gather writing a header needs the producer even if every piece is dropped.
-                self._collect(fan, _empty(fan.producer_meta))
+                self._collect(fan, _empty(fan.producer))
                 await self._stream(fan, cut, progress)
             result = self._timings.time(fan.gather.name, fan.gather.close)
         except BaseException:
@@ -235,13 +235,13 @@ class StageRunner:
             await loop.run_in_executor(None, wait, list(reads))
 
 
-def _empty(meta: dict[str, object]) -> Items:
-    """A batch of no items that carries only what the producers add.
+def _empty(producer: Producer | None) -> Items:
+    """A batch of no items that carries only the model that would have made them.
 
     Args:
-        meta: The producers' metadata.
+        producer: The last model among the maps of each piece, if any.
 
     Returns:
         The empty batch.
     """
-    return Items((), np.empty((0,)), (), meta)
+    return Items((), np.empty((0,)), (), producer=producer)

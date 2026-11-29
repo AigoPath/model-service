@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 
 
 COMPONENTS = [*default_registry(), *Registry.scan("tests.support.components")]
+LEVEL = Placement(0, 0, 0, 8, 8, 1.0, (8, 8), (0.5, 0.5))
 
 
 @pytest.mark.parametrize(
@@ -100,17 +101,6 @@ class DeclaresUnknownType(Step):
     name = "declares_unknown_type"
     takes: ClassVar[Value] = Value("sparkle", "float32", None)
     gives: ClassVar[Value] = Value(None, "float32", None)
-
-    def __call__(self, values: np.ndarray) -> np.ndarray:
-        return values
-
-
-class GivesGrayImages(Step):
-    """Broken step: declares `image` values of one channel."""
-
-    name = "gives_gray_images"
-    takes: ClassVar[Value] = Value(None, "uint8", (1, 1, 1))
-    gives: ClassVar[Value] = Value("image", "uint8", (1, 1, 1))
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
         return values
@@ -215,16 +205,14 @@ class WrongSizedTiles(Split):
 
     @contextmanager
     def cut(self, item: Items, value: Value, run: RunContext) -> Iterator[Cut]:
-        grid = Grid(
-            0, (8, 8), (4, 4), (4, 4), 0.5, 1.0, (0.5, 0.5), parent=item.keys[0]
-        )
+        grid = Grid(LEVEL, (8, 8), (4, 4), (4, 4), 0.5, parent=item.keys[0])
         keys = [(0, 4), (0, 0)]
 
         def load(chosen: Sequence[Key]) -> Items:
             return Items(
                 tuple(chosen),
                 np.zeros((len(chosen), 3, 4, 3), np.uint8),
-                tuple(Placement(0, k[-1], k[-2], 4, 4, 1.0) for k in chosen),
+                tuple(grid.tile(k) for k in chosen),
             )
 
         yield Cut(grid, keys, load)
@@ -245,8 +233,7 @@ class GathersTwo(Gather):
 
     def close(self) -> Items:
         values = np.zeros((2, 1, 1, 1), np.float32)
-        placement = Placement(0, 0, 0, 1, 1, 1.0)
-        return Items(((), ()), values, (placement, placement))
+        return Items(((), ()), values, (LEVEL, LEVEL))
 
 
 @pytest.mark.parametrize(
@@ -287,10 +274,6 @@ class GathersTwo(Gather):
             DeclaresUnknownType,
             "step `declares_unknown_type`: `takes` is the value type `sparkle`, "
             "which no module of model_service/value_types declares",
-        ),
-        (
-            GivesGrayImages,
-            "step `gives_gray_images`: gives: image data has 3 channels, got 1",
         ),
         (
             WidensTheBand,

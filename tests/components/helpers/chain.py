@@ -8,7 +8,8 @@ it gives.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 from shapely import box
@@ -18,6 +19,7 @@ from components import (
     Grid,
     Items,
     Placement,
+    Producer,
     RunContext,
     Split,
     Value,
@@ -25,7 +27,6 @@ from components import (
 from components._kinds.run_context import TISSUE_MASK
 from model_service.formats import regions
 from model_service.formats.regions import Region
-from model_service.value_types import VALUE_TYPES
 from tests.components.helpers.running import fake_values
 from tests.components.helpers.slides import fake_slide, mask_file
 
@@ -36,21 +37,15 @@ if TYPE_CHECKING:
     from components import Chained, Cut
 
 
+FAKE_LEVEL = Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5))
 FAKE_GRID = Grid(
-    level=0,
+    source=FAKE_LEVEL,
     extent=(256, 256),
     tile_extent=(64, 64),
     stride=(32, 32),
     mpp=0.5,
-    downsample=1.0,
-    level_mpp=(0.5, 0.5),
 )
-FAKE_META: dict[str, Any] = {
-    "model_id": "fake",
-    "summary_names": ("tile",),
-    "cell_size": 1.0,
-    "level_mpp": (0.5, 0.5),
-}
+FAKE_PRODUCER = Producer("fake", ("tile",))
 
 
 def declared_reads(component: Chained) -> list[str]:
@@ -120,19 +115,14 @@ def fake_items(value: Value, count: int, first: int = 0) -> Items:
         first: The index of the first item, so later batches follow earlier ones.
 
     Returns:
-        The items, keyed `(0, 8 i)` from `i = first`, with the metadata their
-        type declares.
+        The items, keyed `(0, 8 i)` from `i = first`, made by a fake model.
     """
-    fields = VALUE_TYPES[value.type].fields if value.type in VALUE_TYPES else ()
-    meta = {name: FAKE_META[name] for name in fields if name in FAKE_META}
-    if "scored" in fields:
-        meta["scored"] = np.ones((value.shape or (1, 1, 1))[1:], bool)
     indices = range(first, first + count)
     return Items(
         tuple((0, 8 * i) for i in indices),
         fake_values(value, count),
-        tuple(Placement(0, 8 * i, 0, 64, 64, 1.0) for i in indices),
-        meta,
+        tuple(replace(FAKE_LEVEL, x=8 * i, width=64, height=64) for i in indices),
+        producer=FAKE_PRODUCER,
     )
 
 
@@ -160,9 +150,7 @@ def split(component: Split, work_dir: Path) -> list[str]:
         item = (
             run.slide_item()
             if taken.type == "slide"
-            else Items.one(
-                fake_values(taken, 1)[0], Placement(0, 0, 0, 256, 256, 1.0), key=(5,)
-            )
+            else Items.one(fake_values(taken, 1)[0], FAKE_LEVEL, key=(5,))
         )
         with component.cut(item, taken, run) as cut:
             return _cut(component, cut, item, contract.gives, taken)
@@ -213,7 +201,7 @@ def _cut(
 
 
 def _fits(declared: Value, values: np.ndarray, what: str) -> list[str]:
-    """Check items' data fits a declaration and its value type.
+    """Check items' data fits a declaration.
 
     Args:
         declared: The declared value.
@@ -227,10 +215,7 @@ def _fits(declared: Value, values: np.ndarray, what: str) -> list[str]:
     loose = Value(declared.type, declared.dtype, declared.shape, "many")
     if not loose.fits(have):
         return [f"{what} is declared as {loose}, but the values are {have}"]
-    if declared.type is None or declared.type not in VALUE_TYPES:
-        return []
-    check = VALUE_TYPES[declared.type].check
-    return [f"{what}: {problem}" for item in values if (problem := check(item))][:1]
+    return []
 
 
 def gather(component: Gather, work_dir: Path) -> list[str]:

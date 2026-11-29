@@ -8,6 +8,7 @@ through are worked out from level-0 coordinates by hand.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -36,7 +37,8 @@ if TYPE_CHECKING:
 
 TILES = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
 # The tissue level of the positional slide, which every layer below spans.
-TISSUE_LEVEL = Placement(4, 0, 0, 95, 71, 32.0, level_size=(95, 71))
+TISSUE_LEVEL = Placement(4, 0, 0, 95, 71, 32.0, (95, 71), (8.0, 8.0))
+LEVEL_0 = Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), (0.25, 0.25))
 
 
 @pytest.fixture(scope="module")
@@ -105,7 +107,7 @@ def test_a_mask_input_gives_the_same_tiles_as_the_same_picture_on_the_band(
         tmp_path,
         Items.one(
             None,
-            Placement(0, 0, 0, 3040, 2280, 1.0),
+            LEVEL_0,
             validity=Validity().narrow_raster(YES, TISSUE_LEVEL),
         ),
     )
@@ -279,7 +281,7 @@ def test_a_tile_must_be_valid_by_more_than_the_minimum_fraction(
 
 
 # A map of 30 x 40 cells, 2 level pixels each, over a 60 x 80 level-0 corner.
-CELLS = Placement(0, 0, 0, 80, 60, 1.0, 0.5)
+CELLS = replace(LEVEL_0, width=80, height=60, scale=0.5)
 
 
 def threshold(
@@ -297,7 +299,7 @@ def threshold(
         scores,
         CELLS,
         key=(0,),
-        meta={} if scored is None else {"scored": scored},
+        scored=scored,
         validity=band or Validity(),
     )
     with RunContext(tmp_path, {"slide": slide}) as run:
@@ -344,7 +346,7 @@ def test_a_map_with_nothing_at_the_threshold_leaves_nothing_valid(
     out = threshold(np.full((1, 30, 40), 0.1, np.float32), None, tmp_path, plain)
 
     assert not out.validity.pixels(CELLS, (30, 40)).any()
-    assert not out.validity.passes(Placement(0, 0, 0, 80, 60, 1.0))
+    assert not out.validity.passes(replace(LEVEL_0, width=80, height=60))
 
 
 def test_a_score_threshold_reads_one_stitched_map_and_gives_the_slide() -> None:

@@ -327,3 +327,113 @@ def test_tissue_found_before_the_segmenter_still_limits_the_tiles_after_the_thre
     assert sorted(tuple(c) for c in table.coordinates) == wanted
     # The tissue step left tiles of the stripe out, and kept the rest.
     assert 0 < len(wanted) < len([1 for x, _ in grid if x % 256 == 128])
+
+
+# A level whose size is no whole number of tiles: the grids and maps over it
+# reach past its edge, and what is written must still name the level's size.
+UNEVEN = (1000, 700)
+
+
+def downsampled_stripes(tile: np.ndarray) -> np.ndarray:
+    # One cell per 4 x 4 pixels, positive where x % 256 (the red channel) >= 128;
+    # past the level's edge a tile reads white, which is no stripe.
+    off_the_level = (tile == 255).all(axis=0, keepdims=True)
+    stripes = (tile[:1] >= 128) & ~off_the_level
+    return stripes[:, ::4, ::4].astype(np.float32)
+
+
+def test_a_downsampled_map_thresholded_on_an_uneven_level_picks_the_exact_tiles(
+    tmp_path: Path,
+) -> None:
+    slide = positional_slide(
+        tmp_path / "slide.tiff", size=UNEVEN, downsamples=(1, 4), mpp=0.25
+    )
+    models = load_models(
+        tmp_path / "catalog",
+        {
+            "segmenter": model_file(
+                256, 0.25, output="type: scores, shape: [1, 64, 64]"
+            ),
+            "grader": model_file(128, 0.25, output="type: scores, shape: [1, 32, 32]"),
+        },
+    )
+    plan = build(
+        [
+            Tiles.from_options({"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}),
+            models["segmenter"],
+            Stitch.from_options({}),
+            ScoreThreshold.from_options({"threshold": 0.5}),
+            Tiles.from_options({"tile_size": 128, "mpp": 0.25, "stride_fraction": 1.0}),
+            models["grader"],
+            Stitch.from_options({}),
+        ],
+        {
+            "segmenter": handle(downsampled_stripes),
+            "grader": handle(lambda tile: np.ones((1, 32, 32), np.float32)),
+        },
+    )
+
+    graded = score_grid.read(run(plan, slide, tmp_path))
+
+    # The grid of 128 px tiles over 1000 x 700 covers 1024 x 768: 256 x 192
+    # cells of 4 px. A tile is graded when it holds a stripe x % 256 >= 128.
+    wanted = np.zeros((192, 256), bool)
+    for x, y in grid_tiles(
+        slide_extent=UNEVEN, tile_extent=(128, 128), stride=(128, 128)
+    ):
+        if x % 256 == 128:
+            wanted[y // 4 : y // 4 + 32, x // 4 : x // 4 + 32] = True
+    np.testing.assert_array_equal(graded.scored, wanted)
+    assert (graded.level, graded.level_size, graded.cell_size) == (0, UNEVEN, 4.0)
+
+
+def test_a_map_cut_and_stitched_again_names_the_uneven_level_not_its_padded_span(
+    tmp_path: Path,
+) -> None:
+    slide = positional_slide(
+        tmp_path / "slide.tiff", size=UNEVEN, downsamples=(1, 4), mpp=0.25
+    )
+    models = load_models(
+        tmp_path / "catalog",
+        {
+            "segmenter": model_file(
+                256, 0.25, output="type: scores, shape: [1, 64, 64]"
+            ),
+            "refiner": model_file(
+                input="type: scores, shape: [1, 32, 32], mpp: 1.0",
+                output="type: scores, shape: [1, 32, 32]",
+            ),
+        },
+    )
+    first = [
+        Tiles.from_options({"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}),
+        models["segmenter"],
+        Stitch.from_options({}),
+    ]
+    handles = {
+        "segmenter": handle(downsampled_stripes),
+        "refiner": handle(lambda cells: cells),
+    }
+    once = score_grid.read(run(build(first, handles), slide, tmp_path / "once"))
+
+    again = score_grid.read(
+        run(
+            build(
+                [
+                    *first,
+                    Tiles.from_options(
+                        {"tile_size": 32, "mpp": 1.0, "stride_fraction": 1.0}
+                    ),
+                    models["refiner"],
+                    Stitch.from_options({}),
+                ],
+                handles,
+            ),
+            slide,
+            tmp_path / "again",
+        )
+    )
+
+    assert once.level_size == again.level_size == UNEVEN
+    assert again.cell_size == once.cell_size == 4.0
+    np.testing.assert_array_equal(again.values, once.values)

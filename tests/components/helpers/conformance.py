@@ -283,10 +283,7 @@ def _value_matches(declared: Value, values: np.ndarray, what: str) -> list[str]:
     have = Value(None, str(values.dtype), tuple(values.shape[1:]))
     if not declared.fits(have):
         return [f"{what} is declared as {declared}, but the values are {have}"]
-    if declared.type is None or declared.type not in VALUE_TYPES:
-        return []
-    check = VALUE_TYPES[declared.type].check
-    return [f"{what}: {problem}" for item in values if (problem := check(item))][:1]
+    return []
 
 
 def _text(value: object) -> bool:

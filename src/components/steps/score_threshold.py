@@ -97,14 +97,12 @@ class ScoreThreshold(MapStep):
         """
         if len(items) != 1:
             raise ValueError("score_threshold reads one stitched map")
-        scores = items.values[0][0]
-        scored = items.meta.get("scored")
+        ((scores,),) = items.values
         positive = np.empty(scores.shape, bool)
         for first in range(0, len(scores), ROWS_AT_ONCE):
             rows = slice(first, first + ROWS_AT_ONCE)
             positive[rows] = scores[rows] >= self.options.threshold
-            if scored is not None:
-                positive[rows] &= scored[rows]
+            positive[rows] &= items.scored_cells(rows)
         placement = items.placements[0].over(*positive.shape)
         band = items.validity.narrow_raster(positive, placement)
         return replace(run.slide_item(), keys=items.keys, validity=band)

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
     from shapely.geometry.base import BaseGeometry
 
+    from components._kinds.cells import Cells
     from components._kinds.items import Placement
 
 
@@ -58,44 +59,33 @@ def overlaps(regions: Sequence[BaseGeometry], placement: Placement) -> bool:
     return window_part(regions, placement).area > 0
 
 
-def covered_pixels(
-    regions: Sequence[BaseGeometry],
-    placement: Placement,
-    shape: tuple[int, int],
-    rows: slice = slice(None),
-    columns: slice = slice(None),
-) -> NDArray[np.bool_]:
-    """Which pixels of a map over the window have their centre in the regions.
+def covered_pixels(regions: Sequence[BaseGeometry], cells: Cells) -> NDArray[np.bool_]:
+    """Which cells of a map have their centre in the regions.
 
     Args:
         regions: Regions in level-0 pixels.
-        placement: Where the map sits, on a slide level.
-        shape: The map's rows and columns.
-        rows: Which rows of the map to answer for.
-        columns: Which columns of the map to answer for.
+        cells: The cells asked about.
 
     Returns:
-        True for each pixel inside, over the rows and columns asked for.
+        True for each cell inside, over the cells asked for.
     """
     import numpy as np
     import rasterio.features
     from rasterio.transform import Affine
     from shapely import get_parts
 
-    first_row, last_row, _ = rows.indices(shape[0])
-    first_column, last_column, _ = columns.indices(shape[1])
-    out_shape = (max(last_row - first_row, 0), max(last_column - first_column, 0))
     areas = [p for p in get_parts(list(regions)) if not p.is_empty]
-    if not areas or 0 in out_shape:
-        return np.zeros(out_shape, bool)
-    step_x = placement.width * placement.downsample / shape[1]
-    step_y = placement.height * placement.downsample / shape[0]
+    if not areas or 0 in cells.counts:
+        return np.zeros(cells.counts, bool)
+    window = cells.window
+    width, height = cells.size
+    step_x, step_y = width * window.downsample, height * window.downsample
     outside = rasterio.features.geometry_mask(
         geometries=areas,
-        out_shape=out_shape,
+        out_shape=cells.counts,
         transform=Affine.translation(
-            placement.x * placement.downsample + first_column * step_x,
-            placement.y * placement.downsample + first_row * step_y,
+            window.x * window.downsample + cells.columns.start * step_x,
+            window.y * window.downsample + cells.rows.start * step_y,
         )
         * Affine.scale(step_x, step_y),
     )

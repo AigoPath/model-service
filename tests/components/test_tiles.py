@@ -9,6 +9,7 @@ the band worked out by hand from masks and polygons at known places.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -37,6 +38,9 @@ if TYPE_CHECKING:
 def write_regions(path: Path, *shapes: Any) -> Path:
     regions.write(path, tuple(Region(f"r{i}", shape) for i, shape in enumerate(shapes)))
     return path
+
+
+PLAIN_MPP = (0.25, 0.25)
 
 
 @pytest.fixture(scope="module")
@@ -82,16 +86,15 @@ def assert_consistent(cut: Any) -> None:
     assert cut.keys == sorted(cut.keys)
     assert set(cut.items.keys) <= set(cut.keys)
     assert list(cut.items.keys) == sorted(cut.items.keys)
-    grid = cut.grid
+    level = cut.grid.source
+    assert (level.x, level.y, level.width, level.height) == (0, 0, *level.level_size)
     for key, placement in zip(cut.items.keys, cut.items.placements, strict=True):
-        assert placement == Placement(
-            grid.level,
-            key[-1],
-            key[-2],
-            grid.tile_extent[0],
-            grid.tile_extent[1],
-            grid.downsample,
-            level_size=grid.extent,
+        assert placement == replace(
+            level,
+            x=key[-1],
+            y=key[-2],
+            width=cut.grid.tile_extent[0],
+            height=cut.grid.tile_extent[1],
         )
 
 
@@ -157,7 +160,7 @@ def test_tiles_of_a_slide_are_those_overlapping_the_region_of_interest(
     cut = cut_slide(tmp_path, pyramid, options, roi=path)
 
     assert_consistent(cut)
-    scale = cut.grid.downsample
+    scale = cut.grid.source.downsample
     for key in cut.items.keys:
         tile = box(
             key[-1] * scale,
@@ -222,7 +225,7 @@ def test_a_tile_reads_the_pixels_at_its_key_and_placement(
     ):
         assert position_of(tile[:, 0, 0]).tolist() == [key[-1], key[-2]]
         assert placement == Placement(
-            0, key[-1], key[-2], 128, 128, 1.0, level_size=(3040, 2280)
+            0, key[-1], key[-2], 128, 128, 1.0, (3040, 2280), PLAIN_MPP
         )
 
 
@@ -236,19 +239,25 @@ def test_a_tile_of_a_coarser_level_is_placed_in_that_levels_pixels(
     placement = cut.items.placements[5]
     key = cut.items.keys[5]
     assert placement == Placement(
-        1, key[-1], key[-2], 128, 128, 1.9, level_size=(1600, 1200)
+        1, key[-1], key[-2], 128, 128, 1.9, (1600, 1200), placement.level_mpp
     )
+    assert placement.level_mpp == pytest.approx((0.475, 0.475), rel=2e-3)
     assert placement.origin_level0 == pytest.approx((key[-1] * 1.9, key[-2] * 1.9))
 
 
 MAP_CELLS = 0.5
+# Level 0 of `tissue_slide`, a 256 x 256 slide at 0.5 µm/px.
+TISSUE_LEVEL = Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5))
+
+
+def on_tissue_level(width: int, height: int, scale: float = 1.0) -> Placement:
+    return replace(TISSUE_LEVEL, width=width, height=height, scale=scale)
 
 
 def image_map(width: int, height: int) -> Items:
     """A map of positional cells, each cell two level pixels wide."""
     cells = positional_pixels(width, height).transpose(2, 0, 1)
-    placement = Placement(0, 0, 0, 2 * width, 2 * height, 1.0, MAP_CELLS)
-    return Items.one(cells, placement)
+    return Items.one(cells, on_tissue_level(2 * width, 2 * height, MAP_CELLS))
 
 
 MAP_OPTIONS = {"tile_size": 16, "mpp": 0.5, "stride_fraction": 1.0}
@@ -272,8 +281,8 @@ def test_tiles_of_an_image_map_are_its_windows_placed_in_slide_coordinates(
     for key, tile, placement in zip(
         cut.items.keys, cut.items.values, cut.items.placements, strict=True
     ):
-        assert placement == Placement(
-            0, 2 * key[-1], 2 * key[-2], 32, 32, 1.0, MAP_CELLS
+        assert placement == replace(
+            on_tissue_level(32, 32, MAP_CELLS), x=2 * key[-1], y=2 * key[-2]
         )
         inside = tile[:, : min(16, 30 - key[-2]), : min(16, 40 - key[-1])]
         np.testing.assert_array_equal(position_of(inside[:, 0, 0]), [key[-1], key[-2]])
@@ -290,8 +299,8 @@ def test_tiles_of_a_scores_map_skip_those_with_no_scored_cell(
     scores = np.full((2, 30, 40), 0.25, np.float32)
     item = Items.one(
         scores,
-        Placement(0, 0, 0, 80, 60, 1.0, MAP_CELLS),
-        meta={"scored": scored},
+        on_tissue_level(80, 60, MAP_CELLS),
+        scored=scored,
     )
 
     cut = run_split(
@@ -319,11 +328,11 @@ def test_tiles_of_a_map_need_a_cell_that_is_scored_and_valid_in_its_band(
     scored[3, 20] = scored[3, 5] = scored[29, 39] = True
     valid = np.zeros((15, 20), bool)
     valid[:, 8:] = True  # cells from column 16 on
-    band = Validity().narrow_raster(valid, Placement(0, 0, 0, 80, 60, 1.0))
+    band = Validity().narrow_raster(valid, on_tissue_level(80, 60))
     item = Items.one(
         np.full((1, 30, 40), 0.5, np.float32),
-        Placement(0, 0, 0, 80, 60, 1.0, MAP_CELLS),
-        meta={"scored": scored},
+        on_tissue_level(80, 60, MAP_CELLS),
+        scored=scored,
         validity=band,
     )
 
@@ -384,7 +393,7 @@ def test_every_tile_carries_the_band_of_the_item_it_was_cut_from(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     options = {"tile_size": 16, "mpp": 0.5}
-    slide = Items.one(None, Placement(0, 0, 0, 256, 256, 1.0), validity=BAND)
+    slide = Items.one(None, TISSUE_LEVEL, validity=BAND)
     mapped = image_map(40, 30)
     on_map = Items(mapped.keys, mapped.values, mapped.placements, validity=BAND)
     cuts = [
@@ -411,8 +420,9 @@ def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
     # Level 0 is 3040 x 2280; the band is valid for x below 1000 only.
     valid = np.zeros((228, 304), bool)
     valid[:, :100] = True
-    band = Validity().narrow_raster(valid, Placement(0, 0, 0, 3040, 2280, 1.0))
-    slide = Items.one(None, Placement(0, 0, 0, 3040, 2280, 1.0), validity=band)
+    level = Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), PLAIN_MPP)
+    band = Validity().narrow_raster(valid, level)
+    slide = Items.one(None, level, validity=band)
     options = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
 
     cut = run_split(Tiles.from_options(options), {"slide": plain}, tmp_path, slide)  # type: ignore[arg-type]
