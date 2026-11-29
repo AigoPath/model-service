@@ -263,6 +263,55 @@ def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
     assert score.values[0, 0, 0] == np.float32(table.sum(dtype=np.float64) / 1e6)
 
 
+# ---- an encoder, a head on its embeddings, then stitch ---------------------
+
+
+def test_a_head_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
+    tmp_path: Path, storage: Path, pyramid: Path
+) -> None:
+    """An embedding has no pixel resolution, so the head's map is placed per tile."""
+    shutil.copy(pyramid, storage / "slide.tiff")
+    tiling = "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}"
+    encoded = resolve(
+        tmp_path / "encoded",
+        {
+            "encoder": model_file(
+                200, 0.475, output="type: embedding, summaries: [tile], shape: [8]"
+            ),
+            "head": model_file(
+                input="type: embedding, shape: [8]",
+                output="type: scores, shape: [1, 1, 1]",
+            ),
+        },
+        f"{tiling}, {{model: encoder}}, {{model: head}}, {{use: stitch}}",
+        "heatmap",
+    )
+    direct = resolve(
+        tmp_path / "direct",
+        {"scorer": model_file(200, 0.475, output="type: scores, shape: [1, 1, 1]")},
+        f"{tiling}, {{model: scorer}}, {{use: stitch}}",
+        "heatmap",
+    )
+
+    def x_of(features: np.ndarray) -> np.ndarray:
+        return np.full((1, 1, 1), features[0] / 1600, np.float32)
+
+    def x_of_tile(tile: np.ndarray) -> np.ndarray:
+        return x_of(corner(tile))
+
+    assert encoded.pipeline.output.value.resolution is None
+    run(encoded, storage, {"encoder": corner, "head": x_of})
+    heads = score_grid.read(storage / "heatmap.npz")
+    run(direct, storage, {"scorer": x_of_tile})
+    pixels = score_grid.read(storage / "heatmap.npz")
+
+    # Level 1 is 1600 x 1200; tiles of 200 every 100 pixels.
+    assert (heads.level, heads.level_size) == (1, (1600, 1200))
+    assert heads.cell_size == pixels.cell_size == 100
+    np.testing.assert_array_equal(heads.values, pixels.values)
+    np.testing.assert_array_equal(heads.scored, pixels.scored)
+
+
 # ---- a whole level, then a model over the whole slide ---------------------
 
 

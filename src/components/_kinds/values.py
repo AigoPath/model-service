@@ -41,8 +41,8 @@ class Value:
             In what a step gives, `None` means the shape it took.
         count: `one` if the value is a single item, `many` for a set of them.
         resolution: Microns per pixel of the data, where it sits on a slide;
-            `None` means not known. In what a step gives, `None` means the
-            resolution it took.
+            `None` means not known or none. In what a step gives, `None`
+            means the resolution it took, if it gives the type it took.
         origin: Where resolved dimensions came from, for error messages.
     """
 
@@ -132,7 +132,9 @@ class Value:
 
         Named dimensions take the size `value` has where `takes` names them;
         a `gives` of any rank keeps `value`'s shape, one without a type its
-        type and one without a resolution its resolution.
+        type. One without a resolution keeps `value`'s if it gives the same
+        type: a value of another type, such as the embedding an encoder
+        gives for a tile, has no pixels at the tile's resolution.
 
         Args:
             takes: The step's resolved `takes`, which `value` fits.
@@ -141,11 +143,14 @@ class Value:
         Returns:
             The value the step gives, with every size it can know.
         """
+        kind = self.type if self.type is not None else value.type
         carried = replace(
             self,
-            type=self.type if self.type is not None else value.type,
+            type=kind,
             resolution=(
-                self.resolution if self.resolution is not None else value.resolution
+                value.resolution
+                if self.resolution is None and kind == value.type
+                else self.resolution
             ),
         )
         if self.shape is None:

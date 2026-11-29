@@ -344,12 +344,12 @@ def test_a_stack_whose_embeddings_no_model_made_cannot_open(
         )
 
 
-def test_stack_gives_a_table_with_a_row_axis_and_keeps_the_resolution() -> None:
+def test_stack_gives_a_table_with_a_row_axis_and_no_resolution() -> None:
     taken = Value("embedding", "float32", (2, 8), resolution=0.5)
 
     contract = a_stack().link(taken)
 
     assert contract.takes.fits(taken)
     assert contract.gives.given(contract.takes, taken) == Value(
-        "table", "float32", (None, 2, 8), "one", resolution=0.5
+        "table", "float32", (None, 2, 8), "one"
     )

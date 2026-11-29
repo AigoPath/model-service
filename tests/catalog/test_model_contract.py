@@ -78,10 +78,9 @@ def test_a_cascade_mismatch_names_both_ends_and_where_sizes_came_from(
     assert errors(root) == [
         "catalog/pipelines/a1.yaml:steps[2]: model `second` takes embedding "
         "float32[2,8] (model second), but model `first` at steps[1] gives "
-        "embedding float32[2,4] at 0.5 mpp (model first). A value embedding "
-        "float32[2,8]. Hint: pick a component that takes embedding float32[2,4] "
-        "at 0.5 mpp, or put a "
-        "step before it that gives embedding float32[2,8]"
+        "embedding float32[2,4] (model first). A value embedding "
+        "float32[2,8]. Hint: pick a component that takes embedding float32[2,4], "
+        "or put a step before it that gives embedding float32[2,8]"
     ]
 
 
