@@ -67,7 +67,7 @@ class ModelHost:
             weights,
             RuntimeContext(
                 cache_dir=cache_root / model.id / model.digest[:12],
-                takes=model.takes,
+                shape=model.input.shape,
                 max_batch_size=model.batching.max_size,
             ),
         )

@@ -346,7 +346,7 @@ def _runtime(runtime: Runtime, work_dir: Path) -> list[str]:
         tiny.weights,
         RuntimeContext(
             cache_dir=work_dir / "cache",
-            takes=Value(None, str(batch.dtype), tuple(batch.shape[1:])),
+            shape=tuple(batch.shape[1:]),
             max_batch_size=len(batch),
         ),
     )

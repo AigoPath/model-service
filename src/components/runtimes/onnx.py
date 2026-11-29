@@ -176,14 +176,8 @@ class Onnx(Runtime):
         input_name = probe.get_inputs()[0].name
         del probe
 
-        shape = context.takes.shape
-        if shape is None or not all(isinstance(d, int) for d in shape):
-            raise ValueError(
-                f"TensorRT needs every size of the input, got {context.takes}; "
-                "set `tensorrt: false`"
-            )
         context.cache_dir.mkdir(parents=True, exist_ok=True)
-        tile = "x".join(map(str, shape))
+        tile = "x".join(map(str, context.shape))
         largest = f"{input_name}:{context.max_batch_size}x{tile}"
         return {
             "device_id": 0,
