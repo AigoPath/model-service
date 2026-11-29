@@ -1,7 +1,9 @@
 """Build the control plane.
 
 create_app assembles the FastAPI app from its routes; build_control_plane wires
-the catalog, scheduler, providers and dispatch into it.
+the catalog, scheduler, the providers' contributions and dispatch into it. The
+composition root (model_service/composition/control_plane.py) picks the
+providers.
 """
 
 from __future__ import annotations
@@ -18,11 +20,7 @@ from fastapi.responses import JSONResponse
 
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.scheduling import STANDALONE, SchedulingUnavailableError
-from model_service.control_plane.catalog_mount import (
-    CatalogState,
-    CatalogStatus,
-    MountedCatalog,
-)
+from model_service.control_plane.catalog_mount import CatalogState, CatalogStatus
 from model_service.control_plane.health import (
     DeploymentHealth,
     DeploymentState,
@@ -42,7 +40,6 @@ from model_service.control_plane.scheduler.targets import CapacityKind
 from model_service.control_plane.synchronous_runs import SynchronousPipelineService
 from model_service.http.auth import Access
 from model_service.http.errors import ApiErrorCode, http_error
-from model_service.providers.registry import PROVIDERS
 
 
 if TYPE_CHECKING:
@@ -54,13 +51,17 @@ if TYPE_CHECKING:
     from model_service.catalog.pipelines import ResolvedPipeline
     from model_service.contracts.json_values import JsonObject
     from model_service.contracts.scheduling import Scheduler
+    from model_service.control_plane.catalog_mount import MountedCatalog
     from model_service.control_plane.scheduler.protocols import PipelineResolver
     from model_service.control_plane.scheduler.store.storage import ExecutionStorage
     from model_service.control_plane.scheduler.targets import (
         CapacityKey,
         CapacityLimits,
     )
-    from model_service.providers.provider import RouteFactory
+    from model_service.http.contribution import (
+        ControlPlaneContribution,
+        RouteFactory,
+    )
 
 
 def pipeline_resolver(catalog: Callable[[], Catalog]) -> PipelineResolver:
@@ -274,6 +275,8 @@ def build_control_plane(
     *,
     storage: ExecutionStorage,
     client: httpx.AsyncClient,
+    mounted: MountedCatalog,
+    contributions: Sequence[ControlPlaneContribution],
 ) -> FastAPI:
     """Wire the control plane: catalog, repository, providers, scheduler and HTTP routes.
 
@@ -285,16 +288,22 @@ def build_control_plane(
         settings: Process settings.
         storage: Where executions live.
         client: The HTTP client to Ray Serve: pipeline runs and route health.
+        mounted: The catalog in use, reloaded while the app serves.
+        contributions: What each provider adds; the standalone provider's
+            adapter serves the public pipeline routes.
 
     Returns:
         The FastAPI application served by Uvicorn.
 
     Raises:
-        CatalogError: If the mounted catalog does not load.
-        ValueError: If the provider context key is not a valid base64 key.
+        ValueError: If no contribution is the standalone provider's, or the
+            provider context key is not a valid base64 key.
     """
-    providers = PROVIDERS
-    mounted = MountedCatalog(settings.model_catalog_dir)
+    adapters = {c.adapter.name: c.adapter for c in contributions}
+    if STANDALONE not in adapters:
+        raise ValueError(
+            f"the public pipeline routes need the {STANDALONE!r} provider's adapter"
+        )
 
     def catalog() -> Catalog:
         """The catalog in use; a reload swaps it."""
@@ -317,14 +326,11 @@ def build_control_plane(
             maximum_backoff=settings.maximum_backoff,
         ),
     )
-    contributions = [
-        provider.control_plane(catalog, settings) for provider in providers
-    ]
     dispatch = HTTPPipelineDispatch(client, origin=settings.ray_serve_origin)
     scheduler = ExecutionScheduler(
         repository=repository,
         dispatch=dispatch,
-        providers={c.adapter.name: c.adapter for c in contributions},
+        providers=adapters,
         resolve_pipeline=resolve_pipeline,
         default_timeout=settings.default_deadline,
         maximum_timeout=settings.maximum_deadline,

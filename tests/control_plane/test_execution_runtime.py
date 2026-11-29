@@ -14,7 +14,10 @@ from httpx import ASGITransport, AsyncClient, MockTransport, Request, Response
 
 from model_service.control_plane.app_factory import build_control_plane
 from model_service.control_plane.catalog_files import CatalogError
+from model_service.control_plane.catalog_mount import MountedCatalog
 from model_service.control_plane.scheduler.settings import SchedulerSettings
+from model_service.http.contribution import ControlPlaneContribution
+from model_service.providers.standalone.control_plane import adapter
 from tests.support.memory_repository import MemoryStorage
 from tests.support.model_documents import model_document
 
@@ -94,10 +97,15 @@ class RuntimeTestCase(unittest.IsolatedAsyncioTestCase):
         **environment: str,
     ) -> FastAPI:
         """The control plane over in-memory storage and a stand-in Ray Serve."""
+        settings = self.settings(**environment)
         return build_control_plane(
-            self.settings(**environment),
+            settings,
             storage=storage or MemoryStorage(),
             client=client or ray_serve(),
+            mounted=MountedCatalog(settings.model_catalog_dir),
+            contributions=[
+                ControlPlaneContribution(adapter(settings.shared_storage_roots))
+            ],
         )
 
 
@@ -126,6 +134,17 @@ class ExecutionRuntimeTests(RuntimeTestCase):
         self.catalog_path.unlink()
         with self.assertRaises(CatalogError):
             self.control_plane()
+
+    def test_the_control_plane_needs_the_standalone_provider(self) -> None:
+        settings = self.settings()
+        with self.assertRaisesRegex(ValueError, "standalone"):
+            build_control_plane(
+                settings,
+                storage=MemoryStorage(),
+                client=ray_serve(),
+                mounted=MountedCatalog(settings.model_catalog_dir),
+                contributions=[],
+            )
 
     async def test_lifespan_initializes_storage_runs_the_worker_and_closes(
         self,

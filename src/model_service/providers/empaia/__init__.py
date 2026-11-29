@@ -2,7 +2,8 @@
 
 An EAD (EMPAIA App Description) declares an app's inputs, outputs and modes.
 
-- provider.py: EmpaiaProvider, what EMPAIA adds to the control plane and the runner.
+- control_plane.py: what EMPAIA adds to the control plane (adapter, routes,
+  registration); runner.py: input access for the pipeline runner.
 - jobs/: an EMPAIA job run as a pipeline: routes.py is where EMPAIA's Job
   Execution Service (JES) posts it, payload.py parses that post, adapter.py
   admits the job and publishes its results, gateways.py opens the App Service

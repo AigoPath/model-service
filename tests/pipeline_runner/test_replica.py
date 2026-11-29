@@ -35,6 +35,7 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
+from model_service.providers.standalone.runner import input_access
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
 from tests.components.helpers import FakeHandle, fake_slide
 from tests.support.pipeline_catalog import model_file, resolve
@@ -100,6 +101,7 @@ def run(
 ) -> RunResult:
     replica = PipelineReplica(
         ReplicaSettings(shared_storage_roots=(allowed,)),
+        access=input_access((allowed,)),
         models=lambda model_id: handle,
     )
     return asyncio.run(replica.run(run_request))
@@ -463,7 +465,9 @@ def test_a_model_failing_in_the_second_stage_keeps_the_file_it_would_have_replac
     (storage / "map.npz").write_bytes(b"the previous map")
     models = cascade_handles(cascade, fail_at=3)
     core = PipelineReplica(
-        ReplicaSettings(shared_storage_roots=(storage,)), models=models.__getitem__
+        ReplicaSettings(shared_storage_roots=(storage,)),
+        access=input_access((storage,)),
+        models=models.__getitem__,
     )
 
     with pytest.raises(RunFailure) as raised:
@@ -480,7 +484,9 @@ def test_cancelling_a_run_in_its_second_stage_leaves_nothing_behind(
 ) -> None:
     models = cascade_handles(cascade, held_from=2)
     core = PipelineReplica(
-        ReplicaSettings(shared_storage_roots=(storage,)), models=models.__getitem__
+        ReplicaSettings(shared_storage_roots=(storage,)),
+        access=input_access((storage,)),
+        models=models.__getitem__,
     )
 
     async def cancelled() -> None:

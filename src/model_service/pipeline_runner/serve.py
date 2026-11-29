@@ -1,13 +1,14 @@
-"""The Ray Serve wrapper of the pipeline runner: `app` executes any resolved pipeline.
+"""The Ray Serve wrapper of the pipeline runner: `runner_app` executes any resolved pipeline.
 
-The chart deploys this one import path,
-`model_service.pipeline_runner.serve:app`, as the `pipeline-runner`
-application under `/pipelines` whenever a pipeline is deployed. Its
-`user_config` holds only the replica's limits and allowed shared-storage
-roots (`ReplicaSettings`); each request carries the resolved pipeline. The
-wrapper only adapts Serve to `PipelineReplica`:
+The composition root binds it with the providers' input access, and the chart
+deploys that, `model_service.composition.pipeline_runner:app`, as the
+`pipeline-runner` application under `/pipelines` whenever a pipeline is
+deployed. Its `user_config` holds only the replica's limits and allowed
+shared-storage roots (`ReplicaSettings`); each request carries the resolved
+pipeline. The wrapper only adapts Serve to `PipelineReplica`:
 
-- `reconfigure(user_config)` builds a new replica core;
+- `reconfigure(user_config)` builds a new replica core, with the input
+  access built from the same settings;
 - `POST /`: one `PipelineRunRequest`, answered with the result or the error
   envelope of `contracts/pipeline_http.py`.
 
@@ -17,7 +18,7 @@ Models are reached through their Serve applications by ID
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, status
 from fastapi.exceptions import RequestValidationError
@@ -39,6 +40,17 @@ from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 
 
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from model_service.contracts.input_access import InputAccessFactory
+    from model_service.contracts.invocation import InputAccessKind
+
+    type InputAccess = Callable[
+        [ReplicaSettings], Mapping[InputAccessKind, InputAccessFactory]
+    ]
+
+
 fastapi = FastAPI()
 fastapi.add_exception_handler(RequestValidationError, invalid_request)  # type: ignore[arg-type]
 
@@ -48,8 +60,13 @@ fastapi.add_exception_handler(RequestValidationError, invalid_request)  # type: 
 class PipelineRunnerDeployment:
     """One pipeline-runner replica, configured by its `user_config`."""
 
-    def __init__(self) -> None:
-        """Log model-service lines as JSON; the replica waits for config."""
+    def __init__(self, access: InputAccess) -> None:
+        """Log model-service lines as JSON; the replica waits for config.
+
+        Args:
+            access: Builds the providers' input access from the replica's settings.
+        """
+        self._access = access
         self._replica: PipelineReplica | None = None
         configure_replica_logging()
 
@@ -60,7 +77,8 @@ class PipelineRunnerDeployment:
             user_config: `num_threads`, `max_concurrent_tasks` and
                 `shared_storage_roots`, validated as `ReplicaSettings`.
         """
-        self._replica = PipelineReplica(ReplicaSettings.model_validate(user_config))
+        settings = ReplicaSettings.model_validate(user_config)
+        self._replica = PipelineReplica(settings, access=self._access(settings))
 
     @fastapi.post(
         "/",
@@ -90,4 +108,14 @@ class PipelineRunnerDeployment:
         return await answer_http(self._replica.run(body))
 
 
-app = PipelineRunnerDeployment.bind()  # type: ignore[attr-defined]
+def runner_app(access: InputAccess) -> Any:
+    """The pipeline-runner application, bound with the providers' input access.
+
+    Args:
+        access: Builds the input access by kind from the replica's settings;
+            Serve pickles it, so it is a module-level function.
+
+    Returns:
+        The bound Serve application.
+    """
+    return PipelineRunnerDeployment.bind(access)  # type: ignore[attr-defined]

@@ -34,7 +34,7 @@ class ImportPathTests(unittest.TestCase):
         self.assertEqual(
             set(paths),
             {
-                "model_service.pipeline_runner.serve:app",
+                "model_service.composition.pipeline_runner:app",
                 "model_service.model_host.serve:app",
             },
         )

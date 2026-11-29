@@ -69,18 +69,17 @@ class PipelineReplica:
         self,
         settings: ReplicaSettings,
         *,
+        access: Mapping[InputAccessKind, InputAccessFactory],
         models: Callable[[str], DescribedModel] = RayModel,
-        access: Mapping[InputAccessKind, InputAccessFactory] | None = None,
         progress_interval_seconds: float = 10,
         cleanup_timeout_seconds: float = 10,
     ) -> None:
         """Take the replica's limits and allowed roots.
 
         Args:
-            settings: Threads and tiles in flight per run, and the
-                shared-storage roots requests may name.
+            settings: Threads and tiles in flight per run.
+            access: The providers' input access, by the kind each serves.
             models: Gives a model's handle by ID.
-            access: The input access by kind; by default every provider's.
             progress_interval_seconds: Time between two progress sends.
             cleanup_timeout_seconds: Time allowed for closing the access.
         """
@@ -88,7 +87,7 @@ class PipelineReplica:
             read_threads=settings.num_threads,
             in_flight=settings.max_concurrent_tasks,
         )
-        self._access = access if access is not None else _provider_access(settings)
+        self._access = access
         self._models = models
         self._progress_interval_seconds = progress_interval_seconds
         self._cleanup_timeout_seconds = cleanup_timeout_seconds
@@ -257,25 +256,6 @@ class PipelineReplica:
             )
         except Exception:
             logger.warning("input access cleanup failed", exc_info=True)
-
-
-def _provider_access(
-    settings: ReplicaSettings,
-) -> dict[InputAccessKind, InputAccessFactory]:
-    """Every provider's input access, by the kind each serves.
-
-    Args:
-        settings: The replica's settings, which the providers read.
-
-    Returns:
-        Access factory by input access kind.
-    """
-    from model_service.providers.registry import PROVIDERS
-
-    access: dict[InputAccessKind, InputAccessFactory] = {}
-    for provider in PROVIDERS:
-        access.update(provider.input_access(settings))
-    return access
 
 
 def _inputs(

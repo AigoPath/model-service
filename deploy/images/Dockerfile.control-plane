@@ -28,7 +28,7 @@ LABEL org.opencontainers.image.revision=${SOURCE_REVISION}
 COPY src/components components
 COPY src/model_service model_service
 # The lock's snapshot of the SDK's dependencies must still satisfy the SDK.
-RUN python -c "import model_service.control_plane.app_factory; from model_service.registry import default_registry; default_registry()"
+RUN python -c "import model_service.control_plane.app_factory, model_service.providers.empaia.control_plane, model_service.providers.standalone.control_plane; from model_service.registry import default_registry; default_registry()"
 
 RUN groupadd --gid 10001 control-plane \
     && useradd --uid 10001 --gid control-plane --no-create-home \
@@ -37,4 +37,4 @@ RUN groupadd --gid 10001 control-plane \
 USER 10001:10001
 EXPOSE 8080
 
-CMD ["uvicorn", "model_service.control_plane.main:app", "--host", "0.0.0.0", "--port", "8080", "--log-config", "/app/model_service/control_plane/log-config.json"]
+CMD ["uvicorn", "model_service.composition.control_plane:app", "--host", "0.0.0.0", "--port", "8080", "--log-config", "/app/model_service/control_plane/log-config.json"]

@@ -6,8 +6,8 @@ they subclass are the top-level `components` package, next to this one.
 
 One subpackage per process, plus what they share:
 
-- control_plane/: the control plane: HTTP routes, the catalog read from the mounted ConfigMap, and the
-  durable scheduler on PostgreSQL (control_plane/scheduler/), which calls the
+- control_plane/: the control plane: HTTP routes, the catalog read from the
+  mounted ConfigMap, and the durable scheduler on PostgreSQL (control_plane/scheduler/), which calls the
   pipeline runner over HTTP. Raw tiles go straight to Ray Serve
   (`POST /<model-id>/`), not through the control plane.
 - model_host/: the generic model host, one Serve app per model.
@@ -16,8 +16,10 @@ One subpackage per process, plus what they share:
   they name; every process loads them. The value types and their data formats
   are `components.value_types`.
 - slides/: the team's slide reading and tissue detection, for the pipeline's tiling and mask steps.
-- providers/: where inputs come from and results go (standalone, EMPAIA); they
-  plug into both the control plane and the pipeline runner.
+- providers/: where inputs come from and results go (standalone, EMPAIA);
+  each adds to the control plane and to the pipeline runner.
+- composition/: the composition roots, what uvicorn and Serve import; the
+  only modules that wire the providers into the processes.
 - contracts/: data shapes processes hand each other (invocation, result,
   failures, the pipeline runner's HTTP format), and the scheduler and
   provider interfaces.

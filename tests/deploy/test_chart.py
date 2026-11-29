@@ -212,7 +212,7 @@ def test_one_pipeline_runner_serves_the_deployed_pipelines() -> None:
     assert runner == {
         "name": "pipeline-runner",
         "route_prefix": "/pipelines",
-        "import_path": "model_service.pipeline_runner.serve:app",
+        "import_path": "model_service.composition.pipeline_runner:app",
         "deployments": [
             {
                 "name": "PipelineRunner",

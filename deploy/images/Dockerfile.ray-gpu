@@ -41,7 +41,7 @@ import onnxruntime, timm, torch, torchvision; \
 from ratiopath.masks.mask_builders import MaskBuilder; \
 from ratiopath.openslide import OpenSlide; \
 from ratiopath.tiling import grid_tiles; \
-import model_service.pipeline_runner.serve; \
+import model_service.composition.pipeline_runner; \
 import model_service.model_host.serve; \
 from model_service.registry import default_registry; default_registry(); \
 providers = onnxruntime.get_available_providers(); \

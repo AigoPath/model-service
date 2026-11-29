@@ -41,6 +41,7 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import SharedArtifact
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
+from model_service.providers.standalone.runner import input_access
 from tests.components.helpers import handles_for, mask_file, positional_slide
 from tests.support.paths import CATALOG, REPO
 
@@ -176,6 +177,7 @@ def run_case(case: Case, work_dir: Path) -> dict[str, dict[str, np.ndarray]]:
     handles = handles_for(resolved)
     replica = PipelineReplica(
         ReplicaSettings(shared_storage_roots=(work_dir,)),
+        access=input_access((work_dir,)),
         models=lambda model_id: handles[model_id],
     )
     request = PipelineRunRequest(

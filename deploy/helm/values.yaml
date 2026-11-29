@@ -26,7 +26,7 @@ modelSettings:
 # the render fails naming them. With none, the pipeline runner isn't rendered.
 pipelines: ["*"]
 
-# The one pipeline runner (`pipeline_runner.serve:app`, route /pipelines) that
+# The one pipeline runner (`composition.pipeline_runner:app`, route /pipelines) that
 # executes every deployed pipeline: its Ray Serve deployment options, and as
 # `userConfig` the threads reading tiles and the tiles in flight per run (a run
 # raises the latter to its largest model batch, so batches can fill).

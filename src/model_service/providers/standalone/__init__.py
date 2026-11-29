@@ -1,6 +1,7 @@
 """The standalone provider: callers name files on shared storage and read results there.
 
-- provider.py: the provider, loaded by both processes; shared-storage input access.
-- adapter.py: admission and finish, control plane only.
+- control_plane.py: the scheduler adapter, for the composition root.
+- runner.py: shared-storage input access, for the composition root.
+- adapter.py: admission and finish.
 - shared_storage.py: paths below the allowed roots and the attempts directory.
 """

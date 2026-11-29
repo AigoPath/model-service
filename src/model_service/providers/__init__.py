@@ -1,8 +1,13 @@
 """Where run inputs come from and results go: standalone shared storage and EMPAIA.
 
-- provider.py: the provider contract: Provider, ProviderAdapter (how the
-  scheduler admits and finishes its jobs), and every method a provider writes.
-- registry.py: the providers this deployment composes.
-- standalone/: the standalone provider and its shared-storage file access.
-- empaia/: the EMPAIA provider.
+A provider imports contracts/, http/ and catalog/, never the control plane or
+the pipeline runner. It exposes two modules that the composition roots
+(model_service/composition/) wire in:
+
+- `control_plane`: its scheduler adapter (contracts.provider.ProviderAdapter),
+  routes and background work;
+- `runner`: its input access by kind (contracts.input_access).
+
+- standalone/: shared-storage inputs and outputs.
+- empaia/: jobs from EMPAIA's Job Execution Service.
 """

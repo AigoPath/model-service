@@ -7,6 +7,12 @@ top-level `components` package every process scans, with its value types.
 `components` imports nothing from `model_service` at run time, inside functions
 included; the EMPAIA converters and publishers reach the provider through
 `components.EmpaiaJobGateway`.
+
+The packages of `model_service` form one graph (arrows mean "imports"):
+components <- registry <- catalog <- contracts <- http <- control_plane |
+pipeline_runner | providers/* <- composition (+ reference). `LAYERS` lists
+what each package may not import, type-only imports included; only the
+composition roots name the providers.
 """
 
 from __future__ import annotations
@@ -67,6 +73,47 @@ def runtime_imports(path: Path) -> list[str]:
     return found
 
 
+def all_imports(path: Path) -> list[str]:
+    """The modules a file imports anywhere, `if TYPE_CHECKING:` blocks and functions included."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            found.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found.append(node.module)
+    return found
+
+
+def imported_names(path: Path) -> set[str]:
+    """Every module or name a file imports, qualified: `from a import b` gives `a` and `a.b`."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return names
+
+
+SERVICE = SRC / "model_service"
+# Each package of `model_service`, and the packages it may not import.
+LAYERS = {
+    "contracts": (
+        "catalog",
+        "http",
+        "control_plane",
+        "pipeline_runner",
+        "providers",
+        "composition",
+    ),
+    "http": ("control_plane", "pipeline_runner", "providers", "composition"),
+    "control_plane": ("pipeline_runner", "providers", "composition"),
+    "pipeline_runner": ("control_plane", "providers", "composition"),
+    "providers": ("control_plane", "pipeline_runner", "composition"),
+}
+
+
 def under(modules: set[str], *packages: str) -> list[str]:
     """The modules that are one of `packages` or inside them."""
     return sorted(
@@ -75,8 +122,43 @@ def under(modules: set[str], *packages: str) -> list[str]:
 
 
 class ProcessBoundaryTests(unittest.TestCase):
+    def test_each_package_imports_only_the_layers_below_it(self) -> None:
+        offenders = [
+            f"{path.relative_to(SRC)}: {module}"
+            for package, forbidden in LAYERS.items()
+            for path in sorted((SERVICE / package).rglob("*.py"))
+            for module in all_imports(path)
+            if under({module}, *(f"model_service.{name}" for name in forbidden))
+        ]
+
+        self.assertEqual(offenders, [])
+
+    def test_every_provider_is_wired_into_both_composition_roots(self) -> None:
+        """A provider missing from one root would serve jobs the other process can't run."""
+        providers = sorted(
+            path.name
+            for path in (SERVICE / "providers").iterdir()
+            if (path / "__init__.py").exists()
+        )
+        for root, module in (
+            ("control_plane", "control_plane"),
+            ("pipeline_runner", "runner"),
+        ):
+            with self.subTest(root):
+                named = imported_names(SERVICE / "composition" / f"{root}.py")
+                wired = [
+                    name
+                    for name in providers
+                    if f"model_service.providers.{name}.{module}" in named
+                ]
+                self.assertEqual(wired, providers)
+
     def test_the_control_plane_loads_no_ray_and_no_replica_code(self) -> None:
-        modules = loaded_modules("model_service.control_plane.app_factory")
+        modules = loaded_modules(
+            "model_service.control_plane.app_factory, "
+            "model_service.providers.standalone.control_plane, "
+            "model_service.providers.empaia.control_plane"
+        )
 
         self.assertEqual(
             under(
@@ -164,9 +246,12 @@ class ProcessBoundaryTests(unittest.TestCase):
         )
 
     def test_the_replicas_load_no_control_plane_code(self) -> None:
-        for serve in ("pipeline_runner", "model_host"):
+        for serve in (
+            "model_service.composition.pipeline_runner",
+            "model_service.model_host.serve",
+        ):
             with self.subTest(serve):
-                modules = loaded_modules(f"model_service.{serve}.serve")
+                modules = loaded_modules(serve)
                 self.assertEqual(under(modules, "model_service.control_plane"), [])
 
     def test_the_model_replica_loads_no_runner_or_slide_code(self) -> None:
