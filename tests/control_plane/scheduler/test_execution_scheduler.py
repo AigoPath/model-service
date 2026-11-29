@@ -14,7 +14,18 @@ from model_service.contracts.invocation import (
     ExecutionContext,
     Invocation,
 )
+from model_service.contracts.provider import ProviderAdapter
 from model_service.contracts.result import RunResult, SharedArtifact
+from model_service.contracts.scheduling import (
+    ExecutionStatus,
+    PipelineScheduleRequest,
+    PreparedInvocation,
+    ProviderCancellation,
+    ProviderFailure,
+    ProviderFinishFailureError,
+    ProviderSuccess,
+    SubmissionIdentity,
+)
 from model_service.control_plane.scheduler.dispatch import (
     ConfirmedRejectionError,
     RemoteFailureError,
@@ -26,22 +37,11 @@ from model_service.control_plane.scheduler.internal_state import (
     RetryPolicy,
     WorkKind,
 )
-from model_service.control_plane.scheduler.public import (
-    PipelineScheduleRequest,
-    PreparedInvocation,
-    ProviderCancellation,
-    ProviderFailure,
-    ProviderFinishFailureError,
-    ProviderSuccess,
-    SubmissionIdentity,
-)
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
-from model_service.control_plane.scheduler.status import ExecutionStatus
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
 from model_service.control_plane.scheduler.worker import ExecutionWorker
-from model_service.providers.provider import ProviderAdapter
 from model_service.providers.standalone.adapter import StandaloneProviderAdapter
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
 from tests.support.memory_repository import FakeDispatch, InMemoryExecutionRepository
@@ -56,7 +56,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from model_service.contracts.json_values import JsonValue
-    from model_service.control_plane.scheduler.public import (
+    from model_service.contracts.scheduling import (
         BeforeMutation,
         ProviderFinishOutcome,
     )

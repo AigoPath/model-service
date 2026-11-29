@@ -6,7 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Never
 
 from components import EmpaiaGatewayError
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     InvalidScheduleRequestError,
     SchedulingUnavailableError,
 )

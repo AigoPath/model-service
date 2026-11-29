@@ -15,20 +15,20 @@ from uuid import uuid4
 
 from components import InvalidInvocation
 from model_service.contracts.log_context import EXECUTION_ID
+from model_service.contracts.scheduling import (
+    ExecutionStatus,
+    ExecutionView,
+    InvalidScheduleRequestError,
+    ScheduleResult,
+    SchedulingUnavailableError,
+)
 from model_service.control_plane.pipeline_requests import prepared_run
 from model_service.control_plane.scheduler.internal_state import (
     Admission,
     ExecutionRecord,
     WorkKind,
 )
-from model_service.control_plane.scheduler.public import (
-    ExecutionView,
-    InvalidScheduleRequestError,
-    ScheduleResult,
-    SchedulingUnavailableError,
-)
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
-from model_service.control_plane.scheduler.status import ExecutionStatus
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
@@ -40,17 +40,19 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 
     from model_service.contracts.invocation import Invocation
-    from model_service.control_plane.scheduler.protocols import PipelineDispatch
-    from model_service.control_plane.scheduler.public import (
-        PipelineResolver,
+    from model_service.contracts.provider import ProviderAdapter
+    from model_service.contracts.scheduling import (
         PipelineScheduleRequest,
         ProviderName,
         SubmissionIdentity,
     )
+    from model_service.control_plane.scheduler.protocols import (
+        PipelineDispatch,
+        PipelineResolver,
+    )
     from model_service.control_plane.scheduler.store.repository import (
         ExecutionRepository,
     )
-    from model_service.providers.provider import ProviderAdapter
 
 
 REPOSITORY_UNAVAILABLE = "execution repository is temporarily unavailable"

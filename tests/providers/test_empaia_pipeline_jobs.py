@@ -20,8 +20,8 @@ from httpx import ASGITransport, AsyncClient
 from components import DirectAccess
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.contracts.scheduling import Priority
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
-from model_service.control_plane.scheduler.public import Priority
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.worker import ExecutionWorker
 from model_service.pipeline_runner.replica import PipelineReplica

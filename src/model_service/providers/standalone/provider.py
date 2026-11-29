@@ -17,14 +17,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from model_service.catalog import Catalog
+    from model_service.contracts.input_access import InputAccessFactory
     from model_service.control_plane.scheduler.settings import SchedulerSettings
     from model_service.pipeline_runner.settings import ReplicaSettings
-    from model_service.providers.input_access import InputAccessFactory
     from model_service.providers.provider import ControlPlaneContribution
-
-
-# The provider name of requests made through the public pipeline routes.
-STANDALONE_PROVIDER = "standalone"
 
 
 class StandaloneProvider(Provider):

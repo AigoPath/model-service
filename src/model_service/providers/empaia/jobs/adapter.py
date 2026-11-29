@@ -33,8 +33,9 @@ from model_service.contracts.invocation import (
     ProviderInput,
 )
 from model_service.contracts.json_values import is_json_value
+from model_service.contracts.provider import ProviderAdapter
 from model_service.contracts.result import SharedArtifact
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     InvalidScheduleRequestError,
     PipelineScheduleRequest,
     PreparedInvocation,
@@ -75,7 +76,6 @@ from model_service.providers.empaia.jobs.payload import (
     job_context,
     schedule_payload,
 )
-from model_service.providers.provider import ProviderAdapter
 from model_service.registry.empaia import publisher
 
 
@@ -87,7 +87,7 @@ if TYPE_CHECKING:
     from model_service.catalog.pipelines import Pipeline
     from model_service.contracts.json_values import JsonValue
     from model_service.contracts.result import RunResult
-    from model_service.control_plane.scheduler.public import BeforeMutation
+    from model_service.contracts.scheduling import BeforeMutation
     from model_service.providers.empaia.app_service.gateway import (
         ComponentUse,
         EmpaiaGateway,
@@ -398,7 +398,7 @@ class EmpaiaProviderAdapter(ProviderAdapter):
             EmpaiaGatewayError: Not retryable if the result doesn't match the
                 pipeline.
         """
-        if set(outcome.result.outputs) != {outcome.target.pipeline["output"]}:
+        if set(outcome.result.outputs) != {outcome.output}:
             raise EmpaiaGatewayError.invalid(
                 "EMPAIA job result does not match its pipeline's output"
             )

@@ -1,32 +1,55 @@
-"""What callers and providers see: requests, views, admission and outcome types, errors.
+"""The scheduler as callers and providers see it: requests, views, outcomes, errors.
 
-Lease fields and protected provider context live in internal_state.py and never appear
-in an ExecutionView; statuses and error codes are in status.py.
+`Scheduler` is what routes call; the control plane's ExecutionScheduler
+implements it. `ProviderAdapter` (provider.py) admits and finishes a
+provider's jobs with the types here. Lease fields and protected provider
+context stay in the control plane and never appear in an ExecutionView.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from enum import IntEnum
-from typing import TYPE_CHECKING
+from enum import IntEnum, StrEnum
+from typing import TYPE_CHECKING, Protocol
 
 from model_service.contracts.invocation import Invocation
 from model_service.contracts.json_values import JsonValue
 from model_service.contracts.result import RunResult
-from model_service.control_plane.scheduler.status import ExecutionStatus
 
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from model_service.catalog.pipelines import ResolvedPipeline
-    from model_service.contracts.json_values import JsonObject
-    from model_service.control_plane.scheduler.targets import ExecutionTarget
-
 
 # The integration a scheduled execution belongs to; each provider names itself.
 type ProviderName = str
+
+# The provider of requests made through the public pipeline routes.
+STANDALONE: ProviderName = "standalone"
+
+
+class ExecutionStatus(StrEnum):
+    """Where an execution is in its lifecycle."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+    @property
+    def terminal(self) -> bool:
+        """Whether an execution in this status is finished for good."""
+        return self in TERMINAL_STATUSES
+
+
+TERMINAL_STATUSES = (
+    ExecutionStatus.SUCCEEDED,
+    ExecutionStatus.FAILED,
+    ExecutionStatus.CANCELLED,
+)
+"""The statuses an execution never leaves."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,11 +72,6 @@ class PipelineScheduleRequest:
     body: dict[str, JsonValue]
     requested_timeout_seconds: int | None = None
     idempotency_key: str | None = None
-
-
-type PipelineResolver = Callable[[str, JsonObject | None], ResolvedPipeline]
-"""Resolve a deployed pipeline with parameter values (None keeps the defaults),
-raising UnknownPipelineError or InvalidInvocation."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,8 +188,8 @@ class ProviderSuccess:
     """Give provider finish the durable result to publish."""
 
     result: RunResult
-    # What produced it: the pipeline document says what each output is.
-    target: ExecutionTarget
+    # The pipeline's output, by name: what the provider publishes.
+    output: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,3 +228,39 @@ class ProviderFinishFailureError(RuntimeError):
         self.safe_message = safe_message
         self.retryable = retryable
         self.outcome_unknown = outcome_unknown
+
+
+class Scheduler(Protocol):
+    """What routes need from the execution scheduler; tests pass fakes."""
+
+    @property
+    def alive(self) -> bool:
+        """Whether the scheduler's worker is still running."""
+        ...
+
+    async def check_ready(self) -> None:
+        """Check that durable storage is reachable."""
+        ...
+
+    async def schedule(self, request: PipelineScheduleRequest) -> ScheduleResult:
+        """Admit a durable pipeline execution, or return the one its idempotency key names.
+
+        Args:
+            request: The schedule request.
+
+        Returns:
+            The execution and whether this request created it.
+        """
+        ...
+
+    async def get(self, execution_id: str) -> ExecutionView:
+        """Read one execution."""
+        ...
+
+    async def get_many(self, execution_ids: list[str]) -> list[ExecutionView]:
+        """Read the listed executions that exist."""
+        ...
+
+    async def cancel(self, execution_id: str) -> ExecutionView:
+        """Cancel an execution."""
+        ...

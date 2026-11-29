@@ -9,6 +9,14 @@ from httpx import ASGITransport, AsyncClient
 
 from model_service.catalog import Catalog
 from model_service.contracts.failures import UnknownPipelineError
+from model_service.contracts.scheduling import (
+    ExecutionError,
+    ExecutionStatus,
+    ExecutionView,
+    PipelineScheduleRequest,
+    ScheduleResult,
+    UnknownExecutionError,
+)
 from model_service.control_plane.app_factory import create_app
 from model_service.control_plane.http.auth import (
     Access,
@@ -16,14 +24,6 @@ from model_service.control_plane.http.auth import (
     Authenticator,
     Principal,
 )
-from model_service.control_plane.scheduler.public import (
-    ExecutionError,
-    ExecutionView,
-    PipelineScheduleRequest,
-    ScheduleResult,
-    UnknownExecutionError,
-)
-from model_service.control_plane.scheduler.status import ExecutionStatus
 from model_service.providers.empaia.jobs.routes import create_router
 
 

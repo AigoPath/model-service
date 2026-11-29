@@ -14,8 +14,8 @@ moves it through processing and provider finish.
 | `worker.py`, `running_work.py` | Claim loop, lease renewal, dispatch, settlement |
 | `dispatch.py` | Calling the pipeline runner over HTTP |
 | `transitions/` | Every state change: admit, claim, renew, settle, cancel, lease recovery, deadlines. `ExecutionTransitions` holds one object per concern (`admission`, `leases`, `outcomes`, `expiry`); leases and outcomes get the expiry object for deadline checks |
-| `public.py`, `internal_state.py`, `status.py` | Public request/view types, internal records, statuses |
-| `protocols.py` | The `Scheduler` interface the control plane uses |
+| `internal_state.py`, `status.py` | Internal records, the scheduler's error codes |
+| `protocols.py` | `PipelineResolver` and `PipelineDispatch`, what the scheduler resolves and runs pipelines through |
 | `queue.py` | Which work is due, which attempt is claimed next (provider work first, then processing with a free slot in each pool), what maintenance fixes |
 | `store/repository.py` | `ExecutionRepository`: every operation (admit, claim, renew, settle, cancel, maintain) as one transaction over a storage, applying `queue.py` and `transitions/`; encrypts provider contexts and drops them once work ends |
 | `store/storage.py` | What a storage must do: read and write records in transactions, and serialize claims |
@@ -24,7 +24,9 @@ moves it through processing and provider finish.
 | `store/migrations/` | Yoyo migrations, applied at startup ([guide](store/migrations/README.md)) |
 | `store/protected_context.py` | AES-GCM encryption of provider secrets at rest |
 
-The provider interface (identify, prepare, finish) is `providers/provider.py`.
+Request and view types, statuses and the `Scheduler` interface routes use are
+in `contracts/scheduling.py`; the provider interface (identify, prepare,
+finish) is `contracts/provider.py`.
 
 ## Lifecycle
 

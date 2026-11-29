@@ -8,25 +8,25 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Header
 
 from model_service.contracts.failures import UnknownPipelineError
+from model_service.contracts.scheduling import (
+    InvalidScheduleRequestError,
+    ScheduleConflictError,
+    SchedulingUnavailableError,
+)
 from model_service.control_plane.http.errors import (
     ApiErrorCode,
     http_error,
     lookup_error,
     unavailable,
 )
-from model_service.control_plane.scheduler.public import (
-    InvalidScheduleRequestError,
-    ScheduleConflictError,
-    SchedulingUnavailableError,
-)
 
 
 if TYPE_CHECKING:
     from fastapi import Response
 
-    from model_service.control_plane.scheduler.protocols import Scheduler
-    from model_service.control_plane.scheduler.public import (
+    from model_service.contracts.scheduling import (
         PipelineScheduleRequest,
+        Scheduler,
         ScheduleResult,
     )
 

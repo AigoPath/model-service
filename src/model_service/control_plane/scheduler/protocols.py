@@ -1,58 +1,25 @@
-"""What the control plane's and providers' routes need from the scheduler, and what it runs pipelines through.
+"""How the scheduler resolves pipelines and runs them.
 
-ExecutionScheduler implements `Scheduler` and HTTPPipelineDispatch implements
-`PipelineDispatch`; each documents its methods. Tests pass fakes.
+HTTPPipelineDispatch implements `PipelineDispatch`; tests pass fakes. The
+`Scheduler` routes call is in contracts/scheduling.py.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 
 if TYPE_CHECKING:
+    from model_service.catalog.pipelines import ResolvedPipeline
+    from model_service.contracts.json_values import JsonObject
     from model_service.contracts.pipeline_http import PipelineRunRequest
     from model_service.contracts.result import RunResult
-    from model_service.control_plane.scheduler.public import (
-        ExecutionView,
-        PipelineScheduleRequest,
-        ScheduleResult,
-    )
 
 
-class Scheduler(Protocol):
-    """What the control plane needs from the execution scheduler."""
-
-    @property
-    def alive(self) -> bool:
-        """Whether the scheduler's worker is still running."""
-        ...
-
-    async def check_ready(self) -> None:
-        """Check that durable storage is reachable."""
-        ...
-
-    async def schedule(self, request: PipelineScheduleRequest) -> ScheduleResult:
-        """Admit a durable pipeline execution, or return the one its idempotency key names.
-
-        Args:
-            request: The schedule request.
-
-        Returns:
-            The execution and whether this request created it.
-        """
-        ...
-
-    async def get(self, execution_id: str) -> ExecutionView:
-        """Read one execution."""
-        ...
-
-    async def get_many(self, execution_ids: list[str]) -> list[ExecutionView]:
-        """Read the listed executions that exist."""
-        ...
-
-    async def cancel(self, execution_id: str) -> ExecutionView:
-        """Cancel an execution."""
-        ...
+type PipelineResolver = Callable[[str, JsonObject | None], ResolvedPipeline]
+"""Resolve a deployed pipeline with parameter values (None keeps the defaults),
+raising UnknownPipelineError or InvalidInvocation."""
 
 
 class PipelineDispatch(Protocol):
@@ -62,7 +29,7 @@ class PipelineDispatch(Protocol):
         """Run one resolved pipeline and return its result.
 
         Args:
-            request: The resolved pipeline, invocation and execution context.
+            request: The resolved document, the invocation and the attempt.
 
         Returns:
             The run's result.

@@ -8,17 +8,14 @@ from datetime import UTC, datetime, timedelta
 
 from model_service.contracts.invocation import InputAccessContext, Invocation
 from model_service.contracts.result import RunResult
+from model_service.contracts.scheduling import ExecutionStatus, SubmissionIdentity
 from model_service.control_plane.scheduler.internal_state import (
     Admission,
     ExecutionRecord,
     RetryPolicy,
     WorkKind,
 )
-from model_service.control_plane.scheduler.public import SubmissionIdentity
-from model_service.control_plane.scheduler.status import (
-    ExecutionErrorCode,
-    ExecutionStatus,
-)
+from model_service.control_plane.scheduler.status import ExecutionErrorCode
 from model_service.control_plane.scheduler.transitions.execution_transitions import (
     ExecutionTransitions,
 )

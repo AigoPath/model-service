@@ -1,31 +1,8 @@
-"""The statuses and error codes of an execution."""
+"""The error codes the scheduler fails an execution with; statuses are in contracts/scheduling.py."""
 
 from __future__ import annotations
 
 from enum import StrEnum
-
-
-class ExecutionStatus(StrEnum):
-    """Where an execution is in its lifecycle."""
-
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-
-    @property
-    def terminal(self) -> bool:
-        """Whether an execution in this status is finished for good."""
-        return self in TERMINAL_STATUSES
-
-
-TERMINAL_STATUSES = (
-    ExecutionStatus.SUCCEEDED,
-    ExecutionStatus.FAILED,
-    ExecutionStatus.CANCELLED,
-)
-"""The statuses an execution never leaves."""
 
 
 class ExecutionErrorCode(StrEnum):

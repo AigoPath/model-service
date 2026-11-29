@@ -12,8 +12,8 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from model_service.contracts.scheduling import ScheduleConflictError
 from model_service.control_plane.scheduler.internal_state import AdmissionResult
-from model_service.control_plane.scheduler.public import ScheduleConflictError
 from model_service.control_plane.scheduler.queue import WorkQueue
 from model_service.control_plane.scheduler.transitions.execution_transitions import (
     ExecutionTransitions,
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection
     from datetime import timedelta
 
+    from model_service.contracts.scheduling import SubmissionIdentity
     from model_service.control_plane.scheduler.internal_state import (
         Admission,
         ExecutionRecord,
@@ -32,7 +33,6 @@ if TYPE_CHECKING:
         Settlement,
         WorkClaim,
     )
-    from model_service.control_plane.scheduler.public import SubmissionIdentity
     from model_service.control_plane.scheduler.store.protected_context import (
         ProtectedContextCipher,
     )

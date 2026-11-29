@@ -9,6 +9,10 @@ import pytest
 
 from model_service.contracts.invocation import InputAccessContext, Invocation
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
+from model_service.contracts.scheduling import (
+    Priority,
+    SubmissionIdentity,
+)
 from model_service.control_plane.scheduler.internal_state import (
     Admission,
     ProcessingRejected,
@@ -19,10 +23,6 @@ from model_service.control_plane.scheduler.internal_state import (
     StaleWorkClaimError,
     WorkClaim,
     WorkKind,
-)
-from model_service.control_plane.scheduler.public import (
-    Priority,
-    SubmissionIdentity,
 )
 from tests.support.memory_repository import TEST_CIPHER, InMemoryExecutionRepository
 from tests.support.scheduling import stored_target

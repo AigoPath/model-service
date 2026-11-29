@@ -21,6 +21,10 @@ import pytest
 from components import InvalidInvocation
 from components.value_types import scores as score_grid
 from model_service.contracts.failures import FailureCode, RunFailure
+from model_service.contracts.input_access import (
+    InputAccess,
+    InputAccessFactory,
+)
 from model_service.contracts.invocation import (
     ExecutionContext,
     InputAccessContext,
@@ -31,7 +35,6 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from model_service.providers.input_access import InputAccess, InputAccessFactory
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
 from tests.components.helpers import FakeHandle, fake_slide
 from tests.support.pipeline_catalog import model_file, resolve

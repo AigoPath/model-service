@@ -80,6 +80,11 @@ class ExecutionTarget:
         """The pools an attempt takes a slot in, sorted."""
         return capacity_keys(self.pipeline_id, self.models)
 
+    @property
+    def output(self) -> str:
+        """The name of the output the resolved document writes."""
+        return str(self.pipeline["output"])
+
 
 def capacity_keys(pipeline_id: str, models: tuple[str, ...]) -> tuple[CapacityKey, ...]:
     """The pools a run of a pipeline takes a slot in, sorted.

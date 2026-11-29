@@ -13,8 +13,10 @@ from model_service.control_plane.pipeline_requests import prepared_run
 if TYPE_CHECKING:
     from model_service.contracts.result import RunResult
     from model_service.control_plane.routes.v1.pipelines import ImmediatePipelineRequest
-    from model_service.control_plane.scheduler.protocols import PipelineDispatch
-    from model_service.control_plane.scheduler.public import PipelineResolver
+    from model_service.control_plane.scheduler.protocols import (
+        PipelineDispatch,
+        PipelineResolver,
+    )
 
 
 class SynchronousPipelineService:

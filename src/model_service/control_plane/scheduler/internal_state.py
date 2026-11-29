@@ -11,7 +11,7 @@ from datetime import timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     Priority,
     ProviderName,
     SubmissionIdentity,
@@ -24,8 +24,7 @@ if TYPE_CHECKING:
     from model_service.contracts.invocation import Invocation
     from model_service.contracts.json_values import JsonValue
     from model_service.contracts.result import RunResult
-    from model_service.control_plane.scheduler.public import ExecutionError
-    from model_service.control_plane.scheduler.status import ExecutionStatus
+    from model_service.contracts.scheduling import ExecutionError, ExecutionStatus
     from model_service.control_plane.scheduler.targets import ExecutionTarget
 
 

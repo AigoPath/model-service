@@ -17,14 +17,13 @@ from model_service.contracts.invocation import (
     SharedPathInput,
 )
 from model_service.contracts.result import RunResult, SharedArtifact
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     ExecutionError,
     ProviderFailure,
     ProviderSuccess,
 )
 from model_service.providers.standalone.adapter import StandaloneProviderAdapter
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
-from tests.support.scheduling import stored_target
 
 
 if TYPE_CHECKING:
@@ -202,7 +201,7 @@ class SharedStorageTests(unittest.IsolatedAsyncioTestCase):
         await write("failed")
         success = ProviderSuccess(
             RunResult({"heatmap": SharedArtifact(str(await write("accepted")))}),
-            stored_target("prostate-heatmap", ("prostate-classifier-1",)),
+            "heatmap",
         )
         finish = StandaloneProviderAdapter(self.adapter).finish
 

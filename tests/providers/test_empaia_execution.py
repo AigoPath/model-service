@@ -26,19 +26,19 @@ from components import DirectAccess, EmpaiaGatewayError
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.control_plane.scheduler.dispatch import (
-    HTTPPipelineDispatch,
-    RemoteFailureError,
-)
-from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
-from model_service.control_plane.scheduler.internal_state import RetryPolicy
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     InvalidScheduleRequestError,
     PipelineScheduleRequest,
     Priority,
     ScheduleConflictError,
     SchedulingUnavailableError,
 )
+from model_service.control_plane.scheduler.dispatch import (
+    HTTPPipelineDispatch,
+    RemoteFailureError,
+)
+from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
+from model_service.control_plane.scheduler.internal_state import RetryPolicy
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.worker import ExecutionWorker
 from model_service.pipeline_runner.http_errors import answer_http
@@ -64,8 +64,8 @@ if TYPE_CHECKING:
     from model_service.catalog import Catalog
     from model_service.contracts.json_values import JsonValue
     from model_service.contracts.result import RunResult
+    from model_service.contracts.scheduling import ExecutionView
     from model_service.control_plane.scheduler.protocols import PipelineDispatch
-    from model_service.control_plane.scheduler.public import ExecutionView
     from model_service.providers.empaia.app_service.gateway import MutationGuard
 
 

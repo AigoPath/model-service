@@ -8,13 +8,12 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from model_service.contracts.result import RunResult
+from model_service.contracts.scheduling import ExecutionStatus, PipelineScheduleRequest
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.internal_state import (
     RenewDirective,
     RetryPolicy,
 )
-from model_service.control_plane.scheduler.public import PipelineScheduleRequest
-from model_service.control_plane.scheduler.status import ExecutionStatus
 from tests.support.memory_repository import FakeDispatch, InMemoryExecutionRepository
 from tests.support.scheduling import (
     MutableClock,
@@ -25,7 +24,7 @@ from tests.support.scheduling import (
 
 if TYPE_CHECKING:
     from model_service.contracts.invocation import ExecutionContext, Invocation
-    from model_service.control_plane.scheduler.public import ScheduleResult
+    from model_service.contracts.scheduling import ScheduleResult
     from tests.support.memory_repository import Handler
 
 

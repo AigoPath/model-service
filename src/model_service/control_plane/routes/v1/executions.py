@@ -11,17 +11,15 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter
 from pydantic import Field
 
+from model_service.contracts.scheduling import ExecutionView
 from model_service.control_plane.http.auth import Access, Action
 from model_service.control_plane.http.errors import (
     ERRORS,
 )
-from model_service.control_plane.scheduler.public import (
-    ExecutionView,
-)
 
 
 if TYPE_CHECKING:
-    from model_service.control_plane.scheduler.protocols import Scheduler
+    from model_service.contracts.scheduling import Scheduler
 
 
 MAX_LOOKUP_IDS = 1000

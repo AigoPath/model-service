@@ -18,12 +18,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from model_service.control_plane.scheduler.internal_state import ExecutionRecord
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     ExecutionError,
     SubmissionIdentity,
     UnknownExecutionError,
 )
+from model_service.control_plane.scheduler.internal_state import ExecutionRecord
 from model_service.control_plane.scheduler.store.migrate import (
     initialize_execution_schema,
 )

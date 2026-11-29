@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from model_service.catalog.pipelines import resolve_run
+from model_service.contracts.scheduling import STANDALONE, SchedulingUnavailableError
 from model_service.control_plane.catalog_mount import (
     CatalogState,
     CatalogStatus,
@@ -37,7 +38,6 @@ from model_service.control_plane.routes.v1 import executions, models, pipelines
 from model_service.control_plane.scheduler.dispatch import HTTPPipelineDispatch
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.internal_state import RetryPolicy
-from model_service.control_plane.scheduler.public import SchedulingUnavailableError
 from model_service.control_plane.scheduler.settings import SchedulerSettings
 from model_service.control_plane.scheduler.store.protected_context import (
     ProtectedContextCipher,
@@ -46,7 +46,6 @@ from model_service.control_plane.scheduler.store.repository import ExecutionRepo
 from model_service.control_plane.scheduler.targets import CapacityKind
 from model_service.control_plane.synchronous_runs import SynchronousPipelineService
 from model_service.providers.registry import PROVIDERS
-from model_service.providers.standalone.provider import STANDALONE_PROVIDER
 
 
 if TYPE_CHECKING:
@@ -57,8 +56,8 @@ if TYPE_CHECKING:
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import ResolvedPipeline
     from model_service.contracts.json_values import JsonObject
-    from model_service.control_plane.scheduler.protocols import Scheduler
-    from model_service.control_plane.scheduler.public import PipelineResolver
+    from model_service.contracts.scheduling import Scheduler
+    from model_service.control_plane.scheduler.protocols import PipelineResolver
     from model_service.control_plane.scheduler.store.storage import ExecutionStorage
     from model_service.control_plane.scheduler.targets import (
         CapacityKey,
@@ -265,9 +264,7 @@ def create_app(
 
     app.include_router(models.create_router(catalog, access))
     app.include_router(
-        pipelines.create_router(
-            catalog, pipeline_runner, scheduler, access, STANDALONE_PROVIDER
-        )
+        pipelines.create_router(catalog, pipeline_runner, scheduler, access, STANDALONE)
     )
     for routes in provider_routes:
         app.include_router(routes(scheduler))

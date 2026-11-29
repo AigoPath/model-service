@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Never
 
+from model_service.contracts.scheduling import ExecutionError, ExecutionStatus
 from model_service.control_plane.scheduler.internal_state import (
     ExecutionRecord,
     RenewDirective,
@@ -13,11 +14,7 @@ from model_service.control_plane.scheduler.internal_state import (
     WorkClaim,
     WorkKind,
 )
-from model_service.control_plane.scheduler.public import ExecutionError
-from model_service.control_plane.scheduler.status import (
-    ExecutionErrorCode,
-    ExecutionStatus,
-)
+from model_service.control_plane.scheduler.status import ExecutionErrorCode
 
 
 if TYPE_CHECKING:

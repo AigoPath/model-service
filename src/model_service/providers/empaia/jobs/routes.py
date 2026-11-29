@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Header, Response, status
 from pydantic import Field
 
+from model_service.contracts.scheduling import ExecutionStatus, PipelineScheduleRequest
 from model_service.control_plane.http.auth import Access, Action
 from model_service.control_plane.http.errors import (
     ERRORS,
@@ -25,18 +26,13 @@ from model_service.control_plane.http.errors import (
     http_error,
 )
 from model_service.control_plane.http.scheduling import submit
-from model_service.control_plane.scheduler.public import (
-    PipelineScheduleRequest,
-)
-from model_service.control_plane.scheduler.status import ExecutionStatus
 from model_service.providers.empaia.app_service.gateway import PROVIDER_NAME
 from model_service.providers.empaia.jobs.payload import EmpaiaSchedulePayload
 
 
 if TYPE_CHECKING:
     from model_service.contracts.json_values import JsonValue
-    from model_service.control_plane.scheduler.protocols import Scheduler
-    from model_service.control_plane.scheduler.public import ExecutionView
+    from model_service.contracts.scheduling import ExecutionView, Scheduler
 
 
 @dataclass(frozen=True, slots=True)

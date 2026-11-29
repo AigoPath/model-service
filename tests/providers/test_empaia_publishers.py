@@ -20,11 +20,10 @@ from components import EmpaiaGatewayError, EmpaiaOutput
 from components.value_types import scores as score_grid
 from components.value_types import value
 from model_service.contracts.result import RunResult, SharedArtifact
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     ProviderFinishFailureError,
     ProviderSuccess,
 )
-from model_service.control_plane.scheduler.targets import ExecutionTarget
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.registry.empaia import publisher
 from tests.support.empaia_fixtures import SLIDE_ID, slide_info
@@ -219,10 +218,7 @@ class PrimitiveTests(unittest.IsolatedAsyncioTestCase):
 def pipeline_success(
     outputs: dict[str, SharedArtifact], output: str
 ) -> ProviderSuccess:
-    return ProviderSuccess(
-        RunResult(outputs=dict(outputs)),
-        ExecutionTarget("a1", ("m1",), "digest", {"output": output}),
-    )
+    return ProviderSuccess(RunResult(outputs=dict(outputs)), output)
 
 
 def admitted(**outputs: dict[str, Any]) -> dict[str, Any]:

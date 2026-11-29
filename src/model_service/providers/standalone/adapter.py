@@ -28,8 +28,10 @@ from model_service.contracts.invocation import (
     ExecutionContext,
     SharedPathInput,
 )
+from model_service.contracts.provider import ProviderAdapter
 from model_service.contracts.result import RunResult, SharedArtifact
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
+    STANDALONE,
     InvalidScheduleRequestError,
     PipelineScheduleRequest,
     PreparedInvocation,
@@ -38,8 +40,6 @@ from model_service.control_plane.scheduler.public import (
     SubmissionIdentity,
 )
 from model_service.directories import make_shared_directory, remove_directory
-from model_service.providers.provider import ProviderAdapter
-from model_service.providers.standalone.provider import STANDALONE_PROVIDER
 from model_service.providers.standalone.shared_storage import (
     ATTEMPTS_DIR,
     SharedStorageAccess,
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 
     from model_service.contracts.json_values import JsonValue
     from model_service.contracts.result import RunOutput
-    from model_service.control_plane.scheduler.public import (
+    from model_service.contracts.scheduling import (
         BeforeMutation,
         ProviderFinishOutcome,
     )
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
 class StandaloneProviderAdapter(ProviderAdapter):
     """Scheduler adapter for runs whose inputs and outputs are on shared storage."""
 
-    name = STANDALONE_PROVIDER
+    name = STANDALONE
 
     def __init__(self, shared_storage: SharedStorageAccessFactory) -> None:
         """Keep the shared-storage access that checks requested roots.

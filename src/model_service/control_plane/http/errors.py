@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 
 from model_service.contracts.failures import UnknownModelError
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
     SchedulingUnavailableError,
     UnknownExecutionError,
 )

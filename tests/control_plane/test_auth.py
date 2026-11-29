@@ -8,6 +8,12 @@ from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 
 from model_service.catalog import Catalog
+from model_service.contracts.scheduling import (
+    ExecutionStatus,
+    ExecutionView,
+    PipelineScheduleRequest,
+    ScheduleResult,
+)
 from model_service.control_plane.app_factory import create_app
 from model_service.control_plane.http.auth import (
     Access,
@@ -18,12 +24,6 @@ from model_service.control_plane.http.auth import (
     Authorizer,
     Principal,
 )
-from model_service.control_plane.scheduler.public import (
-    ExecutionView,
-    PipelineScheduleRequest,
-    ScheduleResult,
-)
-from model_service.control_plane.scheduler.status import ExecutionStatus
 
 
 CATALOG = Catalog()

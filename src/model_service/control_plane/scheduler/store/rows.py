@@ -28,8 +28,8 @@ from sqlalchemy.types import TypeDecorator
 from model_service.contracts.invocation import Invocation
 from model_service.contracts.json_values import JsonValue
 from model_service.contracts.result import RunResult
+from model_service.contracts.scheduling import ExecutionStatus
 from model_service.control_plane.scheduler.internal_state import WorkKind
-from model_service.control_plane.scheduler.status import ExecutionStatus
 
 
 if TYPE_CHECKING:

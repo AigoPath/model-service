@@ -15,8 +15,8 @@ if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
     from datetime import datetime
 
+    from model_service.contracts.scheduling import SubmissionIdentity
     from model_service.control_plane.scheduler.internal_state import ExecutionRecord
-    from model_service.control_plane.scheduler.public import SubmissionIdentity
 
 
 class StorageUnit(ABC):

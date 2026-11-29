@@ -5,10 +5,10 @@ process and the pipeline runner compose the providers there and name none
 of them. A provider writes:
 
 - `Provider.control_plane` and `Provider.input_access`: what it adds to each process;
-- a `ProviderAdapter` (here): `identify`, `prepare` and `finish`, admitting a
-  job and finishing it, with the types they take and return in
-  control_plane/scheduler/public.py;
-- an `InputAccessFactory` (providers/input_access.py) whose `create` returns an
+- a `ProviderAdapter` (contracts/provider.py): `identify`, `prepare` and
+  `finish`, admitting a job and finishing it, with the types they take and
+  return in contracts/scheduling.py;
+- an `InputAccessFactory` (contracts/input_access.py) whose `create` returns an
   `InputAccess`: `input_path`, `output_path`, `aclose`.
 
 Each provider imports what only one process needs inside the method for it:
@@ -24,88 +24,16 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
-    from datetime import datetime
 
     from fastapi import APIRouter
 
     from model_service.catalog import Catalog
+    from model_service.contracts.input_access import InputAccessFactory
     from model_service.contracts.invocation import InputAccessKind
-    from model_service.contracts.json_values import JsonValue
-    from model_service.contracts.result import RunResult
-    from model_service.control_plane.scheduler.protocols import Scheduler
-    from model_service.control_plane.scheduler.public import (
-        BeforeMutation,
-        PipelineScheduleRequest,
-        PreparedInvocation,
-        ProviderFinishOutcome,
-        ProviderName,
-        SubmissionIdentity,
-    )
+    from model_service.contracts.provider import ProviderAdapter
+    from model_service.contracts.scheduling import Scheduler
     from model_service.control_plane.scheduler.settings import SchedulerSettings
     from model_service.pipeline_runner.settings import ReplicaSettings
-    from model_service.providers.input_access import InputAccessFactory
-
-
-class ProviderAdapter(ABC):
-    """Translate one integration's replay identity, prepared invocation, and terminal reporting behavior."""
-
-    name: ProviderName
-
-    @abstractmethod
-    def identify(self, request: PipelineScheduleRequest) -> SubmissionIdentity:
-        """Compute submission identity locally without I/O or external side effects.
-
-        Args:
-            request: Provider schedule request.
-
-        Returns:
-            The replay identity of the request.
-        """
-        ...
-
-    @abstractmethod
-    async def prepare(
-        self,
-        request: PipelineScheduleRequest,
-        deadline_at: datetime,
-    ) -> PreparedInvocation:
-        """Resolve and validate new inputs and configuration before admission.
-
-        Args:
-            request: Provider schedule request.
-            deadline_at: Execution deadline the preparation must respect.
-
-        Returns:
-            The prepared invocation with protected context and deadline limits.
-        """
-        ...
-
-    @abstractmethod
-    async def finish(
-        self,
-        protected_context: dict[str, JsonValue],
-        outcome: ProviderFinishOutcome,
-        *,
-        before_mutation: BeforeMutation,
-    ) -> RunResult | None:
-        """Publish or report a stored outcome to the provider.
-
-        Awaits before_mutation before the first external change. Scheduling and
-        retries remain worker-owned.
-
-        Args:
-            protected_context: Provider context stored at admission.
-            outcome: Success, failure or cancellation to report.
-            before_mutation: Callback to await before the first external change.
-
-        Returns:
-            A result to store in place of the processing result, e.g. with moved
-            artifact paths, or None to keep it.
-
-        Raises:
-            ProviderFinishFailureError: Publication failed; carries retry permission and whether the outcome is unknown.
-        """
-        ...
 
 
 type RouteFactory = Callable[[Scheduler], APIRouter]

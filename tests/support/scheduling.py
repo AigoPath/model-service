@@ -14,12 +14,12 @@ from model_service.contracts.invocation import (
     Invocation,
     SharedPathInput,
 )
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.provider import ProviderAdapter
+from model_service.contracts.scheduling import (
     PreparedInvocation,
     SubmissionIdentity,
 )
 from model_service.control_plane.scheduler.targets import ExecutionTarget
-from model_service.providers.provider import ProviderAdapter
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import ResolvedPipeline
     from model_service.contracts.json_values import JsonObject, JsonValue
-    from model_service.control_plane.scheduler.public import (
+    from model_service.contracts.scheduling import (
         BeforeMutation,
         PipelineScheduleRequest,
         ProviderFinishOutcome,

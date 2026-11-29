@@ -13,19 +13,22 @@ from typing import TYPE_CHECKING
 from model_service.providers.empaia.app_service.gateway import INPUT_ACCESS_KIND
 from model_service.providers.empaia.app_service.http import http_gateway_factory
 from model_service.providers.empaia.settings import EmpaiaSettings
-from model_service.providers.provider import ControlPlaneContribution, Provider
+from model_service.providers.provider import (
+    ControlPlaneContribution,
+    Provider,
+)
 
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from model_service.catalog import Catalog
+    from model_service.contracts.input_access import InputAccessFactory
     from model_service.control_plane.scheduler.settings import SchedulerSettings
     from model_service.pipeline_runner.settings import ReplicaSettings
     from model_service.providers.empaia.credentials import OutgoingCredentials
     from model_service.providers.empaia.registration import Marketplace
     from model_service.providers.empaia.triggers import PreprocessingTriggers
-    from model_service.providers.input_access import InputAccessFactory
 
 
 logger = logging.getLogger(__name__)

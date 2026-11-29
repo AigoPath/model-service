@@ -15,6 +15,14 @@ from model_service.contracts.invocation import ExecutionContext
 from model_service.contracts.log_context import logging_execution
 from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import RunResult
+from model_service.contracts.scheduling import (
+    ExecutionError,
+    ProviderCancellation,
+    ProviderFailure,
+    ProviderFinishFailureError,
+    ProviderFinishOutcome,
+    ProviderSuccess,
+)
 from model_service.control_plane.scheduler.dispatch import (
     ConfirmedRejectionError,
     RemoteFailureError,
@@ -31,14 +39,6 @@ from model_service.control_plane.scheduler.internal_state import (
     WorkClaim,
     WorkKind,
 )
-from model_service.control_plane.scheduler.public import (
-    ExecutionError,
-    ProviderCancellation,
-    ProviderFailure,
-    ProviderFinishFailureError,
-    ProviderFinishOutcome,
-    ProviderSuccess,
-)
 from model_service.control_plane.scheduler.status import ExecutionErrorCode
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
@@ -52,14 +52,14 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import timedelta
 
+    from model_service.contracts.provider import ProviderAdapter
+    from model_service.contracts.scheduling import ProviderName
     from model_service.control_plane.scheduler.internal_state import Settlement
     from model_service.control_plane.scheduler.protocols import PipelineDispatch
-    from model_service.control_plane.scheduler.public import ProviderName
     from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
     from model_service.control_plane.scheduler.store.repository import (
         ExecutionRepository,
     )
-    from model_service.providers.provider import ProviderAdapter
 
 
 class ExecutionWorker:
@@ -425,7 +425,7 @@ def _finish_outcome(claim: WorkClaim) -> ProviderFinishOutcome:
     if claim.kind is WorkKind.PROVIDER_FINISH:
         if not isinstance(claim.result, RunResult):
             raise RuntimeError("provider finish requires a durable result")
-        return ProviderSuccess(claim.result, claim.target)
+        return ProviderSuccess(claim.result, claim.target.output)
     if claim.kind is WorkKind.PROVIDER_FAILURE_REPORT:
         if claim.error is None:
             raise RuntimeError("provider failure report requires a durable error")

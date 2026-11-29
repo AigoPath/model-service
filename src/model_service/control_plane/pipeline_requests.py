@@ -15,7 +15,7 @@ from components import InvalidInvocation
 if TYPE_CHECKING:
     from model_service.catalog.pipelines import Pipeline, ResolvedPipeline
     from model_service.contracts.invocation import Invocation
-    from model_service.control_plane.scheduler.public import PipelineResolver
+    from model_service.control_plane.scheduler.protocols import PipelineResolver
 
 
 def prepared_run(

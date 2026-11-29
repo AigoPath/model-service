@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from model_service.contracts.scheduling import ExecutionError, ExecutionStatus
 from model_service.control_plane.scheduler.internal_state import (
     ExecutionRecord,
     ProcessingFailed,
@@ -15,11 +16,7 @@ from model_service.control_plane.scheduler.internal_state import (
     StaleWorkClaimError,
     WorkKind,
 )
-from model_service.control_plane.scheduler.public import ExecutionError
-from model_service.control_plane.scheduler.status import (
-    ExecutionErrorCode,
-    ExecutionStatus,
-)
+from model_service.control_plane.scheduler.status import ExecutionErrorCode
 
 
 if TYPE_CHECKING:

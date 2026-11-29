@@ -15,8 +15,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from model_service.contracts.scheduling import UnknownExecutionError
 from model_service.control_plane.scheduler.internal_state import RetryPolicy
-from model_service.control_plane.scheduler.public import UnknownExecutionError
 from model_service.control_plane.scheduler.store.protected_context import (
     ProtectedContextCipher,
 )
@@ -33,8 +33,8 @@ if TYPE_CHECKING:
     from model_service.contracts.invocation import ExecutionContext, Invocation
     from model_service.contracts.pipeline_http import PipelineRunRequest
     from model_service.contracts.result import RunResult
+    from model_service.contracts.scheduling import SubmissionIdentity
     from model_service.control_plane.scheduler.internal_state import ExecutionRecord
-    from model_service.control_plane.scheduler.public import SubmissionIdentity
 
 
 TEST_CIPHER = ProtectedContextCipher.from_base64(

@@ -15,8 +15,11 @@ from typing import TYPE_CHECKING, Annotated
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from components import InvalidInvocation
+from model_service.contracts.input_access import (
+    InputAccess,
+    InputAccessFactory,
+)
 from model_service.contracts.invocation import SharedPathInput
-from model_service.providers.input_access import InputAccess, InputAccessFactory
 
 
 if TYPE_CHECKING:

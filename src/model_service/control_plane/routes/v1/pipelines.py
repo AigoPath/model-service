@@ -24,16 +24,16 @@ from model_service.contracts.caller_request import RunRequest
 from model_service.contracts.invocation import Deadline
 from model_service.contracts.json_values import JsonValue
 from model_service.contracts.result import OutputKind, RunResult
+from model_service.contracts.scheduling import (
+    PipelineScheduleRequest,
+    ScheduleResult,
+)
 from model_service.control_plane.http.auth import Access, Action
 from model_service.control_plane.http.errors import ERRORS
 from model_service.control_plane.http.scheduling import require_idempotency_key, submit
 from model_service.control_plane.http.synchronous import (
     run_synchronously,
     runs_unavailable,
-)
-from model_service.control_plane.scheduler.public import (
-    PipelineScheduleRequest,
-    ScheduleResult,
 )
 
 
@@ -42,8 +42,7 @@ if TYPE_CHECKING:
 
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import Pipeline
-    from model_service.control_plane.scheduler.protocols import Scheduler
-    from model_service.control_plane.scheduler.public import ProviderName
+    from model_service.contracts.scheduling import ProviderName, Scheduler
     from model_service.control_plane.synchronous_runs import SynchronousPipelineService
 
 

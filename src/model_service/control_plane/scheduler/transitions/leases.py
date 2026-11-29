@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from model_service.contracts.scheduling import ExecutionStatus
 from model_service.control_plane.scheduler.internal_state import (
     ExecutionRecord,
     RenewDirective,
@@ -12,7 +13,6 @@ from model_service.control_plane.scheduler.internal_state import (
     WorkClaim,
     WorkKind,
 )
-from model_service.control_plane.scheduler.status import ExecutionStatus
 
 
 if TYPE_CHECKING:

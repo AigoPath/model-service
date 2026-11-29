@@ -22,16 +22,16 @@ from httpx import (
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.result import InlineOutput, RunResult
-from model_service.control_plane.app_factory import create_app, pipeline_resolver
-from model_service.control_plane.health import DeploymentHealth
-from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
-from model_service.control_plane.scheduler.public import (
+from model_service.contracts.scheduling import (
+    ExecutionStatus,
     ExecutionView,
     PipelineScheduleRequest,
     ScheduleResult,
     SchedulingUnavailableError,
 )
-from model_service.control_plane.scheduler.status import ExecutionStatus
+from model_service.control_plane.app_factory import create_app, pipeline_resolver
+from model_service.control_plane.health import DeploymentHealth
+from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
