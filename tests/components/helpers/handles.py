@@ -3,8 +3,9 @@
 Each handle answers `infer(tile)` and `describe()` as a model host's handle
 does. Outputs are exact functions of the tile, so a test can compute them
 again from the slide; on `positional_slide` pixels they also say where the
-tile came from. The embeddings are `EMBEDDING_DIM` long, not the real 1280 or
-1536, to keep fixtures small.
+tile came from. The embeddings have the catalog's lengths, 1280 and 1536, but
+only their first `EMBEDDING_DIM` values vary; the rest are zeros, to keep
+fixtures small.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ if TYPE_CHECKING:
 
 
 EMBEDDING_DIM = 8
+VIRCHOW2_DIM = 1280
+PROV_GIGAPATH_DIM = 1536
 FAKE_WEIGHTS = "/fake/weights"
 TOGETHER_TIMEOUT = 5
 
@@ -69,34 +72,52 @@ def _channel_means(tile: np.ndarray, edge: int, dim: int) -> np.ndarray:
     return means[np.arange(dim) % 3]
 
 
-def virchow2(tile: np.ndarray, dim: int = EMBEDDING_DIM) -> np.ndarray:
+def _zero_padded(features: np.ndarray, dim: int) -> np.ndarray:
+    """Pad the last axis with zeros to `dim` values.
+
+    Args:
+        features: float32 with `EMBEDDING_DIM` values on the last axis.
+        dim: The model's embedding length.
+
+    Returns:
+        float32 with `dim` values on the last axis.
+    """
+    padding = [(0, 0)] * (features.ndim - 1) + [(0, dim - features.shape[-1])]
+    return np.pad(features, padding)
+
+
+def virchow2(tile: np.ndarray) -> np.ndarray:
     """Two summaries: the tile's channel means, and the centre half's.
 
     Args:
         tile: uint8 `(3, 224, 224)`.
-        dim: Embedding length.
 
     Returns:
-        float32 `(2, dim)`, summaries `global` and `local_mean`.
+        float32 `(2, 1280)`, summaries `global` and `local_mean`; values from
+        `EMBEDDING_DIM` on are zeros.
     """
-    return np.stack(
-        [_channel_means(tile, 224, dim), _channel_means(tile, 112, dim)]
+    features = np.stack(
+        [
+            _channel_means(tile, 224, EMBEDDING_DIM),
+            _channel_means(tile, 112, EMBEDDING_DIM),
+        ]
     ).astype(np.float32)
+    return _zero_padded(features, VIRCHOW2_DIM)
 
 
-def prov_gigapath(tile: np.ndarray, dim: int = EMBEDDING_DIM) -> np.ndarray:
+def prov_gigapath(tile: np.ndarray) -> np.ndarray:
     """One summary: the centre 196 pixels' channel means plus the index.
 
     The real encoder crops 224 px tiles to their centre 196 px.
 
     Args:
         tile: uint8 `(3, 224, 224)`.
-        dim: Embedding length.
 
     Returns:
-        float32 `(dim,)`.
+        float32 `(1536,)`; values from `EMBEDDING_DIM` on are zeros.
     """
-    return (_channel_means(tile, 196, dim) + np.arange(dim)).astype(np.float32)
+    features = _channel_means(tile, 196, EMBEDDING_DIM) + np.arange(EMBEDDING_DIM)
+    return _zero_padded(features.astype(np.float32), PROV_GIGAPATH_DIM)
 
 
 def brightness(tile: np.ndarray) -> np.ndarray:

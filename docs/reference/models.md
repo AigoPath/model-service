@@ -60,7 +60,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Post:** none
 - **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
 - **Takes:** `image uint8[3,224,224] at 0.5 mpp`
-- **Gives:** `embedding float32[?]`
+- **Gives:** `embedding float32[1536]`
 - **Output:** embedding, float32: tile
 - **Raw reply:** LZ4-compressed features with an `x-output-shape` header
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill
@@ -77,7 +77,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Post:** `{use: cls_mean_pool, registers: 4}`
 - **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
 - **Takes:** `image uint8[3,224,224] at 0.5 mpp`
-- **Gives:** `embedding float32[2,?]`
+- **Gives:** `embedding float32[2,1280]`
 - **Output:** embedding, float32: global, local_mean
 - **Raw reply:** LZ4-compressed features with an `x-output-shape` header
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill

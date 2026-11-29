@@ -7,6 +7,6 @@ loader: {use: huggingface, repo: paige-ai/Virchow2, revision: 3158645804b69e3f3b
 runtime: {use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer: silu, autocast: fp16, transform: pretrained}
 post: [{use: cls_mean_pool, registers: 4}]
 input: {type: image, shape: [3, 224, 224], mpp: 0.5}
-output: {type: embedding, summaries: [global, local_mean]}
+output: {type: embedding, summaries: [global, local_mean], shape: [2, 1280]}
 batching: {max_size: 512, wait_s: 0.1}
 resources: {gpus: 1, cpus: 4, memory_gib: 8}

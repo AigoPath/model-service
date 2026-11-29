@@ -9,6 +9,6 @@ loader: {use: huggingface, repo: prov-gigapath/prov-gigapath, revision: 64f9e26c
 runtime: {use: timm, transform: none}
 pre: [{use: resize, size: 256, interpolation: bicubic}, {use: center_crop, size: 224}, {use: normalize, preset: imagenet}]
 input: {type: image, shape: [3, 224, 224], mpp: 0.5}
-output: {type: embedding, summaries: [tile]}
+output: {type: embedding, summaries: [tile], shape: [1536]}
 batching: {max_size: 512, wait_s: 0.1}
 resources: {gpus: 1, cpus: 4, memory_gib: 8}

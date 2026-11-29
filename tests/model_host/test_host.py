@@ -243,6 +243,21 @@ def test_an_output_that_breaks_its_declaration_fails_the_request(
         run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
 
 
+def test_an_embedding_of_another_length_than_declared_fails_the_request(
+    tmp_path: Path,
+) -> None:
+    document = declaration(
+        onnx_graphs.scores(tmp_path / "m.onnx"),
+        output={"type": "embedding", "summaries": ["tile"], "shape": [2]},
+    )
+
+    with pytest.raises(
+        ModelOutputError,
+        match=r"^m1 returned \(1,\) features per tile, declared \(2\) for summaries",
+    ):
+        run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
+
+
 @pytest.mark.parametrize(
     "tile",
     [
