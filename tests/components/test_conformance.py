@@ -47,6 +47,7 @@ if TYPE_CHECKING:
         BatchFunction,
         Component,
         Key,
+        Producer,
         RunContext,
         RuntimeContext,
     )
@@ -225,7 +226,9 @@ class GathersTwo(Gather):
     takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
     gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
 
-    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+    def open(
+        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
+    ) -> None:
         self.parts: list[np.ndarray] = []
 
     def add(self, items: Items) -> None:
@@ -248,7 +251,7 @@ class GathersTwo(Gather):
             "split `wrong_sized_tiles`: gives is declared as image uint8[3,4,4], "
             "but the values are uint8[3,4,3]",
         ),
-        (GathersTwo, "gather `gathers_two`: an empty batch: close returned 2 items"),
+        (GathersTwo, "gather `gathers_two`: no batch: close returned 2 items"),
         (
             LosesItsWeights,
             "loader `loses_its_weights`: revision() must return a non-empty string",

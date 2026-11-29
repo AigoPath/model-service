@@ -13,7 +13,6 @@ from components import (
     Grid,
     Items,
     Placement,
-    Producer,
     RunContext,
     Split,
     Step,
@@ -96,14 +95,12 @@ def test_a_step_maps_items_keeping_their_keys_and_placements(tmp_path: Path) -> 
         ((0, 0), (0, 4), (0, 8)),
         np.zeros((3, 1, 4, 4), np.float32),
         placements,
-        producer=Producer("m", ()),
     )
     with RunContext({}) as run:
         mapped = sigmoid.map(items, run)
 
     assert mapped.keys == items.keys
     assert mapped.placements == placements
-    assert mapped.producer == Producer("m", ())
     np.testing.assert_allclose(mapped.values, 0.5)
 
 

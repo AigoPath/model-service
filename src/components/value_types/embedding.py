@@ -52,9 +52,6 @@ class EmbeddingEncoding(RawEncoding):
 
 
 VALUE_TYPE = ValueType(
-    description=(
-        "A feature vector, or one vector per summary; it carries the "
-        "producing model's ID and summary names."
-    ),
+    description="A feature vector, or one vector per summary of the model.",
     raw_encoding=EmbeddingEncoding(),
 )

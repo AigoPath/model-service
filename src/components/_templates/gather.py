@@ -18,7 +18,7 @@ from components import Gather, Items, Value
 
 
 if TYPE_CHECKING:
-    from components import Grid, RunContext
+    from components import Grid, Producer, RunContext
 
 
 class MyComponent(Gather):
@@ -34,12 +34,15 @@ class MyComponent(Gather):
     takes: ClassVar[Value] = Value("scores", "float32", ("c", "h", "w"))
     gives: ClassVar[Value] = Value("scores", "float32", ("c", "h", "w"), "one")
 
-    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+    def open(
+        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
+    ) -> None:
         """Start collecting; called once, before any batch.
 
         Args:
             grid: How the split before cut the item.
             value: The value taken, with every size known.
+            producer: The model that makes the items; unused.
             run: The run's artifacts.
         """
         shape = tuple(d for d in value.shape or () if isinstance(d, int))

@@ -45,7 +45,7 @@ HDF5 file (`.h5`), whose `schema_version` attribute is 2:
 Rows follow the grid in row-major order (y, then x), and tiles the tissue
 filter or the region of interest dropped get no row. Reading it needs only
 `h5py` (`h5py.File(path)["features"][()]`). Written by the `stack`
-gather that ends a pipeline; `TableWriter` appends rows as they come.
+gather, whose `TableWriter` appends rows as they come.
 
 ## `regions`
 

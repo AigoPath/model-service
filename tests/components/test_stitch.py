@@ -86,7 +86,7 @@ def stitched(
     taken = value or Value("scores", "float32", scores.shape[1:])
     path = tmp_path / "heatmap.npz"
     with RunContext({}) as run:
-        stitch.open(grid, taken, run)
+        stitch.open(grid, taken, None, run)
         for i in range(0, len(scores), chunk):
             stitch.add(
                 Items(
@@ -268,7 +268,7 @@ def test_the_result_is_a_memory_map_that_release_removes(
     scores = scores_for(len(cut.items), (1, 8, 8))
 
     with RunContext({}) as run:
-        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), run)
+        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), None, run)
         stitch.add(Items(cut.items.keys, scores, cut.items.placements))
         result = stitch.close()
         assert list(own_temp_folder.iterdir()) != []
@@ -288,7 +288,7 @@ def test_an_aborted_stitch_leaves_no_file(
     stitch = a_stitch()
 
     with RunContext({}) as run:
-        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), run)
+        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), None, run)
         stitch.add(
             Items(
                 cut.items.keys,

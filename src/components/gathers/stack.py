@@ -1,10 +1,9 @@
 """`stack`: stacks per-tile embeddings into one table, in key order.
 
-The table's rows are the tiles' features; the corners of the tiles are its
-`coordinates`, and the split's grid and the producing model's ID and summary
-names ride beside it, so writing it as an `embedding_table` file needs nothing
-else. Rows are spooled to a temporary file as batches arrive and the table is
-mapped from it, so a large slide never sits in memory twice.
+The table's rows are the tiles' features and the corners of the tiles are its
+`coordinates`. The split's grid and the producing model's ID and summary names
+make its header, so the rows go straight into an `embedding_table` file as
+batches arrive, and a large slide never sits in memory.
 """
 
 from __future__ import annotations
@@ -17,14 +16,12 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Contract, Gather, Items, Key, Producer, Rows, Value
-from model_service.contracts.failures import FailureCode, RunFailure
+from components import Contract, Gather, Items, Key, Value
+from components.value_types.table import Header, TableFile, TableWriter
 
 
 if TYPE_CHECKING:
-    from typing import BinaryIO
-
-    from components import Grid, RunContext
+    from components import Grid, Producer, RunContext
 
 
 class Stack(Gather):
@@ -41,7 +38,7 @@ class Stack(Gather):
     ordered = True
     takes: ClassVar[Value] = Value("embedding", "float32", None)
     gives: ClassVar[Value] = Value("table", "float32", None, "one")
-    _file: BinaryIO | None = None
+    _writer: TableWriter | None = None
     _path: Path | None = None
 
     def link(self, incoming: Value) -> Contract:
@@ -59,42 +56,61 @@ class Stack(Gather):
         gives = replace(contract.gives, shape=(None, *incoming.shape))
         return Contract(contract.takes, gives)
 
-    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
-        """Start the spool file the rows go to.
+    def open(
+        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
+    ) -> None:
+        """Start the table file, with the header the grid and the model give.
 
         Args:
             grid: How the split before cut the item.
-            value: The embeddings taken, with the sizes the catalog knows.
+            value: The embeddings taken; unused.
+            producer: The model that makes the embeddings, whose ID and
+                summary names the header records.
             run: The run's artifacts; unused.
+
+        Raises:
+            ValueError: If no model makes the embeddings.
         """
+        if producer is None:
+            raise ValueError(
+                "stack needs the model that makes the embeddings, whose ID and "
+                "summary names an embedding table's header records"
+            )
         self._grid = grid
-        self._row_dims = tuple(
-            d if isinstance(d, int) else 0 for d in (value.shape or (0,))
-        )
-        self._row_shape: tuple[int, ...] | None = None
-        self._rows = 0
-        self._coordinates: list[np.ndarray] = []
         self._last: Key | None = None
-        self._producer: Producer | None = None
-        handle, name = tempfile.mkstemp(suffix=".rows")
+        handle, name = tempfile.mkstemp(suffix=".h5")
+        os.close(handle)
         self._path = Path(name)
-        self._file = os.fdopen(handle, "wb")
+        level = grid.source
+        self._writer = TableWriter(
+            self._path,
+            Header(
+                model_id=producer.model_id,
+                summary_names=producer.summary_names,
+                slide_level=level.level,
+                level_downsample=level.downsample,
+                slide_width=level.width,
+                slide_height=level.height,
+                mpp_x=level.level_mpp[0],
+                mpp_y=level.level_mpp[1],
+                model_mpp=grid.mpp,
+                tile_size=grid.tile_extent[0],
+                stride=grid.stride[0],
+            ),
+        )
 
     def add(self, items: Items) -> None:
         """Append a batch of tiles' features as rows.
 
         Args:
-            items: Each tile's features, in key order after the tiles before,
-                with the model that produced them (an empty batch with it is
-                enough).
+            items: Each tile's features, in key order after the tiles before.
 
         Raises:
             ValueError: If a tile's key is before one added earlier.
-            RunFailure: `invalid_model_output` if the features change shape
-                between tiles or are not one vector per summary.
+            RowShapeError: If the features are not one vector per summary, or
+                change shape between tiles.
         """
-        assert self._file is not None
-        self._producer = items.producer or self._producer
+        assert self._writer is not None
         if len(items) == 0:
             return
         keys = list(items.keys)
@@ -103,74 +119,25 @@ class Stack(Gather):
                 "stack takes tiles in key order, but a batch came out of order"
             )
         self._last = keys[-1]
-        shape = tuple(items.values.shape[1:])
-        if self._row_shape is None:
-            if self._producer is not None and not self._producer.fits(shape):
-                raise _changed_shape()
-            self._row_shape = shape
-        elif shape != self._row_shape:
-            raise _changed_shape()
-        self._file.write(np.ascontiguousarray(items.values, dtype=np.float32).tobytes())
-        self._rows += len(items)
-        self._coordinates.append(
-            np.array([(p.x, p.y) for p in items.placements], dtype=np.int64)
+        self._writer.append(
+            np.array([(p.x, p.y) for p in items.placements], dtype=np.int64),
+            np.asarray(items.values, dtype=np.float32),
         )
 
     def close(self) -> Items:
-        """Map the spooled rows as the table.
+        """Finish the table file.
 
         Returns:
-            One item keyed `()`, whose data is the
-            table, placed over what was cut, with the producing model and
-            its `Rows`: the grid and each row's tile corner.
-
-        Raises:
-            ValueError: If no batch named the producing model.
+            One item keyed `()`, whose data is the finished file, placed over
+            what was cut.
         """
-        assert self._file is not None
-        self._file.close()
-        if self._producer is None:
-            raise ValueError(
-                "stack never got the producing model, whose ID and summary "
-                "names an embedding table's header needs"
-            )
-        assert self._path is not None
-        if self._rows:
-            assert self._row_shape is not None
-            table: np.ndarray = np.memmap(
-                self._path,
-                dtype=np.float32,
-                mode="r",
-                shape=(self._rows, *self._row_shape),
-            )
-            coordinates = np.concatenate(self._coordinates)
-        else:
-            table = np.empty((0, *self._row_dims), np.float32)
-            coordinates = np.empty((0, 2), np.int64)
-        grid = self._grid
-        return Items.one(
-            table,
-            grid.source,
-            producer=self._producer,
-            rows=Rows(grid, coordinates),
-        )
+        assert self._writer is not None and self._path is not None
+        self._writer.close()
+        return Items.one(TableFile(self._path), self._grid.source)
 
     def release(self) -> None:
-        """Delete the spool file the table is mapped from."""
-        if self._file is not None:
-            self._file.close()
+        """Delete the table file, finished or not."""
+        if self._writer is not None:
+            self._writer.release()
         if self._path is not None:
             self._path.unlink(missing_ok=True)
-
-
-def _changed_shape() -> RunFailure:
-    """The failure for features that do not fit the table's rows.
-
-    Returns:
-        A non-retryable `invalid_model_output`.
-    """
-    return RunFailure(
-        code=FailureCode.INVALID_MODEL_OUTPUT,
-        safe_message="embedding feature dimensions changed between tiles",
-        retryable=False,
-    )

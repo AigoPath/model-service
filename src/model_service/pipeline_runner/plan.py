@@ -19,14 +19,15 @@ The maps of a stage are mappers, each turning a batch of items into one. A
 component step runs in the read pool; a model step awaits its handle. Both
 take items and give items, so a stage applies them in order without asking
 which is which. A model's replica sees bare arrays: the mapper puts back the
-placements and adds what only the runner knows, the producing model.
+placements. The gather of a stage learns the last model before it, the
+producer, from the plan when it opens.
 """
 
 from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from components import Gather, Items, Producer, Split, Step
@@ -51,12 +52,10 @@ class Mapper(ABC):
     Attributes:
         label: The name timings and logs use.
         batch_size: Items the step wants in flight at once to run at full speed.
-        producer: The model that makes the items it gives, if it is a model.
     """
 
     label: str
     batch_size: int = 1
-    producer: Producer | None = None
 
     @abstractmethod
     async def apply(self, items: Items, run: RunContext, pool: Executor) -> Items:
@@ -103,11 +102,9 @@ class ComponentMapper(Mapper):
 class ModelMapper(Mapper):
     """A model step: each item is its own call to the model's handle.
 
-    The items it gives keep their keys, band and what they carried, such as a
-    stitched map's `scored` mask while the output keeps the map's cells, and
-    name the model as their producer; their placements keep the position and
-    take the scale the output has over the input. The replica never sees the
-    band; the mapper puts it back.
+    The items it gives keep their keys, placements, band and a stitched map's
+    `scored` mask while the output keeps the map's cells. The replica never
+    sees the band; the mapper puts it back.
     """
 
     def __init__(self, model: Model, handle: ModelHandle) -> None:
@@ -123,7 +120,6 @@ class ModelMapper(Mapper):
         # Fewer items in flight than a model's batch leaves every batch
         # waiting out `wait_s` half empty.
         self.batch_size = model.batching.max_size
-        self.producer = Producer(model.id, model.output.summary_names)
 
     async def apply(self, items: Items, run: RunContext, pool: Executor) -> Items:
         """Call the model on each item's value.
@@ -136,8 +132,7 @@ class ModelMapper(Mapper):
         Returns:
             The outputs, float32, with the items' placements.
         """
-        values = await self._call(items.values)
-        return replace(items.with_values(values), producer=self.producer)
+        return items.with_values(await self._call(items.values))
 
 
 @dataclass(frozen=True)
@@ -149,23 +144,20 @@ class Fan:
         after_split: Maps of each piece the split cut.
         gather: The gather that ends the stage.
         collects: The value it collects, with every size the chain knows.
+        producer: The last model among the maps of each piece, which the
+            gather is told even when no piece is made.
     """
 
     split: Split
     after_split: tuple[Mapper, ...]
     gather: Gather
     collects: Value
+    producer: Producer | None
 
     @property
     def batch_size(self) -> int:
         """The largest batch any model after the split wants in flight."""
         return max((m.batch_size for m in self.after_split), default=1)
-
-    @property
-    def producer(self) -> Producer | None:
-        """The last model among the maps of each piece, named even when no piece is made."""
-        producers = [m.producer for m in self.after_split if m.producer is not None]
-        return producers[-1] if producers else None
 
 
 @dataclass(frozen=True)
@@ -220,16 +212,19 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
     before: list[Mapper] = []
     after: list[Mapper] = []
     cut: Split | None = None
+    producer: Producer | None = None
     for step, link in zip(pipeline.steps, pipeline.links, strict=True):
         mapper: Mapper
         match step:
             case ModelStep(model=model):
                 mapper = ModelMapper(model, handles[model.id])
+                producer = Producer(model.id, model.output.summary_names)
             case Split():
                 cut = step.fresh()
+                producer = None
                 continue
             case Gather() if cut is not None:
-                fan = Fan(cut, tuple(after), step.fresh(), link.incoming)
+                fan = Fan(cut, tuple(after), step.fresh(), link.incoming, producer)
                 stages.append(Stage(tuple(before), fan))
                 before, after, cut = [], [], None
                 continue

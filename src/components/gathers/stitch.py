@@ -19,7 +19,7 @@ from components import Gather, Items, Value
 if TYPE_CHECKING:
     from ratiopath.masks.mask_builders import MaskBuilder
 
-    from components import Grid, RunContext
+    from components import Grid, Producer, RunContext
 
 
 class Stitch(Gather):
@@ -37,12 +37,15 @@ class Stitch(Gather):
     gives: ClassVar[Value] = Value("scores", "float32", ("c", None, None), "one")
     _mask: MaskBuilder[np.float32, dict[str, np.ndarray]] | None = None
 
-    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+    def open(
+        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
+    ) -> None:
         """Size the map from the grid and the shape of the scores.
 
         Args:
             grid: How the split before cut the item.
             value: The scores taken, with every size known.
+            producer: The model that makes the items; unused.
             run: The run's artifacts; unused.
 
         Raises:

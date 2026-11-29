@@ -399,11 +399,9 @@ smaller than a tile.
 
 Collects the items a split cut into one item.
 
-The runner calls `open` once, `add` for each batch, then `close`. When the
-split keeps no tile, the runner still adds one empty batch, naming the
-model that would have made the items (`Items.producer`), so a gather can
-write a header for an empty result. The
-result is a single item whose data may be a memory-mapped file; the
+The runner calls `open` once, naming the model that makes the items, then
+`add` for each batch, then `close`, even when the split kept no tile. The
+result is a single item whose data may be a temporary file; the
 runner calls `release` once the next stage has read it, or instead of
 `close` when the run fails. A pipeline ends with a gather when its
 result is many items made into one: the runner writes that item in its

@@ -17,7 +17,6 @@ from components import Items, Placement, Producer, RunContext, Value
 from components.gathers.stack import Stack
 from components.splits.tiles import Tiles
 from components.value_types import table as embedding_table
-from model_service.contracts.failures import FailureCode, RunFailure
 from tests.components.helpers import (
     fake_slide,
     positional_slide,
@@ -82,16 +81,15 @@ def stacked(
     producer = Producer("fake-model", summaries)
     path = tmp_path / "embeddings.h5"
     with RunContext({}) as run:
-        stack.open(grid, Value("embedding", "float32", features.shape[1:]), run)
-        if len(features) == 0:
-            stack.add(Items((), features, (), producer=producer))
+        stack.open(
+            grid, Value("embedding", "float32", features.shape[1:]), producer, run
+        )
         for i in range(0, len(features), chunk):
             stack.add(
                 Items(
                     tuple(keys[i : i + chunk]),
                     features[i : i + chunk],
                     tuple(placements[i : i + chunk]),
-                    producer=producer,
                 )
             )
         result = stack.close()
@@ -207,7 +205,7 @@ def test_a_slide_of_glass_gives_an_empty_table_with_its_header(
     assert table.header.tile_size == 64
 
 
-def test_the_result_is_one_table_item_placed_over_the_level_with_the_rows_coordinates(
+def test_the_result_is_one_table_file_placed_over_the_level_that_reads_as_its_rows(
     tmp_path: Path, pyramid: Path
 ) -> None:
     options = {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5}
@@ -216,13 +214,14 @@ def test_the_result_is_one_table_item_placed_over_the_level_with_the_rows_coordi
     features = features_for(len(cut.items), (4,))
 
     with RunContext({}) as run:
-        stack.open(cut.grid, Value("embedding", "float32", (4,)), run)
+        stack.open(
+            cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)), run
+        )
         stack.add(
             Items(
                 cut.items.keys,
                 features,
                 cut.items.placements,
-                producer=Producer("m", ("s",)),
             )
         )
         result = stack.close()
@@ -231,18 +230,16 @@ def test_the_result_is_one_table_item_placed_over_the_level_with_the_rows_coordi
             assert result.keys == ((),)
             assert result.placements[0] == cut.grid.source
             assert (cut.grid.source.width, cut.grid.source.height) == (1600, 1200)
-            np.testing.assert_array_equal(result.values[0], features)
-            assert result.rows is not None
-            assert result.rows.grid == cut.grid
-            assert result.rows.coordinates.tolist() == [
+            np.testing.assert_array_equal(np.asarray(result.values[0]), features)
+            table = embedding_table.read(result.values[0].path)
+            assert table.coordinates.tolist() == [
                 [k[-1], k[-2]] for k in cut.items.keys
             ]
-            assert result.producer == Producer("m", ("s",))
         finally:
             stack.release()
 
 
-def test_the_table_is_a_memory_map_that_release_removes(
+def test_release_removes_the_table_file(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
@@ -250,17 +247,17 @@ def test_the_table_is_a_memory_map_that_release_removes(
     stack = a_stack()
 
     with RunContext({}) as run:
-        stack.open(cut.grid, Value("embedding", "float32", (4,)), run)
+        stack.open(
+            cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)), run
+        )
         stack.add(
             Items(
                 cut.items.keys,
                 features_for(len(cut.items), (4,)),
                 cut.items.placements,
-                producer=Producer("m", ("s",)),
             )
         )
-        result = stack.close()
-        assert isinstance(result.values[0], np.memmap)
+        stack.close()
         stack.release()
 
     assert list(own_temp_folder.iterdir()) == []
@@ -274,13 +271,14 @@ def test_an_aborted_stack_leaves_no_file(
     stack = a_stack()
 
     with RunContext({}) as run:
-        stack.open(cut.grid, Value("embedding", "float32", (4,)), run)
+        stack.open(
+            cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)), run
+        )
         stack.add(
             Items(
                 cut.items.keys,
                 features_for(len(cut.items), (4,)),
                 cut.items.placements,
-                producer=Producer("m", ("s",)),
             )
         )
         stack.release()
@@ -288,88 +286,62 @@ def test_an_aborted_stack_leaves_no_file(
     assert list(own_temp_folder.iterdir()) == []
 
 
-def an_open_stack(tmp_path: Path, tissue_slide: Path) -> tuple[Stack, Grid, Items]:
+def an_open_stack(
+    tissue_slide: Path, summaries: tuple[str, ...] = ("s",)
+) -> tuple[Stack, Items]:
     options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     stack = a_stack()
     stack.open(
         cut.grid,
         Value("embedding", "float32", (4,)),
+        Producer("m", summaries),
         RunContext({}),
     )
-    return stack, cut.grid, cut.items
+    return stack, cut.items
 
 
-def test_tiles_must_arrive_in_key_order(tmp_path: Path, tissue_slide: Path) -> None:
-    stack, _, items = an_open_stack(tmp_path, tissue_slide)
-    made = Producer("m", ("s",))
-    first = Items(
-        items.keys[3:6], features_for(3, (4,)), items.placements[3:6], producer=made
-    )
-    earlier = Items(
-        items.keys[0:3], features_for(3, (4,)), items.placements[0:3], producer=made
-    )
-    stack.add(first)
+def test_tiles_must_arrive_in_key_order(tissue_slide: Path) -> None:
+    stack, items = an_open_stack(tissue_slide)
+    stack.add(Items(items.keys[3:6], features_for(3, (4,)), items.placements[3:6]))
 
     with pytest.raises(ValueError, match="key order"):
-        stack.add(earlier)
+        stack.add(Items(items.keys[0:3], features_for(3, (4,)), items.placements[0:3]))
     stack.release()
 
 
-def test_features_that_change_shape_between_tiles_fail_the_run(
-    tmp_path: Path, tissue_slide: Path
+def test_features_that_change_shape_between_tiles_are_refused(
+    tissue_slide: Path,
 ) -> None:
-    stack, _, items = an_open_stack(tmp_path, tissue_slide)
-    made = Producer("m", ("s",))
-    stack.add(
-        Items(
-            items.keys[:2], features_for(2, (4,)), items.placements[:2], producer=made
-        )
-    )
+    stack, items = an_open_stack(tissue_slide)
+    stack.add(Items(items.keys[:2], features_for(2, (4,)), items.placements[:2]))
 
-    with pytest.raises(RunFailure) as failure:
-        stack.add(
-            Items(
-                items.keys[2:4],
-                features_for(2, (6,)),
-                items.placements[2:4],
-                producer=made,
-            )
-        )
+    with pytest.raises(embedding_table.RowShapeError):
+        stack.add(Items(items.keys[2:4], features_for(2, (6,)), items.placements[2:4]))
     stack.release()
 
-    assert failure.value.code == FailureCode.INVALID_MODEL_OUTPUT
-    assert not failure.value.retryable
 
-
-def test_features_that_are_not_one_vector_per_summary_fail_the_run(
-    tmp_path: Path, tissue_slide: Path
+def test_features_that_are_not_one_vector_per_summary_are_refused(
+    tissue_slide: Path,
 ) -> None:
-    stack, _, items = an_open_stack(tmp_path, tissue_slide)
-    made = Producer("m", ("a", "b"))
+    stack, items = an_open_stack(tissue_slide, ("a", "b"))
 
-    with pytest.raises(RunFailure) as failure:
-        stack.add(
-            Items(
-                items.keys[:2],
-                features_for(2, (4,)),
-                items.placements[:2],
-                producer=made,
-            )
-        )
+    with pytest.raises(embedding_table.RowShapeError):
+        stack.add(Items(items.keys[:2], features_for(2, (4,)), items.placements[:2]))
     stack.release()
 
-    assert failure.value.code == FailureCode.INVALID_MODEL_OUTPUT
 
-
-def test_a_stack_that_never_heard_of_its_model_cannot_write_the_header(
-    tmp_path: Path, tissue_slide: Path
+def test_a_stack_whose_embeddings_no_model_made_cannot_open(
+    tissue_slide: Path,
 ) -> None:
-    stack, _, _ = an_open_stack(tmp_path, tissue_slide)
+    cut = run_split(
+        Tiles.from_options({"tile_size": 64, "mpp": 0.5}), {"slide": tissue_slide}
+    )  # type: ignore[arg-type]
 
-    with pytest.raises(ValueError, match="producing model"):
-        stack.close()
-    stack.release()
+    with pytest.raises(ValueError, match="model that makes the embeddings"):
+        a_stack().open(
+            cut.grid, Value("embedding", "float32", (4,)), None, RunContext({})
+        )
 
 
 def test_stack_gives_a_table_with_a_row_axis_and_keeps_the_resolution() -> None:

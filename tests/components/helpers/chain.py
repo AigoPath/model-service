@@ -109,14 +109,13 @@ def fake_items(value: Value, count: int, first: int = 0) -> Items:
         first: The index of the first item, so later batches follow earlier ones.
 
     Returns:
-        The items, keyed `(0, 8 i)` from `i = first`, made by a fake model.
+        The items, keyed `(0, 8 i)` from `i = first`.
     """
     indices = range(first, first + count)
     return Items(
         tuple((0, 8 * i) for i in indices),
         fake_values(value, count),
         tuple(replace(FAKE_LEVEL, x=8 * i, width=64, height=64) for i in indices),
-        producer=FAKE_PRODUCER,
     )
 
 
@@ -224,10 +223,9 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
     if failures:
         return failures
     gives = contract.gives.given(contract.takes, taken)
-    for label, batches in (("an empty batch", 0), ("two batches", 2)):
+    for label, batches in (("no batch", 0), ("two batches", 2)):
         with RunContext({}) as run:
-            component.open(FAKE_GRID, taken, run)
-            component.add(fake_items(taken, 0))
+            component.open(FAKE_GRID, taken, FAKE_PRODUCER, run)
             for batch in range(batches):
                 component.add(fake_items(taken, 2, 2 * batch))
             result = component.close()
@@ -236,7 +234,7 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
             finally:
                 component.release()
     with RunContext({}) as run:
-        component.open(FAKE_GRID, taken, run)
+        component.open(FAKE_GRID, taken, FAKE_PRODUCER, run)
         component.add(fake_items(taken, 2))
         component.release()
     return failures
@@ -244,6 +242,9 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
 
 def _result(result: Items, gives: Value) -> list[str]:
     """Check a gather's result is one placed item that fits.
+
+    The data is checked as a model taking it reads it, with `np.asarray`; an
+    empty table has no sizes to check.
 
     Args:
         result: What `close` returned.
@@ -259,5 +260,7 @@ def _result(result: Items, gives: Value) -> list[str]:
     failures = []
     if result.keys[0] != ():
         failures.append(f"the result's key is {result.keys[0]}, not ()")
-    failures += _fits(gives, result.values, "gives")
+    data = np.asarray(result.values[0])
+    if data.size:
+        failures += _fits(gives, data[np.newaxis], "gives")
     return failures

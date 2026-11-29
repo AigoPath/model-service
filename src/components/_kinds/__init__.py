@@ -6,8 +6,8 @@
   `Component` (component.py); the three that sit in a pipeline's chain also
   share `Chained` (chained.py), which says what each takes and gives.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
-  where it sits on the slide, and what an item carries beside its data
-  (`Producer`, `Rows`).
+  where it sits on the slide, and `Producer`, the model whose outputs a
+  gather collects.
 - validity.py: `Validity`, the band of places where an item's value means
   anything (rasters in raster_layer.py, regions in region_overlap.py).
 - run_context.py: `RunContext`, the run's slide and the inputs the caller gave.
@@ -32,7 +32,6 @@ from components._kinds.items import (
     Key,
     Placement,
     Producer,
-    Rows,
     fits_summaries,
     summary_shape,
 )
@@ -93,7 +92,6 @@ __all__ = [
     "Producer",
     "Publisher",
     "PublisherOptions",
-    "Rows",
     "RunContext",
     "Runtime",
     "RuntimeContext",

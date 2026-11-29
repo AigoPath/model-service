@@ -9,7 +9,7 @@ from components._kinds.chained import STEPS, Chained
 
 
 if TYPE_CHECKING:
-    from components._kinds.items import Grid, Items
+    from components._kinds.items import Grid, Items, Producer
     from components._kinds.run_context import RunContext
     from components._kinds.values import Count, Value
 
@@ -17,11 +17,9 @@ if TYPE_CHECKING:
 class Gather(Chained):
     """Collects the items a split cut into one item.
 
-    The runner calls `open` once, `add` for each batch, then `close`. When the
-    split keeps no tile, the runner still adds one empty batch, naming the
-    model that would have made the items (`Items.producer`), so a gather can
-    write a header for an empty result. The
-    result is a single item whose data may be a memory-mapped file; the
+    The runner calls `open` once, naming the model that makes the items, then
+    `add` for each batch, then `close`, even when the split kept no tile. The
+    result is a single item whose data may be a temporary file; the
     runner calls `release` once the next stage has read it, or instead of
     `close` when the run fails. A pipeline ends with a gather when its
     result is many items made into one: the runner writes that item in its
@@ -47,12 +45,16 @@ class Gather(Chained):
         return [*super().facts(), ("Items in order", "yes" if self.ordered else "no")]
 
     @abstractmethod
-    def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+    def open(
+        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
+    ) -> None:
         """Start collecting; called once, before any batch.
 
         Args:
             grid: How the split before cut the item.
             value: The value it takes with every size the catalog knows.
+            producer: The last model between the split and the gather, which
+                makes the items; None if no model does.
             run: The run's artifacts.
         """
 
@@ -61,8 +63,7 @@ class Gather(Chained):
         """Collect one batch.
 
         Args:
-            items: The items' data and placements, and what they carry beside
-                the data, e.g. their `producer`.
+            items: The items' data and placements.
         """
 
     @abstractmethod

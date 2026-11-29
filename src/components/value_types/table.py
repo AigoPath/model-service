@@ -30,11 +30,12 @@ HDF5 file (`.h5`), whose `schema_version` attribute is 2:
 Rows follow the grid in row-major order (y, then x), and tiles the tissue
 filter or the region of interest dropped get no row. Reading it needs only
 `h5py` (`h5py.File(path)["features"][()]`). Written by the `stack`
-gather that ends a pipeline; `TableWriter` appends rows as they come.
+gather, whose `TableWriter` appends rows as they come.
 """
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self
 
@@ -76,6 +77,7 @@ __all__ = [
     "EmbeddingTable",
     "Header",
     "RowShapeError",
+    "TableFile",
     "TableWriter",
     "UnsupportedFormat",
     "read",
@@ -313,51 +315,45 @@ def _text(value: Any) -> str:
     return value.decode() if isinstance(value, bytes) else str(value)
 
 
-# Rows are appended in chunks so a table backed by a memory map is never read whole.
-CHUNK_ROWS = 4096
+@dataclass(frozen=True, slots=True)
+class TableFile:
+    """A finished embedding table file: the data of the one item `stack` gives.
+
+    A model that takes the table gets its features, since `np.asarray` reads
+    them; written as the pipeline's output, the file is moved into place.
+
+    Attributes:
+        path: The `.h5` file.
+    """
+
+    path: Path
+
+    def __array__(
+        self, dtype: np.dtype[Any] | None = None, copy: bool | None = None
+    ) -> NDArray[Any]:
+        """Read the features.
+
+        Args:
+            dtype: The dtype asked for; float32 when None.
+            copy: Unused; the features are always read anew.
+
+        Returns:
+            The features, (rows, dim) or (rows, summaries, dim).
+        """
+        import h5py
+
+        with h5py.File(self.path, "r") as file:
+            return np.asarray(file["features"][()], dtype=dtype)
 
 
 def write_item(path: Path, item: Items) -> None:
-    """Write a table as an `embedding_table` file.
-
-    The header comes from what `stack` leaves on its result: the producing
-    model, and the `Rows`, whose grid is in the cut item's pixels (level
-    pixels unless a map was cut) and whose coordinates are the rows' tile
-    corners on the level.
+    """Move the table file `stack` finished into place.
 
     Args:
         path: The file to write.
-        item: One table `(rows, dim)` or `(rows, summaries, dim)`.
-
-    Raises:
-        ValueError: If the item names no producer or no rows.
+        item: One table, whose data is a `TableFile`.
     """
-    if item.producer is None or item.rows is None:
-        raise ValueError(
-            "a table needs its producing model and its rows to be written as an "
-            "embedding table; `stack` sets them"
-        )
-    grid = item.rows.grid
-    level = grid.source
-    header = Header(
-        model_id=item.producer.model_id,
-        summary_names=item.producer.summary_names,
-        slide_level=level.level,
-        level_downsample=level.downsample,
-        slide_width=level.width,
-        slide_height=level.height,
-        mpp_x=level.level_mpp[0],
-        mpp_y=level.level_mpp[1],
-        model_mpp=grid.mpp,
-        tile_size=grid.tile_extent[0],
-        stride=grid.stride[0],
-    )
-    rows, coordinates = item.values[0], item.rows.coordinates
-    with TableWriter(path, header) as writer:
-        for start in range(0, len(coordinates), CHUNK_ROWS):
-            chunk = slice(start, start + CHUNK_ROWS)
-            writer.append(coordinates[chunk], rows[chunk])
-        writer.close()
+    shutil.move(item.values[0].path, path)
 
 
 VALUE_TYPE = ValueType(

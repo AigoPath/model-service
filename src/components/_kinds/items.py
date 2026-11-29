@@ -3,9 +3,8 @@
 A value is a set of items placed on a slide: the slide itself, many tiles, or
 one stitched map. `Items` is some of them, with their keys, data and
 `Placement`s; a split also describes the grid it cut as a `Grid`, which
-gathers read to put pieces back. What an item carries beside its data is
-typed: the `scored` mask of a stitched map, the `Producer` of a model's
-outputs and the `Rows` of a table.
+gathers read to put pieces back. A stitched map also carries its `scored`
+mask. The `Producer` names the model whose outputs a gather collects.
 
 Integer coordinates on a real slide level are the ground truth of where an
 item is; positions at level 0 are derived from them and never stored.
@@ -164,31 +163,6 @@ class Producer:
     model_id: str
     summary_names: tuple[str, ...]
 
-    def fits(self, shape: tuple[int, ...]) -> bool:
-        """Whether one tile's embedding is one vector per summary of this model.
-
-        Args:
-            shape: One tile's embedding, without the batch axis.
-
-        Returns:
-            True when it fits `summary_shape`.
-        """
-        return fits_summaries(len(self.summary_names), shape)
-
-
-@dataclass(frozen=True, eq=False)
-class Rows:
-    """What a table's rows came from.
-
-    Attributes:
-        grid: How the rows' tiles were cut.
-        coordinates: Each row's tile corner `(x, y)` in pixels of the
-            slide level, `(rows, 2)`.
-    """
-
-    grid: Grid
-    coordinates: NDArray[np.int64]
-
 
 @dataclass(frozen=True, eq=False)
 class Items:
@@ -199,16 +173,14 @@ class Items:
 
     Attributes:
         keys: One key per item.
-        values: The data, `(items, *shape)`; an object array for the types
-            that are not arrays, such as `slide` and `regions`.
+        values: The data, `(items, *shape)`; an object array for data that
+            is not an array, such as a `slide` or the file of a `table`.
         placements: One placement per item.
         validity: Where the data means anything. A split gives every tile its
             parent's, a model step keeps it, and a gather's one item keeps the
             band of the item that was cut.
         scored: For one score map, which cells any tile covered, `(rows,
             columns)`; None when every cell counts.
-        producer: The model that made the data, when one did.
-        rows: For one table, where its rows came from.
     """
 
     keys: tuple[Key, ...]
@@ -216,8 +188,6 @@ class Items:
     placements: tuple[Placement, ...]
     validity: Validity = field(default_factory=Validity)
     scored: NDArray[np.bool_] | None = None
-    producer: Producer | None = None
-    rows: Rows | None = None
 
     def __post_init__(self) -> None:
         """Check every item has a key, data and a placement, and `scored` fits its map.
@@ -251,8 +221,6 @@ class Items:
         key: Key = (),
         validity: Validity | None = None,
         scored: NDArray[np.bool_] | None = None,
-        producer: Producer | None = None,
-        rows: Rows | None = None,
     ) -> Items:
         """A single item.
 
@@ -263,8 +231,6 @@ class Items:
             key: Its key.
             validity: Where it is valid; everywhere by default.
             scored: The cells of a score map that any tile covered.
-            producer: The model that made the data.
-            rows: Where a table's rows came from.
 
         Returns:
             The items.
@@ -274,9 +240,7 @@ class Items:
         else:
             values = np.empty(1, dtype=object)
             values[0] = value
-        return cls(
-            (key,), values, (placement,), validity or Validity(), scored, producer, rows
-        )
+        return cls((key,), values, (placement,), validity or Validity(), scored)
 
     def with_values(self, values: np.ndarray) -> Items:
         """The same items with new data, as a step gives them.
@@ -288,8 +252,7 @@ class Items:
             values: One value per item.
 
         Returns:
-            Items with `values`, and these items' keys, placements and
-            metadata.
+            Items with `values`, and these items' keys, placements and band.
 
         Raises:
             ValueError: If `values` is not one value per item.
@@ -306,7 +269,7 @@ class Items:
             validity: The band the items now have.
 
         Returns:
-            Items with `validity`, and these items' keys, data, placements and metadata.
+            Items with `validity`, and these items' keys, data and placements.
         """
         return replace(self, validity=validity)
 

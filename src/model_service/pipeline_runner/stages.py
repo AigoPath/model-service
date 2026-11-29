@@ -16,8 +16,6 @@ import time
 from concurrent.futures import wait
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from components import Items
 from model_service.pipeline_runner.streaming import stream_keys
 
@@ -26,7 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
     from concurrent.futures import Executor, Future
 
-    from components import Cut, Key, Producer, RunContext
+    from components import Cut, Key, RunContext
     from model_service.pipeline_runner.plan import Fan, Mapper, Stage
     from model_service.pipeline_runner.streaming import Concurrency
     from model_service.pipeline_runner.timing import Timings
@@ -109,10 +107,8 @@ class StageRunner:
         opened = False
         try:
             with fan.split.cut(items, self._run) as cut:
-                fan.gather.open(cut.grid, fan.collects, self._run)
+                fan.gather.open(cut.grid, fan.collects, fan.producer, self._run)
                 opened = True
-                # A gather writing a header needs the producer even if every piece is dropped.
-                self._collect(fan, _empty(fan.producer))
                 await self._stream(fan, cut, progress)
             result = self._timings.time(fan.gather.name, fan.gather.close)
         except BaseException:
@@ -232,15 +228,3 @@ class StageRunner:
         finally:
             # Cancelling a key leaves its thread reading; the cut must not close under it.
             await loop.run_in_executor(None, wait, list(reads))
-
-
-def _empty(producer: Producer | None) -> Items:
-    """A batch of no items that carries only the model that would have made them.
-
-    Args:
-        producer: The last model among the maps of each piece, if any.
-
-    Returns:
-        The empty batch.
-    """
-    return Items((), np.empty((0,)), (), producer=producer)
