@@ -15,7 +15,6 @@ from ratiopath.tiling import grid_tiles
 
 from components import Placement
 from components.gathers.stitch import Stitch
-from components.outputs.write import Write
 from components.splits.tiles import Tiles
 from tests.components.helpers import positional_slide
 from tests.support.pipeline_catalog import model_file
@@ -81,7 +80,6 @@ def test_a_band_reaches_the_model_output_and_the_gathers_item(
             Stitch.from_options({}),
             per_map,
         ],
-        {"map": Write.from_options({})},
         {"a": handle(tilewise)},
     )
 
@@ -107,7 +105,6 @@ def test_a_run_with_no_narrowing_step_has_everything_valid(
             Stitch.from_options({}),
             per_map,
         ],
-        {"map": Write.from_options({})},
         {"a": handle(tilewise)},
     )
 
@@ -137,7 +134,6 @@ def test_a_band_survives_a_second_split_model_and_gather(
             Stitch.from_options({}),
             at_end,
         ],
-        {"map": Write.from_options({})},
         {"a": handle(tilewise), "b": handle(tilewise)},
     )
 
@@ -161,7 +157,6 @@ def test_steps_narrow_the_band_they_were_given(tmp_path: Path, slide: Path) -> N
             Stitch.from_options({}),
             at_end,
         ],
-        {"map": Write.from_options({})},
         {"a": handle(tilewise)},
     )
 
@@ -185,7 +180,6 @@ def test_tiles_are_cut_only_where_the_band_lets_them_through(
             per_tile,
             Stitch.from_options({}),
         ],
-        {"map": Write.from_options({})},
         {"a": handle(tilewise)},
     )
 

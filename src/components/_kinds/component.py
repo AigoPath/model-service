@@ -106,8 +106,8 @@ class Component(ABC):
     def fresh(self) -> Self:
         """A new instance with the same options.
 
-        A run owns the components it uses, because a gather or an output keeps
-        state while it runs; a resolved pipeline hands each run new ones.
+        A run owns the components it uses, because a gather keeps state while
+        it runs; a resolved pipeline hands each run new ones.
 
         Returns:
             An instance that shares no state with this one.

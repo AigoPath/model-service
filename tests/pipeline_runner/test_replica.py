@@ -1,4 +1,4 @@
-"""The pipeline-runner replica core: a run request in, outputs on shared storage out.
+"""The pipeline-runner replica core: a run request in, the output on shared storage out.
 
 Each test resolves a small pipeline over `fake_slide()` the way the control plane does,
 and runs it with fake model handles below a shared-storage root.
@@ -74,8 +74,8 @@ def resolved(tmp_path: Path) -> ResolvedPipeline:
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles}, {model: m1}]
-        outputs: {heatmap: {use: stitch}}
+        steps: [{use: tiles}, {model: m1}, {use: stitch}]
+        output: heatmap
         """,
     )
     return resolve_run(load_catalog(root, registry=REGISTRY), "a1")
@@ -213,8 +213,8 @@ def test_a_model_must_run_the_weights_its_file_pins(
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles}, {model: m1}]
-        outputs: {heatmap: {use: stitch}}
+        steps: [{use: tiles}, {model: m1}, {use: stitch}]
+        output: heatmap
         """,
     )
     resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")

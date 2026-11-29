@@ -20,7 +20,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
@@ -385,7 +385,7 @@ class EmpaiaProviderAdapter(ProviderAdapter):
     ) -> Publications:
         """How a result is published, as admitted.
 
-        The result must have the pipeline's outputs, no more.
+        The result must have the pipeline's output, no more.
 
         Args:
             context: The job's context, with the publications admission recorded.
@@ -398,10 +398,9 @@ class EmpaiaProviderAdapter(ProviderAdapter):
             EmpaiaGatewayError: Not retryable if the result doesn't match the
                 pipeline.
         """
-        written = set(cast("dict[str, Any]", outcome.target.pipeline["outputs"]))
-        if set(outcome.result.outputs) != written:
+        if set(outcome.result.outputs) != {outcome.target.pipeline["output"]}:
             raise EmpaiaGatewayError.invalid(
-                "EMPAIA job result does not match its pipeline's outputs"
+                "EMPAIA job result does not match its pipeline's output"
             )
         return context.publications
 

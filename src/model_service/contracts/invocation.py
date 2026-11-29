@@ -122,7 +122,7 @@ class Invocation:
             record shows what ran. The resolved pipeline carries them too.
         input_access: How the runner reaches its inputs.
         deadline_at: When the execution must finish.
-        output_path: Where the single artifact output is written, if set.
+        output_path: Where the pipeline's output is written, if set.
     """
 
     inputs: Annotated[dict[str, RunInput], Field(strict=True)]

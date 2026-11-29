@@ -3,9 +3,9 @@
 EMPAIA is a provider: it decides where a pipeline's inputs come from and
 where its outputs go. A pipeline becomes one EMPAIA app through its
 `providers.empaia` section; models, the pipeline runner and the scheduler
-are the same ones the standalone API uses. The keys of `providers.empaia.outputs`
-name outputs of the pipeline's `outputs:` block, and each picks its publisher
-by the value type that output writes.
+are the same ones the standalone API uses. The key of `providers.empaia.outputs`
+is the pipeline's `output:` name, and it picks its publisher by the value type
+the output writes.
 
 ## One job
 
@@ -27,9 +27,9 @@ sequenceDiagram
   A-->>S: PreparedInvocation (input types, publishers), priority HIGH or NORMAL
   S->>N: run the resolved pipeline document
   N->>AS: inputs through their converters (slide link, drawn shapes as regions), progress
-  N-->>S: outputs in the job's workspace
+  N-->>S: the output in the job's workspace
   S->>A: finish(outcome)
-  A->>AS: prepare every output, commit in order, finalize or report failure
+  A->>AS: prepare the output, commit, finalize or report failure
   AS-->>JES: job state
   JES-->>WD: results visible in the viewer
 ```
@@ -75,11 +75,11 @@ sequenceDiagram
   can carry it.
 - **Not yet publishable:** the SDK's `post_output` takes primitives and
   pixelmaps only, and its pyramid upload makes continuous pixelmaps only. So
-  there is no publisher for a collection of floats (`region_values`, one
-  number per drawn region), for annotation outputs (polygons), or for a
-  thresholded nominal pixelmap. Those wait for the SDK; until then
-  `tumor-purity` publishes its heatmap and keeps its per-region numbers on
-  the public API.
+  there is no publisher for a collection of floats (one number per drawn
+  region), for annotation outputs (polygons), or for a thresholded nominal
+  pixelmap. Those wait for the SDK. A pipeline has one output, so an app
+  publishes one; measuring per region is in [future
+  work](future-work.md).
 
 ## SDK use
 

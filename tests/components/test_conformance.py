@@ -18,7 +18,6 @@ from pydantic import Field
 from components import (
     Commit,
     Cut,
-    Destination,
     EmpaiaInput,
     EmpaiaOutput,
     Gather,
@@ -27,7 +26,6 @@ from components import (
     Items,
     Loader,
     Options,
-    Output,
     Placement,
     Publisher,
     Runtime,
@@ -238,26 +236,6 @@ class GathersTwo(Gather):
         return Items(((), ()), values, (placement, placement))
 
 
-class WritesElsewhere(Output):
-    """Broken output: writes beside its destination, not in it."""
-
-    name = "writes_elsewhere"
-    takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
-    gives: ClassVar[Value] = Value("value", "float64", (), "one")
-
-    def open(
-        self, destination: Destination, value: Value, run: RunContext, grid: Grid | None
-    ) -> None:
-        self.path = destination.directory.parent / "stray.json"
-
-    def add(self, items: Items) -> None:
-        pass
-
-    def close(self) -> Path:
-        self.path.write_text("{}")
-        return self.path
-
-
 @pytest.mark.parametrize(
     ("component", "failure"),
     [
@@ -271,10 +249,6 @@ class WritesElsewhere(Output):
             "but the values are uint8[3,4,3]",
         ),
         (GathersTwo, "gather `gathers_two`: an empty batch: close returned 2 items"),
-        (
-            WritesElsewhere,
-            "output `writes_elsewhere`: wrote ",
-        ),
         (
             LosesItsWeights,
             "loader `loses_its_weights`: revision() must return a non-empty string",

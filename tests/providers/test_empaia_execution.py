@@ -82,7 +82,8 @@ PIPELINE = """
         stride_fraction: {parameter: stride_fraction}
         min_valid_fraction: {parameter: min_valid_fraction}
       - {model: m1}
-    outputs: {heatmap: {use: stitch}}
+      - {use: stitch}
+    output: heatmap
     providers:
       empaia:
         name: Test heatmap

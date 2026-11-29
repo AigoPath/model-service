@@ -1,4 +1,4 @@
-"""The pipeline runner core: progress, ordering, failures, cancellation, outputs.
+"""The pipeline runner core: progress, failures, cancellation, the output file.
 
 Each test loads a small pipeline over `fake_slide()` (256 x 256 px at 0.5
 µm/px, a pink disc on glass) read as 64 px tiles with stride 32: a 7 x 7 grid.
@@ -29,16 +29,16 @@ if TYPE_CHECKING:
 
 
 KEYS = 49
-HEATMAP = "{heatmap: {use: stitch}}"
 ALL_TILES = "{use: tiles}"
 
 
 def pipeline(
     tmp_path: Path,
-    outputs: str = HEATMAP,
     *,
     tiles: str = "{use: tiles}",
     steps: str = "{model: m1}",
+    gather: str = "{use: stitch}",
+    output: str = "heatmap",
     model_output: str = "type: scores, shape: [1, 1, 1]",
 ) -> Pipeline:
     root = tmp_path / "catalog"
@@ -47,8 +47,8 @@ def pipeline(
         root,
         "pipelines/a1.yaml",
         f"""
-        steps: [{tiles}, {steps}]
-        outputs: {outputs}
+        steps: [{tiles}, {steps}, {gather}]
+        output: {output}
         """,
     )
     return load_catalog(root, registry=REGISTRY).pipelines["a1"]
@@ -102,13 +102,13 @@ def out(tmp_path: Path) -> Path:
 def run(
     resolved: Pipeline,
     slide: Path,
-    outputs: dict[str, Path],
+    output: Path,
     model: FakeModel | None = None,
     **options: Any,
-) -> dict[str, Path]:
+) -> Path:
     models = {"m1": model or FakeModel()} if resolved.models else {}
     return asyncio.run(
-        run_pipeline(resolved, {"slide": slide}, outputs, models, **options)
+        run_pipeline(resolved, {"slide": slide}, output, models, **options)
     )
 
 
@@ -119,9 +119,9 @@ def test_progress_is_the_share_of_keys_done_skipped_tiles_included(
     progress: list[float] = []
 
     run(
-        pipeline(tmp_path, HEATMAP, tiles="{use: tissue_otsu}, {use: tiles}"),
+        pipeline(tmp_path, tiles="{use: tissue_otsu}, {use: tiles}"),
         slide,
-        {"heatmap": out / "heatmap.npz"},
+        out / "heatmap.npz",
         model,
         concurrency=Concurrency(in_flight=1),
         report_progress=progress.append,
@@ -150,12 +150,12 @@ def test_a_run_keeps_a_full_model_batch_in_flight(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     model = PeakModel()
-    resolved = pipeline(tmp_path, HEATMAP, tiles=ALL_TILES)
+    resolved = pipeline(tmp_path, tiles=ALL_TILES)
 
     run(
         resolved,
         slide,
-        {"heatmap": out / "heatmap.npz"},
+        out / "heatmap.npz",
         model,
         concurrency=Concurrency(in_flight=1),
     )
@@ -172,9 +172,9 @@ def test_a_model_free_pipeline_runs_without_handles(
         steps="{use: mean_intensity}",
     )
 
-    written = run(resolved, slide, {"heatmap": out / "heatmap.npz"})
+    written = run(resolved, slide, out / "heatmap.npz")
 
-    grid = score_grid.read(written["heatmap"])
+    grid = score_grid.read(written)
     assert grid.values.shape == (1, 8, 8)
     assert grid.scored.all()
 
@@ -200,7 +200,7 @@ def test_a_failing_model_fails_the_run_with_its_code_and_writes_nothing(
     tmp_path: Path, slide: Path, out: Path, model: FakeModel, code: str, retryable: bool
 ) -> None:
     with pytest.raises(RunFailure) as raised:
-        run(pipeline(tmp_path, HEATMAP), slide, {"heatmap": out / "heatmap.npz"}, model)
+        run(pipeline(tmp_path), slide, out / "heatmap.npz", model)
 
     assert (raised.value.code, raised.value.retryable) == (code, retryable)
     assert list(out.iterdir()) == []
@@ -211,8 +211,9 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        "{embeddings: {use: stack}}",
         tiles=ALL_TILES,
+        gather="{use: stack}",
+        output="embeddings",
         model_output="type: embedding, summaries: [tile]",
     )
 
@@ -222,7 +223,7 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
             return np.ones(4 if self.calls < 5 else 5, np.float32)
 
     with pytest.raises(RunFailure) as raised:
-        run(resolved, slide, {"embeddings": out / "embeddings.h5"}, Growing())
+        run(resolved, slide, out / "embeddings.h5", Growing())
 
     assert (raised.value.code, raised.value.retryable) == (
         "invalid_model_output",
@@ -234,14 +235,12 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
 def test_cancelling_a_run_leaves_no_output(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    resolved = pipeline(tmp_path, HEATMAP)
+    resolved = pipeline(tmp_path)
     model = FakeModel(stall_at=3)
 
     async def cancel_when_stalled() -> None:
         task = asyncio.create_task(
-            run_pipeline(
-                resolved, {"slide": slide}, {"heatmap": out / "h.npz"}, {"m1": model}
-            )
+            run_pipeline(resolved, {"slide": slide}, out / "h.npz", {"m1": model})
         )
         await model.stalled.wait()
         task.cancel()
@@ -257,14 +256,13 @@ def test_cancelling_a_run_waits_for_running_reads_before_closing_the_split(
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        "{table: {use: score_table}}",
         tiles="{use: slow_tiles, load_s: 0.5}",
         steps="{use: mean_intensity}",
     )
 
     async def cancel_while_reading() -> None:
         task = asyncio.create_task(
-            run_pipeline(resolved, {"slide": slide}, {"table": out / "t.npz"}, {})
+            run_pipeline(resolved, {"slide": slide}, out / "t.npz", {})
         )
         await asyncio.sleep(0.1)
         task.cancel()
@@ -275,99 +273,65 @@ def test_cancelling_a_run_waits_for_running_reads_before_closing_the_split(
     assert list(out.iterdir()) == []
 
 
-def test_several_outputs_write_all_of_them_or_none(
+def test_a_failed_run_leaves_the_file_it_would_have_replaced(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    outputs = {"heatmap": out / "heatmap.npz", "table": out / "table.npz"}
-    two_outputs = "{heatmap: {use: stitch}, table: {use: score_table%s}}"
-    run(pipeline(tmp_path, two_outputs % ""), slide, outputs)
-    before = {name: path.read_bytes() for name, path in outputs.items()}
+    destination = out / "heatmap.npz"
+    run(pipeline(tmp_path), slide, destination)
+    before = destination.read_bytes()
 
     # The failing run scores differently, so a heatmap it replaced would show.
-    other_scores = FakeModel(output=np.full((1, 1, 1), 0.25, np.float32))
-    with pytest.raises(RunFailure, match="failed unexpectedly") as raised:
-        run(
-            pipeline(tmp_path, two_outputs % ", fail_on_close: true"),
-            slide,
-            outputs,
-            other_scores,
-        )
+    other_scores = FakeModel(output=np.full((1, 1, 1), 0.25, np.float32), fail_at=5)
+    with pytest.raises(RunFailure):
+        run(pipeline(tmp_path), slide, destination, other_scores)
 
-    assert (raised.value.code, raised.value.retryable) == ("run_internal_error", True)
-    assert {name: path.read_bytes() for name, path in outputs.items()} == before
-    assert sorted(p.name for p in out.iterdir()) == ["heatmap.npz", "table.npz"]
-
-
-def test_an_ordered_output_gets_rows_in_key_order(
-    tmp_path: Path, slide: Path, out: Path
-) -> None:
-    resolved = pipeline(
-        tmp_path,
-        "{keys: {use: key_log}, heatmap: {use: stitch}}",
-        tiles=ALL_TILES,
-    )
-    corners = [(x, y) for y in range(0, 193, 32) for x in range(0, 193, 32)]
-
-    written = run(
-        resolved,
-        slide,
-        {"keys": out / "keys.npy", "heatmap": out / "heatmap.npz"},
-        FakeModel(jitter=True),
-        concurrency=Concurrency(in_flight=8),
-    )
-
-    assert [tuple(row) for row in np.load(written["keys"]).tolist()] == corners
+    assert destination.read_bytes() == before
+    assert [p.name for p in out.iterdir()] == ["heatmap.npz"]
 
 
 def test_the_run_logs_the_time_each_step_takes(
     tmp_path: Path, slide: Path, out: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.INFO, logger="model_service.pipeline_runner"):
-        run(pipeline(tmp_path, HEATMAP), slide, {"heatmap": out / "heatmap.npz"})
+        run(pipeline(tmp_path), slide, out / "heatmap.npz")
 
     summary = caplog.records[-1].getMessage()
     assert "1 stages" in summary
-    for stage in ("tiles", "model m1", "output heatmap"):
+    for stage in ("tiles", "model m1", "stitch", "output"):
         assert f"{stage} " in summary and " ms" in summary
 
 
 @pytest.mark.parametrize(
-    ("inputs", "outputs", "message"),
+    ("inputs", "output", "message"),
     [
-        ({}, {"heatmap": "h.npz"}, "missing required ['slide']"),
+        ({}, "h.npz", "missing required ['slide']"),
         (
             {"slide": "slide.tiff", "mask": "slide.tiff"},
-            {"heatmap": "h.npz"},
+            "h.npz",
             "unknown ['mask']",
         ),
-        ({"slide": "slide.tiff"}, {}, "missing ['heatmap']"),
-        ({"slide": "slide.tiff"}, {"heatmap": "h.npz", "x": "x.npz"}, "unknown ['x']"),
-        (
-            {"slide": "slide.tiff"},
-            {"heatmap": "slide.tiff"},
-            "must not replace an input",
-        ),
-        ({"slide": "slide.tiff"}, {"heatmap": "out"}, "is a directory"),
-        ({"slide": "slide.tiff"}, {"heatmap": "slide.tiff/h.npz"}, "not a directory"),
-        ({"slide": "slide.tiff"}, {"heatmap": "x" * 250 + ".npz"}, "name is too long"),
+        ({"slide": "slide.tiff"}, "slide.tiff", "must not replace an input"),
+        ({"slide": "slide.tiff"}, "out", "is a directory"),
+        ({"slide": "slide.tiff"}, "slide.tiff/h.npz", "not a directory"),
+        ({"slide": "slide.tiff"}, "x" * 250 + ".npz", "name is too long"),
     ],
 )
-def test_inputs_and_outputs_that_do_not_fit_are_refused(
+def test_inputs_and_an_output_that_do_not_fit_are_refused(
     tmp_path: Path,
     slide: Path,
     out: Path,
     inputs: dict[str, str],
-    outputs: dict[str, str],
+    output: str,
     message: str,
 ) -> None:
-    resolved = pipeline(tmp_path, HEATMAP)
+    resolved = pipeline(tmp_path)
 
     with pytest.raises(InvalidInvocation) as raised:
         asyncio.run(
             run_pipeline(
                 resolved,
                 {k: tmp_path / v for k, v in inputs.items()},
-                {k: tmp_path / v for k, v in outputs.items()},
+                tmp_path / output,
                 {"m1": FakeModel()},
             )
         )
@@ -381,21 +345,9 @@ def test_a_directory_given_as_an_output_is_refused_and_left_intact(
     (out / "keep.txt").write_text("results")
 
     with pytest.raises(InvalidInvocation, match="is a directory"):
-        run(pipeline(tmp_path, HEATMAP), slide, {"heatmap": out})
+        run(pipeline(tmp_path), slide, out)
 
     assert (out / "keep.txt").read_text() == "results"
-
-
-def test_two_outputs_with_the_same_destination_are_refused(
-    tmp_path: Path, slide: Path, out: Path
-) -> None:
-    two_outputs = "{heatmap: {use: stitch}, table: {use: score_table}}"
-    same = {"heatmap": out / "a.npz", "table": out / "sub" / ".." / "a.npz"}
-
-    with pytest.raises(InvalidInvocation, match="same path"):
-        run(pipeline(tmp_path, two_outputs), slide, same)
-
-    assert list(out.iterdir()) == []
 
 
 class Encoder:
@@ -434,8 +386,8 @@ def test_a_head_takes_the_value_the_model_before_it_gives(
         root,
         "pipelines/a1.yaml",
         f"""
-        steps: [{ALL_TILES}, {{model: encoder}}, {{model: head}}]
-        outputs: {HEATMAP}
+        steps: [{ALL_TILES}, {{model: encoder}}, {{model: head}}, {{use: stitch}}]
+        output: heatmap
         """,
     )
     resolved = load_catalog(root, registry=REGISTRY).pipelines["a1"]
@@ -445,12 +397,12 @@ def test_a_head_takes_the_value_the_model_before_it_gives(
         run_pipeline(
             resolved,
             {"slide": slide},
-            {"heatmap": out / "heatmap.npz"},
+            out / "heatmap.npz",
             {"encoder": Encoder(), "head": head},
         )
     )
 
-    grid = score_grid.read(written["heatmap"], score_grid.FORMAT.media_type)
+    grid = score_grid.read(written, score_grid.FORMAT.media_type)
     assert head.taken == {("float32", (2, 4))}
     assert grid.scored.all()
     assert 0 < grid.values.min() <= grid.values.max() <= 1
@@ -459,13 +411,15 @@ def test_a_head_takes_the_value_the_model_before_it_gives(
 def test_a_pipeline_runs_again_with_components_of_its_own(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
-    resolved = pipeline(tmp_path, "{heatmap: {use: stitch}, table: {use: key_log}}")
+    resolved = pipeline(tmp_path)
 
-    first = run(resolved, slide, {"heatmap": out / "a.npz", "table": out / "a.npy"})
-    second = run(resolved, slide, {"heatmap": out / "b.npz", "table": out / "b.npy"})
+    first = run(resolved, slide, out / "a.npz")
+    second = run(resolved, slide, out / "b.npz")
 
-    assert first["heatmap"].read_bytes() == second["heatmap"].read_bytes()
-    assert first["table"].read_bytes() == second["table"].read_bytes()
+    a, b = score_grid.read(first), score_grid.read(second)
+    # Tiles arrive in any order, so the averages agree to float precision.
+    np.testing.assert_allclose(a.values, b.values, atol=1e-6)
+    np.testing.assert_array_equal(a.scored, b.scored)
 
 
 def test_a_model_step_without_a_handle_is_a_programming_error(
@@ -473,7 +427,5 @@ def test_a_model_step_without_a_handle_is_a_programming_error(
 ) -> None:
     with pytest.raises(ValueError, match="no handle for the models"):
         asyncio.run(
-            run_pipeline(
-                pipeline(tmp_path), {"slide": slide}, {"heatmap": out / "h.npz"}, {}
-            )
+            run_pipeline(pipeline(tmp_path), {"slide": slide}, out / "h.npz", {})
         )

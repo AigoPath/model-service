@@ -2,10 +2,9 @@
 
 - One base class per kind, one module each: `Loader` (loader.py), `Runtime`
   (runtime.py), `Step` (step.py), `Split` (split.py), `Gather` (gather.py),
-  `Output` (output.py), `InputConverter` (converter.py), `Publisher`
-  (publisher.py). They share `Component` (component.py); the four that sit in
-  a pipeline's chain also share `Chained` (chained.py), which says what each
-  takes and gives.
+  `InputConverter` (converter.py), `Publisher` (publisher.py). They share
+  `Component` (component.py); the three that sit in a pipeline's chain also
+  share `Chained` (chained.py), which says what each takes and gives.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
   where it sits on the slide.
 - validity.py: `Validity`, the band of places where an item's value means
@@ -29,7 +28,6 @@ from components._kinds.gather import Gather
 from components._kinds.items import Grid, Items, Key, Placement
 from components._kinds.loader import Loader
 from components._kinds.options import Options
-from components._kinds.output import Destination, Output
 from components._kinds.problems import Problem
 from components._kinds.publisher import (
     Commit,
@@ -57,7 +55,6 @@ KINDS = (
     Step,
     Split,
     Gather,
-    Output,
     InputConverter,
     Publisher,
 )
@@ -72,7 +69,6 @@ __all__ = [
     "Contract",
     "Count",
     "Cut",
-    "Destination",
     "Dim",
     "EmpaiaInput",
     "EmpaiaOutput",
@@ -83,7 +79,6 @@ __all__ = [
     "Key",
     "Loader",
     "Options",
-    "Output",
     "Placement",
     "Problem",
     "Publisher",

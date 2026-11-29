@@ -2,14 +2,14 @@
 
 # Data formats
 
-A data format is a named, versioned file shape that a value type is written in. Outputs write one, publishers read one, and callers open them with the same module under `src/model_service/formats/` or the RationAI SDK's `rationai.formats`. A stored output carries its media type; a reader refuses a version it doesn't know. `regions` goes the other way: callers send it as an input.
+A data format is a named, versioned file shape that a value type is written in. A pipeline writes its final value in one, publishers read one, and callers open them with the same module under `src/model_service/formats/` or the RationAI SDK's `rationai.formats`. A stored output carries its media type; a reader refuses a version it doesn't know. `regions` goes the other way: callers send it as an input.
 
 ## `embedding_table`
 
 - **Media type:** `application/vnd.rationai.embedding-table+hdf5; version=2`
 - **File suffix:** `.h5`
 - **Value type:** `table`
-- **Written by:** [`stack`](components.md#stack-gather), [`write`](components.md#write-output)
+- **Made by:** [`stack`](components.md#stack-gather)
 - **Published to EMPAIA by:** no publisher yet
 - **Code:** [`src/model_service/formats/embedding_table.py`](../../src/model_service/formats/embedding_table.py)
 
@@ -45,31 +45,13 @@ HDF5 file (`.h5`), whose `schema_version` attribute is 2:
 Rows follow the grid in row-major order (y, then x), and tiles the tissue
 filter or the region of interest dropped get no row. Reading it needs only
 `h5py` (`h5py.File(path)["features"][()]`). Written by the `stack`
-gather as an output; `TableWriter` appends rows as they come.
-
-## `region_values`
-
-- **Media type:** `application/vnd.rationai.region-values+json; version=1`
-- **File suffix:** `.json`
-- **Value type:** `region_values`
-- **Written by:** [`region_fraction`](components.md#region_fraction-output), [`write`](components.md#write-output)
-- **Published to EMPAIA by:** no publisher yet
-- **Code:** [`src/model_service/formats/region_values.py`](../../src/model_service/formats/region_values.py)
-
-`region_values` v1: one number per region, e.g. the share of tumour in each drawn area.
-
-Media type `application/vnd.rationai.region-values+json; version=1`. A JSON
-object `{"regions": [{"id": <string>, "value": <number or null>}, ...]}`,
-one entry per region of the run's `regions` input, in its order; `id` is the
-region's. `value` is null where the run had nothing to measure, e.g. a region
-over glass. A run without regions has one entry, `slide`.
+gather that ends a pipeline; `TableWriter` appends rows as they come.
 
 ## `regions`
 
 - **Media type:** `application/vnd.rationai.regions+json; version=1`
 - **File suffix:** `.geojson`
-- **Value type:** `regions`
-- **Written by:** [`write`](components.md#write-output)
+- **Value type:** none
 - **Published to EMPAIA by:** no publisher yet
 - **Code:** [`src/model_service/formats/regions.py`](../../src/model_service/formats/regions.py)
 
@@ -88,7 +70,7 @@ converters write it from the annotations a user drew.
 - **Media type:** `application/vnd.rationai.score-grid+npz; version=1`
 - **File suffix:** `.npz`
 - **Value type:** `scores`
-- **Written by:** [`stitch`](components.md#stitch-gather), [`write`](components.md#write-output)
+- **Made by:** [`stitch`](components.md#stitch-gather)
 - **Published to EMPAIA by:** [`continuous_pixelmap`](components.md#continuous_pixelmap-publisher) as `continuous_pixelmap`
 - **Code:** [`src/model_service/formats/score_grid.py`](../../src/model_service/formats/score_grid.py)
 
@@ -110,14 +92,14 @@ Cell (r, c) covers the level's pixels from (c, r) * cell_size; the grid may
 reach past the level's edge. Reading it needs only NumPy (`numpy.load`), and an
 image of the slide's size is the grid scaled by `cell_size`. Several channels
 are allowed; a consumer that needs one (an EMPAIA continuous pixelmap) checks
-it itself. Written by the `stitch` gather as an output.
+it itself. Written by the `stitch` gather that ends a pipeline.
 
 ## `value`
 
 - **Media type:** `application/vnd.rationai.value+json; version=1`
 - **File suffix:** `.json`
 - **Value type:** `value`
-- **Written by:** [`write`](components.md#write-output)
+- **Made by:** no gather yet
 - **Published to EMPAIA by:** [`primitive`](components.md#primitive-publisher) as `bool`, `float`, `integer`, `string`
 - **Code:** [`src/model_service/formats/value.py`](../../src/model_service/formats/value.py)
 

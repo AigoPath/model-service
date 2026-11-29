@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 ENCODER = model_file(output="type: embedding, summaries: [a, b], shape: [2, 4]")
 GRADER = model_file(input="type: embedding, shape: [2, 4]")
 CASCADE = """
-    steps: [{use: tiles}, {model: first}, {model: second}]
-    outputs: {heatmap: {use: stitch}}
+    steps: [{use: tiles}, {model: first}, {model: second}, {use: stitch}]
+    output: heatmap
 """
 
 
@@ -63,7 +63,7 @@ def test_a_head_runs_after_any_encoder_that_gives_its_input(root: Path) -> None:
 
     pipeline = load_catalog(root, registry=REGISTRY).pipelines["a1"]
 
-    assert pipeline.value.type == "scores"
+    assert pipeline.output.value.type == "scores"
 
 
 def test_a_cascade_mismatch_names_both_ends_and_where_sizes_came_from(

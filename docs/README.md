@@ -5,8 +5,8 @@
 | Read | For |
 | --- | --- |
 | [Add a model](guides/add-a-model.md) | A model file: weights, runtime, what goes in and out |
-| [Add a pipeline](guides/add-a-pipeline.md) | A pipeline file: steps, outputs and parameters; running it, offering it in EMPAIA |
-| [Write a component](guides/write-a-component.md) | The code for a missing loader, runtime, step, split, gather, output or EMPAIA adapter, and its test |
+| [Add a pipeline](guides/add-a-pipeline.md) | A pipeline file: steps, output and parameters; running it, offering it in EMPAIA |
+| [Write a component](guides/write-a-component.md) | The code for a missing loader, runtime, step, split, gather or EMPAIA adapter, and its test |
 | [Raw inference](available-models.md) | One tile straight to a model's Ray Serve route |
 | [Glossary](glossary.md) | The terms these pages use |
 
@@ -19,7 +19,7 @@ are stale.
 | --- | --- |
 | [Components](reference/components.md) | Every component: where it may be used, its options, the value it takes and gives |
 | [Models](reference/models.md) | Every model file in `catalog/` |
-| [Pipelines](reference/pipelines.md) | Every pipeline file, with its inputs, outputs, parameters and EMPAIA app |
+| [Pipelines](reference/pipelines.md) | Every pipeline file, with its inputs, output, parameters and EMPAIA app |
 | [Data formats](reference/formats.md) | The files pipelines read and write, by media type and version |
 
 ## Design
@@ -30,6 +30,7 @@ are stale.
 | [How the chart deploys the catalog](architecture/deployment.md) | Helm values, from catalog file to Serve application, local disk for stitched maps, deploying a document-format change |
 | [EMPAIA integration](architecture/empaia.md) | How an EMPAIA job flows through model-service, modes, SDK use |
 | [Module graph](architecture/module-graph.md) | Which package imports which, by process |
+| [Future work](architecture/future-work.md) | What was written off for now, and how it could come back |
 | [ADR 0001](adr/0001-run-scheduler-outside-ray-serve.md) | Why the scheduler runs outside Ray Serve |
 | [Ray-layer architecture](architecture/overview.md), [request lifecycle](architecture/request-lifecycle.md), [batching](architecture/batching.md), [queues](architecture/queues-and-backpressure.md) | Ray Serve internals |
 | [What this thesis added](thesis-scope.md) | Baseline vs now, traffic flow |

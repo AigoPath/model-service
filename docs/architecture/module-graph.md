@@ -34,7 +34,7 @@ flowchart LR
 
   subgraph sg_runner["Pipeline runner (Ray Serve: pipeline_runner.serve)"]
     runner["pipeline_runner<br/>run · plan · engine · replica · serve"]
-    slides["slides<br/>tile_reader · tissue · measure"]
+    slides["slides<br/>tile_reader · tissue · mask_file"]
   end
 
   subgraph sg_host["Models (Ray Serve: model.serve)"]
@@ -51,7 +51,7 @@ flowchart LR
 
   subgraph sg_components["components (top-level package: what an author writes)"]
     base["components (from components._kinds)<br/>kinds · Options · Value · Items · RunContext · Problem · slots"]
-    pieces["steps · splits · gathers · outputs<br/>loaders · runtimes · empaia"]
+    pieces["steps · splits · gathers<br/>loaders · runtimes · empaia"]
   end
 
   reference["reference<br/>tools/generate.py"]
@@ -95,7 +95,7 @@ A few arrows cross into packages of another process at module level only:
   triggers, viewer settings) that `providers.empaia` is checked against;
 - the EMPAIA converters and publishers in `components.providers.empaia` import the
   gateway errors and types of `providers.empaia.app_service`, and
-  `tiles`, `tissue_otsu`, `mask_input` and `region_fraction` import `slides`
+  `tiles`, `tissue_otsu` and `mask_input` import `slides`
   inside their methods only, so the control plane never loads OpenSlide;
 - `pipeline_runner` imports `model.guards` to check each model's
   output against its declaration;

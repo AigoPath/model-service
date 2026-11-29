@@ -3,7 +3,7 @@
 - geometry: a tiling step takes `tile_size` and `mpp` from the model directly
   after it, and a value it was given must agree with that model;
 - the chain: each step takes the value the one before it gives, starting from
-  the run's slide, and each output takes the last;
+  the run's slide;
 - inputs: the slide, and what the components read beside it.
 """
 
@@ -140,7 +140,7 @@ def check_chain(ctx: ResolveContext, steps: Sequence[PipelineStep]) -> chain.End
         steps: The resolved steps, geometry filled in.
 
     Returns:
-        The value reaching the outputs, or None after an error.
+        The value the last step gives, or None after an error.
     """
     end = chain.End(chain.SLIDE, "the run's slide")
     for i, step in enumerate(steps):
@@ -155,7 +155,7 @@ def inputs(components: Iterable[Component]) -> dict[str, bool]:
     """The inputs a run gets: the slide, and what the components declare.
 
     Args:
-        components: Every component of the pipeline, steps and outputs.
+        components: Every component of the pipeline's steps.
 
     Returns:
         Input name to whether a run must give it; a component that requires

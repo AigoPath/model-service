@@ -107,12 +107,6 @@ class RasterLayer:
         ]
         return picked & inside_y[:, None] & inside_x[None, :]
 
-    def pixel_size(self) -> tuple[float, float]:
-        """The width and height of one raster pixel, in level-0 pixels."""
-        rows, columns = self.pixels.shape
-        width, height = self.placement.extent_level0
-        return width / columns, height / rows
-
     def _extent_in(self, window: Placement) -> tuple[float, float]:
         """The width and height of the raster's span in the window's pixels.
 

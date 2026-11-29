@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from components import Chained
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.declaration import Pipeline
-    from model_service.catalog.pipelines.outputs import PipelineOutput
     from model_service.catalog.pipelines.steps import PipelineStep
 
 
@@ -59,7 +58,7 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
 
         Args:
             path: Where the component sits in the file.
-            component: A step, split, gather or output.
+            component: A step, split or gather.
 
         Returns:
             A copy with the new options, or the component itself if no
@@ -91,23 +90,9 @@ def apply(pipeline: Pipeline, values: Mapping[str, Any]) -> Pipeline:
         """
         return step.tuned(lambda component: tuned(("steps", index), component))
 
-    def tuned_output(output: PipelineOutput) -> PipelineOutput:
-        """The output with the values of the parameters bound to its component.
-
-        Args:
-            output: An output.
-
-        Returns:
-            The tuned output.
-        """
-        return output.tuned(
-            lambda component: tuned(("outputs", output.name), component)
-        )
-
     result = replace(
         pipeline,
         steps=tuple(tuned_step(i, s) for i, s in enumerate(pipeline.steps)),
-        outputs=tuple(tuned_output(o) for o in pipeline.outputs),
         parameters={
             name: replace(p, value=values[name]) if name in values else p
             for name, p in pipeline.parameters.items()
@@ -154,12 +139,4 @@ def _contracts(pipeline: Pipeline) -> dict[YamlPath, tuple[Any, ...]]:
         inputs = step.component.inputs() if step.component is not None else {}
         contracts[link.path] = (inputs, link.takes, link.gives, link.refusal)
         value = link.gives.given(link.takes, value)
-    for output in pipeline.outputs:
-        contract = output.component.link(value)
-        contracts[("outputs", output.name)] = (
-            output.component.inputs(),
-            contract.takes,
-            contract.gives,
-            contract.refusal,
-        )
     return contracts

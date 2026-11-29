@@ -10,18 +10,9 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
-from shapely import box
 
 from components import Grid, Items, Placement
-from model_service.formats import (
-    embedding_table,
-    region_values,
-    regions,
-    score_grid,
-    value,
-)
-from model_service.formats.region_values import RegionValue
-from model_service.formats.regions import Region
+from model_service.formats import embedding_table, score_grid, value
 from model_service.value_types import ValueTypeError, get
 
 
@@ -154,26 +145,12 @@ def test_a_table_over_a_map_names_its_tile_in_level_pixels(tmp_path: Path) -> No
     assert (header.tile_size, header.stride) == (32, 16)
 
 
-def test_a_value_region_values_and_regions_are_written_in_their_formats(
-    tmp_path: Path,
-) -> None:
+def test_a_value_is_written_in_its_format(tmp_path: Path) -> None:
     place = Placement(0, 0, 0, 10, 10, 1.0)
 
     get("value").write(tmp_path / "v.json", Items.one(np.float64(0.25), place))
-    get("region_values").write(
-        tmp_path / "r.json",
-        Items.one((RegionValue("a", 0.5), RegionValue("b", None)), place),
-    )
-    get("regions").write(
-        tmp_path / "g.geojson", Items.one((Region("a", box(0, 0, 4, 4)),), place)
-    )
 
     assert value.read(tmp_path / "v.json") == 0.25
-    assert region_values.read(tmp_path / "r.json") == (
-        RegionValue("a", 0.5),
-        RegionValue("b", None),
-    )
-    assert [r.id for r in regions.read(tmp_path / "g.geojson")] == ["a"]
 
 
 @pytest.mark.parametrize("name", ["slide", "image", "embedding"])

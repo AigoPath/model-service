@@ -10,8 +10,7 @@ A catalog file names a component with `{use: <name>, …options}`; EMPAIA conver
 | [runtime](#runtimes) | model `runtime:` | `src/components/runtimes/` |
 | [step](#steps) | model `pre:`, model `post:`, pipeline `steps:` | `src/components/steps/` |
 | [split](#splits) | pipeline `steps:` | `src/components/splits/` |
-| [gather](#gathers) | pipeline `steps:`, pipeline `outputs:` | `src/components/gathers/` |
-| [output](#outputs) | pipeline `outputs:` | `src/components/outputs/` |
+| [gather](#gathers) | pipeline `steps:` | `src/components/gathers/` |
 | [converter](#converters) | EMPAIA provider settings `inputs:` | `src/components/providers/empaia/converters/` |
 | [publisher](#publishers) | EMPAIA provider settings `outputs:` | `src/components/providers/empaia/publishers/` |
 
@@ -282,7 +281,7 @@ nothing valid.
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
 - **Inputs (example options):** `region_of_interest` (optional)
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/steps/roi.py`](../../src/components/steps/roi.py)
 
 | Option | Type | Default | Description |
@@ -358,7 +357,7 @@ uniform to threshold, is refused; use a pipeline without this step.
 - **Example:** `{use: tissue_otsu}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/steps/tissue_otsu.py`](../../src/components/steps/tissue_otsu.py)
 
 ## Splits
@@ -383,7 +382,7 @@ grid covers at least one tile, even over an item smaller than a tile.
 - **Example:** `{use: tiles, tile_size: 64, mpp: 0.5}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `image uint8[3,tile_size,tile_size]`
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/splits/tiles.py`](../../src/components/splits/tiles.py)
 
 | Option | Type | Default | Description |
@@ -403,20 +402,21 @@ the producer adds to every batch (a model's `model_id` and
 `summary_names`), so a gather can write a header for an empty result. The
 result is a single item whose data may be a memory-mapped file; the
 runner calls `release` once the next stage has read it. A failed run calls
-`abort` instead of `close`. A gather may also be named under `outputs:`,
-where its result is written in its value type's format.
+`abort` instead of `close`. A pipeline ends with a gather when its
+result is many items made into one: the runner writes that item in its
+value type's format.
 
 ### `stack` (gather)
 
 Stacks each tile's embedding as a row of one table.
 
-`steps: [tiles, <encoder>, stack]`, or as an output: `outputs: {embeddings:
-{use: stack}}`, which writes the `embedding_table` format. Tiles must
+`steps: [tiles, <encoder>, stack]`; as the last step it makes the
+pipeline's `embedding_table` file. Tiles must
 arrive in key order, which the runner does for a component that says it is
 `ordered`; the rows then follow the grid row by row, and tiles the split
 skipped have no row. A table with no tile is empty.
 
-- **Usable in:** pipeline `steps:`, pipeline `outputs:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: stack}`
 - **Takes:** `embedding float32[...]`
 - **Gives:** `table float32[...] (one item)`
@@ -435,70 +435,17 @@ scored. The result is placed over the level the tiles were cut from, with
 the scale of its cells in `Placement.scale`; tiles cut from a map put the
 map back on the level that map sits on.
 
-- **Usable in:** pipeline `steps:`, pipeline `outputs:`
+- **Usable in:** pipeline `steps:`
 - **Example:** `{use: stitch}`
 - **Takes:** `scores float32[c,?,?]`
 - **Gives:** `scores float32[c,?,?] (one item)`
 - **Items in order:** no
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `mpp` | number > 0 | not set | Microns per pixel of the stitched map, to store one that is only a mask small; it must be a whole multiple of the tiles' scores' resolution, and each score map is averaged in blocks to reach it. Left out, the map keeps the scores' resolution. |
-
-## Outputs
-
-Writes the final value into a file of the format its value type has.
-
-The runner calls `open` once, `add` for each batch (once for a value of
-one item), then `close`. Which counts it accepts is the count of `takes`.
-
-### `region_fraction` (output)
-
-The share of each region's valid pixels whose score reaches the threshold.
-
-`outputs: {purity: {use: region_fraction}}` after a `stitch`. Writes
-`<name>.json` in the `region_values` format, one value per region of the
-run's `region_of_interest` in its order, or one value, `slide`, for the
-whole slide when the run has none. A pixel is valid by the map's validity
-band (what `tissue_otsu`, `roi` and the other narrowing steps before it
-left) and positive when the score map's cell under it was scored by some
-tile and is at or above the threshold; a region with no valid pixel has no
-value. The map and the band's rasters are compared on the finer of their
-grids, and a pixel belongs to a region when its centre is inside the
-polygon.
-
-- **Usable in:** pipeline `outputs:`
-- **Example:** `{use: region_fraction}`
-- **Takes:** `scores float32[1,?,?] (one item)`
-- **Gives:** `region_values object (one item)`
-- **Inputs (example options):** `region_of_interest` (optional)
-- **Items in order:** no
-- **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
-- **Code:** [`src/components/outputs/region_fraction.py`](../../src/components/outputs/region_fraction.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a pixel counts, from 0 to 1. |
-
-### `write` (output)
-
-Writes the final value, which must be one item, in its value type's format.
-
-`outputs: {heatmap: {use: write}}` after a `stitch` writes a `score_grid`
-file, after a `stack` an `embedding_table`, and the same for a value, region
-values or regions. The value type owns the layout, so adding a type with a
-file format adds an output for it. A gather named under `outputs:` is
-written the same way.
-
-- **Usable in:** pipeline `outputs:`
-- **Example:** `{use: write}`
-- **Takes:** `scores float32[?,?,?] (one item)`
-- **Gives:** `float32[...] (one item)`
-- **Items in order:** no
-- **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
-- **Code:** [`src/components/outputs/write.py`](../../src/components/outputs/write.py)
 
 ## Converters
 
@@ -535,7 +482,7 @@ collection's order, each keeping its annotation's ID; a circle becomes a
 - **Example:** `{inputs: {<name>: {type: collection, items: polygon}}}`
 - **EAD input type:** `collection`
 - **Gives:** a file
-- **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
+- **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/converters/collection.py`](../../src/components/providers/empaia/converters/collection.py)
 
 | Option | Type | Default | Description |
@@ -597,7 +544,7 @@ is refused: model-service does not download slides.
 - **Example:** `{inputs: {<name>: {type: wsi}}}`
 - **EAD input type:** `wsi`
 - **Gives:** a file
-- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)
+- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/providers/empaia/converters/wsi.py`](../../src/components/providers/empaia/converters/wsi.py)
 
 ## Publishers
@@ -623,7 +570,7 @@ a multi-channel grid is refused when the pipeline loads.
 - **Example:** `{outputs: {<output>: {type: continuous_pixelmap}}}`
 - **Reads:** value type `scores`
 - **EAD output types:** `continuous_pixelmap`
-- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`tumor-purity`](pipelines.md#tumor-purity)
+- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/providers/empaia/publishers/continuous_pixelmap.py`](../../src/components/providers/empaia/publishers/continuous_pixelmap.py)
 
 | Option | Type | Default | Description |

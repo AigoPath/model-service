@@ -34,8 +34,7 @@ def prepared_run(
 
     Raises:
         UnknownPipelineError: If no deployed pipeline has this ID.
-        InvalidInvocation: For an invalid parameter, unknown or missing inputs, or
-            `output_path` for a pipeline with several outputs.
+        InvalidInvocation: For an invalid parameter, or unknown or missing inputs.
     """
     resolved = resolve(pipeline_id, invocation.configuration)
     invocation = replace(invocation, configuration=resolved.pipeline.parameter_values())
@@ -44,15 +43,14 @@ def prepared_run(
 
 
 def _check_invocation(pipeline: Pipeline, invocation: Invocation) -> None:
-    """Refuse inputs or an output path the pipeline cannot take.
+    """Refuse inputs the pipeline cannot take.
 
     Args:
         pipeline: The resolved pipeline.
-        invocation: The run's inputs and output path.
+        invocation: The run's inputs.
 
     Raises:
-        InvalidInvocation: For unknown or missing inputs, or `output_path`
-            for a pipeline with several outputs.
+        InvalidInvocation: For unknown or missing inputs.
     """
     inputs = ", ".join(sorted(pipeline.inputs))
     if unknown := sorted(invocation.inputs.keys() - pipeline.inputs.keys()):
@@ -62,8 +60,3 @@ def _check_invocation(pipeline: Pipeline, invocation: Invocation) -> None:
     required = {name for name, needed in pipeline.inputs.items() if needed}
     if missing := sorted(required - invocation.inputs.keys()):
         raise InvalidInvocation(f"missing inputs: {', '.join(missing)}")
-    if invocation.output_path is not None and len(pipeline.outputs) != 1:
-        raise InvalidInvocation(
-            f"output_path needs a pipeline with one output; {pipeline.id} has "
-            f"{len(pipeline.outputs)}"
-        )

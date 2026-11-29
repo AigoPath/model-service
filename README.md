@@ -13,7 +13,7 @@ EMPAIA app.
   `helm upgrade`, with no Python and no image rebuild.
   [Add a model](docs/guides/add-a-model.md).
 - **A new pipeline** is one file in `catalog/pipelines/`: steps (`{model: <id>}`
-  calls a model, `{use: tiles}` cuts the slide) and outputs.
+  calls a model, `{use: tiles}` cuts the slide) and the name of its output.
   [Add a pipeline](docs/guides/add-a-pipeline.md).
 - **Code** is needed only for a missing component, one small class with its
   own test. [Write a component](docs/guides/write-a-component.md).
@@ -44,7 +44,7 @@ Generated from the code and the catalog by `tools/generate.py`, so they
 match what deploys:
 
 - [Components](docs/reference/components.md): every loader, runtime, step,
-  split, gather, output, converter and publisher, with its options and where it may be
+  split, gather, converter and publisher, with its options and where it may be
   used;
 - [Models](docs/reference/models.md) and
   [pipelines](docs/reference/pipelines.md) in `catalog/`;
@@ -97,7 +97,6 @@ src/components/           what you write
   steps/                  pre/post steps of a model and steps of a pipeline
   loaders/  runtimes/     where weights come from and what runs them (models)
   splits/  gathers/       cut one item into many (tiles) and collect many into one (stitch)
-  outputs/                write a pipeline's final value as a file
   providers/empaia/       converters/ and publishers/ for EMPAIA inputs and outputs
   _kinds/                 the kind classes you subclass (import them from `components`)
   _templates/             one file per kind to copy
@@ -106,7 +105,7 @@ src/model_service/        the plumbing
   registry/               the scan that finds components and checks their folders
   model_host/             the generic host that serves every model
   pipeline_runner/        the Ray Serve app that runs every pipeline
-  formats/                data formats outputs write and readers open
+  formats/                data formats a pipeline's output is written in and readers open
   control_plane/          the control plane: public routes, catalog, the durable scheduler in control_plane/scheduler/
   providers/              where runs read input and publish output: standalone, empaia/
   slides/                 slide reading and tissue detection for tiling

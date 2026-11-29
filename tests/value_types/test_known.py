@@ -4,19 +4,14 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from shapely.geometry import box
 
 from model_service.formats.known import FORMATS
-from model_service.formats.region_values import RegionValue
-from model_service.formats.regions import Region
 from model_service.value_types import VALUE_TYPES, ValueTypeError, get, scan
 
 
 NAMES = [
     "embedding",
     "image",
-    "region_values",
-    "regions",
     "scores",
     "slide",
     "table",
@@ -45,8 +40,6 @@ def test_a_types_file_format_is_one_this_repo_writes() -> None:
     assert linked == {
         "scores": "score_grid",
         "table": "embedding_table",
-        "regions": "regions",
-        "region_values": "region_values",
         "value": "value",
     }
     assert set(linked.values()) <= set(FORMATS)
@@ -83,9 +76,6 @@ def f32(*shape: int) -> np.ndarray:
         ("embedding", f32(2, 8)),
         ("table", f32(5, 8)),
         ("table", f32(5, 2, 8)),
-        ("regions", (Region("a", box(0, 0, 1, 1)),)),
-        ("regions", ()),
-        ("region_values", (RegionValue("a", 0.5), RegionValue("b", None))),
         ("value", 0.5),
         ("value", "tumour"),
         ("value", np.float32(0.5)),
@@ -108,9 +98,6 @@ def test_data_of_the_type_passes_its_check(name: str, data: object) -> None:
         ("embedding", f32(2, 3, 4), "1 or 2 dimensions"),
         ("embedding", u8(8), "floating"),
         ("table", f32(5), "2 or 3 dimensions"),
-        ("regions", (RegionValue("a", 1.0),), "Region"),
-        ("regions", [Region("a", box(0, 0, 1, 1))], "tuple"),
-        ("region_values", (Region("a", box(0, 0, 1, 1)),), "RegionValue"),
         ("value", [1], "scalar"),
         ("value", None, "scalar"),
         ("slide", f32(3, 4, 4), "lazy"),

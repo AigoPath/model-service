@@ -299,7 +299,7 @@ class Binder:
         self._ctx.error(
             (*PATH, name),
             f"parameter `{name}` is bound to no option",
-            f"Bind it with `<option>: {{parameter: {name}}}` in a step or an output",
+            f"Bind it with `<option>: {{parameter: {name}}}` in a step",
             "bind it or remove it",
         )
 

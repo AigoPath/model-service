@@ -50,9 +50,6 @@ if TYPE_CHECKING:
 
 FIXTURES = REPO / "tests" / "fixtures" / "golden"
 
-# Tumor purity is left out: its denominator changes on purpose.
-EXCLUDED = frozenset({"tumor-purity"})
-
 # Rectangles of level 0 painted as glass, so tissue detection skips tiles there.
 GLASS = ((2400, 0, 3040, 2280), (0, 1800, 1200, 2280))
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components._kinds.chained import OUTPUTS, STEPS, Chained
+from components._kinds.chained import STEPS, Chained
 
 
 if TYPE_CHECKING:
@@ -24,8 +24,9 @@ class Gather(Chained):
     `summary_names`), so a gather can write a header for an empty result. The
     result is a single item whose data may be a memory-mapped file; the
     runner calls `release` once the next stage has read it. A failed run calls
-    `abort` instead of `close`. A gather may also be named under `outputs:`,
-    where its result is written in its value type's format.
+    `abort` instead of `close`. A pipeline ends with a gather when its
+    result is many items made into one: the runner writes that item in its
+    value type's format.
 
     Attributes:
         takes: The value it takes, many items.
@@ -98,4 +99,4 @@ class Gather(Chained):
         """Release what was collected; called instead of `close` when the run fails."""
 
 
-Gather.slots = (STEPS, OUTPUTS)
+Gather.slots = (STEPS,)

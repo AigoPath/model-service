@@ -13,8 +13,6 @@ Splits: cut an item into ordered, distinct keys under its key, and load items
 that fit what they give.
 Gathers: collect an empty batch and some batches into one item that fits what
 they give, and abort cleanly.
-Outputs: write an artifact in their destination with some items, and with
-no items unless they take one item.
 Loaders: name a revision, fetch a local weights file through their entry in
 `offline.LOADERS` to a path that exists, and report the revision they promise.
 Runtimes: load the tiny weights of their entry in `offline.RUNTIMES` into a
@@ -45,7 +43,6 @@ from components import (
     Gather,
     InputConverter,
     Loader,
-    Output,
     Publisher,
     RunContext,
     Runtime,
@@ -87,8 +84,6 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
                 failures += chain.split(built, work_dir)
             elif isinstance(built, Gather):
                 failures += chain.gather(built, work_dir)
-            elif isinstance(built, Output):
-                failures += chain.output(built, work_dir)
             elif isinstance(built, Loader):
                 failures += _loader(built, work_dir)
             elif isinstance(built, Runtime):

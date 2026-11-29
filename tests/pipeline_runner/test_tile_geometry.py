@@ -17,7 +17,7 @@ from shapely import box
 
 from model_service.catalog import load_catalog
 from model_service.contracts.failures import InvalidInvocation
-from model_service.formats import region_values, regions, score_grid
+from model_service.formats import regions, score_grid
 from model_service.pipeline_runner import run_pipeline
 from tests.components.helpers import fake_slide
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
@@ -58,7 +58,8 @@ def pipeline(root: Path, *, stride: float = 0.5, size: int = 1) -> Pipeline:
           - {{use: roi}}
           - {{use: tiles, stride_fraction: {stride}}}
           - {{model: landmark}}
-        outputs: {{heatmap: {{use: stitch}}}}
+          - {{use: stitch}}
+        output: heatmap
         """,
     )
     return load_catalog(catalog, registry=REGISTRY).pipelines["a1"]
@@ -106,7 +107,7 @@ def heatmap(
         run_pipeline(
             pipeline(root, stride=stride, size=model.size),
             inputs,
-            {"heatmap": output},
+            output,
             {"landmark": model},
         )
     )
@@ -224,7 +225,7 @@ def test_tiles_are_read_at_the_level_closest_to_the_models_resolution(
         run_pipeline(
             pipeline(tmp_path),
             {"slide": slide},
-            {"heatmap": output},
+            output,
             {"landmark": Landmark(constant=0.5)},
         )
     )
@@ -242,7 +243,7 @@ def test_a_file_that_is_not_a_slide_is_an_invalid_input(tmp_path: Path) -> None:
             run_pipeline(
                 pipeline(tmp_path),
                 {"slide": notes},
-                {"heatmap": tmp_path / "heatmap.npz"},
+                tmp_path / "heatmap.npz",
                 {"landmark": Landmark()},
             )
         )
@@ -267,7 +268,7 @@ def test_tiles_of_every_region_are_scored_and_none_between(tmp_path: Path) -> No
         run_pipeline(
             pipeline(tmp_path),
             {"slide": slide, "region_of_interest": roi},
-            {"heatmap": output},
+            output,
             {"landmark": model},
         )
     )
@@ -295,7 +296,7 @@ def test_regions_are_in_level_zero_pixels_when_a_coarser_level_is_read(
         run_pipeline(
             pipeline(tmp_path),
             {"slide": slide, "region_of_interest": roi},
-            {"heatmap": output},
+            output,
             {"landmark": Landmark(constant=0.5)},
         )
     )
@@ -316,57 +317,7 @@ def test_a_region_file_that_is_not_geojson_is_an_invalid_input(tmp_path: Path) -
             run_pipeline(
                 pipeline(tmp_path),
                 {"slide": slide, "region_of_interest": roi},
-                {"heatmap": tmp_path / "heatmap.npz"},
+                tmp_path / "heatmap.npz",
                 {"landmark": Landmark()},
             )
         )
-
-
-def test_the_regions_reach_the_outputs_with_their_ids(tmp_path: Path) -> None:
-    catalog = tmp_path / "catalog-regions"
-    write(
-        catalog,
-        "models/landmark.yaml",
-        model_file(tile_size=32, output="type: scores, shape: [1, 2, 2]"),
-    )
-    write(
-        catalog,
-        "pipelines/a1.yaml",
-        """
-        steps:
-          - {use: tissue_otsu}
-          - {use: roi}
-          - {use: tiles}
-          - {model: landmark}
-          - {use: stitch}
-        outputs: {purity: {use: region_fraction, threshold: 0.5}}
-        """,
-    )
-    # A pink disc (centre 128, 128, radius 80) on glass; every tile scores 1.
-    slide = fake_slide(tmp_path / "slide.tiff")
-    roi = tmp_path / "regions.geojson"
-    regions.write(
-        roi,
-        (
-            regions.Region("inside", box(100, 100, 140, 140)),
-            regions.Region("straddling", box(20, 120, 60, 160)),
-            regions.Region("glass", box(0, 0, 20, 20)),
-        ),
-    )
-    output = tmp_path / "purity.json"
-
-    asyncio.run(
-        run_pipeline(
-            load_catalog(catalog, registry=REGISTRY).pipelines["a1"],
-            {"slide": slide, "region_of_interest": roi},
-            {"purity": output},
-            {"landmark": Landmark(size=2, constant=1.0)},
-        )
-    )
-
-    # Glass inside a region does not lower its share; a region of glass has none.
-    assert [(r.id, r.value) for r in region_values.read(output)] == [
-        ("inside", 1.0),
-        ("straddling", 1.0),
-        ("glass", None),
-    ]

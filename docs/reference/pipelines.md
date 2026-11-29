@@ -11,16 +11,16 @@ Each file in `catalog/pipelines/` is one slide-in, results-out job. The file nam
 | `summary` | One line saying what the pipeline does. |
 | `parameters` | What callers may change: `{<name>: {default: <value>}}`. An option binds to one with `{parameter: <name>}`. |
 | `steps` | Steps in order: `{use: <component>, …}` or `{model: <id>}`. The first step takes the run's slide. |
-| `outputs` | Outputs by name, each taking the value the last step gives: `{<name>: {use: <output>, …}}`. |
+| `output` | The pipeline's output name in snake_case, e.g. `heatmap`. The last step gives it: one item whose value type has a data format, as a `stitch` or a `stack` makes. |
 | `providers` | How the pipeline is offered: `{empaia: {…}}` for an app. |
 
 ## `episeg-heatmap`
 
 Scores each pixel of a slide's tissue for epithelium into a heatmap.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1), `{use: stitch}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
-- **Outputs:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
+- **Output:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** not offered
 - **File:** [`catalog/pipelines/episeg-heatmap.yaml`](../../catalog/pipelines/episeg-heatmap.yaml)
 
@@ -35,9 +35,9 @@ Parameters:
 
 Scores each tile of a prostate slide into a heatmap.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1), `{use: stitch}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
-- **Outputs:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
+- **Output:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** app “Prostate cancer heatmap” (ProstHM), modes: standalone, preprocessing; publishes `heatmap` as `continuous_pixelmap`; preprocesses PROSTATE/H_AND_E slides
 - **File:** [`catalog/pipelines/prostate-heatmap.yaml`](../../catalog/pipelines/prostate-heatmap.yaml)
 
@@ -52,9 +52,9 @@ Parameters:
 
 Embeds each tissue tile of a slide with Prov-GigaPath into an HDF5 table.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`prov-gigapath`](models.md#prov-gigapath)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`prov-gigapath`](models.md#prov-gigapath), `{use: stack}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
-- **Outputs:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
+- **Output:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered
 - **File:** [`catalog/pipelines/prov-gigapath-embeddings.yaml`](../../catalog/pipelines/prov-gigapath-embeddings.yaml)
 
@@ -65,31 +65,13 @@ Parameters:
 | `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
-## `tumor-purity`
-
-Measures the share of epithelium in each region a user draws.
-
-- **Steps:** `{use: tissue_otsu}`, `{use: roi, required: true}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1), `{use: stitch}`
-- **Inputs:** `slide` (required), `region_of_interest` (required)
-- **Outputs:** `purity`: [`region_values`](formats.md#region_values) (`.json`), `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
-- **EMPAIA:** app “Tumor purity” (TumPurity), modes: standalone; publishes `heatmap` as `continuous_pixelmap`
-- **File:** [`catalog/pipelines/tumor-purity.yaml`](../../catalog/pipelines/tumor-purity.yaml)
-
-Parameters:
-
-| Parameter | Type | Default | Sets | Description |
-| --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
-| `threshold` | number ≥ 0, ≤ 1 | `0.5` | `outputs.purity.threshold` | The score at or above which a pixel counts, from 0 to 1. |
-
 ## `virchow2-embeddings`
 
 Embeds each tissue tile of a slide with Virchow2 into an HDF5 table.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`virchow2`](models.md#virchow2)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`virchow2`](models.md#virchow2), `{use: stack}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
-- **Outputs:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
+- **Output:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered
 - **File:** [`catalog/pipelines/virchow2-embeddings.yaml`](../../catalog/pipelines/virchow2-embeddings.yaml)
 

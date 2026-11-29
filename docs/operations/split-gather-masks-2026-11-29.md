@@ -7,26 +7,27 @@ shows that the redesign works against real models, real slides or EMPAIA.
 What changed, in brief (the designs are in the guides and
 [core.md](../architecture/core.md)):
 
-- A pipeline file is `summary`, `parameters`, `steps`, `outputs` and
-  `providers`. Steps split, map and gather one value; `outputs` write the
-  final value. `source`, `sinks`, `PerRun` options and model granularity are
-  gone.
+- A pipeline file is `summary`, `parameters`, `steps`, `output` and
+  `providers`. Steps split, map and gather one value; the last step gives one
+  item, which is written as the pipeline's one output. `source`, `sinks`,
+  `PerRun` options and model granularity are gone.
 - A model declares `input` and `output` as type, dtype, shape and resolution,
   and names no other model. Every model digest changed.
 - Masks are steps (`tissue_otsu`, `mask_input`, `roi`, `score_threshold`)
   that narrow the item's validity band. `tiles` gates on the band. There is no
   `skip_background` switch.
-- Tumor purity measures over the band's valid pixels, not over every pixel of
-  the read tiles, so its numbers change on purpose.
+- The tumor-purity pipeline and the `region_fraction` output were removed
+  after review: per-region measurement is [future
+  work](../architecture/future-work.md).
 
 ## Local results
 
-`uv run pytest`: 963 passed, 8 skipped (the live tests and conformance skips), in 52 s on the
+`uv run pytest`: 921 passed, 8 skipped (the live tests and conformance skips), in 63 s on the
 developer machine, including the other pipeline end-to-end tests added the same day.
 `uv run mypy src` and `uv run ruff check` are clean.
 
 - **Golden outputs exact.** `tests/pipeline_runner/test_golden_outputs.py`
-  runs every catalog pipeline except tumor purity (episeg-heatmap,
+  runs every catalog pipeline (episeg-heatmap,
   prostate-heatmap with and without a region, prov-gigapath-embeddings,
   virchow2-embeddings with and without a region) on a fake pyramidal slide with
   fake models and compares each output file with the fixtures recorded before
@@ -38,8 +39,8 @@ developer machine, including the other pipeline end-to-end tests added the same 
   resolution (stride below 1, partial edge tiles, skipped background, a
   non-integer downsample), the same over a stitched map; mask-then-tile; a
   cascade over a stitched map; `stack` into a slide model; `read_level` into a
-  whole-slide model; tumor purity against an analytic fixture.
-- **Runner:** outputs commit all or none, cancellation, progress across stages
+  whole-slide model; a mask and drawn regions against an analytic fixture.
+- **Runner:** the output commits whole or not at all, cancellation, progress across stages
   and unchanged for one-stage pipelines, temp files deleted after each stage
   and on failure.
 - **Raw route:** replies are byte for byte what they were before the host
@@ -101,4 +102,3 @@ engine rebuilds once.
 Also unmeasured: the local disk a large slide's stitched EPISeg map needs in
 the CPU worker's `TMPDIR` (a 32 GiB `emptyDir` on `rationai-test`; see [local
 disk for stitched maps](../architecture/deployment.md#local-disk-for-stitched-maps)).
-Tumor purity has never run live.

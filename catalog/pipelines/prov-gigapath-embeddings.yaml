@@ -12,5 +12,5 @@ steps:
     stride_fraction: {parameter: stride_fraction}
     min_valid_fraction: {parameter: min_valid_fraction}
   - {model: prov-gigapath}
-outputs:
-  embeddings: {use: stack}
+  - {use: stack}
+output: embeddings

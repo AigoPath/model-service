@@ -589,55 +589,6 @@
       "title": "stitch (gather)",
       "type": "object"
     },
-    "output_region_fraction": {
-      "additionalProperties": false,
-      "description": "The share of each region's valid pixels whose score reaches the threshold.",
-      "properties": {
-        "threshold": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "default": 0.5,
-          "description": "The score at or above which a pixel counts, from 0 to 1.",
-          "title": "Threshold"
-        },
-        "use": {
-          "const": "region_fraction",
-          "description": "The output `region_fraction`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "use"
-      ],
-      "title": "region_fraction (output)",
-      "type": "object"
-    },
-    "output_write": {
-      "additionalProperties": false,
-      "description": "Writes the final value, which must be one item, in its value type's format.",
-      "properties": {
-        "use": {
-          "const": "write",
-          "description": "The output `write`.",
-          "title": "Use",
-          "type": "string"
-        }
-      },
-      "required": [
-        "use"
-      ],
-      "title": "write (output)",
-      "type": "object"
-    },
     "split_tiles": {
       "additionalProperties": false,
       "description": "Grid tiles of a slide level or a map, where the validity band lets them through.",
@@ -1051,7 +1002,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Pipeline files: steps (which may call models) and outputs.",
+  "description": "Pipeline files: steps (which may call models) and the output's name.",
   "properties": {
     "summary": {
       "default": "",
@@ -1146,39 +1097,11 @@
       "title": "Steps",
       "type": "array"
     },
-    "outputs": {
-      "additionalProperties": false,
-      "description": "Outputs by name, each taking the value the last step gives: `{<name>: {use: <output>, …}}`.",
-      "minProperties": 1,
-      "patternProperties": {
-        "^[a-z][a-z0-9]*(_[a-z0-9]+)*$": {
-          "discriminator": {
-            "mapping": {
-              "region_fraction": "#/$defs/output_region_fraction",
-              "stack": "#/$defs/gather_stack",
-              "stitch": "#/$defs/gather_stitch",
-              "write": "#/$defs/output_write"
-            },
-            "propertyName": "use"
-          },
-          "oneOf": [
-            {
-              "$ref": "#/$defs/output_region_fraction"
-            },
-            {
-              "$ref": "#/$defs/gather_stack"
-            },
-            {
-              "$ref": "#/$defs/gather_stitch"
-            },
-            {
-              "$ref": "#/$defs/output_write"
-            }
-          ]
-        }
-      },
-      "title": "Outputs",
-      "type": "object"
+    "output": {
+      "description": "The pipeline's output name in snake_case, e.g. `heatmap`. The last step gives it: one item whose value type has a data format, as a `stitch` or a `stack` makes.",
+      "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+      "title": "Output",
+      "type": "string"
     },
     "providers": {
       "$ref": "#/$defs/Providers",
@@ -1187,7 +1110,7 @@
     }
   },
   "required": [
-    "outputs"
+    "output"
   ],
   "title": "pipeline",
   "type": "object"

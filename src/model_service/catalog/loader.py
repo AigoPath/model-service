@@ -390,7 +390,7 @@ class _UniqueKeysLoader(yaml.SafeLoader):  # type: ignore[misc]
     """A safe YAML loader that refuses a mapping with the same key twice.
 
     PyYAML keeps the last of two equal keys without a word, which would let
-    a second `heatmap:` under `outputs:` silently replace the first.
+    a second `summary:` in a pipeline file silently replace the first.
     """
 
     def construct_mapping(

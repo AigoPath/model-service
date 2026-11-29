@@ -123,15 +123,3 @@ class Validity:
         if self.regions is not None:
             valid &= covered_pixels(self.regions, placement, shape, rows, columns)
         return valid
-
-    def finest(self) -> tuple[float, float] | None:
-        """The smallest raster pixel of any layer, in level-0 pixels.
-
-        Returns:
-            Width and height of the finest layer's pixels along each axis, or
-            None when the band has no raster layer.
-        """
-        sizes = [layer.pixel_size() for layer in self.layers]
-        if not sizes:
-            return None
-        return min(w for w, _ in sizes), min(h for _, h in sizes)

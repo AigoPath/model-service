@@ -3,8 +3,8 @@
 A pipeline is one slide-in, results-out job, written as one YAML file in
 `catalog/pipelines/`. One value flows through a list of steps, starting as the
 slide: a `tiles` step cuts it into tiles, a `{model: <id>}` step calls a model
-on each, a `stitch` or `stack` step collects the tiles into one map or table,
-and `outputs` write the final value as files of a
+on each, and a `stitch` or `stack` step collects the tiles into one map or
+table, which is the output: the final value, written as a file of a
 [data format](../reference/formats.md). The file name is the pipeline's ID:
 `POST /v1/pipelines/<id>/run` runs it.
 
@@ -29,8 +29,8 @@ steps:
     stride_fraction: {parameter: stride_fraction}
     min_valid_fraction: {parameter: min_valid_fraction}
   - {model: prostate-classifier-1}
-outputs:
-  heatmap: {use: stitch}
+  - {use: stitch}
+output: heatmap
 ```
 
 Copy it to `catalog/pipelines/my-heatmap.yaml`, keep the first line, and
@@ -39,8 +39,8 @@ change what differs:
 - `steps` is a list of component steps (`{use: <name>, …options}`) and model
   steps (`{model: <id>}`); an entry that is neither gets an error naming both
   forms. One value flows down the list: the first step takes the run's slide,
-  every step takes what the step before it gives, and the outputs take the
-  last value. A step is a split (one item to many, like `tiles`), a map (each
+  every step takes what the step before it gives, and the last value is the
+  output. A step is a split (one item to many, like `tiles`), a map (each
   item to one, like a model) or a gather (many to one, like `stitch`).
 - `tiles` leaves `tile_size` and `mpp` out to take them from the model
   directly after it (its `input.shape` and `input.mpp`), so the geometry can't
@@ -83,25 +83,25 @@ change what differs:
   bounds win), so a parameter that is bound nowhere, a binding to a parameter
   the file doesn't declare, a default a bound option refuses and options of
   different types bound together are load errors. Write a parameter name in
-  `snake_case`; callers and EMPAIA use it. An output's name is a fixed key,
-  not a parameter.
-- `outputs` maps each output's name to the component that writes it, from the
-  final value. `stitch` averages each tile's scores into a map over the slide
-  and is written as a `score_grid`; `stack` writes one feature row per tile
+  `snake_case`; callers and EMPAIA use it.
+- `output` names the pipeline's one output in `snake_case`, and its value is
+  what the last step gives. It must be one item whose value type has a data
+  format, so end the steps with a gather or a model that gives one item for
+  the whole slide: `stitch` averages each tile's scores into a map over the
+  slide, written as a `score_grid`; `stack` writes one feature row per tile
   into an `embedding_table` and needs an encoder, a model with
-  `output: {type: embedding}`. `write` writes a final value of one item in
-  its value type's format. `region_fraction` writes the share of each region's
-  valid pixels at or over a threshold. `tumor-purity` ends its steps in
-  `stitch` and writes both: its `tissue_otsu` makes the valid pixels the
-  tissue, so glass inside a polygon does not lower the share.
-- **Several outputs must serve one purpose.** `tumor-purity` returns
-  per-region shares and the map they were measured on; that is one question
-  with two views. An embedding table and the scores of a model that
-  classifies it are two jobs, so they are two pipelines. Output names are
-  unique; repeating a key is a load error.
+  `output: {type: embedding}`. A pipeline that ends with many items (a model
+  after `tiles`, no gather) or with a value of no format fails to load, and
+  the error says to end with a gather such as `stitch` or `stack`. The name is
+  a fixed key, not a parameter; it names the file and is the key of the run's
+  `outputs`.
+- **One pipeline, one output.** A map and the numbers measured on it are two
+  questions, and so are an embedding table and the scores of a model that
+  classifies it: write two pipelines. What was left out for now is in
+  [Future work](../architecture/future-work.md).
 
-[Components](../reference/components.md) lists every step, split, gather and
-output with its options and the value it takes and gives.
+[Components](../reference/components.md) lists every step, split and gather
+with its options and the value it takes and gives.
 
 ## 2. Check it
 
@@ -110,12 +110,12 @@ uv run pytest tests/catalog
 ```
 
 The check follows the value from the slide through each step to the
-outputs, with the real shapes of your models, and reports the first step that
-takes something else. An output that takes a score map after an encoder, for
-example:
+output, with the real shapes of your models, and reports the first step that
+takes something else. A `stack` that follows a model giving scores instead of
+an embedding, for example:
 
 ```text
-catalog/pipelines/my-heatmap.yaml:outputs.heatmap: `stack` takes embedding float32[...], but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp (model m1). A value embedding float32[...]. Hint: put a model step with `output: {type: embedding, …}` before it
+catalog/pipelines/my-heatmap.yaml:steps[2]: `stack` takes embedding float32[...], but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp (model m1). A value embedding float32[...]. Hint: put a model step with `output: {type: embedding, …}` before it
 ```
 
 A value is compared by its type, dtype, shape, item count and resolution; one
@@ -201,7 +201,8 @@ providers:
       heatmap: {type: continuous_pixelmap}
 ```
 
-Each output's `type` picks the publisher that carries it to EMPAIA.
+The key under `outputs` is the pipeline's `output:` name, and its `type`
+picks the publisher that carries it to EMPAIA.
 `parameters` name pipeline parameters a pathologist may change in a standalone
 job. The value of a parameter is the file's default, then the app's
 configuration in EMPAIA (names the pipeline doesn't declare are logged and
@@ -210,8 +211,8 @@ The loader checks what EMPAIA would refuse later. A continuous pixelmap needs
 one score channel, preprocessing can't start a pipeline that requires a
 region of interest, and the app name has at most 30 characters.
 A region input is `rectangle` by default; `{type: collection, items: polygon}`
-lets users draw several polygons (or `rectangle`, `circle`), as in
-`tumor-purity.yaml`. `viewer:` holds the case browser's display settings
+lets users draw several polygons (or `rectangle`, `circle`) for a `roi` step.
+`viewer:` holds the case browser's display settings
 (labels, shaders, a parameter's `step` and `unit`); a parameter's default and
 bounds come from the parameter. `prostate-heatmap.yaml` shows them, and
 [EMPAIA integration](../architecture/empaia.md) explains how jobs flow.

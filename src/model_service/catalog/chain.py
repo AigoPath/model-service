@@ -1,6 +1,6 @@
 """The chain check: each step takes the value the one before it gives.
 
-A pipeline is a chain (the slide, steps, outputs) and so is a model (`input:`,
+A pipeline is a chain (the slide, then steps) and so is a model (`input:`,
 `pre:`, the weights, `post:`, `output:`). Each link declares the value it
 takes and gives; the check follows the value from the start, fills in the
 sizes it learns, and reports the first link that takes something else, naming
@@ -37,7 +37,7 @@ class Link:
         path: Where it is in the file.
         label: How errors name it, e.g. "`normalize`" or "model `virchow2`".
         takes: The value it takes, its options filled in.
-        gives: The value it gives, its options filled in; ignored for an output.
+        gives: The value it gives, its options filled in.
         component: The component, whose `hint()` is asked first; None for a
             model step.
         refusal: Why the link cannot work on the value it follows even when it
@@ -94,7 +94,7 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
 
     Args:
         ctx: Collects errors.
-        link: The link, e.g. a step or an output.
+        link: The link, e.g. a step.
         end: The value it would take and who gives it.
 
     Returns:

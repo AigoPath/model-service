@@ -11,13 +11,13 @@ from components import (
     Gather,
     Grid,
     Items,
-    Output,
     Placement,
     RunContext,
     Split,
     Value,
     slots,
 )
+from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
 from components.steps.sigmoid import Sigmoid
 from model_service.contracts.failures import InvalidInvocation
@@ -145,11 +145,10 @@ def test_one_item_made_of_a_memory_map_stays_that_memory_map(tmp_path: Path) -> 
     assert items.values[0, 0, 0, 0] == 7
 
 
-def test_positions_at_level_zero_are_derived_from_the_levels_integers() -> None:
+def test_the_origin_at_level_zero_is_derived_from_the_levels_integers() -> None:
     placement = Placement(1, 10, 20, 100, 50, 1.9)
 
     assert placement.origin_level0 == pytest.approx((19.0, 38.0))
-    assert placement.extent_level0 == pytest.approx((190.0, 95.0))
 
 
 def test_a_split_must_take_one_item_and_give_many() -> None:
@@ -182,35 +181,14 @@ def test_a_gather_must_take_many_items_and_give_one() -> None:
                 raise NotImplementedError
 
 
-def test_an_output_may_take_either_count() -> None:
-    class Either(Output):
-        name = "either"
-        takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
-        gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
-
-        def open(self, destination: Any, value: Value, run: Any, grid: Any) -> None:
-            raise NotImplementedError
-
-        def add(self, items: Items) -> None:
-            raise NotImplementedError
-
-        def close(self) -> Path:
-            raise NotImplementedError
-
-    assert Either.takes.count == "one"
-
-
-def test_the_steps_slot_takes_steps_splits_and_gathers_and_outputs_take_the_rest() -> (
-    None
-):
+def test_the_steps_slot_takes_steps_splits_and_gathers() -> None:
     registry = default_registry()
 
     assert registry.lookup(slots.STEPS, "tiles") is Tiles
+    assert registry.lookup(slots.STEPS, "stitch") is Stitch
     assert registry.lookup(slots.STEPS, "sigmoid") is Sigmoid
     assert registry.lookup(slots.STEPS, "write") is None
-    assert registry.lookup(slots.OUTPUTS, "tiles") is None
     assert slots.STEPS.noun == "step, split or gather"
-    assert slots.OUTPUTS.noun == "output or gather"
 
 
 def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:

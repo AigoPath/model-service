@@ -1,9 +1,9 @@
-"""Conformance of the kinds that sit in a pipeline's chain: split, gather and output.
+"""Conformance of the kinds that sit in a pipeline's chain: split and gather.
 
 A split cuts the run's fake slide (or a fake item of what it takes) and its
-pieces must fit what it gives. A gather and an output run on fake items placed
-on a 256 x 256 level, with no batch and with some, and a gather's result is one
-item that fits what it gives.
+pieces must fit what it gives. A gather runs on fake items placed on a 256 x 256
+level, with no batch and with some, and its result is one item that fits what
+it gives.
 """
 
 from __future__ import annotations
@@ -14,11 +14,9 @@ import numpy as np
 from shapely import box
 
 from components import (
-    Destination,
     Gather,
     Grid,
     Items,
-    Output,
     Placement,
     RunContext,
     Split,
@@ -291,45 +289,4 @@ def _result(result: Items, gives: Value) -> list[str]:
     if result.keys[0] != FAKE_GRID.parent:
         failures.append(f"the result's key is {result.keys[0]}, not grid.parent")
     failures += _fits(gives, result.values, "gives")
-    return failures
-
-
-def output(component: Output, work_dir: Path) -> list[str]:
-    """Check an output writes an artifact with no items and with some.
-
-    A value of one item always has its item, so an output that takes one is
-    checked with an item only.
-
-    Args:
-        component: The output, built from its example options.
-        work_dir: An empty directory.
-
-    Returns:
-        What failed.
-    """
-    taken = known(component.takes.resolve(component.options))
-    contract = component.link(taken)
-    if not contract.takes.fits(taken):
-        return [f"link({taken}) takes {contract.takes}, which does not fit it"]
-    grid = FAKE_GRID if taken.count == "many" else None
-    failures = []
-    scenarios = (
-        (("some items", 1),)
-        if taken.count == "one"
-        else (("no items", 0), ("some items", 1))
-    )
-    for label, batches in scenarios:
-        directory = work_dir / label.replace(" ", "-")
-        directory.mkdir(parents=True)
-        with RunContext(
-            directory, {"slide": fake_slide(directory / "slide.tiff")}
-        ) as run:
-            component.open(Destination("out", directory), taken, run, grid)
-            for _ in range(batches):
-                component.add(fake_items(taken, 1 if taken.count == "one" else 2))
-            path = component.close()
-        if not path.exists():
-            failures.append(f"wrote no artifact for {label} ({path} is missing)")
-        elif path.parent != directory:
-            failures.append(f"wrote {path}, outside its destination {directory}")
     return failures

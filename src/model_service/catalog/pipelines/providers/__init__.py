@@ -16,12 +16,12 @@ providers:
     viewer: {outputs: {heatmap: {render: shader, …}}}
 ```
 
-Each input's `type` picks its converter, and each output's `type` with the
-value type the output writes picks its publisher; other keys are that
-component's options. Pipeline outputs not listed aren't published. Loading checks that every input has
-a converter and exactly one is the slide, that preprocessing (started with a
+Each input's `type` picks its converter, and the output's `type` with the
+value type it writes picks its publisher; other keys are that component's
+options. The listed output must be the pipeline's `output:`. Loading checks
+that every input has a converter and exactly one is the slide, that preprocessing (started with a
 slide alone) needs no other input, that parameters are plain per-run
-settings, that each output has a publisher that takes what the output writes,
+settings, that the output has a publisher that takes what it writes,
 and EMPAIA's limits on names.
 
 The package splits by concern: `fields` holds the keys a file may write,

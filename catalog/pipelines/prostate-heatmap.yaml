@@ -12,8 +12,8 @@ steps:
     stride_fraction: {parameter: stride_fraction}
     min_valid_fraction: {parameter: min_valid_fraction}
   - {model: prostate-classifier-1}
-outputs:
-  heatmap: {use: stitch}
+  - {use: stitch}
+output: heatmap
 # The prostate cancer app pathologists use; the control plane registers it at startup.
 providers:
   empaia:

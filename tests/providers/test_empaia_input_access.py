@@ -100,8 +100,8 @@ def heatmap(root: Path) -> ResolvedPipeline:
         catalog,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles}, {model: m1}]
-        outputs: {heatmap: {use: stitch}}
+        steps: [{use: tiles}, {model: m1}, {use: stitch}]
+        output: heatmap
         """,
     )
     return resolve_run(load_catalog(catalog, registry=REGISTRY), "a1")

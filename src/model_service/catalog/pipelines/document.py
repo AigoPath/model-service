@@ -1,9 +1,10 @@
 """Pipeline files: resolving one with every load-time check, and their schema.
 
-A pipeline file lists steps (which may call models) and outputs. One value
-flows through it: it starts as the run's slide, each step takes the value the
-one before gives, and every output takes the last and writes it as a file. The
-`parameters` block lists what callers may change; options bind to a parameter
+A pipeline file lists steps (which may call models) and the name of its
+output. One value flows through it: it starts as the run's slide, each step
+takes the value the one before gives, and the last, one item, is written as
+the output's file. The `parameters` block lists what callers may change;
+options bind to a parameter
 with `{parameter: <name>}`:
 
 ```yaml
@@ -14,8 +15,7 @@ steps:
   - {use: tiles, stride_fraction: {parameter: stride_fraction}}
   - {model: prostate-classifier-1}
   - {use: stitch}
-outputs:
-  heatmap: {use: write}
+output: heatmap
 ```
 """
 
@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model
 
 from components import slots
-from model_service.catalog.pipelines import checks, outputs, parameters, references
+from model_service.catalog.pipelines import checks, output, parameters, references
 from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.providers import (
     providers_schema,
@@ -43,7 +43,8 @@ if TYPE_CHECKING:
 
 
 FOLDER = "pipelines"
-SUMMARY = "Pipeline files: steps (which may call models) and outputs."
+SUMMARY = "Pipeline files: steps (which may call models) and the output's name."
+OutputName = Annotated[str, StringConstraints(pattern=f"^{output.NAME.pattern}$")]
 
 
 class Fields(BaseModel):
@@ -56,7 +57,7 @@ class Fields(BaseModel):
         summary: One line saying what the pipeline does.
         parameters: What callers may change: `{<name>: {default: …}}`.
         steps: Steps, in order.
-        outputs: Outputs by name.
+        output: The output's name.
         providers: How the pipeline is offered beyond the public API, e.g. in EMPAIA.
     """
 
@@ -73,10 +74,10 @@ class Fields(BaseModel):
         description="Steps in order: `{use: <component>, …}` or `{model: <id>}`. "
         "The first step takes the run's slide.",
     )
-    outputs: Any = Field(
-        None,
-        description="Outputs by name, each taking the value the last step gives: "
-        "`{<name>: {use: <output>, …}}`.",
+    output: OutputName = Field(
+        description="The pipeline's output name in snake_case, e.g. `heatmap`. "
+        "The last step gives it: one item whose value type has a data format, "
+        "as a `stitch` or a `stack` makes."
     )
     providers: Any = Field(
         None, description="How the pipeline is offered: `{empaia: {…}}` for an app."
@@ -84,7 +85,7 @@ class Fields(BaseModel):
 
 
 def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | None:
-    """Resolve the steps and outputs of one pipeline file and run every load-time check.
+    """Resolve the steps of one pipeline file and run every load-time check.
 
     Args:
         document: The pipeline file after the environment's patch.
@@ -98,21 +99,14 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
     binder = parameters.Binder(ctx, defaults, failed)
     ctx.binder = binder
     steps = references.steps(ctx, document.get("steps"))
-    written = outputs.outputs(ctx, document.get("outputs"))
     declared = binder.parameters()
-    if (
-        fields is None
-        or declared is None
-        or steps is None
-        or written is None
-        or ctx.errors
-    ):
+    if fields is None or declared is None or steps is None or ctx.errors:
         return None
     filled = checks.fill_geometry(ctx, steps)
     end = checks.check_chain(ctx, filled)
     if ctx.errors or end is None:
         return None
-    checked = outputs.check(ctx, written, end)
+    checked = output.check(ctx, fields.output, end)
     if ctx.errors or checked is None:
         return None
     components = [s.component for s in filled if s.component is not None]
@@ -121,9 +115,8 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
         summary=fields.summary,
         parameters=declared,
         steps=tuple(filled),
-        outputs=checked,
-        inputs=checks.inputs([*components, *(o.component for o in checked)]),
-        value=end.value,
+        output=checked,
+        inputs=checks.inputs(components),
         declaration=document,
     )
     empaia = resolve_providers(ctx, document.get("providers"), pipeline)
@@ -133,7 +126,7 @@ def build_pipeline(document: dict[str, Any], ctx: ResolveContext) -> Pipeline | 
 
 
 def pipeline_schema(registry: Registry) -> type[BaseModel]:
-    """A pipeline file, with the steps and outputs there are.
+    """A pipeline file, with the steps there are.
 
     Args:
         registry: The components files may name.
@@ -142,8 +135,6 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
         The file's model, for its JSON Schema.
     """
     step = usable(registry, slots.STEPS, bindable) | references.ModelRef
-    output = usable(registry, slots.OUTPUTS, bindable)
-    name = Annotated[str, StringConstraints(pattern=f"^{outputs.NAME.pattern}$")]
     info = Fields.model_fields
     return create_model(
         "pipeline",
@@ -156,14 +147,6 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
         steps=(
             list[step],  # type: ignore[valid-type]
             Field(None, description=info["steps"].description),
-        ),
-        outputs=(
-            dict[name, output],  # type: ignore[valid-type]
-            Field(
-                min_length=1,
-                description=info["outputs"].description,
-                json_schema_extra={"additionalProperties": False},
-            ),
         ),
         providers=(
             providers_schema(registry),

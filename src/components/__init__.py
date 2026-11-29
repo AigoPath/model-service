@@ -6,9 +6,7 @@ A component is a class deriving from its kind, imported from here
 that says where it may be used:
 
 - `steps/`: a model's `pre:`/`post:` and a pipeline's `steps:`;
-- `splits/`, `gathers/`: a pipeline's `steps:` (a gather may also be an
-  output);
-- `outputs/`: a pipeline's `outputs:`;
+- `splits/`, `gathers/`: a pipeline's `steps:`;
 - `loaders/`: a model's `loader:`;
 - `runtimes/`: inside a model only;
 - `providers/empaia/converters/`, `providers/empaia/publishers/`: a
@@ -33,7 +31,6 @@ from components._kinds import (
     Contract,
     Count,
     Cut,
-    Destination,
     Dim,
     EmpaiaInput,
     EmpaiaOutput,
@@ -44,7 +41,6 @@ from components._kinds import (
     Key,
     Loader,
     Options,
-    Output,
     Placement,
     Problem,
     Publisher,
@@ -72,7 +68,6 @@ __all__ = [
     "Contract",
     "Count",
     "Cut",
-    "Destination",
     "Dim",
     "EmpaiaInput",
     "EmpaiaOutput",
@@ -83,7 +78,6 @@ __all__ = [
     "Key",
     "Loader",
     "Options",
-    "Output",
     "Placement",
     "Problem",
     "Publisher",

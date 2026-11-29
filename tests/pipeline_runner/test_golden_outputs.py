@@ -2,8 +2,7 @@
 
 Each case runs a pipeline of the repo's catalog on a fake pyramidal slide with
 fake models (see `tests/support/golden.py`) and compares each output file's
-content with the fixture in `tests/fixtures/golden`, exactly. Tumor purity is
-excluded; its output changes on purpose.
+content with the fixture in `tests/fixtures/golden`, exactly.
 """
 
 from __future__ import annotations
@@ -21,10 +20,10 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_every_pipeline_but_the_excluded_has_a_case() -> None:
+def test_every_pipeline_has_a_case() -> None:
     pipelines = {path.stem for path in (CATALOG / "pipelines").glob("*.yaml")}
 
-    assert {case.pipeline for case in golden.CASES} == pipelines - golden.EXCLUDED
+    assert {case.pipeline for case in golden.CASES} == pipelines
 
 
 @pytest.mark.parametrize("case", golden.CASES, ids=lambda case: case.name)

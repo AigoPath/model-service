@@ -361,18 +361,6 @@ class TestPixelsOfPartOfAMap:
             np.testing.assert_array_equal(part, whole[rows, columns])
             assert part.shape == whole[rows, columns].shape
 
-    def test_the_finest_raster_pixel_is_the_smallest_along_each_axis(self) -> None:
-        band = (
-            Validity()
-            .narrow_raster(np.ones((30, 40), bool), Placement(1, 0, 0, 400, 300, 2.0))
-            .narrow_raster(np.ones((15, 80), bool), Placement(1, 0, 0, 400, 300, 2.0))
-        )
-
-        # 800 x 600 level-0 pixels over 40 x 30 and 80 x 15: 20 x 20 and 10 x 40.
-        assert band.finest() == (10.0, 20.0)
-        assert Validity().finest() is None
-        assert Validity().narrow_regions([box(0, 0, 1, 1)]).finest() is None
-
 
 def test_the_placement_of_a_map_follows_its_cells_not_the_level() -> None:
     padded = Placement(0, 10, 20, 1000, 700, 1.0, 0.25)

@@ -4,7 +4,7 @@ A stage maps its starting item (the head), cuts it with its split, and streams
 the pieces through the rest of its maps under today's concurrency rules: at
 most the in-flight count of keys at once, results delivered as they finish or
 in key order when the collector needs that, and a key the split drops still counts
-toward progress. The collector is the gather that ends the stage, or the outputs.
+toward progress. The collector is the gather that ends the stage, or the final item.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ PROGRESS_LOG_SECONDS = 60
 
 
 class Collector(Protocol):
-    """Where a stage's items go: a gather collecting them, or the outputs.
+    """Where a stage's items go: a gather collecting them, or the pipeline's final item.
 
     Attributes:
         ordered: True if items must arrive in key order.
@@ -59,6 +59,40 @@ class Collector(Protocol):
             items: The items.
         """
         ...
+
+
+class FinalItem:
+    """Where a stage with no gather ends: the one item the pipeline writes.
+
+    Attributes:
+        ordered: Always False; there is one item.
+        item: The item, once the stage has delivered it.
+    """
+
+    ordered = False
+    item: Items
+
+    def open(self, grid: Grid | None) -> None:
+        """Accept the stage's start.
+
+        Args:
+            grid: How the stage's split cut its item.
+
+        Raises:
+            ValueError: If the stage cut its item, so it ends in many.
+        """
+        if grid is not None:
+            raise ValueError(
+                "a stage that ends the pipeline without a gather has no split"
+            )
+
+    def add(self, items: Items) -> None:
+        """Hold the stage's one item.
+
+        Args:
+            items: The stage's result.
+        """
+        self.item = items
 
 
 class StageProgress:

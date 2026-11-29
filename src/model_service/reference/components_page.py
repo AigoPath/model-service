@@ -12,7 +12,6 @@ from components import (
     Chained,
     Gather,
     InputConverter,
-    Output,
     Publisher,
 )
 from model_service.reference.markdown import (
@@ -122,7 +121,7 @@ def _kind_facts(built: Component) -> list[list[str]]:
     ]
     if isinstance(built, Chained) and (inputs := built.inputs()):
         rows.append(["Inputs (example options)", _inputs(inputs)])
-    if isinstance(built, Gather | Output):
+    if isinstance(built, Gather):
         rows.append(["Items in order", "yes" if built.ordered else "no"])
     if isinstance(built, InputConverter):
         rows.append(["EAD input type", code(built.ead_type)])
@@ -245,4 +244,4 @@ def _components_of(pipeline: Pipeline) -> list[Component]:
     offered: list[Component] = []
     if pipeline.empaia is not None:
         offered = [*pipeline.empaia.inputs.values(), *pipeline.empaia.outputs.values()]
-    return [*steps, *(o.component for o in pipeline.outputs), *offered]
+    return [*steps, *offered]

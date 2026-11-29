@@ -43,7 +43,8 @@ def catalog(tmp_path: Path) -> Catalog:
             stride_fraction: {parameter: stride_fraction}
             min_valid_fraction: {parameter: min_valid_fraction}
           - {model: m1}
-        outputs: {heatmap: {use: stitch}}
+          - {use: stitch}
+        output: heatmap
         """,
     )
     return load_catalog(root, registry=REGISTRY)
@@ -68,14 +69,15 @@ def test_a_run_resolves_every_option_and_names_its_models(
             "min_valid_fraction": 0.0,
         },
         {"model": "m1"},
+        {"use": "stitch", "mpp": None},
     ]
-    assert resolved.document["outputs"] == {"heatmap": {"use": "stitch", "mpp": None}}
+    assert resolved.document["output"] == "heatmap"
     assert set(resolved.document) == {
         "id",
         "summary",
         "parameters",
         "steps",
-        "outputs",
+        "output",
         "models",
         "digest",
     }
@@ -160,8 +162,8 @@ def test_the_runner_reads_back_a_head_and_its_model(tmp_path: Path) -> None:
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles}, {model: encoder}, {model: head}]
-        outputs: {heatmap: {use: stitch}}
+        steps: [{use: tiles}, {model: encoder}, {model: head}, {use: stitch}]
+        output: heatmap
         """,
     )
     resolved = resolve_run(load_catalog(root, registry=REGISTRY), "a1")

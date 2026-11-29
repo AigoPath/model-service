@@ -7,12 +7,12 @@ Per request, in order, before the deadline:
    differs from the document's, or weights other than the ones its file pins
    (a Hugging Face commit, an MLflow `sha256`), is `model_contract_mismatch`,
    retryable since Ray may not have caught up with a catalog change yet;
-3. the provider's input access opens the inputs and says where outputs
-   go: below the request's shared-storage root, which must lie within the
+3. the provider's input access opens the inputs and says where the output
+   goes: below the request's shared-storage root, which must lie within the
    replica's allowed roots, or in an EMPAIA job's workspace, with each input
    converted by its recorded EAD type;
 4. `run_pipeline` runs it, with progress passed to the access;
-5. the result names each output's file and its format's media type, and
+5. the result names the output's file and its format's media type, and
    what each model ran (digest, weights, execution providers).
 
 No Ray here: the Serve wrapper (`serve.py`) gives it Ray handles, tests give
@@ -100,7 +100,7 @@ class PipelineReplica:
             request: The resolved document, the invocation and the attempt.
 
         Returns:
-            Each output's file and media type.
+            The output's file and media type.
 
         Raises:
             InvalidInvocation: The document was changed or doesn't resolve,
@@ -141,11 +141,11 @@ class PipelineReplica:
             request: The run request.
 
         Returns:
-            Each output's file and media type.
+            The output's file and media type.
 
         Raises:
-            InvalidInvocation: For an unsupported access kind or inputs and
-                outputs that don't fit the pipeline.
+            InvalidInvocation: For an unsupported access kind or inputs that
+                don't fit the pipeline.
             RunFailure: From the model checks and the run.
         """
         pipeline = resolved.pipeline
@@ -163,25 +163,24 @@ class PipelineReplica:
         access = await factory.create(invocation, request.execution_context)
         try:
             inputs = _inputs(pipeline, invocation, access)
-            outputs = _outputs(pipeline, invocation, access)
+            destination = _destination(pipeline, invocation, access)
             async with reporting_progress(
                 access.report_progress, interval_seconds=self._progress_interval_seconds
             ) as report_progress:
                 written = await run_pipeline(
                     pipeline,
                     inputs,
-                    outputs,
+                    destination,
                     models,
                     concurrency=self._concurrency,
                     report_progress=report_progress,
                 )
         finally:
             await self._close(access)
-        formats = {o.name: o.format for o in pipeline.outputs}
+        output = pipeline.output
         return RunResult(
             outputs={
-                name: SharedArtifact(str(path), formats[name].media_type)
-                for name, path in written.items()
+                output.name: SharedArtifact(str(written), output.format.media_type)
             },
             models={model_id: ran for model_id, (_, ran) in verified.items()},
         )
@@ -304,31 +303,20 @@ def _inputs(
     return {name: access.input_path(name) for name in invocation.inputs}
 
 
-def _outputs(
+def _destination(
     pipeline: Pipeline, invocation: Invocation, access: InputAccess
-) -> dict[str, Path]:
-    """Where each output goes: `output_path` for a pipeline with one output.
-
-    Without `output_path`, each output is `<output>.<format extension>` at
-    the root.
+) -> Path:
+    """Where the output goes: `output_path`, else `<output>.<format extension>` at the root.
 
     Args:
         pipeline: The pipeline.
         invocation: The run's invocation.
-        access: The run's input access, which resolves the paths.
+        access: The run's input access, which resolves the path.
 
     Returns:
-        Local path by output name.
-
-    Raises:
-        InvalidInvocation: For `output_path` with more than one output.
+        The local path to write.
     """
-    paths = {o.name: f"{o.name}.{o.format.extension}" for o in pipeline.outputs}
-    if invocation.output_path is not None:
-        if len(paths) != 1:
-            raise InvalidInvocation(
-                f"output_path needs a pipeline with one output; {pipeline.id} "
-                f"writes {', '.join(sorted(paths))}"
-            )
-        paths = dict.fromkeys(paths, invocation.output_path)
-    return {name: access.output_path(path) for name, path in paths.items()}
+    output = pipeline.output
+    return access.output_path(
+        invocation.output_path or f"{output.name}.{output.format.extension}"
+    )

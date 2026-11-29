@@ -20,12 +20,10 @@ from ratiopath.tiling import grid_tiles
 
 from components.gathers.stack import Stack
 from components.gathers.stitch import Stitch
-from components.outputs.write import Write
 from components.splits.tiles import Tiles
 from components.steps.score_threshold import ScoreThreshold
 from components.steps.tissue_otsu import TissueOtsu
 from model_service.formats import embedding_table
-from model_service.pipeline_runner.engine import run_plan
 from model_service.pipeline_runner.streaming import Concurrency
 from tests.components.helpers import FakeHandle, position_of, positional_slide
 from tests.support.pipeline_catalog import model_file
@@ -124,7 +122,7 @@ def cascade_plan(
             loaded[m],
             Stitch.from_options({}),
         ]
-    return build(steps, {"map": Write.from_options({})}, handles)
+    return build(steps, handles)
 
 
 def test_stacked_embeddings_come_out_as_a_table_in_key_order_with_the_producers_header(
@@ -149,13 +147,13 @@ def test_stacked_embeddings_come_out_as_a_table_in_key_order_with_the_producers_
             TissueOtsu.from_options({}),
             Tiles.from_options({**TILING}),
             models["encoder"],
+            Stack.from_options({}),
         ],
-        {"table": Stack.from_options({})},
         {"encoder": Jittering(two_summaries, "digest")},
     )
 
     table = embedding_table.read(
-        run(plan, slide, tmp_path, concurrency=Concurrency(2, 16))["table"]
+        run(plan, slide, tmp_path, concurrency=Concurrency(2, 16))
     )
 
     rows = [(int(c[0]), int(c[1])) for c in table.coordinates]
@@ -188,8 +186,8 @@ def test_a_plan_of_one_stage_reports_its_keys_share_skipped_keys_included(
             TissueOtsu.from_options({}),
             Tiles.from_options({**TILING}),
             models["id"],
+            Stitch.from_options({}),
         ],
-        {"map": Stitch.from_options({})},
         {"id": handle(identity_scores)},
     )
     reports: list[float] = []
@@ -238,8 +236,8 @@ def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
                 }
             ),
             models["grader"],
+            Stack.from_options({}),
         ],
-        {"table": Stack.from_options({})},
         {
             "segmenter": handle(lambda tile: np.zeros((1, 256, 256), np.float32)),
             "grader": handle(corner),
@@ -250,7 +248,7 @@ def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
     written = run(plan, small, tmp_path, report_progress=reports.append)
 
     # Nothing was found, so no tile was read; the header still names the producer.
-    table = embedding_table.read(written["table"])
+    table = embedding_table.read(written)
     assert len(table.coordinates) == 0
     assert table.header.model_id == "grader"
     first_stage, second_stage = 8 * 6, 16 * 12
@@ -305,8 +303,7 @@ def test_a_run_keeps_a_full_model_batch_in_flight(tmp_path: Path, slide: Path) -
             return tile.astype(np.float32)
 
     plan = build(
-        [Tiles.from_options({**TILING}), models["id"]],
-        {"map": Stitch.from_options({})},
+        [Tiles.from_options({**TILING}), models["id"], Stitch.from_options({})],
         {"id": Counting(identity_scores, "digest")},
     )
 
@@ -324,62 +321,25 @@ def test_a_model_without_a_handle_is_refused_when_the_plan_is_built(
     )
 
     with pytest.raises(ValueError, match="no handle for the model 'id'"):
-        build(
-            [Tiles.from_options(TILING), models["id"]], {"map": Stitch.from_options({})}
-        )
+        build([Tiles.from_options(TILING), models["id"]])
 
 
-def test_a_step_that_does_not_take_the_value_before_it_names_both_ends(
-    tmp_path: Path,
-) -> None:
+def test_a_step_that_does_not_take_the_value_before_it_names_both_ends() -> None:
     with pytest.raises(ValueError, match=r"`stitch` takes .* slide"):
-        build([Stitch.from_options({})], {"map": Write.from_options({})})
+        build([Stitch.from_options({})])
 
 
-def test_an_output_that_cannot_take_the_final_value_is_refused(tmp_path: Path) -> None:
+def test_a_plan_whose_final_value_is_many_items_is_refused(tmp_path: Path) -> None:
     models = load_models(
         tmp_path / "catalog", {"id": model_file(200, 0.475, output=SCORES_200)}
     )
 
-    with pytest.raises(ValueError, match="output 'map' takes"):
+    with pytest.raises(ValueError, match="ends with one item"):
         build(
-            [Tiles.from_options(TILING), models["id"]],
-            {"map": Write.from_options({})},
-            {"id": handle(identity_scores)},
+            [Tiles.from_options(TILING), models["id"]], {"id": handle(identity_scores)}
         )
 
 
-def test_two_outputs_of_one_name_are_refused(tmp_path: Path) -> None:
-    from model_service.pipeline_runner.plan import PlanBuilder
-
-    models = load_models(
-        tmp_path / "catalog",
-        {
-            "e": model_file(
-                200, 0.475, output="type: embedding, summaries: [s], shape: [8]"
-            )
-        },
-    )
-    builder = PlanBuilder({"e": handle(corner)})
-    builder.add(Tiles.from_options(TILING)).add_model(models["e"])
-    builder.output("x", Stack.from_options({}))
-    with pytest.raises(ValueError, match="two outputs are named 'x'"):
-        builder.output("x", Stack.from_options({}))
-
-
-def test_a_run_needs_its_outputs_named_and_placed_like_the_plans(
-    tmp_path: Path, slide: Path
-) -> None:
-    from model_service.contracts.failures import InvalidInvocation
-
-    models = load_models(
-        tmp_path / "catalog", {"id": model_file(200, 0.475, output=SCORES_200)}
-    )
-    plan = build(
-        [Tiles.from_options(TILING), models["id"]],
-        {"map": Stitch.from_options({})},
-        {"id": handle(identity_scores)},
-    )
-
-    with pytest.raises(InvalidInvocation, match="missing"):
-        asyncio.run(run_plan(plan, {"slide": slide}, {"other": tmp_path / "o"}))
+def test_a_plan_whose_final_value_has_no_file_format_is_refused() -> None:
+    with pytest.raises(ValueError, match="no file format"):
+        build([TissueOtsu.from_options({})])

@@ -142,11 +142,11 @@ def pipeline_view(pipeline: Pipeline) -> PipelineView:
     Returns:
         Its inputs, outputs with formats, parameters, models and providers.
     """
+    output = pipeline.output
     outputs = {
-        o.name: PipelineOutputView(
-            OutputKind.SHARED_ARTIFACT, o.format.name, o.format.media_type
+        output.name: PipelineOutputView(
+            OutputKind.SHARED_ARTIFACT, output.format.name, output.format.media_type
         )
-        for o in pipeline.outputs
     }
     return PipelineView(
         id=pipeline.id,

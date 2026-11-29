@@ -75,7 +75,7 @@ def _pipeline(pipeline: Pipeline) -> list[str]:
             or "none",
         ],
         ["Inputs", _inputs(pipeline)],
-        ["Outputs", ", ".join(_output(o) for o in pipeline.outputs)],
+        ["Output", _output(pipeline.output)],
         ["EMPAIA", _empaia(pipeline.empaia) if pipeline.empaia else "not offered"],
         ["File", f"[`{file}`](../../{file})"],
     ]
@@ -139,7 +139,7 @@ def _inputs(pipeline: Pipeline) -> str:
 
 
 def _output(output: PipelineOutput) -> str:
-    """An output with a link to its data format.
+    """The output with a link to its data format.
 
     Args:
         output: The output.

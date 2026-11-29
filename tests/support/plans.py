@@ -108,15 +108,12 @@ def handle(compute: Callable[[np.ndarray], np.ndarray]) -> FakeHandle:
 
 
 def build(
-    steps: Sequence[Chained | Model],
-    outputs: Mapping[str, Chained],
-    handles: Mapping[str, Any] | None = None,
+    steps: Sequence[Chained | Model], handles: Mapping[str, Any] | None = None
 ) -> Plan:
-    """A plan of steps (components and models) and named outputs.
+    """A plan of steps (components and models).
 
     Args:
-        steps: Components and models, in order.
-        outputs: Output name to its component.
+        steps: Components and models, in order; the last gives the output.
         handles: Handle by model ID, for the models among the steps.
 
     Returns:
@@ -128,8 +125,6 @@ def build(
             builder.add_model(step)
         else:
             builder.add(step)
-    for name, component in outputs.items():
-        builder.output(name, component)
     return builder.build()
 
 
@@ -140,24 +135,27 @@ def run(
     *,
     inputs: Mapping[str, Path] | None = None,
     **options: Any,
-) -> dict[str, Path]:
-    """Run a plan on a slide, writing each output as `<out>/<name>`.
+) -> Path:
+    """Run a plan on a slide, writing its output as `<out>/output`.
 
     Args:
         plan: The plan.
         slide: The slide's path.
-        out: A folder for the outputs.
+        out: A folder for the output.
         inputs: More inputs by name.
         **options: `concurrency` and `report_progress`.
 
     Returns:
-        Output name to its written file.
+        The written file.
     """
-    destinations = {name: out / name for name in plan.output_names}
     concurrency: Concurrency | None = options.pop("concurrency", None)
     kwargs = {} if concurrency is None else {"concurrency": concurrency}
     return asyncio.run(
         run_plan(
-            plan, {"slide": slide, **(inputs or {})}, destinations, **kwargs, **options
+            plan,
+            {"slide": slide, **(inputs or {})},
+            out / "output",
+            **kwargs,
+            **options,
         )
     )

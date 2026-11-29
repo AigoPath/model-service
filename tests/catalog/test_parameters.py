@@ -23,7 +23,8 @@ STRIDE = """
     steps:
       - {use: tiles, stride_fraction: {parameter: stride}}
       - {model: m1}
-    outputs: {heatmap: {use: stitch}}
+      - {use: stitch}
+    output: heatmap
 """
 
 ONE_VALUE_FOR_TWO_FRACTIONS = """
@@ -34,7 +35,8 @@ ONE_VALUE_FOR_TWO_FRACTIONS = """
         stride_fraction: {parameter: fraction}
         min_valid_fraction: {parameter: fraction}
       - {model: m1}
-    outputs: {heatmap: {use: stitch}}
+      - {use: stitch}
+    output: heatmap
 """
 
 MEAN = """
@@ -43,7 +45,8 @@ MEAN = """
     steps:
       - {use: tiles, tile_size: 64, mpp: 0.5}
       - {use: mean_intensity, channels: {parameter: p}, scale: {parameter: p}}
-    outputs: {t: {use: score_table}}
+      - {use: stitch}
+    output: t
 """
 
 TWO_TILINGS = """
@@ -57,7 +60,7 @@ TWO_TILINGS = """
       - {use: tiles, tile_size: 8, mpp: 32, stride_fraction: {parameter: second}}
       - {model: scores-model}
       - {use: stitch}
-    outputs: {heatmap: {use: write}}
+    output: heatmap
 """
 SHARED = TWO_TILINGS.replace("{parameter: second}", "{parameter: first}").replace(
     "      second: {default: 1.0}\n", ""
@@ -164,7 +167,8 @@ TILE_SIZE = """
       - use: tiles
         tile_size: {parameter: tile}
       - {model: m1}
-    outputs: {heatmap: {use: stitch}}
+      - {use: stitch}
+    output: heatmap
 """
 
 MODE = """
@@ -174,7 +178,8 @@ MODE = """
       - {use: pass_slide, mode: {parameter: choice}}
       - {use: tiles}
       - {model: m1}
-    outputs: {heatmap: {use: stitch}}
+      - {use: stitch}
+    output: heatmap
 """
 
 
@@ -236,7 +241,7 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
             [
                 f"{FILE}:parameters.stride: parameter `stride` is bound to no "
                 "option. Bind it with `<option>: {parameter: stride}` in a "
-                "step or an output. Hint: bind it or remove it"
+                "step. Hint: bind it or remove it"
             ],
             id="a parameter bound nowhere",
         ),
@@ -247,7 +252,7 @@ def test_the_parameters_schema_describes_the_configuration_a_run_may_send(
                 "Parameters: stride. Hint: did you mean `stride`?",
                 f"{FILE}:parameters.stride: parameter `stride` is bound to no "
                 "option. Bind it with `<option>: {parameter: stride}` in a "
-                "step or an output. Hint: bind it or remove it",
+                "step. Hint: bind it or remove it",
             ],
             id="a binding to an undeclared parameter",
         ),
@@ -309,8 +314,8 @@ def test_a_pipeline_without_parameters_has_none(root: Path) -> None:
     resolved = pipeline(
         root,
         """
-        steps: [{use: tiles, stride_fraction: 0.25}, {model: m1}]
-        outputs: {heatmap: {use: stitch}}
+        steps: [{use: tiles, stride_fraction: 0.25}, {model: m1}, {use: stitch}]
+        output: heatmap
         """,
     )
 
@@ -345,7 +350,6 @@ def test_the_repo_catalog_offers_todays_public_names() -> None:
         "min_valid_fraction": 0.0,
     }
     assert values["virchow2-embeddings"]["stride_fraction"] == 1.0
-    assert values["tumor-purity"]["threshold"] == 0.5
 
 
 @pytest.fixture
@@ -388,22 +392,3 @@ def test_two_tiling_steps_bound_to_one_parameter_are_set_together(
     assert (stride(tuned, 0), stride(tuned, 3)) == (0.25, 0.25)
     (first,) = resolved.parameters.values()
     assert [b.path for b in first.bindings] == [("steps", 0), ("steps", 3)]
-
-
-def test_an_output_option_binds_like_a_step_option(root: Path) -> None:
-    resolved = pipeline(
-        root,
-        """
-        parameters:
-          threshold: {default: 0.5}
-        steps: [{use: tiles}, {model: m1}, {use: stitch}]
-        outputs: {purity: {use: region_fraction, threshold: {parameter: threshold}}}
-        """,
-    )
-
-    tuned = resolved.with_parameters({"threshold": 0.75})
-
-    assert tuned.outputs[0].spelled_out()["threshold"] == 0.75
-    assert [b.path for b in resolved.parameters["threshold"].bindings] == [
-        ("outputs", "purity")
-    ]

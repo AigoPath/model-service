@@ -1,7 +1,7 @@
 """The value a pipeline passes from step to step.
 
 One value flows through a pipeline: it starts as the slide, each step takes
-it and gives the next, the outputs take the last. A component declares what it
+it and gives the next, and the last is the pipeline's output. A component declares what it
 takes and gives as a `Value`: a value type (`image`, `scores`, `embedding`,
 ...), a dtype, a shape without the batch axis, a count (`one` item or `many`)
 and optionally a resolution. A dimension is a fixed size, `None` for any

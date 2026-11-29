@@ -3,7 +3,7 @@
 A value is a set of items placed on a slide: the slide itself, many tiles, or
 one stitched map. `Items` is some of them, with their keys, data and
 `Placement`s; a split also describes the grid it cut as a `Grid`, which
-gathers and outputs read to put pieces back.
+gathers read to put pieces back.
 
 Integer coordinates on a real slide level are the ground truth of where an
 item is; positions at level 0 are derived from them and never stored.
@@ -59,11 +59,6 @@ class Placement:
     def origin_level0(self) -> tuple[float, float]:
         """The top-left corner in level-0 pixels, derived from the level's."""
         return (self.x * self.downsample, self.y * self.downsample)
-
-    @property
-    def extent_level0(self) -> tuple[float, float]:
-        """The width and height in level-0 pixels, derived from the level's."""
-        return (self.width * self.downsample, self.height * self.downsample)
 
     def over(self, rows: int, columns: int) -> Placement:
         """The placement of a map of `rows` x `columns` cells at this scale.

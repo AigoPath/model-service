@@ -17,7 +17,6 @@ from ratiopath.tiling import grid_tiles
 
 from components.gathers.stack import Stack
 from components.gathers.stitch import Stitch
-from components.outputs.write import Write
 from components.splits.tiles import Tiles
 from components.steps.score_threshold import ScoreThreshold
 from components.steps.tissue_otsu import TissueOtsu
@@ -112,14 +111,13 @@ def test_tiles_through_identity_into_stitch_reproduce_the_level(
             model,
             Stitch.from_options({}),
         ],
-        {"map": Write.from_options({})},
         {"identity": handle(identity_scores)},
     )
 
     written = run(plan, pyramid, tmp_path)
 
     level, pixels = level_pixels(pyramid, mpp)
-    stitched = score_grid.read(written["map"])
+    stitched = score_grid.read(written)
     assert_is_the_level(stitched, level, pixels)
     if tissue:
         assert not stitched.scored.all()
@@ -166,7 +164,6 @@ def test_a_stitched_map_cut_and_stitched_again_is_itself(
             models["second"],
             Stitch.from_options({}),
         ],
-        {"map": Write.from_options({})},
         {
             "first": handle(identity_scores),
             "second": handle(identity_scores),
@@ -176,7 +173,7 @@ def test_a_stitched_map_cut_and_stitched_again_is_itself(
     written = run(plan, pyramid, tmp_path)
 
     level, pixels = level_pixels(pyramid, 0.475)
-    again = score_grid.read(written["map"])
+    again = score_grid.read(written)
     if not tissue:
         assert_is_the_level(again, level, pixels)
         return
@@ -233,8 +230,8 @@ def test_a_map_thresholded_after_one_model_decides_the_tiles_of_the_next(
             ScoreThreshold.from_options({"threshold": 0.5}),
             Tiles.from_options(tiling),
             models["grader"],
+            Stack.from_options({}),
         ],
-        {"corners": Stack.from_options({})},
         {
             "segmenter": handle(right_half_of_each_256_columns),
             "grader": handle(corner),
@@ -243,7 +240,7 @@ def test_a_map_thresholded_after_one_model_decides_the_tiles_of_the_next(
 
     written = run(plan, slide, tmp_path)
 
-    table = embedding_table.read(written["corners"])
+    table = embedding_table.read(written)
     # Tiles overlapping the stripes x in [128, 256) mod 256, row by row.
     wanted = [
         (int(x), int(y))
@@ -295,8 +292,8 @@ def test_tissue_found_before_the_segmenter_still_limits_the_tiles_after_the_thre
             ScoreThreshold.from_options({"threshold": 0.5}),
             Tiles.from_options({"tile_size": 128, "mpp": 0.25, "stride_fraction": 1.0}),
             models["grader"],
+            Stack.from_options({}),
         ],
-        {"corners": Stack.from_options({})},
         {
             "segmenter": handle(stripes_off_the_glass),
             "grader": handle(corner),
@@ -326,7 +323,7 @@ def test_tissue_found_before_the_segmenter_still_limits_the_tiles_after_the_thre
         and tissue[y // 32 : y // 32 + 4, x // 32 : x // 32 + 4].any()
         and off_the_glass[y : y + 128, x : x + 128].any()
     )
-    table = embedding_table.read(written["corners"])
+    table = embedding_table.read(written)
     assert sorted(tuple(c) for c in table.coordinates) == wanted
     # The tissue step left tiles of the stripe out, and kept the rest.
     assert 0 < len(wanted) < len([1 for x, _ in grid if x % 256 == 128])

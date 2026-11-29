@@ -71,7 +71,7 @@ class RunResult:
     """A run's result.
 
     Attributes:
-        outputs: One output per declared output name.
+        outputs: The pipeline's output by its name: one entry.
         models: What each model the pipeline called ran, by
             model id; empty for a model-free pipeline.
     """

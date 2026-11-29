@@ -138,9 +138,13 @@ model digests differ from the running models' ends in
 nothing to migrate; the work is to have no executions in flight.
 
 The split, map and gather rewrite is such a release: pipeline files use
-`steps` and `outputs` instead of `source` and `sinks`, and every model's
-digest changed because the digest now covers `input` and `output`. Deploy it
-like this:
+`steps` and `output` instead of `source` and `sinks`, and every model's
+digest changed because the digest now covers `input` and `output`. The
+document format changed a second time before the rewrite was deployed: a
+pipeline has one output, so the resolved document records `"output": "<name>"`
+where an earlier build of the rewrite wrote an `outputs` mapping, and the
+runner refuses a document that still has the mapping. Both changes ship
+together, so one drain covers them. Deploy it like this:
 
 1. Stop admission. Tell standalone callers to pause, and for EMPAIA stop
    routing jobs to model-service (the `JES_HTTP_TARGETS` entry, which needs

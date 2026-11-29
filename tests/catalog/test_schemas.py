@@ -64,7 +64,7 @@ def test_every_catalog_file_fits_the_schema_it_names(path: Path) -> None:
             "pipelines.schema.json",
             {
                 "steps": [{"use": "tiles", "stride": 0.5}],
-                "outputs": {"heatmap": {"use": "stitch"}},
+                "output": "heatmap",
             },
         ),
     ],
@@ -77,8 +77,8 @@ def test_a_misspelt_option_is_flagged(schema: str, document: dict[str, Any]) -> 
 def pipeline_document(**source: Any) -> dict[str, Any]:
     return {
         "parameters": {"stride": {"default": 0.5}},
-        "steps": [{"use": "tiles", **source}, {"model": "m1"}],
-        "outputs": {"heatmap": {"use": "stitch"}},
+        "steps": [{"use": "tiles", **source}, {"model": "m1"}, {"use": "stitch"}],
+        "output": "heatmap",
     }
 
 
@@ -97,8 +97,8 @@ def test_a_scalar_option_may_bind_a_parameter(schema: str) -> None:
         {"steps": [{"use": "tiles", "stride_fraction": {"parameter": 1}}]},
         {"steps": [{"use": "tiles", "stride_fraction": {"name": "stride"}}]},
         {"steps": [{"foo": "bar"}]},
-        {"outputs": {"Bad-Name": {"use": "stitch"}}},
-        {"outputs": {}},
+        {"output": "Bad-Name"},
+        {"output": {"use": "stitch"}},
         {"parameters": {"stride": {}}},
         {"parameters": {"stride": {"default": 0.5, "min": 0}}},
     ],
@@ -107,7 +107,7 @@ def test_a_scalar_option_may_bind_a_parameter(schema: str) -> None:
         "wrong key",
         "step of neither form",
         "bad output name",
-        "no outputs",
+        "an output that is a component",
         "no default",
         "extra key",
     ],

@@ -18,7 +18,7 @@ catalog file may name the component, and its folder there must match it:
 | A per-tile transform, in a model's `pre:`/`post:` or as a pipeline step | step | `steps/` |
 | A new way to cut one item into many (tiles of a slide, of regions, of a map) | split | `splits/` |
 | A new way to collect many items into one (stitch, stack) | gather | `gathers/` |
-| A new file from a pipeline's final value | output | `outputs/`, plus a module in `src/model_service/formats/` if the format is new |
+| A new file format for a pipeline's final value | value type | a module in `src/model_service/value_types/` and one in `src/model_service/formats/` (see [How a final value becomes a file](#how-a-final-value-becomes-a-file)) |
 | A new EMPAIA input or output type | converter, publisher | `providers/empaia/converters/`, `providers/empaia/publishers/` |
 
 Each kind's base class in `src/components/_kinds/` names both: its `slots`
@@ -32,7 +32,6 @@ Start from your kind's template in
 [step](../../src/components/_templates/step.py),
 [split](../../src/components/_templates/split.py),
 [gather](../../src/components/_templates/gather.py),
-[output](../../src/components/_templates/output.py),
 [converter](../../src/components/_templates/converter.py) or
 [publisher](../../src/components/_templates/publisher.py). Copy it into the
 folder, then replace `my_component`, `MyComponent` and the `<placeholders>`.
@@ -41,7 +40,7 @@ Each template passes its kind's conformance suite as copied
 failure points at your change. The scan skips `_templates/`, so the
 templates never show up as components.
 
-Each kind's base class in `src/components/_kinds/` (`step.py`, `output.py`, ...)
+Each kind's base class in `src/components/_kinds/` (`step.py`, `gather.py`, ...)
 documents the methods to write, and [Components](../reference/components.md) links
 the code of every existing component, often the closest example.
 
@@ -134,7 +133,7 @@ What each part is for:
 - Override `hint()` if you can tell a file author which value to change when
   a check fails; `huggingface.py` does it for a bad `revision`.
 
-## Splits, gathers and outputs
+## Splits and gathers
 
 A pipeline is one chain through which a value flows, and three kinds change
 how many items there are: a split takes one item and gives many, a gather takes
@@ -167,10 +166,8 @@ the band of the item that was cut.
 - A gather's `open(grid, value, run)`, `add(items)` and `close()` collect into
   one item whose data may be a memory-mapped file; `release()` removes the
   file once the next stage has read it, and `abort()` is called instead of
-  `close` when the run fails. A gather may also be named under `outputs:`.
-- An output's `open(destination, value, run, grid)`, `add(items)` and
-  `close()` write one file in `destination`; the count of its `takes` says
-  whether it takes one item or many.
+  `close` when the run fails. A gather that ends the pipeline makes its output:
+  the runner writes the result in its value type's format.
 - A gather leaves on its result the metadata its value type names (`fields` in
   `src/model_service/value_types/`): `stitch` the `scored` mask, the cell size
   in level pixels and the level's `level_mpp`; `stack` the `grid`, the rows'
@@ -180,18 +177,19 @@ the band of the item that was cut.
 
 ### How a final value becomes a file
 
-The value type writes its own items. `ValueType.write(path, item)` takes one
-item of the type with the metadata above and writes the type's data format
+A pipeline's `output:` is the value its last step gives: one item whose value
+type has a data format. The loader refuses anything else, and the error tells
+the author to end the steps with a gather such as `stitch` or `stack`. The
+value type writes its own items: `ValueType.write(path, item)` takes one item
+of the type with the metadata above and writes the type's data format
 (`file_format()` names it, with its extension and media type); a type without
 a file format (`slide`, `image`, `embedding`) refuses. The code is the `write`
 function of the type's module in `src/model_service/value_types/`, next to the
 format's own reader and writer in `formats/`, so a new type with a format is
-one module and the runner and the `write` output stay unchanged. A gather named
-under `outputs:` is written by closing it, calling `get(value.type).write` on
-its result and releasing it; the `write` output does the same for any one-item
-value and refuses a type with no format when the pipeline loads. Outputs that
-compute a new value from the final one, such as `region_fraction`, write their
-own format directly.
+one module and the runner stays unchanged. The runner writes the final item
+into a staging directory next to the destination and moves it into place only
+when the whole run succeeded, then releases the gather's temporary file. To
+make a new kind of file, write a gather that gives a value of the new type.
 
 The shared components and what they take:
 
@@ -205,15 +203,6 @@ The shared components and what they take:
 | `mask_input` | step | the slide, with its band narrowed to the run input `tissue_mask` |
 | `roi` | step | the slide, with its band narrowed to the run's `region_of_interest`; `required` says whether the run must give it |
 | `score_threshold` | step | one stitched map to the slide, narrowed to where the map reaches a threshold (and the map's own band) |
-| `write` | output | any one-item value with a file format, in that format |
-| `region_fraction` | output | one stitched map to each region's share of tissue at or above a threshold |
-
-`region_fraction` measures on the finer of the map's cells and the finest
-raster of the map's band: a pixel counts for a region when its centre is inside
-the polygon, it is valid when the band says so (with no band, every pixel is),
-and it is positive when its map cell was scored and reaches the threshold. A
-positive pixel the band rules out is not counted, so a share never passes 1,
-and a region without a valid pixel has no value.
 
 ### Narrowing the band
 
@@ -239,9 +228,7 @@ declared dimensions, then runs the component the way its kind is used:
 - a step keeps every item and gives the value it declares;
 - a split cuts an item into distinct keys in order under the item's key, and
   loads items that fit what it gives; a gather collects an empty batch and
-  some batches into one item that fits what it gives, and aborts cleanly; an
-  output writes an artifact in its destination with some items, and with none
-  unless it takes one item;
+  some batches into one item that fits what it gives, and aborts cleanly;
 - a loader fetches a local weights file to a path that exists, and its
   `revision()` is a non-empty string that matches `expected_revision()`;
 - a runtime loads tiny weights into a function that keeps the batch length;

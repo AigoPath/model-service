@@ -1,11 +1,10 @@
-"""Chained: what a pipeline's steps and outputs share.
+"""Chained: what a pipeline's steps share.
 
 A pipeline is one chain through which a value flows: each component takes the
 value before it and gives the next. The kinds that sit in the chain are the
-step (a map: one item in, one out), the split (one item to many), the gather
-(many to one) and the output (the final value to a file). Each answers for its
-own item count in `link`, so the catalog checks a chain without asking which
-kind is which.
+step (a map: one item in, one out), the split (one item to many) and the
+gather (many to one). Each answers for its own item count in `link`, so the
+catalog checks a chain without asking which kind is which.
 """
 
 from __future__ import annotations
@@ -20,7 +19,6 @@ from components._kinds.slot import Slot
 
 if TYPE_CHECKING:
     from components._kinds.gather import Gather
-    from components._kinds.output import Output
     from components._kinds.split import Split
     from components._kinds.step import Step
     from components._kinds.values import Value
@@ -73,21 +71,13 @@ class ChainVisitor(Protocol):
         """
         ...
 
-    def output(self, output: Output) -> None:
-        """Take an output.
-
-        Args:
-            output: The output.
-        """
-        ...
-
 
 class Chained(Component):
     """A component in a pipeline's chain: it takes a value and gives one.
 
     Attributes:
         takes: The value it takes.
-        gives: The value it gives; an output's is what it writes.
+        gives: The value it gives.
     """
 
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")
@@ -121,4 +111,3 @@ class Chained(Component):
 
 
 STEPS: Slot[Chained] = Slot("pipeline", "steps", Chained, what="step, split or gather")
-OUTPUTS: Slot[Chained] = Slot("pipeline", "outputs", Chained, what="output or gather")

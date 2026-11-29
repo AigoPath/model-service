@@ -66,15 +66,15 @@ def catalog(root: Path, steps: str) -> Pipeline:
         root,
         "pipelines/a1.yaml",
         f"""
-        steps: [{steps}]
-        outputs: {{corners: {{use: stack}}}}
+        steps: [{steps}, {{use: stack}}]
+        output: corners
         """,
     )
     return load_catalog(root, registry=REGISTRY).pipelines["a1"]
 
 
 def run(pipeline: Pipeline, inputs: dict[str, Path], out: Path) -> Any:
-    asyncio.run(run_pipeline(pipeline, inputs, {"corners": out}, HANDLES))
+    asyncio.run(run_pipeline(pipeline, inputs, out, HANDLES))
     return embedding_table.read(out)
 
 

@@ -24,9 +24,8 @@ _Avoid_: Execution plane, workers
 A small reusable piece of code that catalog files name by its name. Its kind
 decides where it may be used: a **loader** fetches weights, a **runtime** runs
 them, a **step** turns each item into one, a **split** turns one item into
-many, a **gather** turns many into one, an **output** writes the final value
-to a file, an **input converter** turns an EMPAIA input into a run input, and a
-**publisher** carries an output into EMPAIA.
+many, a **gather** turns many into one, an **input converter** turns an EMPAIA
+input into a run input, and a **publisher** carries the output into EMPAIA.
 _Avoid_: Unit, plug-in, module
 
 **Item**:
@@ -35,7 +34,7 @@ its data, a key and a **placement**. The key is a tuple of the keys of the
 items it came from and its own, so nested splits have one total order; a
 tile's is `(*parent, y, x)`, which sorts row by row. A split also describes
 the **grid** it cut (level, extent, tile extent, stride, requested resolution)
-for the gather or output that puts the pieces back.
+for the gather that puts the pieces back.
 _Avoid_: Row, element
 
 **Placement**:
@@ -66,12 +65,11 @@ regions of interest a user drew. A component declares the inputs it reads with
 `inputs()`.
 
 **Output**:
-One named result of a pipeline, written from the final value in its value
-type's data format. A pipeline's `outputs:` block lists them, and all are
-written or none. Several outputs are allowed only when they serve one purpose,
-such as per-region shares plus the map they were measured on. A gather can be
-an output (`stitch`, `stack`), as can a component of the output kind
-(`write`, `region_fraction`).
+The one named result of a pipeline: the final value, one item, written in its
+value type's data format. A pipeline's `output:` key gives the name, and the
+last step gives the value, so a pipeline ends with a gather (`stitch`, `stack`)
+or a model that gives one item for the whole slide. The file is written whole or
+not at all. Callers still see it as a map with one entry, `{name: file}`.
 _Avoid_: Sink, writer, output builder
 
 **Data format**:
@@ -117,22 +115,21 @@ _Avoid_: Model operation, low-level model call
 
 **Pipeline**:
 One slide-in, results-out job described in one catalog file: a list of steps
-that split, map and gather one value, then the outputs written from the final
-value. A file in `catalog/pipelines/`, whose name is its public ID. Steps may
+that split, map and gather one value, and the `output:` it ends in. A file in `catalog/pipelines/`, whose name is its public ID. Steps may
 call models.
 _Avoid_: Analysis, builder, workflow, scenario
 
 **Value**:
 The one thing flowing down a pipeline's chain: the first step takes the slide
-as one item, each step takes the value and gives the next, the outputs take the
-last. Every component declares the value it takes and gives: a value type, a
+as one item, each step takes the value and gives the next, and the last is the
+pipeline's output. Every component declares the value it takes and gives: a value type, a
 dtype, a shape, a count and optionally a resolution. A model's chain (input,
 `pre:`, weights, `post:`, output) is checked the same way.
 _Avoid_: Column, field (for the value itself)
 
 **Value type**:
 The kind of data a value is, named in `Value.type`: `slide`, `image`,
-`scores`, `embedding`, `table`, `regions`, `region_values` or `value`. A
+`scores`, `embedding`, `table` or `value`. A
 module in `src/model_service/value_types/` declares each, with a check of its
 data, the metadata its items carry and the data format and raw-route encoding
 that go with it. A step that names no type takes any and gives the type it
@@ -300,8 +297,8 @@ Pipelines read the slide level closest to it.
 One or more named areas limiting a pipeline to part of a slide, sent as a
 [`regions`](reference/formats.md#regions) file: GeoJSON polygons in level-0
 pixels, each with an ID. A pipeline's `roi` step requires or accepts it, and
-narrows the validity band to it. Per-region outputs such as
-`region_fraction` report one number per ID.
+narrows the validity band to it. Measuring one number per ID is future work
+([Future work](architecture/future-work.md)).
 _Avoid_: ROI mask
 
 **Tissue mask**:
@@ -321,8 +318,7 @@ passes (more than a minimum share of each raster's window valid, any overlap
 with the regions) and which pixels of a map are valid, asking each layer at its
 own scale and never resampling one into another. A split gives every tile its
 parent's band, a map and a model keep it, and a gather's one item keeps the
-band of the item that was cut. `tiles` cuts only where the band says yes and
-`region_fraction` measures over its valid pixels. The `scored` mask of a
+band of the item that was cut. `tiles` cuts only where the band says yes. The `scored` mask of a
 stitched map is the same idea at tile coverage.
 
 **Gate**:

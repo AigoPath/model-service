@@ -43,7 +43,7 @@ class EmpaiaPipelineSettings:
         triggers: The slides EMPAIA preprocesses with it.
         inputs: The converter of each input, in the pipeline's input order.
         slide: The input that is the slide, which other entries reference.
-        outputs: The publisher of each published output, in the order of the pipeline's outputs.
+        outputs: The publisher of the pipeline's output, by its name.
         viewer: The case browser's display settings.
     """
 
@@ -289,14 +289,14 @@ def _viewer(ctx: ResolveContext, fields: EmpaiaFields, pipeline: Pipeline) -> No
             (*PATH, "viewer", "outputs", name),
             f"the viewer names output `{name}`, which the app does not publish",
             f"Published outputs: {', '.join(sorted(fields.outputs))}",
-            "use an output listed under `outputs:`",
+            "use the output listed under `outputs:`",
         )
 
 
 def _outputs(
     ctx: ResolveContext, fields: EmpaiaFields, pipeline: Pipeline
 ) -> dict[str, Publisher] | None:
-    """Pick each listed output's publisher by the value type it writes and its declared type.
+    """Pick the output's publisher by the value type it writes and its declared type.
 
     Args:
         ctx: Collects errors.
@@ -306,22 +306,21 @@ def _outputs(
     Returns:
         The publisher by output name, or None after an error.
     """
-    written = {o.name: o for o in pipeline.outputs}
+    output = pipeline.output
     publishers: dict[str, Publisher] = {}
     ok = True
     for name, declared in fields.outputs.items():
         path: YamlPath = (*PATH, "outputs", name)
-        output = written.get(name)
-        if output is None:
+        if name != output.name:
             ctx.error(
                 path,
                 f"{pipeline.id} has no output `{name}`",
-                f"Outputs: {', '.join(written)}",
-                "list outputs of the pipeline only",
+                f"Its output: `{output.name}`",
+                "name the pipeline's `output:`",
             )
             ok = False
             continue
-        kind = str(output.writes.type)
+        kind = str(output.value.type)
         ead_type = declared.get(TYPE)
         found = publishers_for(kind, str(ead_type), ctx.registry)
         if len(found) != 1:
@@ -343,7 +342,7 @@ def _outputs(
         if publisher is None:
             ok = False
             continue
-        if (problem := publisher.check(output.writes)) is not None:
+        if (problem := publisher.check(output.value)) is not None:
             ctx.error(
                 (*path, TYPE),
                 problem.message,

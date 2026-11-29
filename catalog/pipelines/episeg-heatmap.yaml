@@ -13,5 +13,5 @@ steps:
     stride_fraction: {parameter: stride_fraction}
     min_valid_fraction: {parameter: min_valid_fraction}
   - {model: episeg-1}
-outputs:
-  heatmap: {use: stitch}
+  - {use: stitch}
+output: heatmap

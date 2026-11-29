@@ -45,8 +45,8 @@ def row_shape_fits(summaries: int, shape: tuple[int, ...]) -> bool:
 class Stack(Gather):
     """Stacks each tile's embedding as a row of one table.
 
-    `steps: [tiles, <encoder>, stack]`, or as an output: `outputs: {embeddings:
-    {use: stack}}`, which writes the `embedding_table` format. Tiles must
+    `steps: [tiles, <encoder>, stack]`; as the last step it makes the
+    pipeline's `embedding_table` file. Tiles must
     arrive in key order, which the runner does for a component that says it is
     `ordered`; the rows then follow the grid row by row, and tiles the split
     skipped have no row. A table with no tile is empty.

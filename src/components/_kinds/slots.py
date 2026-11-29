@@ -3,7 +3,7 @@
 Each is defined beside its kind; this module gathers them under one name.
 """
 
-from components._kinds.chained import OUTPUTS, STEPS
+from components._kinds.chained import STEPS
 from components._kinds.converter import EMPAIA_INPUTS
 from components._kinds.loader import LOADER
 from components._kinds.publisher import EMPAIA_OUTPUTS
@@ -16,7 +16,6 @@ __all__ = [
     "EMPAIA_INPUTS",
     "EMPAIA_OUTPUTS",
     "LOADER",
-    "OUTPUTS",
     "POST",
     "PRE",
     "RUNTIME",

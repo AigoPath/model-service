@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 
 class PlanTarget(Protocol):
-    """What a pipeline's steps and outputs are added to: the runner's plan builder."""
+    """What a pipeline's steps are added to: the runner's plan builder."""
 
     def add(self, component: Chained) -> object:
         """Add a step, split or gather.
@@ -43,15 +43,6 @@ class PlanTarget(Protocol):
 
         Args:
             model: The model.
-        """
-        ...
-
-    def output(self, name: str, component: Chained) -> object:
-        """Add an output.
-
-        Args:
-            name: The output's name.
-            component: A component the run owns.
         """
         ...
 

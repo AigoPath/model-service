@@ -1,13 +1,14 @@
 """A compiled plan: the stages of one run, each ended by a gather.
 
 A pipeline is one chain through which a value flows: maps, splits and gathers
-in a list, then outputs. The plan cuts the list into stages at the gathers. A
-stage starts from one item (the slide, or what the gather before it made),
-maps it, optionally splits it into many, streams the many through more maps,
-and ends in a gather or in the outputs. A stage has at most one split, because
-a split takes one item and the value after it is many; the gather that ends
-the stage makes it one again. A gather that is only an output is not a
-boundary, and one that ends the list is not followed by an empty stage.
+in a list. The plan cuts the list into stages at the gathers. A stage starts
+from one item (the slide, or what the gather before it made), maps it,
+optionally splits it into many, streams the many through more maps, and ends
+in a gather. A stage has at most one split, because a split takes one item and
+the value after it is many; the gather that ends the stage makes it one again.
+The last stage may have no gather, when a model maps the whole slide to one
+item; a gather that ends the list is not followed by an empty stage. The
+final value is one item, which the engine writes in its value type's format.
 
 `PlanBuilder` follows the value along the chain, checks each link takes it, and
 sorts each link by its kind through the `ChainVisitor` the kinds answer to. A
@@ -26,15 +27,16 @@ from model_service.pipeline_runner.mappers import (
     Mapper,
     ModelMapper,
 )
-from model_service.pipeline_runner.writers import GatherWriter, OutputWriter, Writer
+from model_service.value_types import ValueTypeError, get
 
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from components import Chained, Contract, Gather, Output, Split, Step, Value
+    from components import Chained, Contract, Gather, Split, Step, Value
     from model_service.catalog.models import Model
     from model_service.pipeline_runner.models import ModelHandle
+    from model_service.value_types import ValueType
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,7 @@ class Stage:
         cutting: The split, or None if the stage maps one item throughout.
         tail: Maps of each piece the split cut.
         gathering: The gather that ends the stage, or None for the last stage
-            when it feeds the outputs.
+            when it maps one item throughout.
     """
 
     head: tuple[Mapper, ...] = ()
@@ -105,26 +107,21 @@ class Plan:
     Attributes:
         name: What logs call the run.
         stages: The stages in order; at least one. Each but the last ends in a
-            gather; the last does too when a gather ends the chain, and then
-            its result goes to the outputs.
-        writers: One per output, in the order they are written.
+            gather; the last does too when a gather ends the chain.
+        kind: The value type of the final value, one item, which has a file
+            format.
     """
 
     name: str
     stages: tuple[Stage, ...]
-    writers: tuple[Writer, ...]
-
-    @property
-    def output_names(self) -> list[str]:
-        """The names of the outputs."""
-        return [w.name for w in self.writers]
+    kind: ValueType
 
 
 class PlanBuilder:
     """Builds a plan by following the value along the chain.
 
-    Add the steps in order with `add` and `add_model`, then the outputs with
-    `output`, then `build`. Each addition checks it takes the value before it.
+    Add the steps in order with `add` and `add_model`, then `build`. Each
+    addition checks it takes the value before it.
     """
 
     def __init__(
@@ -143,7 +140,6 @@ class PlanBuilder:
         self._cutting: Cutting | None = None
         self._tail: list[Mapper] = []
         self._stages: list[Stage] = []
-        self._writers: list[Writer] = []
 
     def add(self, component: Chained) -> Self:
         """Add a step, split or gather.
@@ -185,31 +181,6 @@ class PlanBuilder:
         self._advance(contract)
         return self
 
-    def output(self, name: str, component: Chained) -> Self:
-        """Add an output, which takes the final value.
-
-        Args:
-            name: The output's name.
-            component: An output, or a gather that is written in its type's format.
-
-        Returns:
-            The builder.
-
-        Raises:
-            ValueError: If the name is taken, or the component does not take the
-                final value or cannot be an output.
-        """
-        if any(w.name == name for w in self._writers):
-            raise ValueError(f"two outputs are named {name!r}")
-        contract = component.link(self.value)
-        self._check(f"output {name!r}", contract)
-        visitor = _OutputVisitor(
-            name, self.value, contract.gives.given(contract.takes, self.value)
-        )
-        component.accept(visitor)
-        self._writers.append(visitor.writer)
-        return self
-
     def build(self) -> Plan:
         """Close the last stage.
 
@@ -217,16 +188,22 @@ class PlanBuilder:
             The plan.
 
         Raises:
-            ValueError: If there is no output.
+            ValueError: If the final value is not one item of a value type
+                with a file format.
         """
-        if not self._writers:
-            raise ValueError("a plan needs at least one output")
+        if self.value.count != "one":
+            raise ValueError(f"a plan ends with one item, not {self.value}")
+        try:
+            kind = get(self.value.type or "")
+            kind.file_format()
+        except ValueTypeError as error:
+            raise ValueError(str(error)) from error
         stages = list(self._stages)
         last = Stage(tuple(self._head), self._cutting, tuple(self._tail))
         # A gather that ends the chain is a stage of its own; nothing follows it.
-        if not last.is_empty() or not stages:
+        if not last.is_empty():
             stages.append(last)
-        return Plan(self._name, tuple(stages), tuple(self._writers))
+        return Plan(self._name, tuple(stages), kind)
 
     def _check(self, label: str, contract: Contract) -> None:
         """Refuse a link that cannot work on the value before it.
@@ -328,69 +305,3 @@ class _StepVisitor:
             gather: The gather.
         """
         self._place_gather(gather)
-
-    def output(self, output: Output) -> None:
-        """An output is not a step.
-
-        Args:
-            output: The output.
-
-        Raises:
-            ValueError: Always.
-        """
-        raise ValueError(f"`{output.name}` is an output, not a step")
-
-
-class _OutputVisitor:
-    """Makes the writer of an output, whichever kind is named under `outputs`."""
-
-    def __init__(self, name: str, takes: Value, gives: Value) -> None:
-        """Hold what the writer needs to know.
-
-        Args:
-            name: The output's name.
-            takes: The final value.
-            gives: What the component makes of it.
-        """
-        self._name = name
-        self._takes = takes
-        self._gives = gives
-        self.writer: Writer
-
-    def step(self, step: Step) -> None:
-        """A step is not an output.
-
-        Args:
-            step: The step.
-
-        Raises:
-            ValueError: Always.
-        """
-        raise ValueError(f"`{step.name}` is a step, not an output")
-
-    def split(self, split: Split) -> None:
-        """A split is not an output.
-
-        Args:
-            split: The split.
-
-        Raises:
-            ValueError: Always.
-        """
-        raise ValueError(f"`{split.name}` is a split, not an output")
-
-    def gather(self, gather: Gather) -> None:
-        """A gather is written in the format of the type it makes.
-
-        Args:
-            gather: The gather.
-        """
-        self.writer = GatherWriter(self._name, gather, self._takes, self._gives)
-
-    def output(self, output: Output) -> None:
-        """An output writes its own file.
-
-        Args:
-            output: The output.
-        """
-        self.writer = OutputWriter(self._name, output, self._takes)

@@ -61,8 +61,8 @@ def scheduling_catalog() -> Catalog:
                 root,
                 f"pipelines/{pipeline_id}.yaml",
                 f"""
-                steps: [{{use: roi}}, {{use: tiles}}, {{model: {model_id}}}]
-                outputs: {{heatmap: {{use: stitch}}}}
+                steps: [{{use: roi}}, {{use: tiles}}, {{model: {model_id}}}, {{use: stitch}}]
+                output: heatmap
                 """,
             )
         return load_catalog(root, registry=REGISTRY)

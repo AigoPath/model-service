@@ -80,8 +80,8 @@ class ValueType:
     def write(self, path: Path, item: Items) -> None:
         """Write one item in this type's data format.
 
-        This is where a final value becomes a file: a gather or the `write`
-        output hands over the item, and the type knows its format's layout.
+        This is where a final value becomes a file: the runner hands over
+        the pipeline's last item, and the type knows its format's layout.
 
         Args:
             path: The file to write.

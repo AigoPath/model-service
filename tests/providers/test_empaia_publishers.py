@@ -217,16 +217,11 @@ class PrimitiveTests(unittest.IsolatedAsyncioTestCase):
 
 
 def pipeline_success(
-    outputs: dict[str, SharedArtifact], names: list[str]
+    outputs: dict[str, SharedArtifact], output: str
 ) -> ProviderSuccess:
     return ProviderSuccess(
         RunResult(outputs=dict(outputs)),
-        ExecutionTarget(
-            "a1",
-            ("m1",),
-            "digest",
-            {"outputs": {name: {"use": "x"} for name in names}},
-        ),
+        ExecutionTarget("a1", ("m1",), "digest", {"output": output}),
     )
 
 
@@ -261,14 +256,9 @@ class FinishTests(unittest.IsolatedAsyncioTestCase):
                     {
                         "heatmap": SharedArtifact(
                             str(heatmap_file(directory)), score_grid.FORMAT.media_type
-                        ),
-                        # Not listed under `outputs`, so not published.
-                        "other": SharedArtifact(
-                            str(heatmap_file(directory, "other.npz")),
-                            score_grid.FORMAT.media_type,
-                        ),
+                        )
                     },
-                    ["heatmap", "other"],
+                    "heatmap",
                 ),
             )
 
@@ -289,7 +279,7 @@ class FinishTests(unittest.IsolatedAsyncioTestCase):
                             "/shared/x.npz", score_grid.FORMAT.media_type
                         )
                     },
-                    ["heatmap"],
+                    "heatmap",
                 ),
             )
 
@@ -312,44 +302,11 @@ class FinishTests(unittest.IsolatedAsyncioTestCase):
                                 str(path), score_grid.FORMAT.media_type
                             )
                         },
-                        ["heatmap"],
+                        "heatmap",
                     ),
                 )
 
         assert not raised.exception.retryable
-        assert not raised.exception.outcome_unknown
-
-    async def test_an_invalid_output_stops_the_job_before_any_write(self) -> None:
-        gateway = AsyncMock()
-        gateway.slide_info.return_value = slide_info()
-        with TemporaryDirectory() as directory:
-            score = Path(directory) / "score.json"
-            value.write(score, "high")
-
-            with self.assertRaises(ProviderFinishFailureError) as raised:
-                await self.provider(gateway).finish(
-                    admitted(
-                        heatmap={"type": "continuous_pixelmap"},
-                        score={"type": "float"},
-                    ),
-                    pipeline_success(
-                        {
-                            "heatmap": SharedArtifact(
-                                str(heatmap_file(directory)),
-                                score_grid.FORMAT.media_type,
-                            ),
-                            "score": SharedArtifact(
-                                str(score), value.FORMAT.media_type
-                            ),
-                        },
-                        ["heatmap", "score"],
-                    ),
-                )
-
-        # The heatmap was prepared, but its write never ran.
-        gateway.slide_info.assert_awaited_once()
-        gateway.publish_pixelmap.assert_not_awaited()
-        gateway.post_output.assert_not_awaited()
         assert not raised.exception.outcome_unknown
 
 

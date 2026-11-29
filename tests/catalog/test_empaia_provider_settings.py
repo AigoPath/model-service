@@ -21,7 +21,8 @@ APP = """
       - {use: roi}
       - {use: tiles, stride_fraction: {parameter: stride_fraction}}
       - {model: m1}
-    outputs: {heatmap: {use: stitch}}
+      - {use: stitch}
+    output: heatmap
     providers:
       empaia:
         name: Test heatmap
@@ -73,7 +74,7 @@ def test_standalone_parameters_name_pipeline_parameters(root: Path) -> None:
     assert app.parameters == ("stride_fraction",)
 
 
-def test_an_pipeline_without_expose_is_no_app(root: Path) -> None:
+def test_a_pipeline_without_providers_is_no_app(root: Path) -> None:
     write(root, "pipelines/a1.yaml", APP[: APP.index("    providers:")])
 
     pipeline = load_catalog(root, registry=REGISTRY).pipelines["a1"]
@@ -123,10 +124,10 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
         pytest.param(
             ("heatmap: {type:", "scores: {type:"),
             [
-                f"{PREFIX}.outputs.scores: a1 has no output `scores`. Outputs: "
-                "heatmap. Hint: list outputs of the pipeline only"
+                f"{PREFIX}.outputs.scores: a1 has no output `scores`. Its output: "
+                "`heatmap`. Hint: name the pipeline's `output:`"
             ],
-            id="an output no sink writes",
+            id="an output the pipeline does not have",
         ),
         pytest.param(
             ("standalone:", "standalone: {parameters: [tile_size]}"),
@@ -157,7 +158,7 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
             [
                 f"{PREFIX}.viewer.outputs.heatmp: the viewer names output "
                 "`heatmp`, which the app does not publish. Published outputs: "
-                "heatmap. Hint: use an output listed under `outputs:`"
+                "heatmap. Hint: use the output listed under `outputs:`"
             ],
             id="a viewer entry for no output",
         ),

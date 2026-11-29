@@ -24,7 +24,7 @@ class Cut:
     """An open split: the positions of one item's pieces and how to read them.
 
     Attributes:
-        grid: How the item was cut, which the gather or output after reads.
+        grid: How the item was cut, which the gather after reads.
         keys: One key per position, in run order; keys of positions that
             `load` drops still count toward progress.
         load: Reads the items at some keys, with their placements and the

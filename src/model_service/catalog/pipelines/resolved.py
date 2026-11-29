@@ -3,8 +3,8 @@
 At admission the control plane resolves the pipeline with the caller's parameters into one
 JSON document. It records the value of every parameter, every step with all of
 its options (defaults, inferred tile geometry and the parameters' values
-included, bindings replaced by values), every output, each model it calls with
-its declaration and digest, and a digest over all of it:
+included, bindings replaced by values), the output's name, each model it calls
+with its declaration and digest, and a digest over all of it:
 
 ```json
 {
@@ -18,7 +18,7 @@ its declaration and digest, and a digest over all of it:
     {"model": "prostate-classifier-1"},
     {"use": "stitch", "mpp": null}
   ],
-  "outputs": {"heatmap": {"use": "write"}},
+  "output": "heatmap",
   "models": {"prostate-classifier-1": {"digest": "...", "declaration": {...}}},
   "digest": "..."
 }
@@ -118,7 +118,7 @@ def resolve_run(
         "summary": pipeline.summary,
         "parameters": pipeline.parameter_values(),
         "steps": [s.spelled_out() for s in pipeline.steps],
-        "outputs": {o.name: o.spelled_out() for o in pipeline.outputs},
+        "output": pipeline.output.name,
         "models": {
             model_id: {DIGEST: model.digest, "declaration": model.declaration}
             for model_id, model in pipeline.models.items()
@@ -161,7 +161,7 @@ def load_resolved(
                     f"model {model_id!r} resolves to another digest here"
                 )
             served[model_id] = model
-        fields = ("summary", "steps", "outputs")
+        fields = ("summary", "steps", "output")
         pipeline = _resolve_pipeline(
             pipeline_id, {k: body[k] for k in fields}, served, registry
         )
@@ -184,7 +184,7 @@ def _resolve_pipeline(
 
     Args:
         pipeline_id: The pipeline ID.
-        document: The steps and outputs with every option.
+        document: The steps with every option, and the output's name.
         served: The models it calls, by ID.
         registry: The components it may name.
 

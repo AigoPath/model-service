@@ -29,7 +29,7 @@ from model_service.contracts.invocation import (
     SharedPathInput,
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.formats import region_values, regions, score_grid
+from model_service.formats import regions, score_grid
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.input_access import InputAccess, InputAccessFactory
@@ -109,7 +109,7 @@ class ProgressAccess(InputAccessFactory):
 
 
 def resolve(
-    root: Path, models: Mapping[str, str], steps: str, outputs: str
+    root: Path, models: Mapping[str, str], steps: str, output: str
 ) -> ResolvedPipeline:
     """Write the models and one pipeline, `p1`, into a catalog and resolve it."""
     for name, text in models.items():
@@ -117,7 +117,7 @@ def resolve(
     write(
         root,
         "pipelines/p1.yaml",
-        f"steps: [{steps}]\noutputs: {{{outputs}}}\n",
+        f"steps: [{steps}]\noutput: {output}\n",
     )
     return resolve_run(load_catalog(root, registry=REGISTRY), "p1")
 
@@ -134,7 +134,7 @@ def run(
 ) -> RunResult:
     """Run `resolved` on `storage/slide.tiff` through the replica core.
 
-    Outputs go to `storage/<output>.<extension>`.
+    The output goes to `storage/<output>.<extension>`.
     """
     given = {**handles_for(resolved, functions), **(handles or {})}
     replica = PipelineReplica(
@@ -227,7 +227,7 @@ def test_a_cascade_over_a_stitched_map_runs_both_models_in_order(
         tmp_path / "catalog",
         CASCADE_MODELS,
         f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map: {use: write}",
+        "map",
     )
 
     result = run(resolved, storage, {"first": halve, "second": plus_one})
@@ -270,7 +270,7 @@ def test_a_stack_then_a_slide_model_sees_every_tile_in_row_order(
         },
         "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 1.0},"
         " {model: encoder}, {use: stack}, {model: aggregator}",
-        "score: {use: write}",
+        "score",
     )
     seen: list[np.ndarray] = []
 
@@ -309,7 +309,7 @@ def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
             )
         },
         "{use: read_level, mpp: 1.0}, {model: whole}",
-        "score: {use: write}",
+        "score",
     )
     seen: list[np.ndarray] = []
 
@@ -326,7 +326,7 @@ def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
     assert score.values[0, 0, 0] == np.float32(level[0].mean(dtype=np.float64) / 255)
 
 
-# ---- tumor purity against an analytic fixture ------------------------------
+# ---- a mask and drawn regions against an analytic fixture ------------------
 
 # 3040 x 2272 is 95 x 71 blocks of 32 pixels, so a mask picture lines up exactly.
 SIZE = (3040, 2272)
@@ -337,10 +337,10 @@ REGIONS = (
     regions.Region("off the mask", box(100, 100, 500, 300)),
     regions.Region("half on it", box(1500, 800, 2600, 1500)),
 )
-PURITY_MODELS = {
+SEGMENTER = {
     "segmenter": model_file(256, 0.25, output="type: scores, shape: [1, 256, 256]")
 }
-PURITY_STEPS = (
+MASKED_STEPS = (
     "{use: mask_input}, {use: roi, required: true},"
     " {use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0},"
     " {model: segmenter}, {use: stitch}"
@@ -360,18 +360,13 @@ def pixels_in(region: regions.Region) -> np.ndarray:
     return picture
 
 
-def test_tumor_purity_measures_each_region_over_its_tissue_and_writes_the_map(
+def test_the_map_is_scored_exactly_where_the_mask_and_a_region_both_reach(
     tmp_path: Path, storage: Path
 ) -> None:
     positional_slide(storage / "slide.tiff", size=SIZE, downsamples=(1, 4))
     mask_file(storage / "mask.tiff", BLOCKS)
     regions.write(storage / "regions.geojson", REGIONS)
-    resolved = resolve(
-        tmp_path / "catalog",
-        PURITY_MODELS,
-        PURITY_STEPS,
-        "purity: {use: region_fraction}, heatmap: {use: write}",
-    )
+    resolved = resolve(tmp_path / "catalog", SEGMENTER, MASKED_STEPS, "heatmap")
 
     result = run(
         resolved,
@@ -380,22 +375,9 @@ def test_tumor_purity_measures_each_region_over_its_tissue_and_writes_the_map(
         inputs={"tissue_mask": "mask.tiff", "region_of_interest": "regions.geojson"},
     )
 
-    assert set(result.outputs) == {"purity", "heatmap"}
+    assert set(result.outputs) == {"heatmap"}
     tissue = np.kron(BLOCKS, np.ones((32, 32), bool))
     stripe = (np.arange(SIZE[0]) % 256 >= 128)[None, :]
-    expected = []
-    for region in REGIONS:
-        valid = pixels_in(region) & tissue
-        expected.append(
-            float((valid & stripe).sum() / valid.sum()) if valid.any() else None
-        )
-    assert expected[1] is None
-    assert expected[0] is not None
-    assert 0 < expected[0] < 1
-    values = region_values.read(storage / "purity.json")
-    assert [v.id for v in values] == [r.id for r in REGIONS]
-    assert [v.value for v in values] == expected
-
     # The map is scored exactly in the 256 px tiles that both the mask and some
     # region reach, each asked on its own.
     asked = np.zeros(SIZE[::-1], bool)
@@ -417,23 +399,22 @@ def test_tumor_purity_measures_each_region_over_its_tissue_and_writes_the_map(
     assert not grid.scored.all()
 
 
-# ---- all outputs or none, cancellation, progress, temporary files ----------
+# ---- failure, cancellation, progress, temporary files ----------------------
 
-SEGMENT = "{use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0}, {model: segmenter}, {use: stitch}"
+SEGMENT = (
+    "{use: tiles, tile_size: 256, mpp: 0.25, stride_fraction: 1.0},"
+    " {model: segmenter}, {use: stitch}"
+)
 
 
-def test_when_the_second_output_cannot_be_made_neither_is_written_and_the_old_files_stay(
+def test_when_the_run_fails_the_file_it_would_have_replaced_stays(
     tmp_path: Path, storage: Path, own_temp_folder: Path
 ) -> None:
     positional_slide(storage / "slide.tiff", size=(2048, 1536), downsamples=(1, 4))
     (storage / "regions.geojson").write_text("this is not GeoJSON")
     (storage / "heatmap.npz").write_bytes(b"the previous heatmap")
-    (storage / "purity.json").write_bytes(b"the previous purity")
     resolved = resolve(
-        tmp_path / "catalog",
-        PURITY_MODELS,
-        SEGMENT,
-        "heatmap: {use: write}, purity: {use: region_fraction}",
+        tmp_path / "catalog", SEGMENTER, f"{{use: roi}}, {SEGMENT}", "heatmap"
     )
 
     with pytest.raises(InvalidInvocation):
@@ -445,11 +426,7 @@ def test_when_the_second_output_cannot_be_made_neither_is_written_and_the_old_fi
         )
 
     assert (storage / "heatmap.npz").read_bytes() == b"the previous heatmap"
-    assert (storage / "purity.json").read_bytes() == b"the previous purity"
-    assert leftovers(storage, own_temp_folder) == [
-        str(storage / "heatmap.npz"),
-        str(storage / "purity.json"),
-    ]
+    assert leftovers(storage, own_temp_folder) == [str(storage / "heatmap.npz")]
 
 
 class Raising(FakeHandle):
@@ -474,7 +451,7 @@ def test_a_model_failing_in_the_second_stage_leaves_no_output_and_no_temporary_f
         tmp_path / "catalog",
         CASCADE_MODELS,
         f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map: {use: write}",
+        "map",
     )
     failing = Raising(resolved.model_digests["second"], fail_from=3)
 
@@ -500,7 +477,7 @@ def test_cancelling_a_run_in_its_second_stage_leaves_no_output_and_no_temporary_
         tmp_path / "catalog",
         CASCADE_MODELS,
         f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map: {use: write}",
+        "map",
     )
     stalled = asyncio.Event()
 
@@ -539,7 +516,7 @@ def test_progress_across_both_stages_reaches_the_provider_in_order_and_ends_at_o
         tmp_path / "catalog",
         CASCADE_MODELS,
         f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map: {use: write}",
+        "map",
     )
     sent: list[float] = []
 

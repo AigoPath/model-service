@@ -55,7 +55,7 @@ def heatmap_success(artifact: Path) -> ProviderSuccess:
             "prostate-heatmap",
             ("prostate-classifier-1",),
             "digest",
-            {"outputs": {"heatmap": {"use": "stitch"}}},
+            {"output": "heatmap"},
         ),
     )
 

@@ -4,7 +4,7 @@ Ratiopath's memory-mapped `MaskBuilder` averages overlapping scores, with the
 same arguments `score_grid` gave it, but from the split's `Grid`, so it works
 on the tiles of a slide and on the tiles of a map alike. The result is one
 item backed by a temporary file, which the runner releases once the next step
-has read it, or after writing it when `stitch` is an output.
+has read it, or after writing it when `stitch` ends the pipeline.
 """
 
 from __future__ import annotations
