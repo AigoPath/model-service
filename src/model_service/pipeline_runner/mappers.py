@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from components import Items
 from model_service.pipeline_runner.models import model_call
+from model_service.value_types import get
 
 
 if TYPE_CHECKING:
@@ -86,8 +87,10 @@ class ModelMapper(Mapper):
 
     The items it gives keep their keys and band and carry the model's ID and
     summary names in place of any metadata they had; their placements keep the
-    position and take the scale the output has over the input. The replica
-    never sees the band; the mapper puts it back.
+    position and take the scale the output has over the input. A type that
+    names the level's `level_mpp` among its fields (scores) gets it from the
+    run's slide, so a whole-slide model's one score can be written as a grid.
+    The replica never sees the band; the mapper puts it back.
     """
 
     def __init__(self, model: Model, handle: ModelHandle) -> None:
@@ -107,13 +110,14 @@ class ModelMapper(Mapper):
             "model_id": model.id,
             "summary_names": model.output.summary_names,
         }
+        self._level_mpp = "level_mpp" in get(model.output.type).fields
 
     async def apply(self, items: Items, run: RunContext, pool: Executor) -> Items:
         """Call the model on each item's value.
 
         Args:
             items: The items; their values are what the model takes.
-            run: Unused.
+            run: The run's artifacts, for the slide's level resolution.
             pool: Unused.
 
         Returns:
@@ -126,4 +130,8 @@ class ModelMapper(Mapper):
             replace(p, scale=output.scaled(p.scale, taken, given))
             for p in items.placements
         )
-        return Items(items.keys, values, placements, dict(self.meta), items.validity)
+        meta = dict(self.meta)
+        if self._level_mpp and placements:
+            mpp_x, mpp_y = run.slide().slide_resolution(placements[0].level)
+            meta["level_mpp"] = (float(mpp_x), float(mpp_y))
+        return Items(items.keys, values, placements, meta, items.validity)
