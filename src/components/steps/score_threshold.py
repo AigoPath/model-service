@@ -55,29 +55,24 @@ class ScoreThreshold(MapStep):
 
     name = "score_threshold"
     Options = ScoreThresholdOptions
-    takes: ClassVar[Value] = Value("scores", "float32", (1, None, None))
+    takes: ClassVar[Value] = Value("scores", "float32", (1, None, None), "one")
     gives: ClassVar[Value] = Value("slide", "object", (), "one")
     options: ScoreThresholdOptions
 
     def link(self, incoming: Value) -> Contract:
-        """One map taken, the slide given.
+        """The declared values: one map taken, the slide given.
+
+        Unlike other steps it does not take the count it follows: many maps
+        have no shared `scored` mask, so a gather (`stitch`) must come first.
 
         Args:
             incoming: The value at the end of the chain so far.
 
         Returns:
-            The contract; it refuses many maps, which have no shared `scored` mask.
+            The contract.
         """
-        contract = super().link(incoming)
-        contract = replace(contract, gives=replace(contract.gives, count="one"))
-        if incoming.count == "one":
-            return contract
-        return replace(
-            contract,
-            refusal=(
-                "it reads one stitched map; put a gather (`stitch`) before it "
-                "to make one"
-            ),
+        return Contract(
+            self.takes.resolve(self.options), self.gives.resolve(self.options)
         )
 
     def map(self, items: Items, run: RunContext) -> Items:

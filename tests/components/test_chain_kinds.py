@@ -55,7 +55,6 @@ def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolu
     assert contract.takes == SLIDE
     assert contract.gives == Value("image", "uint8", (3, 64, 64), resolution=0.5)
     assert contract.gives.origin == "tile_size: 64"
-    assert contract.refusal is None
 
 
 def test_tiles_of_many_items_do_not_fit() -> None:

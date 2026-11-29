@@ -304,7 +304,7 @@ nothing.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: score_threshold}`
-- **Takes:** `scores float32[1,?,?]`
+- **Takes:** `scores float32[1,?,?] (one item)`
 - **Gives:** `slide object (one item)`
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/steps/score_threshold.py`](../../src/components/steps/score_threshold.py)

@@ -158,7 +158,7 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
         end: The value it would take and who gives it.
 
     Returns:
-        True if it fits and is not refused; False after reporting why not.
+        True if it fits; False after reporting why not.
     """
     wanted = link.contract.takes
     if not wanted.fits(end.value):
@@ -171,15 +171,7 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
             f"that gives {wanted}",
         )
         return False
-    if link.contract.refusal is None:
-        return True
-    ctx.error(
-        link.path,
-        f"{link.label} cannot follow {end.giver}: {link.contract.refusal}",
-        f"A value {wanted}",
-        "change the options",
-    )
-    return False
+    return True
 
 
 def _origin(value: Value) -> str:

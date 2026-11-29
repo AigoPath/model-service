@@ -132,13 +132,8 @@ def split(component: Split, work_dir: Path) -> list[str]:
     inputs = fake_inputs(component, work_dir)
     taken = known(component.takes.resolve(component.options))
     contract = component.link(taken)
-    failures = []
-    if contract.refusal is not None:
-        failures.append(f"refuses its own example: {contract.refusal}")
     if not contract.takes.fits(taken):
-        failures.append(f"link({taken}) takes {contract.takes}, which does not fit it")
-    if failures:
-        return failures
+        return [f"link({taken}) takes {contract.takes}, which does not fit it"]
     with RunContext(inputs) as run:
         item = (
             run.slide_item()

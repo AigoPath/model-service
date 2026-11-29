@@ -350,6 +350,7 @@ def test_a_score_threshold_reads_one_stitched_map_and_gives_the_slide() -> None:
 
     contract = step.link(maps)
 
-    assert contract.refusal is None
+    assert contract.takes.fits(maps)
     assert contract.gives == Value("slide", "object", (), "one")
-    assert step.link(Value("scores", "float32", (1, 4, 4), "many")).refusal
+    tiles = Value("scores", "float32", (1, 4, 4), "many")
+    assert not step.link(tiles).takes.fits(tiles)

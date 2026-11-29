@@ -529,7 +529,10 @@ def test_a_score_threshold_refuses_scores_that_are_not_one_stitched_map(
     )
 
     (error,) = errors(root)
-    assert "put a gather (`stitch`) before it" in error
+    assert error.startswith(
+        f"{PATH}:steps[2]: `score_threshold` takes scores float32[1,?,?] (one item), "
+        "but model `m1` at steps[1] gives"
+    )
 
 
 @pytest.mark.parametrize(

@@ -30,13 +30,10 @@ class Contract:
     Attributes:
         takes: The value it takes, options filled in.
         gives: The value it gives, options filled in.
-        refusal: Why it cannot work on the value it was linked to even when
-            the value fits `takes`, as one sentence; None if it can.
     """
 
     takes: Value
     gives: Value
-    refusal: str | None = None
 
 
 class Chained(Component):

@@ -99,7 +99,6 @@ def test_the_step_takes_the_slide_and_gives_an_image_at_the_resolution_asked() -
     assert contract.gives == Value(
         "image", "uint8", (3, None, None), "one", resolution=2.0
     )
-    assert contract.refusal is None
 
 
 def test_a_slide_of_tiles_is_not_something_it_takes() -> None:
