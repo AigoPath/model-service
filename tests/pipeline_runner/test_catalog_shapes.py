@@ -37,7 +37,6 @@ from model_service.providers.standalone.shared_storage import SharedStorageAcces
 from tests.components.helpers import (
     FakeHandle,
     handles_for,
-    identity,
     mask_file,
     position_of,
     positional_slide,
@@ -189,59 +188,31 @@ def leftovers(*folders: Path) -> list[str]:
 
 KEPT = {"slide.tiff", "regions.geojson", "mask.tiff"}
 
-# ---- cascade over a stitched map ------------------------------------------
+# ---- two stages: a map limits where the slide is tiled again --------------
 
-SCORES_200 = "type: scores, shape: [3, 200, 200]"
 CASCADE_STEPS = (
     "{use: tiles, tile_size: 200, mpp: 0.475, stride_fraction: 0.5}, {model: first},"
-    " {use: stitch},"
+    " {use: stitch}, {use: score_threshold},"
     " {use: tiles, tile_size: 96, mpp: 0.475, stride_fraction: 0.5}, {model: second}"
 )
 CASCADE_MODELS = {
-    "first": model_file(200, 0.475, output=SCORES_200),
-    "second": model_file(
-        input="type: scores, shape: [3, 96, 96], mpp: 0.475",
-        output="type: scores, shape: [3, 96, 96]",
-    ),
+    "first": model_file(200, 0.475, output="type: scores, shape: [1, 200, 200]"),
+    "second": model_file(96, 0.475, output="type: scores, shape: [3, 96, 96]"),
 }
 
 
 def halve(tile: np.ndarray) -> np.ndarray:
-    return tile.astype(np.float32) / 2
+    """One channel of 0.5 or more wherever there is a tile, so every cell passes."""
+    return tile[:1].astype(np.float32) / 510 + np.float32(0.5)
 
 
-def plus_one(tile: np.ndarray) -> np.ndarray:
-    return tile + np.float32(1)
+def as_scores(tile: np.ndarray) -> np.ndarray:
+    return tile.astype(np.float32)
 
 
 @pytest.fixture(scope="module")
 def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return positional_slide(tmp_path_factory.mktemp("pyramid") / "slide.tiff")
-
-
-def test_a_cascade_over_a_stitched_map_runs_both_models_in_order(
-    tmp_path: Path, storage: Path, pyramid: Path
-) -> None:
-    shutil.copy(pyramid, storage / "slide.tiff")
-    resolved = resolve(
-        tmp_path / "catalog",
-        CASCADE_MODELS,
-        f"{CASCADE_STEPS}, {{use: stitch}}",
-        "map",
-    )
-
-    result = run(resolved, storage, {"first": halve, "second": plus_one})
-
-    grid = score_grid.read(storage / "map.npz")
-    pixels = level_pixels(pyramid, 0.475)
-    _, height, width = pixels.shape
-    assert result.outputs["map"].path == str(storage / "map.npz")  # type: ignore[union-attr]
-    assert grid.scored[:height, :width].all()
-    # Halved by the first, then one more added by the second: in this order only.
-    np.testing.assert_array_equal(
-        grid.values[:, :height, :width], pixels.astype(np.float32) / 2 + 1
-    )
-    assert (grid.level, grid.level_size, grid.cell_size) == (1, (width, height), 1.0)
 
 
 # ---- stack, then a model over the whole table -----------------------------
@@ -433,7 +404,7 @@ class Raising(FakeHandle):
     """A handle that fails from a call number on."""
 
     def __init__(self, digest: str, fail_from: int) -> None:
-        super().__init__(identity, digest)
+        super().__init__(as_scores, digest)
         self.fail_from = fail_from
 
     async def infer(self, tile: np.ndarray) -> np.ndarray:
@@ -459,7 +430,7 @@ def test_a_model_failing_in_the_second_stage_leaves_no_output_and_no_temporary_f
         run(
             resolved,
             storage,
-            {"first": halve, "second": identity},
+            {"first": halve, "second": as_scores},
             handles={"second": failing},
         )
 
@@ -488,8 +459,8 @@ def test_cancelling_a_run_in_its_second_stage_leaves_no_output_and_no_temporary_
                 await asyncio.Event().wait()
             return await super().infer(tile)
 
-    second = Stalling(identity, resolved.model_digests["second"])
-    first = handles_for(resolved, {"first": halve, "second": identity})["first"]
+    second = Stalling(as_scores, resolved.model_digests["second"])
+    first = handles_for(resolved, {"first": halve, "second": as_scores})["first"]
     replica = PipelineReplica(
         ReplicaSettings(shared_storage_roots=(storage,)),
         models={"first": first, "second": second}.__getitem__,
@@ -530,8 +501,8 @@ def test_progress_across_both_stages_reaches_the_provider_in_order_and_ends_at_o
     run(
         resolved,
         storage,
-        {"first": halve, "second": identity},
-        handles={"second": Slow(identity, resolved.model_digests["second"])},
+        {"first": halve, "second": as_scores},
+        handles={"second": Slow(as_scores, resolved.model_digests["second"])},
         progress=sent,
         progress_interval_seconds=0.001,
     )

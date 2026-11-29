@@ -527,23 +527,6 @@
       "additionalProperties": false,
       "description": "Places each tile's score map on one map, averaging where tiles overlap.",
       "properties": {
-        "mpp": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "default": null,
-          "description": "Microns per pixel of the stitched map, to store one that is only a mask small; it must be a whole multiple of the tiles' scores' resolution, and each score map is averaged in blocks to reach it. Left out, the map keeps the scores' resolution.",
-          "title": "Mpp"
-        },
         "use": {
           "const": "stitch",
           "description": "The gather `stitch`.",
@@ -556,7 +539,7 @@
     },
     "split_tiles": {
       "additionalProperties": false,
-      "description": "Grid tiles of a slide level or a map, where the validity band lets them through.",
+      "description": "Grid tiles of a slide level, where the validity band lets them through.",
       "properties": {
         "tile_size": {
           "anyOf": [

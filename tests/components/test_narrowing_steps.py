@@ -69,7 +69,6 @@ def corners(narrowing: list[Step], slide: Path, tmp_path: Path, **inputs: Path) 
     cut = run_split(
         Tiles.from_options(TILES),
         {"slide": slide, **inputs},
-        tmp_path,
         narrowing=narrowing,
     )
     return {(k[-1], k[-2]) for k in cut.items.keys}
@@ -104,7 +103,6 @@ def test_a_mask_input_gives_the_same_tiles_as_the_same_picture_on_the_band(
     cut = run_split(
         Tiles.from_options(TILES),
         {"slide": plain},
-        tmp_path,
         Items.one(
             None,
             LEVEL_0,
@@ -172,7 +170,7 @@ def test_tissue_otsu_narrows_the_band_with_the_mask_find_tissue_makes(
 ) -> None:
     from components import RunContext
 
-    with RunContext(tmp_path, {"slide": pyramid}) as run:
+    with RunContext({"slide": pyramid}) as run:
         start = Validity()
         band = (
             TissueOtsu.from_options({})
@@ -273,7 +271,6 @@ def test_a_tile_must_be_valid_by_more_than_the_minimum_fraction(
     cut = run_split(
         Tiles.from_options({**TILES, "min_valid_fraction": fraction}),
         {"slide": plain, "tissue_mask": mask},
-        tmp_path,
         narrowing=[MaskInput.from_options({})],
     )
 
@@ -298,11 +295,10 @@ def threshold(
     item = Items.one(
         scores,
         CELLS,
-        key=(0,),
         scored=scored,
         validity=band or Validity(),
     )
-    with RunContext(tmp_path, {"slide": slide}) as run:
+    with RunContext({"slide": slide}) as run:
         out = step.map(item, run)
         assert out.values[0] is run.slide()
     return out
@@ -319,13 +315,12 @@ def test_a_score_threshold_gives_the_slide_valid_where_cells_are_scored_and_high
 
     out = threshold(scores, scored, tmp_path, plain, threshold=0.5)
 
-    assert out.keys == ((0,),)
+    assert out.keys == ((),)
     expected = np.zeros((30, 40), bool)
     expected[4:10, 3:12] = True
     expected[20:25, 30:36] = True
     (layer,) = out.validity.layers
     np.testing.assert_array_equal(layer.pixels, expected)
-    np.testing.assert_array_equal(out.validity.pixels(CELLS, (30, 40)), expected)
 
 
 def test_a_score_threshold_keeps_every_earlier_narrowing_of_the_map(
@@ -345,7 +340,8 @@ def test_a_map_with_nothing_at_the_threshold_leaves_nothing_valid(
 ) -> None:
     out = threshold(np.full((1, 30, 40), 0.1, np.float32), None, tmp_path, plain)
 
-    assert not out.validity.pixels(CELLS, (30, 40)).any()
+    (layer,) = out.validity.layers
+    assert not layer.pixels.any()
     assert not out.validity.passes(replace(LEVEL_0, width=80, height=60))
 
 

@@ -51,8 +51,8 @@ def write(path: Path, item: Items) -> None:
         mpp_x=level.level_mpp[0],
         mpp_y=level.level_mpp[1],
         model_mpp=grid.mpp,
-        tile_size=grid.in_level(grid.tile_extent)[0],
-        stride=grid.in_level(grid.stride)[0],
+        tile_size=grid.tile_extent[0],
+        stride=grid.stride[0],
     )
     rows, coordinates = item.values[0], item.rows.coordinates
     with embedding_table.TableWriter(path, header) as writer:

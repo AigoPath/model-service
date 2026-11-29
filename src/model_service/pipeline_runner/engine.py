@@ -14,7 +14,6 @@ being made.
 from __future__ import annotations
 
 import logging
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
@@ -99,9 +98,8 @@ async def run_plan(
     timings = Timings()
     held: Gather | None = None
     with ExitStack() as stack:
-        scratch = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         staging = stack.enter_context(Staging(output))
-        run = stack.enter_context(RunContext(scratch, inputs))
+        run = stack.enter_context(RunContext(inputs))
         try:
             # The pool joins its reads before `finally` releases the held
             # result, and the slide closes after both.

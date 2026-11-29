@@ -9,7 +9,7 @@
 - `handles_for(resolved)`, `CATALOG_MODELS`, `identity`: model handles shaped
   like the catalog's models, with outputs that are exact functions of the tile;
 - `run_component(component, data)`: run a step once;
-- `splitting.run_split(split, inputs, work_dir)`: cut an item with a split and
+- `splitting.run_split(split, inputs)`: cut an item with a split and
   load every position;
 - `FakeGateway(directory)`: a fake EMPAIA job for converters and publishers;
 - `conformance.check(component, work_dir)`: the suite of the component's kind;

@@ -6,8 +6,8 @@ where every raster and the regions say yes. A band only narrows: a step adds a
 raster or regions, none removes one. The default band, with neither, has
 everything valid.
 
-A window is asked layer by layer at each layer's own scale, and a map's pixels
-likewise; layers are never resampled into each other.
+A window is asked layer by layer at each layer's own scale; layers are never
+resampled into each other.
 """
 
 from __future__ import annotations
@@ -15,16 +15,14 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-import numpy as np
-
-from components._kinds.cells import Cells
 from components._kinds.raster_layer import RasterLayer
-from components._kinds.region_overlap import covered_pixels, overlaps
+from components._kinds.region_overlap import overlaps
 
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    import numpy as np
     from numpy.typing import NDArray
     from shapely.geometry.base import BaseGeometry
 
@@ -92,32 +90,3 @@ class Validity:
         if not all(layer.passes(window, min_fraction) for layer in self.layers):
             return False
         return self.regions is None or overlaps(self.regions, window)
-
-    def pixels(
-        self,
-        placement: Placement,
-        shape: tuple[int, int],
-        rows: slice = slice(None),
-        columns: slice = slice(None),
-    ) -> NDArray[np.bool_]:
-        """Which pixels of a map are valid.
-
-        A pixel counts when its centre is valid in every layer, and inside
-        the regions if there are any.
-
-        Args:
-            placement: Where the map sits, on a slide level.
-            shape: The map's rows and columns.
-            rows: Which rows of the map to answer for; all by default.
-            columns: Which columns of the map to answer for; all by default.
-
-        Returns:
-            True for each valid pixel, over the rows and columns asked for.
-        """
-        cells = Cells.of(placement, shape, rows, columns)
-        valid = np.ones(cells.counts, bool)
-        for layer in self.layers:
-            valid &= layer.sample(cells)
-        if self.regions is not None:
-            valid &= covered_pixels(self.regions, cells)
-        return valid

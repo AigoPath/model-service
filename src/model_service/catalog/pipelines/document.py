@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model
 
 from components import slots
+from components._kinds.component import NAME
 from model_service.catalog import chain
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.pipelines import checks, output, parameters, references
@@ -48,7 +49,7 @@ if TYPE_CHECKING:
 
 FOLDER = "pipelines"
 SUMMARY = "Pipeline files: steps (which may call models) and the output's name."
-OutputName = Annotated[str, StringConstraints(pattern=f"^{output.NAME.pattern}$")]
+OutputName = Annotated[str, StringConstraints(pattern=f"^{NAME.pattern}$")]
 
 
 class Fields(BaseModel):

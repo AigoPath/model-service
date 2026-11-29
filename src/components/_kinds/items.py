@@ -59,11 +59,6 @@ class Placement:
     level_mpp: tuple[float, float]
     scale: float = 1.0
 
-    @property
-    def origin_level0(self) -> tuple[float, float]:
-        """The top-left corner in level-0 pixels, derived from the level's."""
-        return (self.x * self.downsample, self.y * self.downsample)
-
     def over(self, rows: int, columns: int) -> Placement:
         """The placement of a map of `rows` x `columns` cells at this scale.
 
@@ -85,73 +80,43 @@ class Placement:
 
 @dataclass(frozen=True)
 class Grid:
-    """How a split cut one item into tiles, for what puts them back.
+    """How a split cut a slide level into tiles, for what puts them back.
 
-    Sizes are in the pixels of the item that was cut: a slide level's for a
-    slide, a map's cells for a map, whose `scale` says how many that is per
-    level pixel.
+    Sizes are in pixels of the level.
 
     Attributes:
-        source: The part of a slide level the cut item covers: the whole level
-            for a slide, the map's own placement for a map. Its width and
-            height are the real extent in level pixels, even when a map's
-            cells reach past it; what a gather makes is placed over it.
-        extent: Width and height of the item's data, `(x, y)`.
+        source: The whole slide level that was cut; what a gather makes is
+            placed over it.
         tile_extent: Tile width and height, `(x, y)`.
         stride: Distance between neighbouring tiles, `(x, y)`.
         mpp: The microns per pixel the split was asked for, which picked the level.
-        parent: The key of the item that was cut, which prefixes every tile's key.
     """
 
     source: Placement
-    extent: tuple[int, int]
     tile_extent: tuple[int, int]
     stride: tuple[int, int]
     mpp: float
-    parent: Key = ()
 
     @property
-    def scale(self) -> float:
-        """Data pixels per level pixel of the item cut; 1 for a slide."""
-        return self.source.scale
-
-    def in_level(self, size: tuple[int, int]) -> tuple[int, int]:
-        """A size in the cut item's pixels, as pixels of the slide level.
-
-        Args:
-            size: Width and height in the cut item's pixels, e.g. `tile_extent`.
-
-        Returns:
-            The size in level pixels; the same numbers for a slide, whose
-            `scale` is 1.
-        """
-        return (round(size[0] / self.scale), round(size[1] / self.scale))
-
-    def placement(self, scale: float = 1.0) -> Placement:
-        """Where the one item a gather makes sits: over what was cut.
-
-        Args:
-            scale: Data pixels per level pixel of the result.
-
-        Returns:
-            The cut item's placement, with the result's scale.
-        """
-        return replace(self.source, scale=scale)
+    def extent(self) -> tuple[int, int]:
+        """The level's width and height, `(x, y)`."""
+        return (self.source.width, self.source.height)
 
     def tile(self, key: Key) -> Placement:
-        """Where the tile with this key sits, in level pixels.
+        """Where the tile with this key sits.
 
         Args:
-            key: A tile key `(*parent, y, x)`, in the cut item's pixels.
+            key: A tile key `(y, x)`, its corner in level pixels.
 
         Returns:
-            The tile's window over the level, at the cut item's scale.
+            The tile's window over the level.
         """
-        width, height = self.in_level(self.tile_extent)
+        y, x = key
+        width, height = self.tile_extent
         return replace(
             self.source,
-            x=self.source.x + round(key[-1] / self.scale),
-            y=self.source.y + round(key[-2] / self.scale),
+            x=self.source.x + x,
+            y=self.source.y + y,
             width=width,
             height=height,
         )
@@ -229,9 +194,8 @@ class Rows:
 class Items:
     """Some items of a value: their keys, data and placements.
 
-    A key is a tuple of the keys of an item's ancestors and its own, so items
-    of nested splits have one total order; the tiles of a grid are keyed
-    `(*parent, y, x)` by their corner, which sorts row-major.
+    The slide and what a gather makes are keyed `()`; the tiles of a grid are
+    keyed `(y, x)` by their corner, which sorts row-major.
 
     Attributes:
         keys: One key per item.
@@ -346,20 +310,13 @@ class Items:
         """
         return replace(self, validity=validity)
 
-    def scored_cells(
-        self, rows: slice = slice(None), columns: slice = slice(None)
-    ) -> NDArray[np.bool_]:
+    def scored_cells(self) -> NDArray[np.bool_]:
         """Which cells of the one map were scored.
 
-        Args:
-            rows: Which rows of the map to answer for; all by default.
-            columns: Which columns of the map to answer for; all by default.
-
         Returns:
-            True for each scored cell over the rows and columns asked for;
-            every cell when the map has no `scored` mask. Read-only.
+            True for each scored cell; every cell when the map has no
+            `scored` mask. Read-only.
         """
-        scored = self.scored
-        if scored is None:
-            scored = np.broadcast_to(np.True_, self.values.shape[-2:])
-        return scored[rows, columns]
+        if self.scored is None:
+            return np.broadcast_to(np.True_, self.values.shape[-2:])
+        return self.scored

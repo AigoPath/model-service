@@ -57,7 +57,6 @@ class ScoreThreshold(MapStep):
     Options = ScoreThresholdOptions
     takes: ClassVar[Value] = Value("scores", "float32", (1, None, None))
     gives: ClassVar[Value] = Value("slide", "object", (), "one")
-    narrows: ClassVar[bool] = True
     options: ScoreThresholdOptions
 
     def link(self, incoming: Value) -> Contract:
@@ -98,11 +97,12 @@ class ScoreThreshold(MapStep):
         if len(items) != 1:
             raise ValueError("score_threshold reads one stitched map")
         ((scores,),) = items.values
+        scored = items.scored_cells()
         positive = np.empty(scores.shape, bool)
         for first in range(0, len(scores), ROWS_AT_ONCE):
             rows = slice(first, first + ROWS_AT_ONCE)
             positive[rows] = scores[rows] >= self.options.threshold
-            positive[rows] &= items.scored_cells(rows)
+            positive[rows] &= scored[rows]
         placement = items.placements[0].over(*positive.shape)
         band = items.validity.narrow_raster(positive, placement)
         return replace(run.slide_item(), keys=items.keys, validity=band)

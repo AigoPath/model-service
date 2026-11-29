@@ -35,7 +35,7 @@ class MyComponent(Split):
     """<One sentence: which pieces it cuts the slide into>.
 
     `steps: [{use: my_component}, …]`. It takes one item and gives many; a
-    key is `(*parent, y, x)` of the piece's corner, which sorts row by row.
+    key is `(y, x)` of the piece's corner, which sorts row by row.
     """
 
     name = "my_component"
@@ -45,12 +45,11 @@ class MyComponent(Split):
     gives: ClassVar[Value] = Value("image", "uint8", (3, "tile_size", "tile_size"))
 
     @contextmanager
-    def cut(self, item: Items, value: Value, run: RunContext) -> Iterator[Cut]:
+    def cut(self, item: Items, run: RunContext) -> Iterator[Cut]:
         """List the non-overlapping tiles of level 0.
 
         Args:
             item: The slide item.
-            value: What the item is declared as.
             run: The run's artifacts; `run.slide()` is the open slide.
 
         Yields:
@@ -60,17 +59,14 @@ class MyComponent(Split):
         size = self.options.tile_size
         slide = run.slide()
         level = run.level_placement(0)
-        (parent,) = item.keys
         grid = Grid(
             source=level,
-            extent=(level.width, level.height),
             tile_extent=(size, size),
             stride=(size, size),
             mpp=level.level_mpp[0],
-            parent=parent,
         )
         keys = [
-            (*parent, y, x)
+            (y, x)
             for y in range(0, max(level.height - size, 0) + 1, size)
             for x in range(0, max(level.width - size, 0) + 1, size)
         ]
@@ -81,9 +77,9 @@ class MyComponent(Split):
             kept = [key for key in chosen if item.validity.passes(grid.tile(key))]
             tiles = [
                 slide.read_tile(
-                    x=key[-1], y=key[-2], extent_x=size, extent_y=size, level=0
+                    x=x, y=y, extent_x=size, extent_y=size, level=0
                 ).transpose(2, 0, 1)
-                for key in kept
+                for y, x in kept
             ]
             return Items(
                 tuple(kept),

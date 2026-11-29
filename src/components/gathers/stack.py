@@ -134,7 +134,7 @@ class Stack(Gather):
         """Map the spooled rows as the table.
 
         Returns:
-            One item keyed like the item that was cut, whose data is the
+            One item keyed `()`, whose data is the
             table, placed over what was cut, with the producing model and
             its `Rows`: the grid and each row's tile corner.
 
@@ -164,8 +164,7 @@ class Stack(Gather):
         grid = self._grid
         return Items.one(
             table,
-            grid.placement(),
-            key=grid.parent,
+            grid.source,
             producer=self._producer,
             rows=Rows(grid, coordinates),
         )
@@ -176,10 +175,6 @@ class Stack(Gather):
             self._file.close()
         if self._path is not None:
             self._path.unlink(missing_ok=True)
-
-    def abort(self) -> None:
-        """Delete the spool file of a failed run."""
-        self.release()
 
 
 def _changed_shape() -> RunFailure:

@@ -89,7 +89,7 @@ class StageRunner:
     ) -> Items:
         """Run a stage from its starting item to its result.
 
-        If anything fails after the gather opened, it aborts the gather.
+        If anything fails after the gather opened, it releases the gather.
 
         Args:
             stage: The stage.
@@ -109,7 +109,7 @@ class StageRunner:
             return items
         opened = False
         try:
-            with fan.split.cut(items, fan.cuts, self._run) as cut:
+            with fan.split.cut(items, self._run) as cut:
                 fan.gather.open(cut.grid, fan.collects, self._run)
                 opened = True
                 # A gather writing a header needs the producer even if every piece is dropped.
@@ -118,7 +118,7 @@ class StageRunner:
             result = self._timings.time(fan.gather.name, fan.gather.close)
         except BaseException:
             if opened:
-                fan.gather.abort()
+                fan.gather.release()
             raise
         return result.with_validity(items.validity)
 

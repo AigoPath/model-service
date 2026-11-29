@@ -1,4 +1,4 @@
-"""The validity band: which windows pass and which pixels of a map are valid.
+"""The validity band: which windows pass.
 
 Windows are on `positional_slide`'s levels: level 1 is 1600 x 1200 at a
 downsample of 1.9, level 3 is 190 x 142 at 16, level 4 is 95 x 71 at 32. The
@@ -50,7 +50,6 @@ def test_a_band_with_no_layers_and_no_regions_passes_everything() -> None:
 
     assert band.passes(tile(0, 0), 0.0)
     assert band.passes(tile(0, 0), 0.99)
-    assert band.pixels(tile(0, 0), (3, 4)).all()
 
 
 def test_narrowing_leaves_the_band_it_started_from_alone() -> None:
@@ -230,96 +229,6 @@ class TestRegions:
         )
 
 
-class TestPixels:
-    # A map of 5 x 10 cells over level-1 pixels x 100..300, y 50..150, 20 px a
-    # cell: cell (r, c) has its centre at x = 110 + 20 c, y = 60 + 20 r, which
-    # is 220 + 40 c and 120 + 40 r in level-0 pixels.
-    MAP = on(1, 100, 50, 200, 100, 0.1)
-    SHAPE = (5, 10)
-    CENTRE_X = 110 + 20 * np.arange(10)
-    CENTRE_Y = 60 + 20 * np.arange(5)
-
-    def test_a_raster_is_read_at_the_centres_of_the_cells(self) -> None:
-        # 10 px a raster pixel, over the level: valid for x in [100, 250).
-        band = Validity().narrow_raster(
-            raster((30, 40), slice(None), slice(10, 25)),
-            on(1, 0, 0, 400, 300),
-        )
-
-        valid = band.pixels(self.MAP, self.SHAPE)
-
-        expected = np.broadcast_to(
-            (self.CENTRE_X >= 100) & (self.CENTRE_X < 250), self.SHAPE
-        )
-        np.testing.assert_array_equal(valid, expected)
-        assert valid.sum() == 7 * 5
-
-    def test_layers_at_other_levels_are_each_read_in_their_own_pixels(self) -> None:
-        near = raster((30, 40), slice(None), slice(10, 25))
-        # Level 2 is 4.0: its 20 x 15 raster pixels are 20 level-1 pixels each
-        # over the 400 x 300 the level spans, valid for y in [80, 180).
-        far = raster((15, 20), slice(4, 9), slice(None))
-        band = (
-            Validity()
-            .narrow_raster(near, on(1, 0, 0, 400, 300))
-            .narrow_raster(far, on(2, 0, 0, 200, 150))
-        )
-
-        valid = band.pixels(self.MAP, self.SHAPE)
-
-        rows = (self.CENTRE_Y >= 80) & (self.CENTRE_Y < 180)
-        columns = (self.CENTRE_X >= 100) & (self.CENTRE_X < 250)
-        np.testing.assert_array_equal(valid, rows[:, None] & columns[None, :])
-
-    def test_cells_a_raster_does_not_reach_are_not_valid(self) -> None:
-        reaches = on(1, 200, 0, 200, 300)
-        band = Validity().narrow_raster(np.ones((30, 20), bool), reaches)
-
-        valid = band.pixels(self.MAP, self.SHAPE)
-
-        np.testing.assert_array_equal(
-            valid, np.broadcast_to(self.CENTRE_X >= 200, self.SHAPE)
-        )
-
-    def test_regions_cover_the_cells_whose_centre_is_inside(self) -> None:
-        band = Validity().narrow_regions([box(310, 110, 490, 290)])
-
-        valid = band.pixels(self.MAP, self.SHAPE)
-
-        x0, y0 = 2 * self.CENTRE_X, 2 * self.CENTRE_Y
-        expected = ((x0 > 310) & (x0 < 490))[None, :] & ((y0 > 110) & (y0 < 290))[
-            :, None
-        ]
-        np.testing.assert_array_equal(valid, expected)
-        assert valid.sum() == 4 * 5
-
-    def test_regions_that_miss_the_map_leave_nothing_valid(self) -> None:
-        band = Validity().narrow_regions([box(5000, 5000, 6000, 6000)])
-
-        assert not band.pixels(self.MAP, self.SHAPE).any()
-
-    def test_regions_and_a_raster_are_both_needed(self) -> None:
-        band = (
-            Validity()
-            .narrow_regions([box(310, 110, 490, 290)])
-            .narrow_raster(
-                raster((30, 40), slice(None), slice(10, 25)),
-                on(1, 0, 0, 400, 300),
-            )
-        )
-
-        valid = band.pixels(self.MAP, self.SHAPE)
-
-        x0, y0 = 2 * self.CENTRE_X, 2 * self.CENTRE_Y
-        in_regions = ((x0 > 310) & (x0 < 490))[None, :] & ((y0 > 110) & (y0 < 290))[
-            :, None
-        ]
-        on_raster = np.broadcast_to(
-            (self.CENTRE_X >= 100) & (self.CENTRE_X < 250), self.SHAPE
-        )
-        np.testing.assert_array_equal(valid, in_regions & on_raster)
-
-
 class TestRealLevelSizes:
     # Level 4 of the slide is 95 x 71 pixels and level 1 is 1600 x 1200: along y
     # a raster pixel is 1200 / 71 = 16.9 level-1 pixels, not the 32 / 1.9 = 16.84
@@ -339,47 +248,6 @@ class TestRealLevelSizes:
             band = Validity().narrow_raster(pixels, self.COARSE)
 
             assert band.passes(self.window(590)) is passes, row
-
-    def test_the_sizes_apply_to_the_pixels_of_a_map_too(self) -> None:
-        pixels = np.zeros((71, 95), bool)
-        pixels[34:46, :] = True
-        band = Validity().narrow_raster(pixels, self.COARSE)
-        cells = tile(0, 590)
-
-        valid = band.pixels(cells, (200, 200))
-
-        # Row r of the map is level-1 y 590 + r + 0.5, in the raster at
-        # (590 + r + 0.5) * 71 / 1200: raster rows 34..45 are y 574.6 to 777.5,
-        # so rows 0..186 of the map are valid (590 + 186.5 < 777.46).
-        assert valid[:187].all()
-        assert not valid[187:].any()
-
-
-class TestPixelsOfPartOfAMap:
-    MAP = on(1, 100, 50, 200, 100, 0.1)
-
-    def test_rows_and_columns_give_the_slice_of_the_whole_answer(self) -> None:
-        band = (
-            Validity()
-            .narrow_raster(
-                raster((30, 40), slice(5, 25), slice(10, 25)),
-                on(1, 0, 0, 400, 300),
-            )
-            .narrow_regions([box(250, 120, 480, 280)])
-        )
-
-        whole = band.pixels(self.MAP, (5, 10))
-
-        for rows, columns in [
-            (slice(1, 4), slice(2, 9)),
-            (slice(None), slice(3, 6)),
-            (slice(2, 3), slice(None)),
-            (slice(4, 99), slice(0, 99)),
-            (slice(3, 3), slice(None)),
-        ]:
-            part = band.pixels(self.MAP, (5, 10), rows, columns)
-            np.testing.assert_array_equal(part, whole[rows, columns])
-            assert part.shape == whole[rows, columns].shape
 
 
 def test_the_placement_of_a_map_follows_its_cells_not_the_level() -> None:

@@ -35,7 +35,7 @@ class SlowTiles(Split):
     options: SlowTilesOptions
 
     @contextmanager
-    def cut(self, item: Items, value: Value, run: RunContext) -> Iterator[Cut]:
+    def cut(self, item: Items, run: RunContext) -> Iterator[Cut]:
         """Give eight keys whose loads sleep; refuse to close under a load."""
         delay = self.options.load_s
         lock = threading.Lock()
@@ -55,7 +55,7 @@ class SlowTiles(Split):
             )
 
         level = Placement(0, 0, 0, 512, 64, 1.0, (512, 64), (0.5, 0.5))
-        grid = Grid(level, (512, 64), (64, 64), (64, 64), 0.5, parent=item.keys[0])
+        grid = Grid(level, (64, 64), (64, 64), 0.5)
         try:
             yield Cut(grid, [(0, 64 * i) for i in range(8)], load)
         finally:

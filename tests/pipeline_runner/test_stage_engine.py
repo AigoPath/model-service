@@ -63,8 +63,7 @@ def own_temp_folder(tmp_path: Path) -> Iterator[Path]:
 
 TILING = {"tile_size": 200, "mpp": 0.475, "stride_fraction": 0.5}
 SCORES_200 = "type: scores, shape: [3, 200, 200]"
-SCORES_96 = "type: scores, shape: [3, 96, 96]"
-ON_MAP = {"tile_size": 96, "mpp": 0.475, "stride_fraction": 0.5}
+SCORES_1 = "type: scores, shape: [1, 200, 200]"
 GRID = list(
     grid_tiles(slide_extent=(1600, 1200), tile_extent=(200, 200), stride=(100, 100))
 )
@@ -99,29 +98,15 @@ class Jittering(FakeHandle):
 def cascade_plan(
     root: Path, handles: dict[str, Any], models: tuple[str, ...] = ("a", "b")
 ) -> Any:
-    """Tiles of the slide, a model, a map, tiles of the map, a model, a map; one model per tiling."""
-    files = {models[0]: model_file(200, 0.475, output=SCORES_200)}
-    files.update(
-        {
-            m: model_file(
-                input="type: scores, shape: [3, 96, 96], mpp: 0.475",
-                output=SCORES_96,
-            )
-            for m in models[1:]
-        }
+    """Tiles, a model and a map, then per further model the map's threshold and the same again."""
+    loaded = load_models(
+        root, {m: model_file(200, 0.475, output=SCORES_1) for m in models}
     )
-    loaded = load_models(root, files)
-    steps: list[Any] = [
-        Tiles.from_options({**TILING}),
-        loaded[models[0]],
-        Stitch.from_options({}),
-    ]
-    for m in models[1:]:
-        steps += [
-            Tiles.from_options({**ON_MAP}),
-            loaded[m],
-            Stitch.from_options({}),
-        ]
+    steps: list[Any] = []
+    for m in models:
+        if steps:
+            steps.append(ScoreThreshold.from_options({"threshold": 0.0}))
+        steps += [Tiles.from_options({**TILING}), loaded[m], Stitch.from_options({})]
     return build(steps, handles)
 
 
@@ -266,7 +251,7 @@ def test_temporary_maps_go_once_the_next_stage_is_done_and_when_the_run_ends(
             during.setdefault(
                 name, {f.name for f in own_temp_folder.iterdir() if f.is_file()}
             )
-            return tile.astype(np.float32)
+            return tile[:1].astype(np.float32)
 
         return handle(compute)
 

@@ -3,8 +3,7 @@
 Random scores are stitched over cuts with overlaps, partial edge tiles, skipped
 glass and a non-integer downsample, and the file is read back through the
 `score_grid` reader; the exact grids of the catalog's pipelines are pinned by the
-golden outputs, and the round trips by the stage tests. The map-mode cases cut a
-stitched map again and put it back.
+golden outputs, and the round trips by the stage tests.
 """
 
 from __future__ import annotations
@@ -87,7 +86,7 @@ def stitched(
     stitch = a_stitch(**(options or {}))
     taken = value or Value("scores", "float32", scores.shape[1:])
     path = tmp_path / "heatmap.npz"
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stitch.open(grid, taken, run)
         for i in range(0, len(scores), chunk):
             stitch.add(
@@ -121,7 +120,6 @@ def cut_and_stitch(
     cut = run_split(
         Tiles.from_options(tile_options),  # type: ignore[arg-type]
         {"slide": slide},
-        tmp_path,
         narrowing=[TissueOtsu.from_options({})] if tissue else [],  # type: ignore[list-item]
     )
     scores = scores_for(len(cut.items), shape, dtype)
@@ -266,12 +264,11 @@ def test_the_result_is_a_memory_map_that_release_removes(
     cut = run_split(
         Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
         {"slide": tissue_slide},
-        tmp_path,
     )
     stitch = a_stitch()
     scores = scores_for(len(cut.items), (1, 8, 8))
 
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), run)
         stitch.add(Items(cut.items.keys, scores, cut.items.placements))
         result = stitch.close()
@@ -288,11 +285,10 @@ def test_an_aborted_stitch_leaves_no_file(
     cut = run_split(
         Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
         {"slide": tissue_slide},
-        tmp_path,
     )
     stitch = a_stitch()
 
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), run)
         stitch.add(
             Items(
@@ -301,7 +297,7 @@ def test_an_aborted_stitch_leaves_no_file(
                 cut.items.placements,
             )
         )
-        stitch.abort()
+        stitch.release()
 
     assert list(own_temp_folder.iterdir()) == []
 
@@ -310,7 +306,7 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
 
     _, grid = stitched(tmp_path, cut.grid, [], [], np.zeros((0, 1, 8, 8), np.float32))
 
@@ -319,146 +315,12 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     assert grid.values.max() == 0.0
 
 
-# A map of 30 x 40 cells, each two pixels of the level, is cut and put back.
-MAP_SCALE = 0.5
-MAP_OPTIONS = {
-    "tile_size": 16,
-    "mpp": 0.5,
-    "stride_fraction": 0.5,
-}
-
-
-# Over the corner of level 0 of `tissue_slide`, 256 x 256 px at 0.5 µm/px.
-MAP_PLACEMENT = Placement(0, 0, 0, 80, 60, 1.0, (256, 256), (0.5, 0.5), MAP_SCALE)
-
-
-def a_map(scored: np.ndarray | None = None) -> Items:
-    rng = np.random.default_rng(4)
-    cells = rng.random((2, 30, 40)).astype(np.float32)
-    return Items.one(cells, MAP_PLACEMENT, scored=scored)
-
-
-def test_a_stitch_over_the_tiles_of_a_map_puts_the_map_back_at_its_scale(
-    tmp_path: Path, tissue_slide: Path
-) -> None:
-    original = a_map()
-    taken = Value("scores", "float32", (2, 30, 40), "one", resolution=0.5)
-    cut = run_split(
-        Tiles.from_options(MAP_OPTIONS),  # type: ignore[arg-type]
-        {"slide": tissue_slide},
-        tmp_path,
-        original,
-        taken,
-    )
-
-    result, grid = stitched(
-        tmp_path,
-        cut.grid,
-        cut.items.keys,
-        cut.items.placements,
-        cut.items.values,
-        value=Value("scores", "float32", (2, 16, 16), resolution=0.5),
-    )
-
-    # The grid covers whole tiles, so past the map's edge the tiles' padding is averaged in.
-    np.testing.assert_array_equal(grid.values[:, :30, :40], original.values[0])
-    assert result.placements[0] == MAP_PLACEMENT
-    assert grid.cell_size == 1 / MAP_SCALE
-    assert grid.level_size == (256, 256)
-
-
-def test_a_stitch_over_a_map_marks_only_the_cells_of_the_tiles_it_got(
-    tmp_path: Path, tissue_slide: Path
-) -> None:
-    scored = np.zeros((30, 40), bool)
-    scored[2:5, 18:22] = True
-    original = a_map(scored)
-    cut = run_split(
-        Tiles.from_options(MAP_OPTIONS),  # type: ignore[arg-type]
-        {"slide": tissue_slide},
-        tmp_path,
-        original,
-        Value("scores", "float32", (2, 30, 40), "one", resolution=0.5),
-    )
-
-    _, grid = stitched(
-        tmp_path,
-        cut.grid,
-        cut.items.keys,
-        cut.items.placements,
-        cut.items.values,
-        value=Value("scores", "float32", (2, 16, 16), resolution=0.5),
-    )
-
-    assert {(k[-2], k[-1]) for k in cut.items.keys} == {(0, 8), (0, 16)}
-    assert grid.scored[0:16, 8:32].all()
-    assert grid.scored.sum() == 16 * 24
-
-
-def test_a_map_resolution_halves_the_cells_by_averaging_each_tiles_blocks(
-    tmp_path: Path, tissue_slide: Path
-) -> None:
-    options = {
-        "tile_size": 64,
-        "mpp": 0.5,
-        "stride_fraction": 0.5,
-    }
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
-    scores = scores_for(len(cut.items), (2, 16, 16))
-    taken = Value("scores", "float32", (2, 16, 16), resolution=2.0)
-    full_dir, pooled_dir = tmp_path / "full", tmp_path / "pooled"
-    full_dir.mkdir()
-    pooled_dir.mkdir()
-
-    _, full = stitched(
-        full_dir, cut.grid, cut.items.keys, cut.items.placements, scores, value=taken
-    )
-    result, pooled = stitched(
-        pooled_dir,
-        cut.grid,
-        cut.items.keys,
-        cut.items.placements,
-        scores,
-        options={"mpp": 4.0},
-        value=taken,
-    )
-
-    blocks = full.values.reshape(2, 32, 2, 32, 2).mean(axis=(2, 4))
-    np.testing.assert_allclose(pooled.values, blocks, rtol=1e-6)
-    assert pooled.values.shape == (2, 32, 32)
-    assert pooled.cell_size == 2 * full.cell_size
-    assert result.placements[0].scale == 1 / pooled.cell_size
-    assert pooled.level_size == full.level_size
-
-
-def test_stitch_gives_the_resolution_it_takes_or_the_one_asked() -> None:
+def test_stitch_gives_the_resolution_it_takes() -> None:
     taken = Value("scores", "float32", (1, 8, 8), resolution=2.0)
 
     kept = a_stitch().link(taken)
-    asked = a_stitch(mpp=8.0).link(taken)
 
     assert kept.takes.fits(taken)
     assert kept.gives.given(kept.takes, taken) == Value(
         "scores", "float32", (1, None, None), "one", resolution=2.0
     )
-    assert asked.refusal is None
-    assert asked.gives.given(asked.takes, taken).resolution == 8.0
-
-
-@pytest.mark.parametrize(
-    ("taken", "words"),
-    [
-        (Value("scores", "float32", (1, 8, 8), resolution=2.0), "finer"),
-        (Value("scores", "float32", (1, 8, 8), resolution=0.7), "whole number"),
-        (Value("scores", "float32", (1, 9, 8), resolution=0.5), "divide"),
-        (Value("scores", "float32", (1, 8, 8)), "resolution"),
-    ],
-    ids=["finer", "not a multiple", "size", "unknown"],
-)
-def test_a_map_resolution_that_cannot_be_made_by_pooling_is_refused(
-    taken: Value, words: str
-) -> None:
-    contract = a_stitch(mpp=1.0).link(taken)
-
-    assert contract.refusal is not None
-    assert words in contract.refusal

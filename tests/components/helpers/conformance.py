@@ -9,11 +9,11 @@ Every kind: a docstring, a description on every option, valid
 `example_options`, named sizes in what it gives that name an option or a
 size it takes, and a `hint()` that answers.
 Steps: keep every item, give the declared value and pass on the band they
-were given unless they declare `narrows`.
+were given unless they give the slide.
 Splits: cut an item into ordered, distinct keys under its key, and load items
 that fit what they give.
 Gathers: collect an empty batch and some batches into one item that fits what
-they give, and abort cleanly.
+they give, and release cleanly.
 Loaders: name a revision, fetch a local weights file through their entry in
 `offline.LOADERS` to a path that exists, and report the revision they promise.
 Runtimes: load the tiny weights of their entry in `offline.RUNTIMES` into a
@@ -197,7 +197,7 @@ def _step(step: Step, work_dir: Path) -> list[str]:
     if takes.type == "slide" or step.gives.type == "slide":
         return _slide_step(step, takes, work_dir)
     failures = []
-    with RunContext(work_dir / "run", chain.fake_inputs(step, work_dir)) as run:
+    with RunContext(chain.fake_inputs(step, work_dir)) as run:
         for n in (1, 3):
             values = fake_values(takes, n)
             if isinstance(step, MapStep):
@@ -232,7 +232,7 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
     Returns:
         What failed.
     """
-    with RunContext(work_dir / "run", chain.fake_inputs(step, work_dir)) as run:
+    with RunContext(chain.fake_inputs(step, work_dir)) as run:
         contract = step.link(takes)
         item = (
             run.slide_item()
@@ -251,7 +251,7 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
 
 
 def _band_kept(step: Step, item: Items, out: Items) -> list[str]:
-    """Check a step that does not narrow gives on the band it was given.
+    """Check a step that does not give the slide gives on the band it was given.
 
     Args:
         step: The step.
@@ -261,10 +261,10 @@ def _band_kept(step: Step, item: Items, out: Items) -> list[str]:
     Returns:
         What failed.
     """
-    if step.narrows or out.validity is item.validity:
+    if step.gives.type == "slide" or out.validity is item.validity:
         return []
     return [
-        "gave another band than it was given; only a step with `narrows = True` "
+        "gave another band than it was given; only a step that gives the slide "
         "may change it"
     ]
 

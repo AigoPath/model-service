@@ -22,8 +22,8 @@ class Gather(Chained):
     model that would have made the items (`Items.producer`), so a gather can
     write a header for an empty result. The
     result is a single item whose data may be a memory-mapped file; the
-    runner calls `release` once the next stage has read it. A failed run calls
-    `abort` instead of `close`. A pipeline ends with a gather when its
+    runner calls `release` once the next stage has read it, or instead of
+    `close` when the run fails. A pipeline ends with a gather when its
     result is many items made into one: the runner writes that item in its
     value type's format.
 
@@ -70,19 +70,17 @@ class Gather(Chained):
         """Finish the result; called once, even when every batch was empty.
 
         Returns:
-            One item, keyed by the cut item's key (`grid.parent`), whose
-            placement says where it sits on the slide. The runner gives it
+            One item, keyed `()`, whose placement says where it sits on the
+            slide. The runner gives it
             the band of the cut item; a gather leaves `validity` alone.
         """
 
     def release(self) -> None:
         """Remove what backs the result, e.g. a temporary file.
 
-        Called after `close` once the consumer of the result is done with it.
+        Called after `close` once the consumer of the result is done with it,
+        or instead of `close` when the run fails.
         """
-
-    def abort(self) -> None:
-        """Release what was collected; called instead of `close` when the run fails."""
 
 
 Gather.slots = (STEPS,)

@@ -9,8 +9,7 @@
   where it sits on the slide, and what an item carries beside its data
   (`Producer`, `Rows`).
 - validity.py: `Validity`, the band of places where an item's value means
-  anything (rasters in raster_layer.py, regions in region_overlap.py, the
-  map cells both read in cells.py).
+  anything (rasters in raster_layer.py, regions in region_overlap.py).
 - run_context.py: `RunContext`, the run's slide and the inputs the caller gave.
 - tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.

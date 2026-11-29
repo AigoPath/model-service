@@ -23,13 +23,7 @@ if TYPE_CHECKING:
 
 
 LEVEL_1 = Placement(1, 0, 0, 300, 200, 2.0, (300, 200), (0.52, 0.51))
-GRID = Grid(
-    source=LEVEL_1,
-    extent=(300, 200),
-    tile_extent=(64, 64),
-    stride=(32, 32),
-    mpp=0.5,
-)
+GRID = Grid(source=LEVEL_1, tile_extent=(64, 64), stride=(32, 32), mpp=0.5)
 
 
 def test_scores_are_written_as_a_score_grid(tmp_path: Path) -> None:
@@ -125,20 +119,6 @@ def test_an_empty_table_has_the_formats_empty_shape(tmp_path: Path) -> None:
     table = embedding_table.read(tmp_path / "table.h5")
     assert table.features.shape == (0, 2, 0)
     assert len(table.coordinates) == 0
-
-
-def test_a_table_over_a_map_names_its_tile_in_level_pixels(tmp_path: Path) -> None:
-    cells = Placement(0, 0, 0, 80, 60, 1.0, (256, 256), (0.5, 0.5), 0.5)
-    grid = Grid(cells, (40, 30), (16, 16), (8, 8), 0.5)
-    item = table_item(1, ("a",))
-    assert item.rows is not None
-    item = replace(item, rows=Rows(grid, item.rows.coordinates))
-
-    get("table").write(tmp_path / "table.h5", item)
-
-    header = embedding_table.read(tmp_path / "table.h5").header
-    assert (header.slide_width, header.slide_height) == (80, 60)
-    assert (header.tile_size, header.stride) == (32, 16)
 
 
 def test_a_table_without_its_producer_cannot_be_written(tmp_path: Path) -> None:

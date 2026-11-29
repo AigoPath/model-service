@@ -12,7 +12,6 @@ import numpy as np
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
-    from components._kinds.cells import Cells
     from components._kinds.items import Placement
 
 
@@ -66,30 +65,6 @@ class RasterLayer:
             max(top, 0) : max(top + height, 0), max(left, 0) : max(left + width, 0)
         ]
         return seen.size > 0 and float(seen.mean()) > min_fraction
-
-    def sample(self, cells: Cells) -> NDArray[np.bool_]:
-        """The raster at the centres of a map's cells.
-
-        Args:
-            cells: The cells asked about.
-
-        Returns:
-            True where the raster says valid; False where the raster does not
-            reach. The array covers only the cells asked for.
-        """
-        own_rows, own_columns = self.pixels.shape
-        own = self.placement
-        extent_x, extent_y = self._extent_in(cells.window)
-        x, y = cells.centres()
-        column = np.floor((x - own.x * extent_x / own.width) * (own_columns / extent_x))
-        row = np.floor((y - own.y * extent_y / own.height) * (own_rows / extent_y))
-        inside_x = (column >= 0) & (column < own_columns)
-        inside_y = (row >= 0) & (row < own_rows)
-        picked = self.pixels[
-            row.clip(0, own_rows - 1).astype(np.intp)[:, None],
-            column.clip(0, own_columns - 1).astype(np.intp)[None, :],
-        ]
-        return picked & inside_y[:, None] & inside_x[None, :]
 
     def _extent_in(self, window: Placement) -> tuple[float, float]:
         """The width and height of the raster's span in the window's pixels.

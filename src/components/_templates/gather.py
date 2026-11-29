@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
@@ -60,7 +61,7 @@ class MyComponent(Gather):
         """Average the tiles into one map held in a temporary file.
 
         Returns:
-            One item, keyed like the item that was cut and placed over it.
+            One item, keyed `()` and placed over the level that was cut.
         """
         handle, name = tempfile.mkstemp(suffix=".npy")
         os.close(handle)
@@ -73,12 +74,9 @@ class MyComponent(Gather):
         # The mean map spans the whole cut item, so its scale is its width
         # over the item's width in level pixels.
         scale = self._total.shape[-1] / grid.source.width
-        return Items.one(mean, grid.placement(scale), key=grid.parent)
+        return Items.one(mean, replace(grid.source, scale=scale))
 
     def release(self) -> None:
         """Delete the temporary file."""
         if self._path is not None:
             self._path.unlink(missing_ok=True)
-
-    def abort(self) -> None:
-        """Nothing is held outside memory before `close`."""

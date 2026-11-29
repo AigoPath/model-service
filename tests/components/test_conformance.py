@@ -204,8 +204,8 @@ class WrongSizedTiles(Split):
     gives: ClassVar[Value] = Value("image", "uint8", (3, 4, 4))
 
     @contextmanager
-    def cut(self, item: Items, value: Value, run: RunContext) -> Iterator[Cut]:
-        grid = Grid(LEVEL, (8, 8), (4, 4), (4, 4), 0.5, parent=item.keys[0])
+    def cut(self, item: Items, run: RunContext) -> Iterator[Cut]:
+        grid = Grid(LEVEL, (4, 4), (4, 4), 0.5)
         keys = [(0, 4), (0, 0)]
 
         def load(chosen: Sequence[Key]) -> Items:

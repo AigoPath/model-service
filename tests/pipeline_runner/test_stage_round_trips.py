@@ -1,9 +1,9 @@
 """The stage engine puts tiles back where they came from.
 
 `positional_slide` pixels spell their own position at every level, so a map
-stitched from identity-scored tiles must equal the level it was cut from, and
-a stitched map cut and stitched again must equal itself. A score map
-thresholded in one stage decides which tiles the next stage reads, exactly.
+stitched from identity-scored tiles must equal the level it was cut from. A
+score map thresholded in one stage decides which tiles the next stage reads,
+exactly.
 """
 
 from __future__ import annotations
@@ -128,64 +128,6 @@ def test_tiles_through_identity_into_stitch_reproduce_the_level(
         ].all()
     else:
         assert stitched.scored[: pixels.shape[1], : pixels.shape[2]].all()
-
-
-@pytest.mark.parametrize("tissue", [False, True])
-def test_a_stitched_map_cut_and_stitched_again_is_itself(
-    tmp_path: Path, pyramid: Path, tissue: bool
-) -> None:
-    models = load_models(
-        tmp_path / "catalog",
-        {
-            "first": model_file(
-                200, 0.475, output="type: scores, shape: [3, 200, 200]"
-            ),
-            "second": model_file(
-                input="type: scores, shape: [3, 96, 96], mpp: 0.475",
-                output="type: scores, shape: [3, 96, 96]",
-            ),
-        },
-    )
-    plan = build(
-        [
-            *([TissueOtsu.from_options({})] if tissue else []),
-            Tiles.from_options(
-                {"tile_size": 200, "mpp": 0.475, "stride_fraction": 0.5}
-            ),
-            models["first"],
-            Stitch.from_options({}),
-            Tiles.from_options(
-                {
-                    "tile_size": 96,
-                    "mpp": 0.475,
-                    "stride_fraction": 0.4,
-                }
-            ),
-            models["second"],
-            Stitch.from_options({}),
-        ],
-        {
-            "first": handle(identity_scores),
-            "second": handle(identity_scores),
-        },
-    )
-
-    written = run(plan, pyramid, tmp_path)
-
-    level, pixels = level_pixels(pyramid, 0.475)
-    again = score_grid.read(written)
-    if not tissue:
-        assert_is_the_level(again, level, pixels)
-        return
-    # Tiles of the map cover cells the first stage never scored, which hold 0.
-    _, height, width = pixels.shape
-    holds_data = (again.values[:, :height, :width] != 0).any(axis=0)
-    np.testing.assert_array_equal(
-        again.values[:, :height, :width][:, holds_data], pixels[:, holds_data]
-    )
-    assert holds_data.sum() > 0
-    # Tiles with no scored cell were skipped.
-    assert not again.scored.all()
 
 
 def test_a_map_thresholded_after_one_model_decides_the_tiles_of_the_next(
@@ -385,55 +327,3 @@ def test_a_downsampled_map_thresholded_on_an_uneven_level_picks_the_exact_tiles(
             wanted[y // 4 : y // 4 + 32, x // 4 : x // 4 + 32] = True
     np.testing.assert_array_equal(graded.scored, wanted)
     assert (graded.level, graded.level_size, graded.cell_size) == (0, UNEVEN, 4.0)
-
-
-def test_a_map_cut_and_stitched_again_names_the_uneven_level_not_its_padded_span(
-    tmp_path: Path,
-) -> None:
-    slide = positional_slide(
-        tmp_path / "slide.tiff", size=UNEVEN, downsamples=(1, 4), mpp=0.25
-    )
-    models = load_models(
-        tmp_path / "catalog",
-        {
-            "segmenter": model_file(
-                256, 0.25, output="type: scores, shape: [1, 64, 64]"
-            ),
-            "refiner": model_file(
-                input="type: scores, shape: [1, 32, 32], mpp: 1.0",
-                output="type: scores, shape: [1, 32, 32]",
-            ),
-        },
-    )
-    first = [
-        Tiles.from_options({"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}),
-        models["segmenter"],
-        Stitch.from_options({}),
-    ]
-    handles = {
-        "segmenter": handle(downsampled_stripes),
-        "refiner": handle(lambda cells: cells),
-    }
-    once = score_grid.read(run(build(first, handles), slide, tmp_path / "once"))
-
-    again = score_grid.read(
-        run(
-            build(
-                [
-                    *first,
-                    Tiles.from_options(
-                        {"tile_size": 32, "mpp": 1.0, "stride_fraction": 1.0}
-                    ),
-                    models["refiner"],
-                    Stitch.from_options({}),
-                ],
-                handles,
-            ),
-            slide,
-            tmp_path / "again",
-        )
-    )
-
-    assert once.level_size == again.level_size == UNEVEN
-    assert again.cell_size == once.cell_size == 4.0
-    np.testing.assert_array_equal(again.values, once.values)

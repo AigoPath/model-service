@@ -82,7 +82,7 @@ def stacked(
     stack = a_stack()
     producer = Producer("fake-model", summaries)
     path = tmp_path / "embeddings.h5"
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stack.open(grid, Value("embedding", "float32", features.shape[1:]), run)
         if len(features) == 0:
             stack.add(Items((), features, (), producer=producer))
@@ -111,7 +111,7 @@ def cut_and_stack(
     chunk: int = 5,
 ) -> embedding_table.EmbeddingTable:
     """Cut a slide with `tiles`, stack random features over the cut, read the file back."""
-    cut = run_split(Tiles.from_options(tile_options), {"slide": slide}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(tile_options), {"slide": slide})  # type: ignore[arg-type]
     row = (5,) if len(summaries) == 1 else (len(summaries), 5)
     return stacked(
         tmp_path,
@@ -196,7 +196,7 @@ def test_a_slide_of_glass_gives_an_empty_table_with_its_header(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     table = stacked(
         tmp_path, cut.grid, [], [], np.zeros((0, 2, 5), np.float32), ("a", "b")
     )
@@ -212,11 +212,11 @@ def test_the_result_is_one_table_item_placed_over_the_level_with_the_rows_coordi
     tmp_path: Path, pyramid: Path
 ) -> None:
     options = {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": pyramid}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": pyramid})  # type: ignore[arg-type]
     stack = a_stack()
     features = features_for(len(cut.items), (4,))
 
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stack.open(cut.grid, Value("embedding", "float32", (4,)), run)
         stack.add(
             Items(
@@ -247,10 +247,10 @@ def test_the_table_is_a_memory_map_that_release_removes(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     stack = a_stack()
 
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stack.open(cut.grid, Value("embedding", "float32", (4,)), run)
         stack.add(
             Items(
@@ -271,10 +271,10 @@ def test_an_aborted_stack_leaves_no_file(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     stack = a_stack()
 
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         stack.open(cut.grid, Value("embedding", "float32", (4,)), run)
         stack.add(
             Items(
@@ -284,19 +284,19 @@ def test_an_aborted_stack_leaves_no_file(
                 producer=Producer("m", ("s",)),
             )
         )
-        stack.abort()
+        stack.release()
 
     assert list(own_temp_folder.iterdir()) == []
 
 
 def an_open_stack(tmp_path: Path, tissue_slide: Path) -> tuple[Stack, Grid, Items]:
     options = {"tile_size": 64, "mpp": 0.5}
-    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
+    cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     stack = a_stack()
     stack.open(
         cut.grid,
         Value("embedding", "float32", (4,)),
-        RunContext(tmp_path, {}),
+        RunContext({}),
     )
     return stack, cut.grid, cut.items
 
@@ -314,7 +314,7 @@ def test_tiles_must_arrive_in_key_order(tmp_path: Path, tissue_slide: Path) -> N
 
     with pytest.raises(ValueError, match="key order"):
         stack.add(earlier)
-    stack.abort()
+    stack.release()
 
 
 def test_features_that_change_shape_between_tiles_fail_the_run(
@@ -337,7 +337,7 @@ def test_features_that_change_shape_between_tiles_fail_the_run(
                 producer=made,
             )
         )
-    stack.abort()
+    stack.release()
 
     assert failure.value.code == FailureCode.INVALID_MODEL_OUTPUT
     assert not failure.value.retryable
@@ -358,7 +358,7 @@ def test_features_that_are_not_one_vector_per_summary_fail_the_run(
                 producer=made,
             )
         )
-    stack.abort()
+    stack.release()
 
     assert failure.value.code == FailureCode.INVALID_MODEL_OUTPUT
 
@@ -370,42 +370,7 @@ def test_a_stack_that_never_heard_of_its_model_cannot_write_the_header(
 
     with pytest.raises(ValueError, match="producing model"):
         stack.close()
-    stack.abort()
-
-
-def test_a_stack_over_the_tiles_of_a_map_names_the_table_in_level_pixels(
-    tmp_path: Path, tissue_slide: Path
-) -> None:
-    cells = np.zeros((1, 30, 40), np.float32)
-    item = Items.one(
-        cells, Placement(0, 0, 0, 80, 60, 1.0, (256, 256), (0.5, 0.5), 0.5)
-    )
-    options = {
-        "tile_size": 16,
-        "mpp": 0.5,
-        "stride_fraction": 1.0,
-    }
-    cut = run_split(
-        Tiles.from_options(options),  # type: ignore[arg-type]
-        {"slide": tissue_slide},
-        tmp_path,
-        item,
-        Value("scores", "float32", (1, 30, 40), "one", resolution=0.5),
-    )
-
-    table = stacked(
-        tmp_path,
-        cut.grid,
-        cut.items.keys,
-        cut.items.placements,
-        features_for(len(cut.items), (4,)),
-        ("s",),
-    )
-
-    header = table.header
-    assert (header.slide_width, header.slide_height) == (80, 60)
-    assert (header.tile_size, header.stride) == (32, 32)
-    assert table.coordinates.tolist() == [[x, y] for y in (0, 32) for x in (0, 32, 64)]
+    stack.release()
 
 
 def test_stack_gives_a_table_with_a_row_axis_and_keeps_the_resolution() -> None:

@@ -21,7 +21,6 @@ class SlideNarrowing(MapStep):
 
     takes: ClassVar[Value] = Value("slide", "object", (), "one")
     gives: ClassVar[Value] = Value("slide", "object", (), "one")
-    narrows: ClassVar[bool] = True
 
     @abstractmethod
     def narrowed(self, band: Validity, run: RunContext) -> Validity:

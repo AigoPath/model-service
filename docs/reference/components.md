@@ -367,18 +367,19 @@ uniform to threshold, is refused; use a pipeline without this step.
 Turns one item into many, in a stream of keys read in batches.
 
 A split takes one item and gives many; its declaration says so and a
-component that declares otherwise fails when its class is created. When
-what it takes depends on what it follows (`tiles` cuts a slide, regions or
-a map), `takes` and `gives` state the first case and `link` the others.
+component that declares otherwise fails when its class is created.
 
 ### `tiles` (split)
 
-Grid tiles of a slide level or a map, where the validity band lets them through.
+Grid tiles of a slide level, where the validity band lets them through.
 
 Every grid position is a key, so skipped tiles still count toward
 progress. A pipeline that wants no background, or only drawn regions,
-puts the steps that narrow the band (`tissue_otsu`, `roi`) before it. The
-grid covers at least one tile, even over an item smaller than a tile.
+puts the steps that narrow the band (`tissue_otsu`, `roi`) before it. A
+tile is read when every raster of the band says more than
+`min_valid_fraction` of it is valid, and the regions, if any, share some
+area with it. The grid covers at least one tile, even over a level
+smaller than a tile.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: tiles, tile_size: 64, mpp: 0.5}`
@@ -403,8 +404,8 @@ split keeps no tile, the runner still adds one empty batch, naming the
 model that would have made the items (`Items.producer`), so a gather can
 write a header for an empty result. The
 result is a single item whose data may be a memory-mapped file; the
-runner calls `release` once the next stage has read it. A failed run calls
-`abort` instead of `close`. A pipeline ends with a gather when its
+runner calls `release` once the next stage has read it, or instead of
+`close` when the run fails. A pipeline ends with a gather when its
 result is many items made into one: the runner writes that item in its
 value type's format.
 
@@ -433,9 +434,8 @@ Places each tile's score map on one map, averaging where tiles overlap.
 `steps: [tiles, <model>, stitch]`. The map covers the grid of tiles, so it
 reaches past the level's edge when the last tile does; a `scored` mask
 marks the cells any tile covered, so a cell scored 0 differs from one never
-scored. The result is placed over what the tiles were cut from, with the
-scale of its cells in `Placement.scale`: the whole level for a slide, the
-map's own placement for tiles cut from a map.
+scored. The result is placed over the level the tiles were cut from, with
+the scale of its cells in `Placement.scale`.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stitch}`
@@ -444,10 +444,6 @@ map's own placement for tiles cut from a map.
 - **Items in order:** no
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `mpp` | number > 0 | not set | Microns per pixel of the stitched map, to store one that is only a mask small; it must be a whole multiple of the tiles' scores' resolution, and each score map is averaged in blocks to reach it. Left out, the map keeps the scores' resolution. |
 
 ## Converters
 

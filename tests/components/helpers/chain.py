@@ -38,13 +38,7 @@ if TYPE_CHECKING:
 
 
 FAKE_LEVEL = Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5))
-FAKE_GRID = Grid(
-    source=FAKE_LEVEL,
-    extent=(256, 256),
-    tile_extent=(64, 64),
-    stride=(32, 32),
-    mpp=0.5,
-)
+FAKE_GRID = Grid(source=FAKE_LEVEL, tile_extent=(64, 64), stride=(32, 32), mpp=0.5)
 FAKE_PRODUCER = Producer("fake", ("tile",))
 
 
@@ -146,27 +140,22 @@ def split(component: Split, work_dir: Path) -> list[str]:
         failures.append(f"link({taken}) takes {contract.takes}, which does not fit it")
     if failures:
         return failures
-    with RunContext(work_dir / "run", inputs) as run:
+    with RunContext(inputs) as run:
         item = (
             run.slide_item()
             if taken.type == "slide"
-            else Items.one(fake_values(taken, 1)[0], FAKE_LEVEL, key=(5,))
+            else Items.one(fake_values(taken, 1)[0], FAKE_LEVEL)
         )
-        with component.cut(item, taken, run) as cut:
-            return _cut(component, cut, item, contract.gives, taken)
+        with component.cut(item, run) as cut:
+            return _cut(cut, contract.gives)
 
 
-def _cut(
-    component: Split, cut: Cut, item: Items, gives: Value, taken: Value
-) -> list[str]:
+def _cut(cut: Cut, gives: Value) -> list[str]:
     """Check an open cut: its grid, keys and loaded items.
 
     Args:
-        component: The split.
         cut: The open cut.
-        item: The item cut.
         gives: What the split gives, with the sizes the link knows.
-        taken: What the item is declared as.
 
     Returns:
         What failed.
@@ -174,14 +163,11 @@ def _cut(
     failures = []
     if not isinstance(cut.grid, Grid):
         failures.append(f"cut.grid is a {type(cut.grid).__name__}, not a Grid")
-    elif cut.grid.parent != item.keys[0]:
-        failures.append(f"grid.parent is {cut.grid.parent}, not the item's key")
     keys = list(cut.keys)
-    parent = item.keys[0]
     if not keys:
         failures.append("cut no positions; a split gives at least one key")
-    if any(not isinstance(k, tuple) or k[: len(parent)] != parent for k in keys):
-        failures.append("every key is a tuple that starts with the cut item's key")
+    if any(not isinstance(k, tuple) for k in keys):
+        failures.append("every key is a tuple")
     if len(set(keys)) != len(keys):
         failures.append("a key appears twice")
     if keys != sorted(keys):
@@ -239,7 +225,7 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
         return failures
     gives = contract.gives.given(contract.takes, taken)
     for label, batches in (("an empty batch", 0), ("two batches", 2)):
-        with RunContext(work_dir, {}) as run:
+        with RunContext({}) as run:
             component.open(FAKE_GRID, taken, run)
             component.add(fake_items(taken, 0))
             for batch in range(batches):
@@ -249,10 +235,10 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
                 failures += [f"{label}: {f}" for f in _result(result, gives)]
             finally:
                 component.release()
-    with RunContext(work_dir, {}) as run:
+    with RunContext({}) as run:
         component.open(FAKE_GRID, taken, run)
         component.add(fake_items(taken, 2))
-        component.abort()
+        component.release()
     return failures
 
 
@@ -271,7 +257,7 @@ def _result(result: Items, gives: Value) -> list[str]:
     if len(result) != 1:
         return [f"close returned {len(result)} items; a gather gives one"]
     failures = []
-    if result.keys[0] != FAKE_GRID.parent:
-        failures.append(f"the result's key is {result.keys[0]}, not grid.parent")
+    if result.keys[0] != ():
+        failures.append(f"the result's key is {result.keys[0]}, not ()")
     failures += _fits(gives, result.values, "gives")
     return failures

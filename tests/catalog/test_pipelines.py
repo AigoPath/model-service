@@ -475,51 +475,6 @@ def test_a_mistake_is_reported_where_it_is(
     assert errors(root) == expected
 
 
-MAP_PIPELINE = """
-    steps:
-      - {use: tiles, tile_size: 64, mpp: 0.5}
-      - {model: m1}
-      - {use: stitch}
-      - {use: tiles, tile_size: 8, mpp: MPP}
-      - {model: scores-model}
-      - {use: stitch}
-    output: heatmap
-"""
-
-
-def map_catalog(root: Path, mpp: str) -> None:
-    write(
-        root,
-        "models/scores-model.yaml",
-        model_file(
-            input="type: scores, shape: [1, 8, 8], mpp: 32",
-            output="type: scores, shape: [1, 1, 1]",
-        ),
-    )
-    write(
-        root,
-        "pipelines/a1.yaml",
-        MAP_PIPELINE.replace("MPP", mpp),
-    )
-
-
-def test_tiling_a_stitched_map_at_its_own_resolution_loads(root: Path) -> None:
-    map_catalog(root, "32")
-
-    assert pipeline(root).output.value.type == "scores"
-
-
-def test_tiling_a_map_at_another_resolution_is_refused(root: Path) -> None:
-    map_catalog(root, "16")
-
-    (error,) = errors(root)
-    assert error.startswith(
-        f"{PATH}:steps[3]: `tiles` takes scores float32[c,?,?] (one item) at 16 "
-        "mpp, but `stitch` at steps[2] gives scores float32[1,?,?] (one item) "
-        "at 32 mpp"
-    )
-
-
 def test_tiles_given_what_they_cannot_cut_are_refused(root: Path) -> None:
     write(
         root,
@@ -536,7 +491,8 @@ def test_tiles_given_what_they_cannot_cut_are_refused(root: Path) -> None:
 
     error = errors(root)[0]
     assert error.startswith(
-        f"{PATH}:steps[1]: `tiles` takes image uint8[3,?,?] (one item)"
+        f"{PATH}:steps[1]: `tiles` takes slide object (one item), but `tiles` at "
+        "steps[0] gives image uint8[3,64,64]"
     )
 
 

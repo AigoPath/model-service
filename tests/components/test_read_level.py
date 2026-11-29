@@ -47,7 +47,7 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
     downsample: float,
     size: tuple[int, int],
 ) -> None:
-    with RunContext(tmp_path, {"slide": pyramid}) as run:
+    with RunContext({"slide": pyramid}) as run:
         item = a_read_level(mpp).map(run.slide_item(), run)
 
     width, height = size
@@ -64,7 +64,7 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
 
 
 def test_the_item_keeps_the_slides_key(tmp_path: Path, pyramid: Path) -> None:
-    with RunContext(tmp_path, {"slide": pyramid}) as run:
+    with RunContext({"slide": pyramid}) as run:
         slide = run.slide_item()
         keyed = type(slide)(((3,),), slide.values, slide.placements)
 
@@ -78,7 +78,7 @@ def test_the_image_keeps_the_slides_band(tmp_path: Path, pyramid: Path) -> None:
         np.ones((2, 2), bool),
         Placement(0, 0, 0, 3040, 2280, 1.0, (3040, 2280), (0.25, 0.25)),
     )
-    with RunContext(tmp_path, {"slide": pyramid}) as run:
+    with RunContext({"slide": pyramid}) as run:
         item = a_read_level(8.0).map(run.slide_item().with_validity(band), run)
 
     assert item.validity is band
@@ -123,7 +123,7 @@ def test_a_level_too_large_to_hold_in_memory_is_refused(tmp_path: Path) -> None:
     huge = Items.one(HugeSlide(), placement)
 
     with (
-        RunContext(tmp_path, {}) as run,
+        RunContext({}) as run,
         pytest.raises(InvalidInvocation, match=r"80000x60000.*coarser `mpp`"),
     ):
         a_read_level(0.25).map(huge, run)

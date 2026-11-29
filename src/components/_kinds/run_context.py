@@ -35,20 +35,16 @@ class RunContext:
     Use it as a context manager: leaving it closes the slide.
 
     Attributes:
-        work_dir: A directory for what the run writes before it is moved to
-            its destination.
         inputs: Local paths of the run's inputs by name: `slide` always, and
             e.g. `region_of_interest`.
     """
 
-    def __init__(self, work_dir: Path, inputs: Mapping[str, Path]) -> None:
-        """Hold the run's directory and inputs; nothing is opened yet.
+    def __init__(self, inputs: Mapping[str, Path]) -> None:
+        """Hold the run's inputs; nothing is opened yet.
 
         Args:
-            work_dir: Where the run writes.
             inputs: Local paths of the run's inputs by name.
         """
-        self.work_dir = work_dir
         self.inputs = dict(inputs)
         self._stack = ExitStack()
         self._slide: OpenSlide | None = None

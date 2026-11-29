@@ -69,7 +69,7 @@ def test_a_run_resolves_every_option_and_names_its_models(
             "min_valid_fraction": 0.0,
         },
         {"model": "m1"},
-        {"use": "stitch", "mpp": None},
+        {"use": "stitch"},
     ]
     assert resolved.document["output"] == "heatmap"
     assert set(resolved.document) == {

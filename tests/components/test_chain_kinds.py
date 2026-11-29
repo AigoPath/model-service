@@ -60,40 +60,16 @@ def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolu
     assert contract.refusal is None
 
 
-def test_tiles_of_a_scores_map_keep_its_channels() -> None:
-    taken = Value("scores", "float32", (3, 120, 90), "one", resolution=0.5)
-
-    contract = tiles().link(taken)
-
-    assert contract.takes.fits(taken)
-    assert contract.gives.given(contract.takes, taken) == Value(
-        "scores", "float32", (3, 64, 64), resolution=0.5
-    )
-    assert contract.refusal is None
-
-
-def test_tiles_of_a_map_at_another_resolution_do_not_fit_it() -> None:
-    taken = Value("image", "uint8", (3, 120, 90), "one", resolution=0.25)
-
-    contract = tiles().link(taken)
-
-    assert not contract.takes.fits(taken)
-    assert str(contract.takes) == "image uint8[3,?,?] (one item) at 0.5 mpp"
-
-
 def test_tiles_of_many_items_do_not_fit() -> None:
     taken = Value("slide", "object", (), "many")
 
     assert not tiles().link(taken).takes.fits(taken)
 
 
-def test_a_value_of_a_type_tiles_cannot_cut_is_refused_by_name() -> None:
-    taken = Value("embedding", "float32", (8,), "one")
+def test_tiles_take_nothing_but_the_slide() -> None:
+    taken = Value("scores", "float32", (1, 120, 90), "one", resolution=0.5)
 
-    assert tiles().link(taken).refusal == (
-        "it cuts the slide, an image map or a scores map, not embedding "
-        "float32[8] (one item)"
-    )
+    assert not tiles().link(taken).takes.fits(taken)
 
 
 def test_tiles_read_nothing_from_the_run_beside_the_slide() -> None:
@@ -122,7 +98,7 @@ def test_a_step_maps_items_keeping_their_keys_and_placements(tmp_path: Path) -> 
         placements,
         producer=Producer("m", ()),
     )
-    with RunContext(tmp_path, {}) as run:
+    with RunContext({}) as run:
         mapped = sigmoid.map(items, run)
 
     assert mapped.keys == items.keys
@@ -156,12 +132,6 @@ def test_one_item_made_of_a_memory_map_stays_that_memory_map(tmp_path: Path) -> 
     assert items.values[0, 0, 0, 0] == 7
 
 
-def test_the_origin_at_level_zero_is_derived_from_the_levels_integers() -> None:
-    placement = Placement(1, 10, 20, 100, 50, 1.9, (1600, 1200), (0.475, 0.475))
-
-    assert placement.origin_level0 == pytest.approx((19.0, 38.0))
-
-
 def test_a_split_must_take_one_item_and_give_many() -> None:
     with pytest.raises(TypeError, match="is a split"):
 
@@ -170,7 +140,7 @@ def test_a_split_must_take_one_item_and_give_many() -> None:
             takes: ClassVar[Value] = Value("slide", "object", (), "many")
             gives: ClassVar[Value] = Value("image", "uint8", (3, 1, 1), "one")
 
-            def cut(self, item: Items, value: Value, run: RunContext) -> Cut:  # type: ignore[override]
+            def cut(self, item: Items, run: RunContext) -> Cut:  # type: ignore[override]
                 raise NotImplementedError
 
 
@@ -221,14 +191,14 @@ def test_the_steps_slot_takes_steps_splits_and_gathers() -> None:
 
 
 def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:
-    with RunContext(tmp_path, {"slide": tmp_path / "missing.tiff"}) as run:
+    with RunContext({"slide": tmp_path / "missing.tiff"}) as run:
         assert run.regions() is None
         with pytest.raises(InvalidInvocation, match="not a readable slide"):
             run.slide()
 
 
 def test_the_run_hands_out_one_slide(tmp_path: Path) -> None:
-    with RunContext(tmp_path, {"slide": fake_slide(tmp_path / "s.tiff")}) as run:
+    with RunContext({"slide": fake_slide(tmp_path / "s.tiff")}) as run:
         assert run.slide() is run.slide()
         item = run.slide_item()
         assert item.keys == ((),)
@@ -244,9 +214,7 @@ def test_the_run_reads_the_region_of_interest_once(tmp_path: Path) -> None:
     path = tmp_path / "roi.geojson"
     regions.write(path, (regions.Region("a", box(0, 0, 10, 10)),))
 
-    with RunContext(
-        tmp_path, {"slide": tmp_path / "s", "region_of_interest": path}
-    ) as run:
+    with RunContext({"slide": tmp_path / "s", "region_of_interest": path}) as run:
         found = run.regions()
         assert found is not None
         assert [r.id for r in found] == ["a"]
@@ -258,9 +226,7 @@ def test_a_malformed_region_of_interest_is_the_callers_error(tmp_path: Path) -> 
     path.write_text("not json")
 
     with (
-        RunContext(
-            tmp_path, {"slide": tmp_path / "s", "region_of_interest": path}
-        ) as run,
+        RunContext({"slide": tmp_path / "s", "region_of_interest": path}) as run,
         pytest.raises(InvalidInvocation, match="region_of_interest"),
     ):
         run.regions()

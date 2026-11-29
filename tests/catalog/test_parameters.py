@@ -59,6 +59,7 @@ TWO_TILINGS = """
       - {use: tiles, stride_fraction: {parameter: first}}
       - {model: m1}
       - {use: stitch}
+      - {use: score_threshold}
       - {use: tiles, tile_size: 8, mpp: 32, stride_fraction: {parameter: second}}
       - {model: scores-model}
       - {use: stitch}
@@ -404,10 +405,7 @@ def two_tilings_root(root: Path) -> Path:
     write(
         root,
         "models/scores-model.yaml",
-        model_file(
-            input="type: scores, shape: [1, 8, 8], mpp: 32",
-            output="type: scores, shape: [1, 1, 1]",
-        ),
+        model_file(8, 32),
     )
     return root
 
@@ -419,13 +417,13 @@ def test_two_tiling_steps_bound_to_separate_parameters_are_set_separately(
 
     tuned = resolved.with_parameters({"second": 0.25})
 
-    assert (stride(tuned, 0), stride(tuned, 3)) == (0.5, 0.25)
+    assert (stride(tuned, 0), stride(tuned, 4)) == (0.5, 0.25)
     assert tuned.parameter_values() == {"first": 0.5, "second": 0.25}
     assert [
         (n, [b.path for b in p.bindings]) for n, p in resolved.parameters.items()
     ] == [
         ("first", [("steps", 0)]),
-        ("second", [("steps", 3)]),
+        ("second", [("steps", 4)]),
     ]
 
 
@@ -436,6 +434,6 @@ def test_two_tiling_steps_bound_to_one_parameter_are_set_together(
 
     tuned = resolved.with_parameters({"first": 0.25})
 
-    assert (stride(tuned, 0), stride(tuned, 3)) == (0.25, 0.25)
+    assert (stride(tuned, 0), stride(tuned, 4)) == (0.25, 0.25)
     (first,) = resolved.parameters.values()
-    assert [b.path for b in first.bindings] == [("steps", 0), ("steps", 3)]
+    assert [b.path for b in first.bindings] == [("steps", 0), ("steps", 4)]

@@ -1,6 +1,6 @@
 """The options tiling components share: tile geometry and how tiles are chosen.
 
-`tiles` cuts a slide level or a map into a grid of model-sized tiles. Its
+`tiles` cuts a slide level into a grid of model-sized tiles. Its
 option types live here so any tiling component describes them in the same words; those
 descriptions are what users read in a pipeline's parameter schema when a
 parameter is bound to the option, and in EMPAIA's job form when an app offers it.

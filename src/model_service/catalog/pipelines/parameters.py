@@ -21,12 +21,12 @@ can serve several components.
 from __future__ import annotations
 
 import difflib
-import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from components._kinds.component import NAME
 from model_service.catalog.errors import render_path
 from model_service.catalog.schema import ParameterRef
 from model_service.catalog.validation import problems
@@ -40,7 +40,6 @@ if TYPE_CHECKING:
     from model_service.catalog.errors import CatalogError, YamlPath
 
 
-NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 PATH: YamlPath = ("parameters",)
 # Schema keys that narrow a value; the bounds of options bound together add up.
 LOWER = ("minimum", "exclusiveMinimum", "minLength", "minItems")

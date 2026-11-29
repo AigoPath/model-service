@@ -17,7 +17,6 @@ set from a parameter.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -33,7 +32,6 @@ if TYPE_CHECKING:
     from model_service.value_types import ValueType
 
 
-NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 PATH: YamlPath = ("output",)
 
 

@@ -32,13 +32,10 @@ class Step(Chained):
         takes: The value it takes; its item count is ignored, the step takes
             whatever count it follows.
         gives: The value it gives, with the count it took.
-        narrows: True for a step that gives items another band than it took;
-            no other step may change the band.
     """
 
     kind: ClassVar[str] = "step"
     folder: ClassVar[str] = "steps"
-    narrows: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Check a concrete step can run on arrays, unless it is a `MapStep`.
@@ -99,8 +96,8 @@ class Step(Chained):
         Returns:
             One item per item taken, with the same keys, placements and
             band. A step that reads the run, or moves data on the slide,
-            overrides it and gives the band on; only a step with `narrows`
-            may change it.
+            overrides it and gives the band on; only a step that gives the
+            slide may change it.
         """
         return items.with_values(self(items.values))
 

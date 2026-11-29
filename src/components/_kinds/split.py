@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from components._kinds.items import Grid, Items, Key
     from components._kinds.run_context import RunContext
-    from components._kinds.values import Count, Value
+    from components._kinds.values import Count
 
 
 @dataclass
@@ -40,9 +40,7 @@ class Split(Chained):
     """Turns one item into many, in a stream of keys read in batches.
 
     A split takes one item and gives many; its declaration says so and a
-    component that declares otherwise fails when its class is created. When
-    what it takes depends on what it follows (`tiles` cuts a slide, regions or
-    a map), `takes` and `gives` state the first case and `link` the others.
+    component that declares otherwise fails when its class is created.
 
     Attributes:
         takes: The value it takes, one item.
@@ -54,14 +52,11 @@ class Split(Chained):
     counts: ClassVar[tuple[Count, Count]] = ("one", "many")
 
     @abstractmethod
-    def cut(
-        self, item: Items, value: Value, run: RunContext
-    ) -> AbstractContextManager[Cut]:
+    def cut(self, item: Items, run: RunContext) -> AbstractContextManager[Cut]:
         """Open the split of one item.
 
         Args:
-            item: The one item to cut, with its key and placement.
-            value: The value `item` has, with every size the catalog knows.
+            item: The one item to cut, with its placement.
             run: The run's artifacts.
 
         Returns:

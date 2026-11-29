@@ -114,14 +114,7 @@ class ModelMapper(Mapper):
             pool: Unused.
 
         Returns:
-            The outputs, float32, with the placements rescaled.
+            The outputs, float32, with the items' placements.
         """
         values = await self._call(items.values)
-        output = self._model.output
-        taken, given = items.values.shape[1:], values.shape[1:]
-        placements = tuple(
-            replace(p, scale=output.scaled(p.scale, taken, given))
-            for p in items.placements
-        )
-        given_items = items.with_values(values)
-        return replace(given_items, placements=placements, producer=self.producer)
+        return replace(items.with_values(values), producer=self.producer)

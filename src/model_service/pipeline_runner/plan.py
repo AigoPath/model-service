@@ -45,14 +45,12 @@ class Fan:
 
     Attributes:
         split: The split.
-        cuts: The value it cuts, with every size the chain knows.
         after_split: Maps of each piece the split cut.
         gather: The gather that ends the stage.
         collects: The value it collects, with every size the chain knows.
     """
 
     split: Split
-    cuts: Value
     after_split: tuple[Mapper, ...]
     gather: Gather
     collects: Value
@@ -120,7 +118,7 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
     stages: list[Stage] = []
     before: list[Mapper] = []
     after: list[Mapper] = []
-    cut: tuple[Split, Value] | None = None
+    cut: Split | None = None
     for step, link in zip(pipeline.steps, pipeline.links, strict=True):
         mapper: Mapper
         match step:
@@ -129,10 +127,10 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
             case ComponentStep(component=component):
                 match component.fresh():
                     case Split() as split:
-                        cut = (split, link.incoming)
+                        cut = split
                         continue
                     case Gather() as gather if cut is not None:
-                        fan = Fan(*cut, tuple(after), gather, link.incoming)
+                        fan = Fan(cut, tuple(after), gather, link.incoming)
                         stages.append(Stage(tuple(before), fan))
                         before, after, cut = [], [], None
                         continue
