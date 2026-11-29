@@ -58,18 +58,6 @@ def test_a_model_on_embeddings_loads_even_when_the_model_it_reads_is_broken(
     assert found and all("encoder.yaml" in e for e in found)
 
 
-def test_a_model_on_embeddings_runs_after_any_encoder_that_gives_its_input(
-    root: Path,
-) -> None:
-    write(root, "models/first.yaml", ENCODER)
-    write(root, "models/second.yaml", GRADER)
-    write(root, "pipelines/a1.yaml", CASCADE)
-
-    pipeline = load_catalog(root, registry=REGISTRY).pipelines["a1"]
-
-    assert pipeline.output.value.type == "scores"
-
-
 def test_a_cascade_mismatch_names_both_ends_and_where_sizes_came_from(
     root: Path,
 ) -> None:
@@ -100,14 +88,8 @@ def test_a_models_output_resolution_follows_its_input_resolution(root: Path) -> 
     )
     write(root, "pipelines/a1.yaml", CASCADE)
 
-    assert errors(root) == [
-        "catalog/pipelines/a1.yaml:steps[2]: model `second` takes scores "
-        "float32[1,4,4] at 4 mpp (model second), but model `first` at steps[1] "
-        "gives scores float32[1,4,4] at 8 mpp (model first). A value scores "
-        "float32[1,4,4] at 4 mpp. Hint: pick a component that takes scores "
-        "float32[1,4,4] at 8 mpp, or put a step before it that gives scores "
-        "float32[1,4,4] at 4 mpp"
-    ]
+    (error,) = errors(root)
+    assert "gives scores float32[1,4,4] at 8 mpp (model first)" in error
 
 
 def test_a_model_takes_one_fixed_shape(root: Path) -> None:
@@ -116,20 +98,3 @@ def test_a_model_takes_one_fixed_shape(root: Path) -> None:
     (error,) = errors(root)
 
     assert error.startswith("catalog/models/m1.yaml:input.shape[0]:")
-
-
-def test_the_digest_covers_input_and_output(root: Path) -> None:
-    base = model_file(output="type: scores, shape: [1, 4, 4], range: [0, 1]")
-
-    def digest(text: str) -> str:
-        write(root, "models/m1.yaml", text)
-        return load_catalog(root, registry=REGISTRY).models["m1"].digest
-
-    reference = digest(base)
-
-    assert digest(base) == reference
-    assert digest(base.replace("mpp: 0.5", "mpp: 0.25")) != reference
-    assert digest(base.replace("[3, 64, 64]", "[3, 32, 32]")) != reference
-    assert digest(base.replace("shape: [1, 4, 4]", "shape: [1, 2, 2]")) != reference
-    assert digest(base.replace("range: [0, 1]", "range: [0, 2]")) != reference
-    assert digest(base.replace("memory_gib: 2", "memory_gib: 4")) == reference

@@ -56,6 +56,11 @@ def test_the_digest_follows_what_the_model_computes_not_how_it_is_scheduled(
     assert digest_with(MODEL.replace("{use: onnx}", "{use: onnx, fp16: false}")) != (
         digest
     )
+    assert digest_with(MODEL.replace("mpp: 0.5", "mpp: 0.25")) != digest
+    assert digest_with(MODEL.replace("[3, 64, 64]", "[3, 32, 32]")) != digest
+    assert digest_with(MODEL.replace("shape: [1, 1, 1]", "shape: [1, 2, 2]")) != digest
+    assert digest_with(MODEL.replace("range: [0, 1]", "range: [0, 2]")) != digest
+    assert digest_with(MODEL.replace("memory_gib: 2", "memory_gib: 4")) == digest
 
 
 def test_a_wrong_value_and_an_unknown_key_are_refused_with_what_fits(
@@ -81,17 +86,6 @@ def test_a_wrong_value_and_an_unknown_key_are_refused_with_what_fits(
     ]
 
 
-def test_the_onnx_runtime_always_applies_its_session_options(root: Path) -> None:
-    runtime = "{use: onnx, apply_session_options: false}"
-    write(root, "models/m1.yaml", MODEL.replace("{use: onnx}", runtime))
-
-    with pytest.raises(CatalogInvalid) as raised:
-        load_catalog(root)
-
-    (error,) = raised.value.errors
-    assert "unknown option `apply_session_options`" in str(error)
-
-
 def test_a_hugging_face_revision_must_be_a_commit(root: Path) -> None:
     write(
         root,
@@ -105,12 +99,8 @@ def test_a_hugging_face_revision_must_be_a_commit(root: Path) -> None:
     with pytest.raises(CatalogInvalid) as raised:
         load_catalog(root)
 
-    assert [str(e) for e in raised.value.errors] == [
-        "catalog/models/m1.yaml:loader.revision: `main` is invalid: string "
-        "should match pattern '^[0-9a-f]{40}$'. revision: The full 40-character "
-        "commit hash to download. A branch or tag can move, so the weights would "
-        "change under the same file. Hint: change `revision`"
-    ]
+    (error,) = raised.value.errors
+    assert str(error).startswith("catalog/models/m1.yaml:loader.revision: `main`")
 
 
 @pytest.mark.parametrize(

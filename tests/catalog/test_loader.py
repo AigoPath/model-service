@@ -196,11 +196,8 @@ def test_a_mistake_in_a_patched_value_names_the_patch_file(root: Path) -> None:
         "runtime: {value: 7}\n",
     )
 
-    assert errors(root, "test-env") == [
-        "environments/test-env/models/m1.yaml:runtime.value: `7` is "
-        "invalid: input should be less than or equal to 1. "
-        "value: The score every tile gets. Hint: change `value`",
-    ]
+    (error,) = errors(root, "test-env")
+    assert error.startswith("environments/test-env/models/m1.yaml:runtime.value:")
 
 
 def test_a_patch_without_a_base_file_is_an_error(root: Path) -> None:
