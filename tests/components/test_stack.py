@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from components import Items, Placement, Producer, RunContext, Value
+from components import Items, Placement, Producer, Value
 from components.gathers.stack import Stack
 from components.splits.tiles import Tiles
 from components.value_types import table as embedding_table
@@ -50,23 +50,20 @@ def stacked(
     stack = a_stack()
     producer = Producer("fake-model", summaries)
     path = tmp_path / "embeddings.h5"
-    with RunContext({}) as run:
-        stack.open(
-            grid, Value("embedding", "float32", features.shape[1:]), producer, run
-        )
-        for i in range(0, len(features), chunk):
-            stack.add(
-                Items(
-                    tuple(keys[i : i + chunk]),
-                    features[i : i + chunk],
-                    tuple(placements[i : i + chunk]),
-                )
+    stack.open(grid, Value("embedding", "float32", features.shape[1:]), producer)
+    for i in range(0, len(features), chunk):
+        stack.add(
+            Items(
+                tuple(keys[i : i + chunk]),
+                features[i : i + chunk],
+                tuple(placements[i : i + chunk]),
             )
-        result = stack.close()
-        try:
-            embedding_table.write_item(path, result)
-        finally:
-            stack.release()
+        )
+    result = stack.close()
+    try:
+        embedding_table.write_item(path, result)
+    finally:
+        stack.release()
     return embedding_table.read(path)
 
 
@@ -182,30 +179,25 @@ def test_the_result_is_one_table_file_placed_over_the_level_holding_its_rows(
     stack = a_stack()
     features = features_for(len(cut.items), (4,))
 
-    with RunContext({}) as run:
-        stack.open(
-            cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)), run
+    stack.open(cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)))
+    stack.add(
+        Items(
+            cut.items.keys,
+            features,
+            cut.items.placements,
         )
-        stack.add(
-            Items(
-                cut.items.keys,
-                features,
-                cut.items.placements,
-            )
-        )
-        result = stack.close()
-        try:
-            assert len(result) == 1
-            assert result.keys == ((),)
-            assert result.placements[0] == cut.grid.source
-            assert (cut.grid.source.width, cut.grid.source.height) == (1600, 1200)
-            table = embedding_table.read(result.values[0].path)
-            np.testing.assert_array_equal(table.features, features)
-            assert table.coordinates.tolist() == [
-                [k[-1], k[-2]] for k in cut.items.keys
-            ]
-        finally:
-            stack.release()
+    )
+    result = stack.close()
+    try:
+        assert len(result) == 1
+        assert result.keys == ((),)
+        assert result.placements[0] == cut.grid.source
+        assert (cut.grid.source.width, cut.grid.source.height) == (1600, 1200)
+        table = embedding_table.read(result.values[0].path)
+        np.testing.assert_array_equal(table.features, features)
+        assert table.coordinates.tolist() == [[k[-1], k[-2]] for k in cut.items.keys]
+    finally:
+        stack.release()
 
 
 def test_release_removes_the_table_file(tissue_slide: Path) -> None:
@@ -213,20 +205,17 @@ def test_release_removes_the_table_file(tissue_slide: Path) -> None:
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})  # type: ignore[arg-type]
     stack = a_stack()
 
-    with RunContext({}) as run:
-        stack.open(
-            cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)), run
+    stack.open(cut.grid, Value("embedding", "float32", (4,)), Producer("m", ("s",)))
+    stack.add(
+        Items(
+            cut.items.keys,
+            features_for(len(cut.items), (4,)),
+            cut.items.placements,
         )
-        stack.add(
-            Items(
-                cut.items.keys,
-                features_for(len(cut.items), (4,)),
-                cut.items.placements,
-            )
-        )
-        table = stack.close().values[0].path
-        assert table.exists()
-        stack.release()
+    )
+    table = stack.close().values[0].path
+    assert table.exists()
+    stack.release()
 
     assert not table.exists()
 
@@ -241,8 +230,8 @@ def test_a_header_the_file_cannot_hold_leaves_no_file(tissue_slide: Path) -> Non
     unstorable = Producer("m", ("a\x00b",))
     before = tables_in_the_temp_folder()
 
-    with RunContext({}) as run, pytest.raises(ValueError, match="NULL"):
-        a_stack().open(cut.grid, Value("embedding", "float32", (4,)), unstorable, run)
+    with pytest.raises(ValueError, match="NULL"):
+        a_stack().open(cut.grid, Value("embedding", "float32", (4,)), unstorable)
 
     assert tables_in_the_temp_folder() <= before
 
@@ -257,7 +246,6 @@ def an_open_stack(
         cut.grid,
         Value("embedding", "float32", (4,)),
         Producer("m", summaries),
-        RunContext({}),
     )
     return stack, cut.items
 
@@ -300,9 +288,7 @@ def test_a_stack_whose_embeddings_no_model_made_cannot_open(
     )  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="model that makes the embeddings"):
-        a_stack().open(
-            cut.grid, Value("embedding", "float32", (4,)), None, RunContext({})
-        )
+        a_stack().open(cut.grid, Value("embedding", "float32", (4,)), None)
 
 
 def test_stack_gives_a_table_with_a_row_axis_and_no_resolution() -> None:

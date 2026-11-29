@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from ratiopath.openslide import OpenSlide
 
-from components import Items, Placement, RunContext, Value
+from components import Items, Placement, Value
 from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
 from components.steps.tissue_otsu import TissueOtsu
@@ -51,18 +51,17 @@ def cut_and_stitch(
     scores = np.stack([score(tile) for tile in cut.items.values]).astype(np.float32)
     stitch = Stitch.from_options({})
     path = tmp_path / "heatmap.npz"
-    with RunContext({}) as run:
-        stitch.open(cut.grid, Value("scores", "float32", scores.shape[1:]), None, run)
-        items = cut.items
-        for i in range(0, len(scores), chunk):
-            part = slice(i, i + chunk)
-            stitch.add(Items(items.keys[part], scores[part], items.placements[part]))
-        result = stitch.close()
-        try:
-            score_grid.write_item(path, result)
-            return result, score_grid.read(path)
-        finally:
-            stitch.release()
+    stitch.open(cut.grid, Value("scores", "float32", scores.shape[1:]), None)
+    items = cut.items
+    for i in range(0, len(scores), chunk):
+        part = slice(i, i + chunk)
+        stitch.add(Items(items.keys[part], scores[part], items.placements[part]))
+    result = stitch.close()
+    try:
+        score_grid.write_item(path, result)
+        return result, score_grid.read(path)
+    finally:
+        stitch.release()
 
 
 # ---- identity scores give the level back ----------------------------------
@@ -258,10 +257,13 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     stitch = Stitch.from_options({})
     path = tmp_path / "heatmap.npz"
 
-    with RunContext({}) as run:
-        stitch.open(cut.grid, Value("scores", "float32", (1, 8, 8)), None, run)
-        score_grid.write_item(path, stitch.close())
-        stitch.release()
+    stitch.open(
+        cut.grid,
+        Value("scores", "float32", (1, 8, 8)),
+        None,
+    )
+    score_grid.write_item(path, stitch.close())
+    stitch.release()
 
     grid = score_grid.read(path)
     assert grid.values.shape == (1, 32, 32)

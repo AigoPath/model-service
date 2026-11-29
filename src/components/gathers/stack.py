@@ -21,7 +21,7 @@ from components.value_types.table import Header, TableFile, TableWriter
 
 
 if TYPE_CHECKING:
-    from components import Grid, Producer, RunContext
+    from components import Grid, Producer
 
 
 class Stack(Gather):
@@ -56,9 +56,7 @@ class Stack(Gather):
         gives = replace(contract.gives, shape=(None, *incoming.shape))
         return Contract(contract.takes, gives)
 
-    def open(
-        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
-    ) -> None:
+    def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Start the table file, with the header the grid and the model give.
 
         Args:
@@ -66,7 +64,6 @@ class Stack(Gather):
             value: The embeddings taken; unused.
             producer: The model that makes the embeddings, whose ID and
                 summary names the header records.
-            run: The run's artifacts; unused.
 
         Raises:
             ValueError: If no model makes the embeddings.

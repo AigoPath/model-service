@@ -224,19 +224,17 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
         return failures
     gives = contract.gives.given(contract.takes, taken)
     for label, batches in (("no batch", 0), ("two batches", 2)):
-        with RunContext({}) as run:
-            component.open(FAKE_GRID, taken, FAKE_PRODUCER, run)
-            for batch in range(batches):
-                component.add(fake_items(taken, 2, 2 * batch))
-            result = component.close()
-            try:
-                failures += [f"{label}: {f}" for f in _result(result, gives)]
-            finally:
-                component.release()
-    with RunContext({}) as run:
-        component.open(FAKE_GRID, taken, FAKE_PRODUCER, run)
-        component.add(fake_items(taken, 2))
-        component.release()
+        component.open(FAKE_GRID, taken, FAKE_PRODUCER)
+        for batch in range(batches):
+            component.add(fake_items(taken, 2, 2 * batch))
+        result = component.close()
+        try:
+            failures += [f"{label}: {f}" for f in _result(result, gives)]
+        finally:
+            component.release()
+    component.open(FAKE_GRID, taken, FAKE_PRODUCER)
+    component.add(fake_items(taken, 2))
+    component.release()
     return failures
 
 

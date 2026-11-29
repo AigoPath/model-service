@@ -225,7 +225,7 @@ async def _run_stage(
     opened = False
     try:
         with fan.split.cut(items, run.context) as cut:
-            fan.gather.open(cut.grid, fan.collects, fan.producer, run.context)
+            fan.gather.open(cut.grid, fan.collects, fan.producer)
             opened = True
             await _stream(run, fan, cut, progress)
         result = run.timings.time(fan.gather.name, fan.gather.close)

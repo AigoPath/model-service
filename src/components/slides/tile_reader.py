@@ -61,7 +61,6 @@ class TileReader:
         """
         self.slide = slide
         self.level = slide.closest_level(mpp)
-        self.downsample = float(slide.level_downsamples[self.level])
 
     def read(self, x: int, y: int, tile_size: int) -> NDArray[np.uint8]:
         """Read one tile.

@@ -226,9 +226,7 @@ class GathersTwo(Gather):
     takes: ClassVar[Value] = Value("scores", "float32", (1, 1, 1))
     gives: ClassVar[Value] = Value("scores", "float32", (1, 1, 1), "one")
 
-    def open(
-        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
-    ) -> None:
+    def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         self.parts: list[np.ndarray] = []
 
     def add(self, items: Items) -> None:

@@ -10,7 +10,6 @@ from components._kinds.chained import STEPS, Chained
 
 if TYPE_CHECKING:
     from components._kinds.items import Grid, Items, Producer
-    from components._kinds.run_context import RunContext
     from components._kinds.values import Count, Value
 
 
@@ -45,9 +44,7 @@ class Gather(Chained):
         return [*super().facts(), ("Items in order", "yes" if self.ordered else "no")]
 
     @abstractmethod
-    def open(
-        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
-    ) -> None:
+    def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Start collecting; called once, before any batch.
 
         Args:
@@ -55,7 +52,6 @@ class Gather(Chained):
             value: The value it takes with every size the catalog knows.
             producer: The last model between the split and the gather, which
                 makes the items; None if no model does.
-            run: The run's artifacts.
         """
 
     @abstractmethod

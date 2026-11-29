@@ -10,7 +10,7 @@ class StrayGather(Gather):
     takes: ClassVar[Value] = Value("scores", "float32", None)
     gives: ClassVar[Value] = Value("scores", "float32", None, "one")
 
-    def open(self, grid: Any, value: Value, producer: Any, run: Any) -> None:
+    def open(self, grid: Any, value: Value, producer: Any) -> None:
         """Do nothing."""
 
     def add(self, items: Items) -> None:

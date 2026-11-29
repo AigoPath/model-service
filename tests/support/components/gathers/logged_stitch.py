@@ -10,7 +10,7 @@ from components.gathers.stitch import Stitch
 
 
 if TYPE_CHECKING:
-    from components import Grid, Items, Producer, RunContext, Value
+    from components import Grid, Items, Producer, Value
 
 
 class LoggedStitchOptions(Options):
@@ -30,11 +30,9 @@ class LoggedStitch(Stitch):
             with Path(self.options.log).open("a") as log:
                 log.write(f"{self.options.tag} {event}\n")
 
-    def open(
-        self, grid: Grid, value: Value, producer: Producer | None, run: RunContext
-    ) -> None:
+    def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Open the stitch and log it."""
-        super().open(grid, value, producer, run)
+        super().open(grid, value, producer)
         self._note("open")
 
     def close(self) -> Items:
