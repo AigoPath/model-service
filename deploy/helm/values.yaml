@@ -110,7 +110,6 @@ secrets:
   mlflow: {}
 
 controlPlane:
-  enabled: false
   replicas: 2
   image:
     repository: cerit.io/rationai/model-service-control-plane

@@ -30,7 +30,6 @@ rayGpuImage:
   pullPolicy: Always
 
 controlPlane:
-  enabled: true
   image:
     tag: ""
   sharedStorage:

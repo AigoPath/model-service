@@ -53,7 +53,6 @@ storage:
   scratchSize: 32Gi
 
 controlPlane:
-  enabled: true
   # Two, so a restart (e.g. for a new model) never takes the control plane down.
   replicas: 2
   image:

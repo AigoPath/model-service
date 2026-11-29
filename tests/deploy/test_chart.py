@@ -316,6 +316,15 @@ def test_a_model_without_a_gpu_is_placed_on_cpu_workers(tmp_path: Path) -> None:
     assert resources("virchow2") == {}
 
 
+def test_every_release_runs_the_control_plane_and_its_database() -> None:
+    for objects in (render(TEST_VALUES), sensitive()):
+        assert {
+            ("Deployment", "model-service-control-plane"),
+            ("Service", "model-service-control-plane"),
+            ("Deployment", "model-service-postgres"),
+        } <= set(objects)
+
+
 def test_the_release_owns_its_database_caches_and_secrets() -> None:
     objects = render(TEST_VALUES)
 

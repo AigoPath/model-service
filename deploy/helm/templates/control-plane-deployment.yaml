@@ -1,4 +1,3 @@
-{{- if .Values.controlPlane.enabled }}
 {{- $imageTag := required "controlPlane.image.tag is required" .Values.controlPlane.image.tag }}
 {{- /* Standalone runs deliver their outputs there; without it no run can finish. */}}
 {{- $sharedClaim := required "controlPlane.sharedStorage.existingClaim is required" .Values.controlPlane.sharedStorage.existingClaim }}
@@ -164,4 +163,3 @@ spec:
             claimName: {{ $workspaceClaim | quote }}
         {{- end }}
 {{- include "model-service.slideVolume" . | nindent 8 }}
-{{- end }}
