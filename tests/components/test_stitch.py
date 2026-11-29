@@ -18,8 +18,7 @@ from components import Items, Placement, RunContext, Value
 from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
 from components.steps.tissue_otsu import TissueOtsu
-from model_service.formats import score_grid
-from model_service.value_types import get
+from components.value_types import scores as score_grid
 from tests.components.helpers import (
     fake_slide,
     positional_slide,
@@ -98,7 +97,7 @@ def stitched(
             )
         result = stitch.close()
         try:
-            get("scores").write(path, result)
+            score_grid.write_item(path, result)
             return result, score_grid.read(path)
         finally:
             stitch.release()

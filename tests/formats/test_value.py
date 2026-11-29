@@ -6,9 +6,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from model_service.formats import score_grid, value
-from model_service.formats.known import format_of, get_format
-from model_service.formats.media_type import UnsupportedFormat
+from components.value_types import value
+from components.value_types.declaration import UnsupportedFormat
 
 
 if TYPE_CHECKING:
@@ -38,10 +37,3 @@ def test_an_unknown_version_is_refused(tmp_path: Path) -> None:
 
     with pytest.raises(UnsupportedFormat):
         value.read(path, "application/vnd.rationai.value+json; version=2")
-
-
-def test_a_stored_media_type_names_its_format() -> None:
-    assert format_of(value.FORMAT.media_type) is get_format("value")
-    assert format_of(score_grid.FORMAT.media_type) is get_format("score_grid")
-    assert format_of("application/x-npz") is None
-    assert format_of("image/tiff") is None

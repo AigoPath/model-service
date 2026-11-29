@@ -26,13 +26,23 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from model_service.formats.media_type import Format, UnsupportedFormat, require
+from components.value_types.declaration import (
+    Format,
+    UnsupportedFormat,
+    ValueType,
+    require,
+)
+from components.value_types.raw import JsonEncoding, RawEncoding
 
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from numpy.typing import NDArray
+
+    from components._kinds.items import Items
+    from components.value_types.raw import RawReply
 
 
 FORMAT = Format(
@@ -45,6 +55,7 @@ FORMAT = Format(
 
 __all__ = [
     "FORMAT",
+    "VALUE_TYPE",
     "ScoreGrid",
     "UnsupportedFormat",
     "read",
@@ -118,3 +129,58 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> ScoreGrid:
             cell_size=float(stored["cell_size"]),
             mpp=(mpp_x, mpp_y),
         )
+
+
+class ScoresEncoding(RawEncoding):
+    """One score per tile as a JSON float, a score map as LZ4 bytes."""
+
+    def reply(self, output: np.ndarray, headers: Mapping[str, str]) -> RawReply:
+        """Write a single score as JSON, a map as its compressed bytes.
+
+        Args:
+            output: One tile's scores, `(channels, height, width)`.
+            headers: The request headers, lowercase names.
+
+        Returns:
+            The reply.
+        """
+        if output.size == 1:
+            return JsonEncoding().reply(output, headers)
+        return super().reply(output, headers)
+
+
+def write_item(path: Path, item: Items) -> None:
+    """Write a score map as a `score_grid` file.
+
+    The map's geometry comes from its placement: the level, its size and
+    resolution, and the cell size as the placement's scale inverted. Cells
+    the item does not mark as scored are stored unscored; a map without a
+    `scored` mask has every cell scored.
+
+    Args:
+        path: The file to write.
+        item: One score map `(channels, rows, columns)`.
+    """
+    (placement,) = item.placements
+    write(
+        path,
+        ScoreGrid(
+            values=np.asarray(item.values[0], dtype=np.float32),
+            scored=np.asarray(item.scored_cells()),
+            level=placement.level,
+            level_size=placement.level_size,
+            cell_size=1 / placement.scale,
+            mpp=placement.level_mpp,
+        ),
+    )
+
+
+VALUE_TYPE = ValueType(
+    description=(
+        "Float score maps, shaped (channels, height, width); a gathered map "
+        "also has a `scored` mask of the cells any tile covered."
+    ),
+    format=FORMAT,
+    raw_encoding=ScoresEncoding(),
+    writer=write_item,
+)

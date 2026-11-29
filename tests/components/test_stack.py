@@ -16,9 +16,8 @@ import pytest
 from components import Items, Placement, Producer, RunContext, Value
 from components.gathers.stack import Stack
 from components.splits.tiles import Tiles
+from components.value_types import table as embedding_table
 from model_service.contracts.failures import FailureCode, RunFailure
-from model_service.formats import embedding_table
-from model_service.value_types import get
 from tests.components.helpers import (
     fake_slide,
     positional_slide,
@@ -97,7 +96,7 @@ def stacked(
             )
         result = stack.close()
         try:
-            get("table").write(path, result)
+            embedding_table.write_item(path, result)
         finally:
             stack.release()
     return embedding_table.read(path)

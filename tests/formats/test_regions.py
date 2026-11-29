@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from shapely import box
 
-from model_service.formats import regions
-from model_service.formats.regions import Region
+from components.value_types import regions
+from components.value_types.regions import Region
 
 
 if TYPE_CHECKING:

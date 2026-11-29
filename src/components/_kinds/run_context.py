@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from ratiopath.openslide import OpenSlide
 
-    from model_service.formats.regions import Region
+    from components.value_types.regions import Region
 
 
 SLIDE = "slide"

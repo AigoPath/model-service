@@ -20,9 +20,9 @@ from components.providers.empaia.publishers.continuous_pixelmap import (
     ContinuousPixelmap,
 )
 from components.providers.empaia.publishers.primitive import primitive_body
-from model_service.formats import regions
-from model_service.formats.score_grid import FORMAT, ScoreGrid
-from model_service.formats.score_grid import write as write_score_grid
+from components.value_types import regions
+from components.value_types.scores import FORMAT, ScoreGrid
+from components.value_types.scores import write as write_score_grid
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGatewayError,
     PrimitiveType,

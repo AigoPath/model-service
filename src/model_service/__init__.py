@@ -13,9 +13,9 @@ One subpackage per process, plus what they share:
   (`POST /<model-id>/`), not through the control plane.
 - model_host/: the generic model host, one Serve app per model.
 - pipeline_runner/: the pipeline runner, one Serve app for every pipeline.
-- catalog/, registry/, formats/: catalog files, the scan that finds the
-  components they name, and the data formats outputs write; every process loads
-  them.
+- catalog/, registry/: catalog files and the scan that finds the components
+  they name; every process loads them. The value types and their data formats
+  are `components.value_types`.
 - slides/: the team's slide reading and tissue detection, for the pipeline's tiling and mask steps.
 - providers/: where inputs come from and results go (standalone, EMPAIA); they
   plug into both the control plane and the pipeline runner.

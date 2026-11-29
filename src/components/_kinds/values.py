@@ -9,9 +9,9 @@ size, or a name: the name of one of the component's options, filled in from
 its value, or else a name bound to the size of the value taken, so
 `takes: float32[3,h,w]` and `gives: uint8[3,h,w]` keep the height and width.
 
-The type is the name of a value type, which the `model_service.value_types`
-package declares; this module only carries the name, because `components`
-must not import `model_service`.
+The type is the name of a value type, which the `components.value_types`
+package declares; this module only carries the name, so the kinds load
+without the types' formats.
 """
 
 from __future__ import annotations

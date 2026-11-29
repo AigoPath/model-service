@@ -12,6 +12,9 @@ that says where it may be used:
 - `providers/empaia/converters/`, `providers/empaia/publishers/`: a
   pipeline's EMPAIA settings under `providers.empaia`.
 
+`value_types/` declares the value types a `Value` names, one module each with
+its data format; it is scanned on import and holds no components.
+
 Also here: `_kinds/`, the kind base classes and the types they use (import
 them from this package, not from there); `_templates/`, one file per kind to
 copy into its folder. The helpers for testing a component without a cluster

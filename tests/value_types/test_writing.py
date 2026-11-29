@@ -14,8 +14,9 @@ import numpy as np
 import pytest
 
 from components import Grid, Items, Placement, Producer, Rows
-from model_service.formats import embedding_table, score_grid, value
-from model_service.value_types import ValueTypeError, get
+from components.value_types import scores as score_grid
+from components.value_types import table as embedding_table
+from components.value_types import value
 
 
 if TYPE_CHECKING:
@@ -32,7 +33,7 @@ def test_scores_are_written_as_a_score_grid(tmp_path: Path) -> None:
     item = Items.one(values, replace(LEVEL_1, scale=1 / 80), scored=scored)
     path = tmp_path / "map.npz"
 
-    get("scores").write(path, item)
+    score_grid.write_item(path, item)
 
     grid = score_grid.read(path)
     np.testing.assert_array_equal(grid.values, values)
@@ -53,7 +54,7 @@ def test_scores_without_a_scored_mask_count_every_cell_and_take_the_cell_size_fr
         Placement(0, 0, 0, 16, 16, 1.0, (16, 16), (0.5, 0.5), 0.125),
     )
 
-    get("scores").write(tmp_path / "map.npz", item)
+    score_grid.write_item(tmp_path / "map.npz", item)
 
     grid = score_grid.read(tmp_path / "map.npz")
     assert grid.scored.all()
@@ -65,7 +66,7 @@ def test_a_score_map_names_the_whole_level_it_lies_on(tmp_path: Path) -> None:
     corner = replace(LEVEL_1, width=160, height=96, scale=1 / 32)
     item = Items.one(np.zeros((1, 3, 5), np.float32), corner)
 
-    get("scores").write(tmp_path / "map.npz", item)
+    score_grid.write_item(tmp_path / "map.npz", item)
 
     assert score_grid.read(tmp_path / "map.npz").level_size == (300, 200)
 
@@ -90,7 +91,7 @@ def test_a_table_is_written_as_an_embedding_table_with_a_header_from_the_grid(
 ) -> None:
     item = table_item(5, summaries)
 
-    get("table").write(tmp_path / "table.h5", item)
+    embedding_table.write_item(tmp_path / "table.h5", item)
 
     table = embedding_table.read(tmp_path / "table.h5")
     assert table.header == embedding_table.Header(
@@ -114,7 +115,7 @@ def test_a_table_is_written_as_an_embedding_table_with_a_header_from_the_grid(
 def test_an_empty_table_has_the_formats_empty_shape(tmp_path: Path) -> None:
     item = table_item(0, ("a", "b"))
 
-    get("table").write(tmp_path / "table.h5", item)
+    embedding_table.write_item(tmp_path / "table.h5", item)
 
     table = embedding_table.read(tmp_path / "table.h5")
     assert table.features.shape == (0, 2, 0)
@@ -125,22 +126,12 @@ def test_a_table_without_its_producer_cannot_be_written(tmp_path: Path) -> None:
     item = replace(table_item(1, ("a",)), producer=None)
 
     with pytest.raises(ValueError, match="producing model"):
-        get("table").write(tmp_path / "table.h5", item)
+        embedding_table.write_item(tmp_path / "table.h5", item)
 
 
 def test_a_value_is_written_in_its_format(tmp_path: Path) -> None:
     place = replace(LEVEL_1, width=10, height=10)
 
-    get("value").write(tmp_path / "v.json", Items.one(np.float64(0.25), place))
+    value.write_item(tmp_path / "v.json", Items.one(np.float64(0.25), place))
 
     assert value.read(tmp_path / "v.json") == 0.25
-
-
-@pytest.mark.parametrize("name", ["slide", "image", "embedding"])
-def test_a_type_without_a_file_format_cannot_be_written(
-    tmp_path: Path, name: str
-) -> None:
-    item = Items.one(np.zeros((3, 2, 2), np.uint8), replace(LEVEL_1, width=2, height=2))
-
-    with pytest.raises(ValueTypeError, match=f"`{name}`.*no file format"):
-        get(name).write(tmp_path / "x", item)

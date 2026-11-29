@@ -20,8 +20,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from components.value_types import RawEncoding, RawReply, get
 from model_service.model_host.guards import ModelInputError
-from model_service.value_types import RawEncoding, RawReply, get
 
 
 if TYPE_CHECKING:

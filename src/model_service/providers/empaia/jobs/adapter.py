@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import ValidationError
 
 from components import EmpaiaInput, EmpaiaOutput
+from components.value_types import of_media_type
 from model_service.contracts.invocation import (
     InputAccessContext,
     Invocation,
@@ -76,7 +77,6 @@ from model_service.providers.empaia.jobs.payload import (
 )
 from model_service.providers.provider import ProviderAdapter
 from model_service.registry.empaia import converter, publisher
-from model_service.value_types import of_media_type
 
 
 if TYPE_CHECKING:

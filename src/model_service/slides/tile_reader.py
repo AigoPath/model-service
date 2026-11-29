@@ -14,8 +14,8 @@ import numpy as np
 from openslide import OpenSlideError
 from ratiopath.openslide import OpenSlide
 
+from components.value_types import regions as regions_format
 from model_service.contracts.failures import InvalidInvocation
-from model_service.formats import regions as regions_format
 
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
     from numpy.typing import NDArray
 
-    from model_service.formats.regions import Region
+    from components.value_types.regions import Region
 
 
 @contextmanager

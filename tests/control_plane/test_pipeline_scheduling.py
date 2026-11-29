@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from components.value_types import scores as score_grid
 from model_service.catalog import Catalog, load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
@@ -17,7 +18,6 @@ from model_service.control_plane.app_factory import create_app, pipeline_resolve
 from model_service.control_plane.scheduler.dispatch import RemoteFailureError
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.internal_state import RetryPolicy
-from model_service.formats import score_grid
 from model_service.providers.standalone.adapter import StandaloneProviderAdapter
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
 from tests.support.memory_repository import InMemoryExecutionRepository

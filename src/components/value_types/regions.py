@@ -17,7 +17,12 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from model_service.formats.media_type import Format, UnsupportedFormat, require
+from components.value_types.declaration import (
+    Format,
+    UnsupportedFormat,
+    ValueType,
+    require,
+)
 
 
 if TYPE_CHECKING:
@@ -36,6 +41,7 @@ FORMAT = Format(
 
 __all__ = [
     "FORMAT",
+    "VALUE_TYPE",
     "Region",
     "UnsupportedFormat",
     "read",
@@ -144,3 +150,12 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> tuple[Region, ...]:
         Region(f.id, make_valid(shape(f.geometry.model_dump())))
         for f in stored.features
     )
+
+
+VALUE_TYPE = ValueType(
+    description=(
+        "Named areas in level-0 pixels; callers send them as an input, such "
+        "as a region of interest."
+    ),
+    format=FORMAT,
+)

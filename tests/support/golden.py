@@ -27,6 +27,9 @@ import numpy as np
 from shapely.geometry import Polygon
 
 from components._kinds.run_context import TISSUE_MASK
+from components.value_types import regions
+from components.value_types import scores as score_grid
+from components.value_types import table as embedding_table
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.invocation import (
@@ -36,7 +39,6 @@ from model_service.contracts.invocation import (
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import SharedArtifact
-from model_service.formats import embedding_table, regions, score_grid
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from tests.components.helpers import handles_for, mask_file, positional_slide

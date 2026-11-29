@@ -6,7 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from components import Commit, EmpaiaOutput, Publisher
-from model_service.formats import value
+from components.value_types import value
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGatewayError,
     PrimitiveType,

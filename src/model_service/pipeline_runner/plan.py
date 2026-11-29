@@ -41,8 +41,8 @@ if TYPE_CHECKING:
     from components import RunContext, Value
     from model_service.catalog.models import Model
     from model_service.catalog.pipelines import Pipeline
+    from model_service.catalog.pipelines.output import PipelineOutput
     from model_service.pipeline_runner.models import ModelHandle
-    from model_service.value_types import ValueType
 
 
 class Mapper(ABC):
@@ -190,13 +190,13 @@ class Plan:
         name: What logs call the run.
         stages: The stages in order; at least one. Each but the last ends in a
             gather; the last does too when a gather ends the chain.
-        kind: The value type of the final value, one item, which has a file
-            format.
+        output: The pipeline's output: the final value, one item, is written
+            in its format.
     """
 
     name: str
     stages: tuple[Stage, ...]
-    kind: ValueType
+    output: PipelineOutput
 
 
 def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan:
@@ -240,4 +240,4 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
         (before if cut is None else after).append(mapper)
     if before:
         stages.append(Stage(tuple(before)))
-    return Plan(pipeline.id, tuple(stages), pipeline.output.value_type)
+    return Plan(pipeline.id, tuple(stages), pipeline.output)

@@ -11,11 +11,21 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from model_service.formats.media_type import Format, UnsupportedFormat, require
+import numpy as np
+
+from components.value_types.declaration import (
+    Format,
+    UnsupportedFormat,
+    ValueType,
+    require,
+)
+from components.value_types.raw import JsonEncoding
 
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from components import Items
 
 
 FORMAT = Format(
@@ -26,6 +36,7 @@ type Scalar = bool | int | float | str
 
 __all__ = [
     "FORMAT",
+    "VALUE_TYPE",
     "Scalar",
     "UnsupportedFormat",
     "read",
@@ -63,3 +74,22 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> Scalar:
     if not isinstance(scalar, bool | int | float | str):
         raise ValueError("`value` is not a bool, number or string")
     return scalar
+
+
+def write_item(path: Path, item: Items) -> None:
+    """Write the scalar as a `value` file.
+
+    Args:
+        path: The file to write.
+        item: One item whose data is a scalar.
+    """
+    scalar = item.values[0]
+    write(path, scalar.item() if isinstance(scalar, np.generic) else scalar)
+
+
+VALUE_TYPE = ValueType(
+    description="One scalar: a bool, a number or a string.",
+    format=FORMAT,
+    raw_encoding=JsonEncoding(),
+    writer=write_item,
+)

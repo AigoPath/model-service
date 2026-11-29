@@ -2,7 +2,7 @@
 
 # Data formats
 
-A data format is a named, versioned file shape that a value type is written in. A pipeline writes its final value in one, publishers read one, and callers open them with the same module under `src/model_service/formats/` or the RationAI SDK's `rationai.formats`. A stored output carries its media type; a reader refuses a version it doesn't know. `regions` goes the other way: callers send it as an input.
+A data format is a named, versioned file shape that a value type is written in. A pipeline writes its final value in one, publishers read one, and callers open them with the value type's module under `src/components/value_types/` or the RationAI SDK's `rationai.formats`. A stored output carries its media type; a reader refuses a version it doesn't know. `regions` goes the other way: callers send it as an input.
 
 ## `embedding_table`
 
@@ -11,7 +11,7 @@ A data format is a named, versioned file shape that a value type is written in. 
 - **Value type:** `table`
 - **Made by:** [`stack`](components.md#stack-gather)
 - **Published to EMPAIA by:** no publisher yet
-- **Code:** [`src/model_service/formats/embedding_table.py`](../../src/model_service/formats/embedding_table.py)
+- **Code:** [`src/components/value_types/table.py`](../../src/components/value_types/table.py)
 
 `embedding_table` v2: one feature row per tile of a slide level.
 
@@ -51,9 +51,9 @@ gather that ends a pipeline; `TableWriter` appends rows as they come.
 
 - **Media type:** `application/vnd.rationai.regions+json; version=1`
 - **File suffix:** `.geojson`
-- **Value type:** none
+- **Value type:** `regions`
 - **Published to EMPAIA by:** no publisher yet
-- **Code:** [`src/model_service/formats/regions.py`](../../src/model_service/formats/regions.py)
+- **Code:** [`src/components/value_types/regions.py`](../../src/components/value_types/regions.py)
 
 `regions` v1: named areas on a slide, such as regions of interest a user drew.
 
@@ -72,7 +72,7 @@ converters write it from the annotations a user drew.
 - **Value type:** `scores`
 - **Made by:** [`stitch`](components.md#stitch-gather)
 - **Published to EMPAIA by:** [`continuous_pixelmap`](components.md#continuous_pixelmap-publisher) as `continuous_pixelmap`
-- **Code:** [`src/model_service/formats/score_grid.py`](../../src/model_service/formats/score_grid.py)
+- **Code:** [`src/components/value_types/scores.py`](../../src/components/value_types/scores.py)
 
 `score_grid` v1: scores, one per cell of a grid laid over a slide level.
 
@@ -101,7 +101,7 @@ it itself. Written by the `stitch` gather that ends a pipeline.
 - **Value type:** `value`
 - **Made by:** no gather yet
 - **Published to EMPAIA by:** [`primitive`](components.md#primitive-publisher) as `bool`, `float`, `integer`, `string`
-- **Code:** [`src/model_service/formats/value.py`](../../src/model_service/formats/value.py)
+- **Code:** [`src/components/value_types/value.py`](../../src/components/value_types/value.py)
 
 `value` v1: one scalar result per slide, e.g. a probability or a class name.
 

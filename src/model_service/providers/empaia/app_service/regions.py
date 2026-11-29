@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field
 
+from components.value_types import regions as regions_format
 from model_service.directories import make_shared_directory
-from model_service.formats import regions as regions_format
 from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
 from model_service.providers.empaia.app_service.responses import (
     EmpaiaResponse,
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
     from shapely.geometry.base import BaseGeometry
 
-    from model_service.formats.regions import Region
+    from components.value_types.regions import Region
     from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
 
 

@@ -7,9 +7,8 @@ from typing import TYPE_CHECKING
 
 from components import Gather
 from components._kinds.slots import EMPAIA_OUTPUTS
-from model_service.formats.known import FORMATS
+from components.value_types import VALUE_TYPES
 from model_service.reference.markdown import GENERATED, code, docstring, facts
-from model_service.value_types import of_format
 
 
 if TYPE_CHECKING:
@@ -30,33 +29,40 @@ def formats_page(registry: Registry) -> str:
         "# Data formats",
         "A data format is a named, versioned file shape that a value type is "
         "written in. A pipeline writes its final value in one, publishers read one, "
-        "and callers open them with the same module under "
-        "`src/model_service/formats/` or the RationAI SDK's `rationai.formats`. "
+        "and callers open them with the value type's module under "
+        "`src/components/value_types/` or the RationAI SDK's `rationai.formats`. "
         "A stored output carries its media type; a reader refuses a version it "
         "doesn't know. `regions` goes the other way: callers send it as an input.",
     ]
-    for name, found in sorted(FORMATS.items()):
-        module = importlib.import_module(found.module)
-        kind = of_format(name)
+    typed = [(t.format, t) for t in VALUE_TYPES.values() if t.format is not None]
+    for found, kind in sorted(typed, key=lambda pair: pair[0].name):
         makers = [
             f"[`{c.name}`](components.md#{c.name}-{c.kind})"
             for c in registry
-            if kind is not None and issubclass(c, Gather) and c.gives.type == kind.name
+            if issubclass(c, Gather) and c.gives.type == kind.name
         ]
         readers = [
             f"[`{c.name}`](components.md#{c.name}-{c.kind}) as "
             + ", ".join(map(code, sorted(c.emits)))
             for c in registry.usable_in(EMPAIA_OUTPUTS)
-            if kind is not None and c.reads_type == kind.name
+            if c.reads_type == kind.name
         ]
-        path = found.module.replace(".", "/")
+        path = kind.module.replace(".", "/")
         rows = [
             ["Media type", code(found.media_type)],
             ["File suffix", code(f".{found.extension}")],
-            ["Value type", code(kind.name) if kind else "none"],
-            *([["Made by", ", ".join(makers) or "no gather yet"]] if kind else []),
+            ["Value type", code(kind.name)],
+            *(
+                [["Made by", ", ".join(makers) or "no gather yet"]]
+                if kind.writer
+                else []
+            ),
             ["Published to EMPAIA by", "; ".join(readers) or "no publisher yet"],
             ["Code", f"[`src/{path}.py`](../../src/{path}.py)"],
         ]
-        parts += [f"## `{name}`", facts(rows), docstring(module)]
+        parts += [
+            f"## `{found.name}`",
+            facts(rows),
+            docstring(importlib.import_module(kind.module)),
+        ]
     return "\n\n".join(parts) + "\n"

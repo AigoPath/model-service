@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 
 from pydantic import TypeAdapter, ValidationError
 
+from components.value_types import scores as score_grid
+from components.value_types import table as embedding_table
 from model_service.contracts.caller_request import RunRequest
 from model_service.contracts.failures import FailureCode
 from model_service.contracts.invocation import INVOCATION, ExecutionContext, InputKind
@@ -13,7 +15,6 @@ from model_service.contracts.pipeline_http import ErrorCode as RunnerErrorCode
 from model_service.contracts.result import RESULT, OutputKind
 from model_service.control_plane.http.errors import ApiErrorCode
 from model_service.control_plane.scheduler.status import ExecutionErrorCode
-from model_service.formats import embedding_table, score_grid
 
 
 INVOCATION_BODY = {

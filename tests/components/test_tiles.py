@@ -20,8 +20,8 @@ from components import Items, Placement, Validity
 from components.splits.tiles import Tiles
 from components.steps.roi import Roi
 from components.steps.tissue_otsu import TissueOtsu
-from model_service.formats import regions
-from model_service.formats.regions import Region
+from components.value_types import regions
+from components.value_types.regions import Region
 from tests.components.helpers import (
     fake_slide,
     position_of,

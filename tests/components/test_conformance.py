@@ -273,7 +273,7 @@ class GathersTwo(Gather):
         (
             DeclaresUnknownType,
             "step `declares_unknown_type`: `takes` is the value type `sparkle`, "
-            "which no module of model_service/value_types declares",
+            "which no module of components/value_types declares",
         ),
         (
             WidensTheBand,

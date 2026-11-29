@@ -17,13 +17,14 @@ import numpy as np
 from rationai.empaia.typing import SlideInfo
 
 from components import EmpaiaOutput
+from components.value_types import scores as score_grid
+from components.value_types import value
 from model_service.contracts.result import RunResult, SharedArtifact
 from model_service.control_plane.scheduler.public import (
     ProviderFinishFailureError,
     ProviderSuccess,
 )
 from model_service.control_plane.scheduler.targets import ExecutionTarget
-from model_service.formats import score_grid, value
 from model_service.providers.empaia.app_service.gateway import EmpaiaGatewayError
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.registry.empaia import publisher

@@ -25,8 +25,8 @@ from components import (
     Value,
 )
 from components._kinds.run_context import TISSUE_MASK
-from model_service.formats import regions
-from model_service.formats.regions import Region
+from components.value_types import regions
+from components.value_types.regions import Region
 from tests.components.helpers.running import fake_values
 from tests.components.helpers.slides import fake_slide, mask_file
 

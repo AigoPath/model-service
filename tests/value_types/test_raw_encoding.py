@@ -6,7 +6,7 @@ import lz4.frame
 import numpy as np
 import pytest
 
-from model_service.value_types import VALUE_TYPES, RawEncoding, get
+from components.value_types import VALUE_TYPES, RawEncoding, get
 
 
 def encoding(name: str) -> RawEncoding:

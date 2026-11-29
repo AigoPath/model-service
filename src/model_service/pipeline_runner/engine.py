@@ -113,8 +113,8 @@ async def run_plan(
                         # The stage that read the previous result is done.
                         _release(held)
                         held = stage.fan.gather
-            artifact = staging.path(plan.kind.file_format().extension)
-            timings.time("output", plan.kind.write, artifact, item)
+            artifact = staging.path(plan.output.format.extension)
+            timings.time("output", plan.output.write, artifact, item)
             _release(held)
             held = None
             written = staging.commit(artifact)

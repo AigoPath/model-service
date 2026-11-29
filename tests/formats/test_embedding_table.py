@@ -9,7 +9,7 @@ import h5py
 import numpy as np
 import pytest
 
-from model_service.formats import embedding_table
+from components.value_types import table as embedding_table
 
 
 if TYPE_CHECKING:

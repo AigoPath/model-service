@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
+    from components.value_types import Format
     from model_service.contracts.json_values import JsonValue
     from model_service.providers.empaia.app_service.gateway import MutationGuard
     from model_service.providers.empaia.app_service.types import DirectAccess
@@ -242,7 +243,7 @@ def _value(path: Path) -> None:
     Args:
         path: Where to write it.
     """
-    from model_service.formats import value
+    from components.value_types import value
 
     value.write(path, 0.5)
 
@@ -253,7 +254,7 @@ def _score_grid(path: Path) -> None:
     Args:
         path: Where to write it.
     """
-    from model_service.formats import score_grid
+    from components.value_types import scores as score_grid
 
     cells = 8
     score_grid.write(
@@ -276,22 +277,19 @@ SAMPLES: dict[str, Callable[[Path], None]] = {
 """A writer of a small file per data format, for publishers to read."""
 
 
-def sample_artifact(format_name: str, directory: Path) -> tuple[Path, str] | None:
+def sample_artifact(found: Format, directory: Path) -> tuple[Path, str] | None:
     """Write a small file of a data format.
 
     Args:
-        format_name: The format, e.g. `score_grid`.
+        found: The format, e.g. `score_grid`'s.
         directory: Where to write it.
 
     Returns:
         The file and its media type, or None if `SAMPLES` has no writer for it.
     """
-    from model_service.formats.known import get_format
-
-    write = SAMPLES.get(format_name)
+    write = SAMPLES.get(found.name)
     if write is None:
         return None
-    known = get_format(format_name)
-    path = directory / f"sample.{known.extension}"
+    path = directory / f"sample.{found.extension}"
     write(path)
-    return path, known.media_type
+    return path, found.media_type

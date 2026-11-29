@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from model_service.value_types.declaration import ValueType
-from model_service.value_types.raw import RawEncoding
+from components.value_types.declaration import ValueType
+from components.value_types.raw import RawEncoding
 
 
 class ImageEncoding(RawEncoding):
@@ -28,7 +28,6 @@ class ImageEncoding(RawEncoding):
 
 
 VALUE_TYPE = ValueType(
-    name="image",
     description=("uint8 RGB pixels, shaped (3, height, width)."),
     raw_encoding=ImageEncoding(),
 )

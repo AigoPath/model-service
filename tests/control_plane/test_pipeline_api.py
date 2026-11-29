@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from components.value_types import scores as score_grid
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
@@ -18,7 +19,6 @@ from model_service.control_plane.scheduler.dispatch import (
     UnknownOutcomeError,
 )
 from model_service.control_plane.synchronous_runs import SynchronousPipelineService
-from model_service.formats import score_grid
 from tests.support.paths import CATALOG as CATALOG_DIR
 from tests.support.paths import RATIONAI_TEST
 

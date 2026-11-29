@@ -56,7 +56,7 @@ from components import (
     Validity,
     Value,
 )
-from model_service.value_types import VALUE_TYPES
+from components.value_types import VALUE_TYPES
 from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
 from tests.components.helpers.running import fake_values, run_component
@@ -173,7 +173,7 @@ def _unknown_types(component: type[Component], declared: dict[str, Value]) -> li
     """
     return [
         f"`{what}` is the value type `{value.type}`, which no module of "
-        "model_service/value_types declares"
+        "components/value_types declares"
         for what, value in declared.items()
         if value.type is not None and value.type not in VALUE_TYPES
     ]
@@ -442,7 +442,7 @@ def _publisher(publisher: Publisher, work_dir: Path) -> list[str]:
     if sample is None:
         return [
             *failures,
-            f"tests.components.helpers.empaia.SAMPLES has no `{kind.format}` "
+            f"tests.components.helpers.empaia.SAMPLES has no `{kind.format.name}` "
             "file to publish; add a writer for the format",
         ]
     artifact, media_type = sample

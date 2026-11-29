@@ -20,6 +20,8 @@ import pytest
 from ratiopath.openslide import OpenSlide
 from shapely.geometry import box
 
+from components.value_types import regions
+from components.value_types import scores as score_grid
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.failures import FailureCode, InvalidInvocation, RunFailure
@@ -29,7 +31,6 @@ from model_service.contracts.invocation import (
     SharedPathInput,
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.formats import regions, score_grid
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.input_access import InputAccess, InputAccessFactory

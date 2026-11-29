@@ -20,16 +20,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from model_service.value_types import ValueTypeError, get
+from components.value_types import VALUE_TYPES
 
 
 if TYPE_CHECKING:
-    from components import Value
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from components import Items, Value
+    from components.value_types import Format
     from model_service.catalog import chain
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
-    from model_service.formats.media_type import Format
-    from model_service.value_types import ValueType
 
 
 PATH: YamlPath = ("output",)
@@ -42,17 +44,14 @@ class PipelineOutput:
     Attributes:
         name: The output's name, also its artifact's name.
         value: The final value, one item, with every size the catalog knows.
-        value_type: The value type of the final value, which has a file format.
+        format: The data format of the file it is written in.
+        write: Writes the final item in `format`, as its value type does.
     """
 
     name: str
     value: Value
-    value_type: ValueType
-
-    @property
-    def format(self) -> Format:
-        """The data format of the file it is written in."""
-        return self.value_type.file_format()
+    format: Format
+    write: Callable[[Path, Items], None]
 
 
 def check(ctx: ResolveContext, name: str, end: chain.End) -> PipelineOutput | None:
@@ -67,13 +66,13 @@ def check(ctx: ResolveContext, name: str, end: chain.End) -> PipelineOutput | No
         The output, or None after an error.
     """
     value = end.value
-    value_type = _written_type(value)
+    value_type = VALUE_TYPES.get(value.type) if value.type else None
     if value.count != "one":
         why = "many items, and a file holds one"
-    elif value_type is None:
+    elif value_type is None or value_type.format is None or value_type.writer is None:
         why = f"and the value type `{value.type}` has no data format"
     else:
-        return PipelineOutput(name, value, value_type)
+        return PipelineOutput(name, value, value_type.format, value_type.writer)
     ctx.error(
         PATH,
         f"`output: {name}` cannot be written: {end.giver} gives {value}, {why}",
@@ -82,21 +81,3 @@ def check(ctx: ResolveContext, name: str, end: chain.End) -> PipelineOutput | No
         "end the steps with a gather such as `stitch` or `stack`",
     )
     return None
-
-
-def _written_type(value: Value) -> ValueType | None:
-    """The value type of a final value, if it is written in a data format.
-
-    Args:
-        value: The final value.
-
-    Returns:
-        Its type, or None for a value of any type or of a type without a format.
-    """
-    if value.type is None:
-        return None
-    try:
-        value_type = get(value.type)
-    except ValueTypeError:
-        return None
-    return value_type if value_type.format is not None else None

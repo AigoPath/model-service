@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from PIL import Image
 
-from model_service.formats import score_grid
+from components.value_types import scores as score_grid
 from model_service.providers.empaia.app_service.gateway import EmpaiaGateway
 
 

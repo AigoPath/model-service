@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from model_service.value_types.declaration import ValueType
-from model_service.value_types.raw import RawEncoding, RawReply
+from components.value_types.declaration import ValueType
+from components.value_types.raw import RawEncoding, RawReply
 
 
 if TYPE_CHECKING:
@@ -52,7 +52,6 @@ class EmbeddingEncoding(RawEncoding):
 
 
 VALUE_TYPE = ValueType(
-    name="embedding",
     description=(
         "A feature vector, or one vector per summary; it carries the "
         "producing model's ID and summary names."

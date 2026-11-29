@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from model_service.formats import score_grid
+from components.value_types import scores as score_grid
 
 
 if TYPE_CHECKING:

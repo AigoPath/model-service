@@ -12,7 +12,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from components import Commit, EmpaiaOutput, Publisher
-from model_service.formats import value
+from components.value_types import value
 
 
 if TYPE_CHECKING:
