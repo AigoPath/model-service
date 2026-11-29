@@ -6,7 +6,6 @@ application, called through `infer` and `describe`.
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
@@ -97,8 +96,8 @@ def model_call(
         handle: The model's handle.
 
     Returns:
-        A function from the values the model takes to the values it gives:
-        its output, float32, in the declared shape.
+        A function from a batch of one value the model takes to the value it
+        gives: its output, float32, in the declared shape.
 
     Raises:
         RunFailure: From the returned function: `model_failed` (retryable)
@@ -155,19 +154,15 @@ def model_call(
         return checked
 
     async def call(values: np.ndarray) -> np.ndarray:
-        """Infer every tile's value, one call each.
+        """Infer one tile's value; the runner maps one key at a time.
 
         Args:
-            values: The values the model takes, one per tile.
+            values: The value the model takes, as a batch of one.
 
         Returns:
-            The model's outputs, float32, one per tile.
+            The model's output, float32, as a batch of one.
         """
-        # A single tile skips gather, so its call is awaited directly.
-        if len(values) == 1:
-            outputs = [await infer(values[0])]
-        else:
-            outputs = list(await asyncio.gather(*(infer(v) for v in values)))
-        return np.stack(outputs).astype(np.float32, copy=False)
+        (value,) = values
+        return (await infer(value))[np.newaxis].astype(np.float32, copy=False)
 
     return call
