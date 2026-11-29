@@ -8,8 +8,8 @@ file's decoded content, which `tests/fixtures/golden/<case>/<output>.npz`
 holds exactly. Files are compared by what they say, so a rewritten pipeline
 file that writes the same files passes unchanged.
 
-Regenerate the fixtures after a change that should alter them:
-`uv run python -m tests.support.golden [<case name> ...]`.
+Regenerate fixtures only for an intended output change, and only the cases
+it should change: `uv run python -m tests.support.golden [<case name> ...]`.
 """
 
 from __future__ import annotations
@@ -59,8 +59,10 @@ GLASS = ((2400, 0, 3040, 2280), (0, 1800, 1200, 2280))
 # Quadrilateral in level-0 pixels, partly over tiles, partly over glass.
 REGION = Polygon([(300, 200), (1900, 350), (1700, 1500), (500, 1300)])
 
-# A `tissue_mask` of 32 px blocks of level 0: every block that touches no glass.
+# A `tissue_mask` of 32 px blocks of level 0: the blocks inside `MASK_KEEP`,
+# an island far smaller than the tissue that tissue detection finds.
 MASK_BLOCK = 32
+MASK_KEEP = (640, 320, 1600, 1280)
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,7 @@ CASES = (
 
 
 def tissue_mask(path: Path) -> Path:
-    """Write the mask of the slide's tissue a caller would give as `tissue_mask`.
+    """Write the `tissue_mask` a caller gives: the blocks of `MASK_KEEP`.
 
     Args:
         path: Where to write the mask.
@@ -101,12 +103,9 @@ def tissue_mask(path: Path) -> Path:
     Returns:
         The path written.
     """
-    keep = np.ones((2280 // MASK_BLOCK, 3040 // MASK_BLOCK), bool)
-    for x0, y0, x1, y1 in GLASS:
-        keep[
-            y0 // MASK_BLOCK : -(-y1 // MASK_BLOCK),
-            x0 // MASK_BLOCK : -(-x1 // MASK_BLOCK),
-        ] = False
+    keep = np.zeros((2280 // MASK_BLOCK, 3040 // MASK_BLOCK), bool)
+    x0, y0, x1, y1 = (c // MASK_BLOCK for c in MASK_KEEP)
+    keep[y0:y1, x0:x1] = True
     return mask_file(path, keep)
 
 
