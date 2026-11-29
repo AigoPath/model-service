@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from components._kinds.component import NAME
+from components import NAME
 from model_service.catalog.errors import render_path
 from model_service.catalog.schema import ParameterRef
 from model_service.catalog.validation import problems

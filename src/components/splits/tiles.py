@@ -14,11 +14,16 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from components import Contract, Cut, Grid, Items, Split, Value
-from components._kinds.tiling import (
+from components import (
+    Contract,
+    Cut,
+    Grid,
+    Items,
+    Split,
     StrideFraction,
     TileGeometryOptions,
     ValidFraction,
+    Value,
 )
 
 

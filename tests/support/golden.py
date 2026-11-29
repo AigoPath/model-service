@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from shapely.geometry import Polygon
 
-from components._kinds.run_context import TISSUE_MASK
+from components import TISSUE_MASK
 from components.value_types import regions
 from components.value_types import scores as score_grid
 from components.value_types import table as embedding_table

@@ -63,7 +63,7 @@ from tests.components.helpers.running import fake_values, run_component
 
 
 if TYPE_CHECKING:
-    from components._kinds.component import Component
+    from components import Component
 
 
 # A band no step gives by chance, to tell whether a step passed its own on.

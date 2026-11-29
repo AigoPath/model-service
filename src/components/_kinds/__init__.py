@@ -24,7 +24,7 @@ import its kind without loading the service.
 """
 
 from components._kinds.chained import Chained, Contract
-from components._kinds.component import Component
+from components._kinds.component import NAME, Component
 from components._kinds.converter import EmpaiaInput, InputConverter
 from components._kinds.gather import Gather
 from components._kinds.items import (
@@ -45,7 +45,7 @@ from components._kinds.publisher import (
     Publisher,
     PublisherOptions,
 )
-from components._kinds.run_context import RunContext
+from components._kinds.run_context import REGION_OF_INTEREST, TISSUE_MASK, RunContext
 from components._kinds.runtime import (
     BatchFunction,
     Runtime,
@@ -54,7 +54,11 @@ from components._kinds.runtime import (
 from components._kinds.slots import Slot
 from components._kinds.split import Cut, Split
 from components._kinds.step import MapStep, Step
-from components._kinds.tiling import TileGeometryOptions
+from components._kinds.tiling import (
+    StrideFraction,
+    TileGeometryOptions,
+    ValidFraction,
+)
 from components._kinds.validity import Validity
 from components._kinds.values import Dim, Value
 
@@ -71,6 +75,9 @@ KINDS = (
 
 __all__ = [
     "KINDS",
+    "NAME",
+    "REGION_OF_INTEREST",
+    "TISSUE_MASK",
     "BatchFunction",
     "Chained",
     "Commit",
@@ -100,7 +107,9 @@ __all__ = [
     "Slot",
     "Split",
     "Step",
+    "StrideFraction",
     "TileGeometryOptions",
+    "ValidFraction",
     "Validity",
     "Value",
     "fits_summaries",

@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
     from numpy.typing import NDArray
 
-    from components._kinds.items import Items
+    from components import Items
     from components.value_types.raw import RawReply
 
 

@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from pydantic import Field
 
-from components import Options
-from components._kinds.run_context import REGION_OF_INTEREST
+from components import REGION_OF_INTEREST, Options
 from components.steps._narrowing import SlideNarrowing
 
 

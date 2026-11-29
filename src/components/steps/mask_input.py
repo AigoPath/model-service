@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from components._kinds.run_context import TISSUE_MASK
+from components import TISSUE_MASK
 from components.steps._narrowing import SlideNarrowing
 
 

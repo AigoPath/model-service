@@ -5,8 +5,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING
 
-from components import Gather
-from components._kinds.slots import EMPAIA_OUTPUTS
+from components import Gather, slots
 from components.value_types import VALUE_TYPES
 from model_service.reference.markdown import GENERATED, code, docstring, facts
 
@@ -44,7 +43,7 @@ def formats_page(registry: Registry) -> str:
         readers = [
             f"[`{c.name}`](components.md#{c.name}-{c.kind}) as "
             + ", ".join(map(code, sorted(c.emits)))
-            for c in registry.usable_in(EMPAIA_OUTPUTS)
+            for c in registry.usable_in(slots.EMPAIA_OUTPUTS)
             if c.reads_type == kind.name
         ]
         path = kind.module.replace(".", "/")

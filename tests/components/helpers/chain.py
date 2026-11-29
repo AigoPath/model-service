@@ -15,6 +15,7 @@ import numpy as np
 from shapely import box
 
 from components import (
+    TISSUE_MASK,
     Gather,
     Grid,
     Items,
@@ -24,7 +25,6 @@ from components import (
     Split,
     Value,
 )
-from components._kinds.run_context import TISSUE_MASK
 from components.value_types import regions
 from components.value_types.regions import Region
 from tests.components.helpers.running import fake_values

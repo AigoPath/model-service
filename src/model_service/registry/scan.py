@@ -13,14 +13,13 @@ import pkgutil
 from functools import cache
 from typing import TYPE_CHECKING
 
-from components import KINDS
-from components._kinds.component import Component
+from components import KINDS, Component
 
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from components._kinds.slots import Slot
+    from components import Slot
 
 
 DEFAULT_PACKAGE = "components"

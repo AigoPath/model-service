@@ -18,8 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from components._kinds.component import Component
-    from components._kinds.slots import Slot
+    from components import Component, Slot
     from model_service.registry import Registry
 
 

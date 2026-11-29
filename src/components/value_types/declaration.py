@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from components._kinds.items import Items
+    from components import Items
     from components.value_types.raw import RawEncoding
 
 

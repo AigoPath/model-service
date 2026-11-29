@@ -10,7 +10,7 @@ from components import Step, Value
 
 
 if TYPE_CHECKING:
-    from components._kinds.component import Component
+    from components import Component
 
 
 def fake_values(value: Value, items: int, seed: int = 0) -> np.ndarray:

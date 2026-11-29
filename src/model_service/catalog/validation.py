@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Tag
 
-from components._kinds.problems import Problem
+from components import Problem
 from model_service.catalog.errors import render_path
 
 

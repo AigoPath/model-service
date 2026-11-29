@@ -32,6 +32,9 @@ its types.
 
 from components._kinds import (
     KINDS,
+    NAME,
+    REGION_OF_INTEREST,
+    TISSUE_MASK,
     BatchFunction,
     Chained,
     Commit,
@@ -61,7 +64,9 @@ from components._kinds import (
     Slot,
     Split,
     Step,
+    StrideFraction,
     TileGeometryOptions,
+    ValidFraction,
     Validity,
     Value,
     fits_summaries,
@@ -72,6 +77,9 @@ from components._kinds import (
 
 __all__ = [
     "KINDS",
+    "NAME",
+    "REGION_OF_INTEREST",
+    "TISSUE_MASK",
     "BatchFunction",
     "Chained",
     "Commit",
@@ -101,7 +109,9 @@ __all__ = [
     "Slot",
     "Split",
     "Step",
+    "StrideFraction",
     "TileGeometryOptions",
+    "ValidFraction",
     "Validity",
     "Value",
     "fits_summaries",

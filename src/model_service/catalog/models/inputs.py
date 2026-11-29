@@ -17,7 +17,7 @@ from model_service.catalog.models.block import Block
 
 
 if TYPE_CHECKING:
-    from components._kinds.values import Dim
+    from components import Dim
 
 
 class _Input(Block):

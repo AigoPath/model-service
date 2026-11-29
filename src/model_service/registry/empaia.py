@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from components import InputConverter, Publisher
-from components._kinds.slots import EMPAIA_INPUTS, EMPAIA_OUTPUTS
+from components import InputConverter, Publisher, slots
 from model_service.registry import default_registry
 
 
@@ -37,7 +36,7 @@ def converters_for(
     Returns:
         The matching converter classes.
     """
-    found = (registry or default_registry()).usable_in(EMPAIA_INPUTS)
+    found = (registry or default_registry()).usable_in(slots.EMPAIA_INPUTS)
     return [c for c in found if c.ead_type == ead_type]
 
 
@@ -54,7 +53,7 @@ def publishers_for(
     Returns:
         The matching publisher classes.
     """
-    found = (registry or default_registry()).usable_in(EMPAIA_OUTPUTS)
+    found = (registry or default_registry()).usable_in(slots.EMPAIA_OUTPUTS)
     return [c for c in found if c.reads_type == value_type and ead_type in c.emits]
 
 

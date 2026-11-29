@@ -26,8 +26,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, create_model
 
-from components import slots
-from components._kinds.component import NAME
+from components import NAME, slots
 from model_service.catalog import chain
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.pipelines import checks, output, parameters, references

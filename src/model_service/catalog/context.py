@@ -22,8 +22,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from components._kinds.component import Component
-    from components._kinds.slots import Slot
+    from components import Component, Slot
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.models import Model
     from model_service.registry import Registry
