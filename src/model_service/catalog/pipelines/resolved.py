@@ -10,8 +10,10 @@ its declaration and digest, and a digest over all of it:
 {
   "id": "prostate-heatmap",
   "summary": "...",
-  "parameters": {"stride_fraction": 0.5, "skip_background": true, ...},
+  "parameters": {"stride_fraction": 0.5, "min_valid_fraction": 0.0, ...},
   "steps": [
+    {"use": "tissue_otsu"},
+    {"use": "roi", "required": false},
     {"use": "tiles", "tile_size": 512, "mpp": 0.468, "stride_fraction": 0.5, ...},
     {"model": "prostate-classifier-1"},
     {"use": "stitch", "mpp": null}

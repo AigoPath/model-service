@@ -1,9 +1,10 @@
-"""`tiles`: the tiles of a slide, of regions and of maps.
+"""`tiles`: the tiles of a slide and of maps.
 
 The slide cases cut `fake_slide` and `positional_slide` and check what must hold
-of any cut; the exact tiles are pinned by the golden outputs. The other two modes
-are checked against tile sets worked out by hand from polygons and masks at
-known places.
+of any cut; the exact tiles are pinned by the golden outputs. Which tiles pass is
+the validity band's call: the narrowing steps (`tissue_otsu`, `roi`) put the
+band on the slide before `tiles`, and the cases here check tile sets against
+the band worked out by hand from masks and polygons at known places.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from shapely import box
 
 from components import Items, Placement, Validity, Value
 from components.splits.tiles import Tiles
+from components.steps.roi import Roi
+from components.steps.tissue_otsu import TissueOtsu
 from model_service.formats import regions
 from model_service.formats.regions import Region
 from tests.components.helpers import (
@@ -55,11 +58,23 @@ def pyramid(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def cut_slide(
-    tmp_path: Path, slide: Path, options: dict[str, Any], roi: Path | None = None
+    tmp_path: Path,
+    slide: Path,
+    options: dict[str, Any],
+    roi: Path | None = None,
+    tissue: bool = False,
 ) -> Any:
-    """Cut a slide with `tiles` and the options."""
+    """Cut a slide with `tiles` and the options, after the narrowing steps asked for."""
     inputs = {"slide": slide} | ({"region_of_interest": roi} if roi else {})
-    return run_split(Tiles.from_options(options), inputs, tmp_path)  # type: ignore[arg-type]
+    narrowing = [TissueOtsu.from_options({})] if tissue else []
+    if roi:
+        narrowing.append(Roi.from_options({"required": True}))
+    return run_split(
+        Tiles.from_options(options),  # type: ignore[arg-type]
+        inputs,
+        tmp_path,
+        narrowing=narrowing,  # type: ignore[arg-type]
+    )
 
 
 def assert_consistent(cut: Any) -> None:
@@ -76,6 +91,7 @@ def assert_consistent(cut: Any) -> None:
             grid.tile_extent[0],
             grid.tile_extent[1],
             grid.downsample,
+            level_size=grid.extent,
         )
 
 
@@ -83,17 +99,17 @@ def assert_consistent(cut: Any) -> None:
     "options",
     [
         {"tile_size": 64, "mpp": 0.5},
-        {"tile_size": 64, "mpp": 0.5, "skip_background": False},
         {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3},
-        {"tile_size": 64, "mpp": 0.5, "min_tissue_fraction": 0.5},
+        {"tile_size": 64, "mpp": 0.5, "min_valid_fraction": 0.5},
         {"tile_size": 300, "mpp": 0.5},
     ],
     ids=str,
 )
+@pytest.mark.parametrize("tissue", [False, True])
 def test_tiles_of_a_slide_on_a_tissue_slide_are_consistent(
-    tmp_path: Path, tissue_slide: Path, options: dict[str, Any]
+    tmp_path: Path, tissue_slide: Path, options: dict[str, Any], tissue: bool
 ) -> None:
-    cut = cut_slide(tmp_path, tissue_slide, options)
+    cut = cut_slide(tmp_path, tissue_slide, options, tissue=tissue)
 
     assert_consistent(cut)
     assert len(cut.items) > 0
@@ -104,21 +120,22 @@ def test_tiles_of_a_slide_on_a_tissue_slide_are_consistent(
     [
         {"tile_size": 256, "mpp": 0.25, "stride_fraction": 0.5},
         {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.4},
-        {"tile_size": 128, "mpp": 1.0, "min_tissue_fraction": 0.25},
+        {"tile_size": 128, "mpp": 1.0, "min_valid_fraction": 0.25},
         {"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.7},
-        {"tile_size": 3500, "mpp": 0.25, "skip_background": False},
+        {"tile_size": 3500, "mpp": 0.25},
     ],
     ids=str,
 )
-def test_tiles_of_a_slide_skip_the_glass_of_a_pyramid(
+def test_tiles_of_a_slide_skip_the_glass_of_a_pyramid_once_tissue_is_found(
     tmp_path: Path, pyramid: Path, options: dict[str, Any]
 ) -> None:
-    cut = cut_slide(tmp_path, pyramid, options)
+    cut = cut_slide(tmp_path, pyramid, options, tissue=True)
 
     assert_consistent(cut)
     assert len(cut.items) > 0
     if options["tile_size"] < 1000:
         assert len(cut.items) < len(cut.keys)
+        assert len(cut_slide(tmp_path, pyramid, options).items) == len(cut.keys)
 
 
 @pytest.mark.parametrize(
@@ -171,7 +188,6 @@ def test_the_stride_is_a_share_of_the_tile_rounded_and_at_least_one_pixel(
         "tile_size": tile_size,
         "mpp": 0.5,
         "stride_fraction": fraction,
-        "skip_background": False,
     }
 
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
@@ -182,7 +198,7 @@ def test_the_stride_is_a_share_of_the_tile_rounded_and_at_least_one_pixel(
 def test_the_grid_covers_a_tile_even_when_the_slide_is_smaller(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 400, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 400, "mpp": 0.5}
 
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
 
@@ -194,7 +210,7 @@ def test_the_grid_covers_a_tile_even_when_the_slide_is_smaller(
 def test_a_tile_reads_the_pixels_at_its_key_and_placement(
     tmp_path: Path, plain: Path
 ) -> None:
-    options = {"tile_size": 128, "mpp": 0.25, "skip_background": False}
+    options = {"tile_size": 128, "mpp": 0.25}
 
     cut = run_split(Tiles.from_options(options), {"slide": plain}, tmp_path)  # type: ignore[arg-type]
 
@@ -205,116 +221,24 @@ def test_a_tile_reads_the_pixels_at_its_key_and_placement(
         strict=True,
     ):
         assert position_of(tile[:, 0, 0]).tolist() == [key[-1], key[-2]]
-        assert placement == Placement(0, key[-1], key[-2], 128, 128, 1.0)
+        assert placement == Placement(
+            0, key[-1], key[-2], 128, 128, 1.0, level_size=(3040, 2280)
+        )
 
 
 def test_a_tile_of_a_coarser_level_is_placed_in_that_levels_pixels(
     tmp_path: Path, plain: Path
 ) -> None:
-    options = {"tile_size": 128, "mpp": 0.475, "skip_background": False}
+    options = {"tile_size": 128, "mpp": 0.475}
 
     cut = run_split(Tiles.from_options(options), {"slide": plain}, tmp_path)  # type: ignore[arg-type]
 
     placement = cut.items.placements[5]
     key = cut.items.keys[5]
-    assert placement == Placement(1, key[-1], key[-2], 128, 128, 1.9)
+    assert placement == Placement(
+        1, key[-1], key[-2], 128, 128, 1.9, level_size=(1600, 1200)
+    )
     assert placement.origin_level0 == pytest.approx((key[-1] * 1.9, key[-2] * 1.9))
-
-
-# Level-0 tiles of 256 px with no overlap: corners at multiples of 256, 12 columns, 9 rows.
-FLAT = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0, "skip_background": False}
-
-
-def regions_item(*shapes: Any) -> Items:
-    return Items.one(
-        tuple(Region(f"r{i}", shape) for i, shape in enumerate(shapes)),
-        Placement(0, 0, 0, 3040, 2280, 1.0),
-    )
-
-
-def corners(cut: Any) -> list[tuple[int, int]]:
-    return [(k[-1], k[-2]) for k in cut.items.keys]
-
-
-REGIONS = Value("regions", "object", (), "one")
-
-
-def test_tiles_of_regions_are_those_that_overlap_a_region_by_some_area(
-    tmp_path: Path, pyramid: Path
-) -> None:
-    cut = run_split(
-        Tiles.from_options(FLAT),  # type: ignore[arg-type]
-        {"slide": pyramid},
-        tmp_path,
-        regions_item(box(300, 300, 700, 500), box(1024, 1024, 1280, 1280)),
-        REGIONS,
-    )
-
-    assert corners(cut) == [(256, 256), (512, 256), (1024, 1024)]
-    assert len(cut.keys) == 12 * 9
-
-
-def test_a_tile_that_only_touches_a_region_is_not_in_it(
-    tmp_path: Path, pyramid: Path
-) -> None:
-    cut = run_split(
-        Tiles.from_options(FLAT),  # type: ignore[arg-type]
-        {"slide": pyramid},
-        tmp_path,
-        regions_item(box(512, 0, 768, 256)),
-        REGIONS,
-    )
-
-    assert corners(cut) == [(512, 0)]
-
-
-def test_tiles_of_regions_inside_a_region_of_interest_are_in_both(
-    tmp_path: Path, pyramid: Path
-) -> None:
-    roi = write_regions(tmp_path / "roi.geojson", box(500, 500, 3000, 2200))
-    cut = run_split(
-        Tiles.from_options(FLAT),  # type: ignore[arg-type]
-        {"slide": pyramid, "region_of_interest": roi},
-        tmp_path,
-        regions_item(box(0, 0, 1000, 1000)),
-        REGIONS,
-    )
-
-    assert corners(cut) == [(x, y) for y in (256, 512, 768) for x in (256, 512, 768)]
-
-
-def test_a_tile_touching_a_region_and_the_region_of_interest_apart_is_out(
-    tmp_path: Path, pyramid: Path
-) -> None:
-    roi = write_regions(tmp_path / "roi.geojson", box(150, 150, 200, 200))
-    cut = run_split(
-        Tiles.from_options(FLAT),  # type: ignore[arg-type]
-        {"slide": pyramid, "region_of_interest": roi},
-        tmp_path,
-        regions_item(box(0, 0, 100, 100)),
-        REGIONS,
-    )
-
-    assert corners(cut) == []
-
-
-def test_tiles_of_regions_skip_background_like_tiles_of_a_slide(
-    tmp_path: Path, pyramid: Path
-) -> None:
-    options = FLAT | {"skip_background": True}
-    item = regions_item(box(0, 0, 1280, 1280))
-
-    cut = run_split(
-        Tiles.from_options(options),  # type: ignore[arg-type]
-        {"slide": pyramid},
-        tmp_path,
-        item,
-        REGIONS,
-    )
-
-    # The first 900 px of the slide are glass: tiles inside it have no tissue.
-    assert (0, 0) not in corners(cut)
-    assert (1024, 1024) in corners(cut)
 
 
 MAP_CELLS = 0.5
@@ -327,12 +251,7 @@ def image_map(width: int, height: int) -> Items:
     return Items.one(cells, placement)
 
 
-MAP_OPTIONS = {
-    "tile_size": 16,
-    "mpp": 0.5,
-    "stride_fraction": 1.0,
-    "skip_background": False,
-}
+MAP_OPTIONS = {"tile_size": 16, "mpp": 0.5, "stride_fraction": 1.0}
 
 
 def test_tiles_of_an_image_map_are_its_windows_placed_in_slide_coordinates(
@@ -391,6 +310,55 @@ def test_tiles_of_a_scores_map_skip_those_with_no_scored_cell(
     assert cut.items.values[1][:, 14:, :].max() == 0.0
 
 
+def test_tiles_of_a_map_need_a_cell_that_is_scored_and_valid_in_its_band(
+    tmp_path: Path, tissue_slide: Path
+) -> None:
+    # Cells are 2 level pixels, so the band's raster of 4 level pixels a pixel
+    # is two cells wide. Tiles are 16 cells: columns 0:16, 16:32, 32:40.
+    scored = np.zeros((30, 40), bool)
+    scored[3, 20] = scored[3, 5] = scored[29, 39] = True
+    valid = np.zeros((15, 20), bool)
+    valid[:, 8:] = True  # cells from column 16 on
+    band = Validity().narrow_raster(valid, Placement(0, 0, 0, 80, 60, 1.0))
+    item = Items.one(
+        np.full((1, 30, 40), 0.5, np.float32),
+        Placement(0, 0, 0, 80, 60, 1.0, MAP_CELLS),
+        meta={"scored": scored},
+        validity=band,
+    )
+
+    cut = run_split(
+        Tiles.from_options(MAP_OPTIONS),  # type: ignore[arg-type]
+        {"slide": tissue_slide},
+        tmp_path,
+        item,
+        Value("scores", "float32", (1, 30, 40), "one", resolution=0.5),
+    )
+
+    # (0, 0) holds a scored cell the band rules out; (0, 16) and (16, 32) hold one it keeps.
+    assert [(k[-2], k[-1]) for k in cut.items.keys] == [(0, 16), (16, 32)]
+    assert cut.items.validity is band
+
+
+def test_tiles_of_a_map_without_scored_cells_follow_the_band_alone(
+    tmp_path: Path, tissue_slide: Path
+) -> None:
+    band = Validity().narrow_regions([box(0, 0, 40, 30)])
+    mapped = image_map(40, 30)
+    item = Items(mapped.keys, mapped.values, mapped.placements, validity=band)
+
+    cut = run_split(
+        Tiles.from_options(MAP_OPTIONS),  # type: ignore[arg-type]
+        {"slide": tissue_slide},
+        tmp_path,
+        item,
+        Value("image", "uint8", (3, 30, 40), "one", resolution=0.5),
+    )
+
+    # The box is cells 0:20 across and 0:15 down: tiles (0, 0) and (0, 16).
+    assert [(k[-2], k[-1]) for k in cut.items.keys] == [(0, 0), (0, 16)]
+
+
 def test_tiles_of_a_map_key_after_the_maps_own_key(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
@@ -415,15 +383,10 @@ BAND = Validity().narrow_regions([box(0, 0, 10, 10)])
 def test_every_tile_carries_the_band_of_the_item_it_was_cut_from(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 16, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 16, "mpp": 0.5}
     slide = Items.one(None, Placement(0, 0, 0, 256, 256, 1.0), validity=BAND)
     mapped = image_map(40, 30)
     on_map = Items(mapped.keys, mapped.values, mapped.placements, validity=BAND)
-    over_regions = Items.one(
-        np.array([(Region("r", box(0, 0, 50, 50)),)], dtype=object)[0],
-        Placement(0, 0, 0, 256, 256, 1.0),
-        validity=BAND,
-    )
     cuts = [
         run_split(
             Tiles.from_options(options), {"slide": tissue_slide}, tmp_path, slide
@@ -434,13 +397,6 @@ def test_every_tile_carries_the_band_of_the_item_it_was_cut_from(
             tmp_path,
             on_map,
             Value("image", "uint8", (3, 30, 40), "one", resolution=0.5),
-        ),
-        run_split(
-            Tiles.from_options(options),  # type: ignore[arg-type]
-            {"slide": tissue_slide},
-            tmp_path,
-            over_regions,
-            REGIONS,
         ),
     ]
 
@@ -457,12 +413,7 @@ def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
     valid[:, :100] = True
     band = Validity().narrow_raster(valid, Placement(0, 0, 0, 3040, 2280, 1.0))
     slide = Items.one(None, Placement(0, 0, 0, 3040, 2280, 1.0), validity=band)
-    options = {
-        "tile_size": 256,
-        "mpp": 0.25,
-        "stride_fraction": 1.0,
-        "skip_background": False,
-    }
+    options = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
 
     cut = run_split(Tiles.from_options(options), {"slide": plain}, tmp_path, slide)  # type: ignore[arg-type]
 
@@ -474,12 +425,7 @@ def test_a_band_narrowed_before_the_split_decides_which_tiles_are_cut(
 def test_the_tiles_of_a_slide_are_keyed_by_row_then_column(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {
-        "tile_size": 128,
-        "mpp": 0.5,
-        "stride_fraction": 1.0,
-        "skip_background": False,
-    }
+    options = {"tile_size": 128, "mpp": 0.5, "stride_fraction": 1.0}
 
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
 

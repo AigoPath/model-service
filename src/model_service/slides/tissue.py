@@ -5,7 +5,8 @@ opening) on the level ratiopath's `read_tile` reads, with transparent regions
 (e.g. in MIRAX slides) composited onto white. Multi-Otsu treats only the
 brightest class as glass, so on a slide with little tissue and a large white
 fill, real glass can come out as tissue: filtering then skips less, it never
-drops tissue. This is a stopgap until QC publishes tissue masks.
+drops tissue. This is a stopgap until QC publishes tissue masks; the
+`tissue_otsu` step runs it.
 """
 
 from __future__ import annotations
@@ -36,14 +37,11 @@ class TissueMask:
 
     Attributes:
         pixels: True where a pixel is tissue.
+        level: The slide level the pixels belong to.
     """
 
     pixels: NDArray[np.bool_]
-
-    @property
-    def fraction(self) -> float:
-        """Share of the level's pixels that are tissue, in [0, 1]."""
-        return float(self.pixels.mean())
+    level: int
 
 
 def find_tissue(slide: OpenSlide) -> TissueMask:
@@ -64,7 +62,7 @@ def find_tissue(slide: OpenSlide) -> TissueMask:
     if width * height > MAX_PIXELS:
         raise InvalidInvocation(
             f"the slide has no level near {TISSUE_MPP} µm/px for tissue detection "
-            f"(closest is {width}x{height} px); run with skip_background=false"
+            f"(closest is {width}x{height} px); use a pipeline without tissue detection"
         )
     rgb = slide.read_tile(0, 0, width, height, level)
     image = pyvips.Image.new_from_array(rgb).copy(interpretation="srgb")
@@ -73,6 +71,6 @@ def find_tissue(slide: OpenSlide) -> TissueMask:
     except ValueError as error:  # multi-Otsu needs at least four grey values
         raise InvalidInvocation(
             "the slide is too uniform for tissue detection; "
-            "run with skip_background=false"
+            "use a pipeline without tissue detection"
         ) from error
-    return TissueMask(mask.numpy() > 0)
+    return TissueMask(mask.numpy() > 0, level)

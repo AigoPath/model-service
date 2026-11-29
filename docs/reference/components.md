@@ -186,6 +186,25 @@ the class token and the patch tokens, without the registers (`unreduced`).
 | --- | --- | --- | --- |
 | `registers` | integer ≥ 0 | `0` | Register tokens after the class token, left out of the mean and of unpooled tokens (Virchow2 has 4). |
 
+### `mask_input` (step)
+
+Narrows the band to a mask given as the run input `tissue_mask`.
+
+`steps: [mask_input, tiles, <model>]` tiles the slide only where a mask
+made elsewhere (by QC, by an earlier job, by hand) says yes. The input is
+a pyramidal image over the whole slide, and any non-zero pixel means
+keep. The level read is the one closest in size to the slide's coarse
+tissue level, the level `tissue_otsu` works on, so a mask of any
+resolution can be used. The run must give the input.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: mask_input}`
+- **Takes:** `slide object (one item)`
+- **Gives:** `slide object (one item)`
+- **Inputs (example options):** `tissue_mask` (required)
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/steps/mask_input.py`](../../src/components/steps/mask_input.py)
+
 ### `normalize` (step)
 
 Turns uint8 RGB tiles into the float32 input most PyTorch models expect.
@@ -249,6 +268,50 @@ for bit; Pillow must be installed where the step runs.
 | `size` | integer > 0 | required | The shorter edge after resizing, in pixels; the longer edge keeps the aspect ratio, so a square tile becomes `size` x `size`. |
 | `interpolation` | `bilinear` or `bicubic` or `nearest` | `bilinear` | The resampling filter: `bilinear`, `bicubic` or `nearest`. |
 
+### `roi` (step)
+
+Narrows the band to the regions of interest the run was given.
+
+`steps: [roi, tiles, <model>]` cuts only tiles that share some area with
+a drawn region. With `required: true` the run must give regions; without
+it a run that gives none is not narrowed. A file of zero regions leaves
+nothing valid.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: roi, required: false}`
+- **Takes:** `slide object (one item)`
+- **Gives:** `slide object (one item)`
+- **Inputs (example options):** `region_of_interest` (optional)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Code:** [`src/components/steps/roi.py`](../../src/components/steps/roi.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `required` | boolean | `false` | Whether a run must give regions of interest, as a `regions` file. Without them, an optional `roi` narrows nothing. |
+
+### `score_threshold` (step)
+
+Turns a stitched score map into a limit on where later steps work.
+
+`steps: [tissue_otsu, tiles, <segmenter>, stitch, score_threshold, tiles,
+<grader>]` cuts the slide again only where the first model found
+something. The step gives back the run's slide; its band is the map's own
+band, which holds every earlier narrowing, with a layer added that is
+valid where the map reaches the threshold and some tile scored it. A map
+with no such cell leaves nothing valid, so the `tiles` after it cut
+nothing.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: score_threshold}`
+- **Takes:** `scores float32[1,?,?]`
+- **Gives:** `slide object (one item)`
+- **Used in:** no catalog file yet
+- **Code:** [`src/components/steps/score_threshold.py`](../../src/components/steps/score_threshold.py)
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a cell stays valid, from 0 to 1. Cells no tile scored are never valid. |
+
 ### `sigmoid` (step)
 
 Maps each logit to a probability on its own.
@@ -278,27 +341,25 @@ item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/steps/softmax.py`](../../src/components/steps/softmax.py)
 
-### `threshold_regions` (step)
+### `tissue_otsu` (step)
 
-Turns a score map into the regions where it reaches a threshold.
+Finds tissue on the slide's coarse level and narrows the band to it.
 
-`steps: [tiles, <segmenter>, stitch, threshold_regions, tiles, <grader>]`
-cuts the slide again only where the first model found something: each
-region is a connected run of cells (edges, not corners, connect), with
-holes where cells fall below the threshold, in level-0 pixels. The map
-keeps its channel count of one; a map with no cell at the threshold gives
-no regions, so the `tiles` after it cut nothing.
+Put it before `tiles` to leave empty glass out: `steps: [tissue_otsu,
+tiles, <model>]`. Detection is ratiopath's `tissue_mask` (grayscale,
+multi-Otsu, closing and opening) on the level closest to 8 µm/px, with
+transparent regions counted as white. Multi-Otsu treats only the
+brightest class as glass, so on a slide with little tissue and a large
+white fill real glass can come out as tissue: filtering then skips less,
+it never drops tissue. A slide with no level coarse enough, or too
+uniform to threshold, is refused; use a pipeline without this step.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
-- **Example:** `{use: threshold_regions}`
-- **Takes:** `scores float32[1,?,?]`
-- **Gives:** `regions object`
-- **Used in:** no catalog file yet
-- **Code:** [`src/components/steps/threshold_regions.py`](../../src/components/steps/threshold_regions.py)
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a cell is inside a region, from 0 to 1. Cells no tile scored are never inside. |
+- **Example:** `{use: tissue_otsu}`
+- **Takes:** `slide object (one item)`
+- **Gives:** `slide object (one item)`
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Code:** [`src/components/steps/tissue_otsu.py`](../../src/components/steps/tissue_otsu.py)
 
 ## Splits
 
@@ -311,17 +372,17 @@ a map), `takes` and `gives` state the first case and `link` the others.
 
 ### `tiles` (split)
 
-Grid tiles of a slide level or a map, without background or tiles outside the regions.
+Grid tiles of a slide level or a map, where the validity band lets them through.
 
 Every grid position is a key, so skipped tiles still count toward
-progress. The grid covers at least one tile, even over an item smaller
-than a tile.
+progress. A pipeline that wants no background, or only drawn regions,
+puts the steps that narrow the band (`tissue_otsu`, `roi`) before it. The
+grid covers at least one tile, even over an item smaller than a tile.
 
 - **Usable in:** pipeline `steps:`
-- **Example:** `{use: tiles, tile_size: 64, mpp: 0.5, skip_background: false}`
+- **Example:** `{use: tiles, tile_size: 64, mpp: 0.5}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `image uint8[3,tile_size,tile_size]`
-- **Inputs (example options):** `region_of_interest` (optional)
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`tumor-purity`](pipelines.md#tumor-purity), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/splits/tiles.py`](../../src/components/splits/tiles.py)
 
@@ -329,10 +390,8 @@ than a tile.
 | --- | --- | --- | --- |
 | `tile_size` | integer > 0 | not set | Tile edge in pixels; the model directly after it takes when left out. |
 | `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the model directly after it takes when left out. |
-| `region_of_interest` | `required` or `optional` or `ignored` | `optional` | Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles of a slide that overlap a region are read. A map's tiles do not follow it. |
 | `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## Gathers
 
@@ -397,23 +456,24 @@ one item), then `close`. Which counts it accepts is the count of `takes`.
 
 ### `region_fraction` (output)
 
-The share of each region's tissue whose score reaches the threshold.
+The share of each region's valid pixels whose score reaches the threshold.
 
 `outputs: {purity: {use: region_fraction}}` after a `stitch`. Writes
 `<name>.json` in the `region_values` format, one value per region of the
 run's `region_of_interest` in its order, or one value, `slide`, for the
-whole slide when the run has none. A pixel is tissue by the run's tissue
-mask and positive when the score map's cell under it was scored by some
-tile and is at or above the threshold; a region with no tissue pixel has no
-value. The map and the mask are compared on the finer of their grids, and a
-pixel belongs to a region when its centre is inside the polygon.
+whole slide when the run has none. A pixel is valid by the map's validity
+band (what `tissue_otsu`, `roi` and the other narrowing steps before it
+left) and positive when the score map's cell under it was scored by some
+tile and is at or above the threshold; a region with no valid pixel has no
+value. The map and the band's rasters are compared on the finer of their
+grids, and a pixel belongs to a region when its centre is inside the
+polygon.
 
 - **Usable in:** pipeline `outputs:`
 - **Example:** `{use: region_fraction}`
 - **Takes:** `scores float32[1,?,?] (one item)`
 - **Gives:** `region_values object (one item)`
 - **Inputs (example options):** `region_of_interest` (optional)
-- **Reads from the run:** `tissue`
 - **Items in order:** no
 - **Used in:** [`tumor-purity`](pipelines.md#tumor-purity)
 - **Code:** [`src/components/outputs/region_fraction.py`](../../src/components/outputs/region_fraction.py)

@@ -18,6 +18,7 @@ import pytest
 from components import Items, Placement, RunContext, Value
 from components.gathers.stitch import Stitch
 from components.splits.tiles import Tiles
+from components.steps.tissue_otsu import TissueOtsu
 from model_service.formats import score_grid
 from model_service.value_types import get
 from tests.components.helpers import (
@@ -111,9 +112,18 @@ def cut_and_stitch(
     shape: tuple[int, int, int],
     dtype: Any = np.float32,
     chunk: int = 5,
+    tissue: bool = False,
 ) -> tuple[score_grid.ScoreGrid, Items]:
-    """Cut a slide with `tiles`, stitch random scores over the cut, read the file back."""
-    cut = run_split(Tiles.from_options(tile_options), {"slide": slide}, tmp_path)  # type: ignore[arg-type]
+    """Cut a slide with `tiles`, stitch random scores over the cut, read the file back.
+
+    With `tissue`, the slide is narrowed to its tissue first, so glass tiles are skipped.
+    """
+    cut = run_split(
+        Tiles.from_options(tile_options),  # type: ignore[arg-type]
+        {"slide": slide},
+        tmp_path,
+        narrowing=[TissueOtsu.from_options({})] if tissue else [],  # type: ignore[list-item]
+    )
     scores = scores_for(len(cut.items), shape, dtype)
     result, grid = stitched(
         tmp_path, cut.grid, cut.items.keys, cut.items.placements, scores, chunk=chunk
@@ -136,12 +146,12 @@ def assert_same_grid(a: score_grid.ScoreGrid, b: score_grid.ScoreGrid) -> None:
     ("tile_options", "shape", "dtype"),
     [
         (
-            {"tile_size": 64, "mpp": 0.5, "skip_background": False},
+            {"tile_size": 64, "mpp": 0.5},
             (1, 8, 8),
             np.float32,
         ),
         (
-            {"tile_size": 64, "mpp": 0.5, "skip_background": False},
+            {"tile_size": 64, "mpp": 0.5},
             (2, 64, 64),
             np.float16,
         ),
@@ -151,14 +161,13 @@ def assert_same_grid(a: score_grid.ScoreGrid, b: score_grid.ScoreGrid) -> None:
                 "tile_size": 64,
                 "mpp": 0.5,
                 "stride_fraction": 0.3,
-                "skip_background": False,
             },
             (3, 16, 16),
             np.float32,
         ),
         ({"tile_size": 64, "mpp": 0.5, "stride_fraction": 1.0}, (1, 4, 4), np.float32),
         (
-            {"tile_size": 300, "mpp": 0.5, "skip_background": False},
+            {"tile_size": 300, "mpp": 0.5},
             (1, 5, 5),
             np.float32,
         ),
@@ -198,7 +207,7 @@ def test_stitch_covers_the_cells_of_the_tiles_on_a_slide(
         ),
         ({"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.7}, (1, 4, 4), np.float32),
         (
-            {"tile_size": 3500, "mpp": 0.25, "skip_background": False},
+            {"tile_size": 3500, "mpp": 0.25},
             (1, 7, 7),
             np.float32,
         ),
@@ -208,7 +217,9 @@ def test_stitch_covers_the_cells_of_the_tiles_on_a_slide(
 def test_stitch_leaves_the_cells_of_skipped_glass_unscored_on_a_pyramid(
     tmp_path: Path, pyramid: Path, tile_options: dict[str, Any], shape: Any, dtype: Any
 ) -> None:
-    new, result = cut_and_stitch(tmp_path, pyramid, tile_options, shape, dtype)
+    new, result = cut_and_stitch(
+        tmp_path, pyramid, tile_options, shape, dtype, tissue=True
+    )
 
     # Glass tiles were skipped, so not every cell was scored (the one huge tile aside).
     if tile_options["tile_size"] < 1000:
@@ -219,7 +230,7 @@ def test_stitch_leaves_the_cells_of_skipped_glass_unscored_on_a_pyramid(
 def test_the_batch_size_does_not_change_the_grid(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     one = tmp_path / "one"
     many = tmp_path / "many"
     one.mkdir()
@@ -253,7 +264,7 @@ def test_the_result_is_a_memory_map_that_release_removes(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
     cut = run_split(
-        Tiles.from_options({"tile_size": 64, "mpp": 0.5, "skip_background": False}),  # type: ignore[arg-type]
+        Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
         {"slide": tissue_slide},
         tmp_path,
     )
@@ -275,7 +286,7 @@ def test_an_aborted_stitch_leaves_no_file(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
     cut = run_split(
-        Tiles.from_options({"tile_size": 64, "mpp": 0.5, "skip_background": False}),  # type: ignore[arg-type]
+        Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
         {"slide": tissue_slide},
         tmp_path,
     )
@@ -298,7 +309,7 @@ def test_an_aborted_stitch_leaves_no_file(
 def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
 
     _, grid = stitched(tmp_path, cut.grid, [], [], np.zeros((0, 1, 8, 8), np.float32))
@@ -314,7 +325,6 @@ MAP_OPTIONS = {
     "tile_size": 16,
     "mpp": 0.5,
     "stride_fraction": 0.5,
-    "skip_background": False,
 }
 
 
@@ -389,7 +399,6 @@ def test_a_map_resolution_halves_the_cells_by_averaging_each_tiles_blocks(
         "tile_size": 64,
         "mpp": 0.5,
         "stride_fraction": 0.5,
-        "skip_background": False,
     }
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
     scores = scores_for(len(cut.items), (2, 16, 16))

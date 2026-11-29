@@ -75,7 +75,7 @@ def test_a_band_reaches_the_model_output_and_the_gathers_item(
     plan = build(
         [
             narrow,
-            Tiles.from_options({**TILING, "skip_background": False}),
+            Tiles.from_options({**TILING}),
             loaded["a"],
             per_tile,
             Stitch.from_options({}),
@@ -101,7 +101,7 @@ def test_a_run_with_no_narrowing_step_has_everything_valid(
     per_tile, per_map = Probe.new(), Probe.new()
     plan = build(
         [
-            Tiles.from_options({**TILING, "skip_background": False}),
+            Tiles.from_options({**TILING}),
             loaded["a"],
             per_tile,
             Stitch.from_options({}),
@@ -127,11 +127,11 @@ def test_a_band_survives_a_second_split_model_and_gather(
     plan = build(
         [
             narrow,
-            Tiles.from_options({**TILING, "skip_background": False}),
+            Tiles.from_options({**TILING}),
             loaded["a"],
             per_first,
             Stitch.from_options({}),
-            Tiles.from_options({**ON_MAP, "skip_background": False}),
+            Tiles.from_options({**ON_MAP}),
             loaded["b"],
             per_second,
             Stitch.from_options({}),
@@ -156,7 +156,7 @@ def test_steps_narrow_the_band_they_were_given(tmp_path: Path, slide: Path) -> N
         [
             first,
             second,
-            Tiles.from_options({**TILING, "skip_background": False}),
+            Tiles.from_options({**TILING}),
             loaded["a"],
             Stitch.from_options({}),
             at_end,
@@ -180,7 +180,7 @@ def test_tiles_are_cut_only_where_the_band_lets_them_through(
     plan = build(
         [
             left_half(),
-            Tiles.from_options({**TILING, "skip_background": False}),
+            Tiles.from_options({**TILING}),
             loaded["a"],
             per_tile,
             Stitch.from_options({}),

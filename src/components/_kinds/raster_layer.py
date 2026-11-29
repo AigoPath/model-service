@@ -23,6 +23,12 @@ class RasterLayer:
     windows asked about may sit on other levels and have other scales; each
     layer answers on its own and is never resampled into another.
 
+    Levels of a slide file are sized on their own, so the downsample between
+    two levels only approximates how their pixels line up. When the layer's
+    placement and the window both give `level_size`, the layer maps through
+    those real sizes, which is how the original service scaled a tissue mask
+    onto a tile's level.
+
     Attributes:
         pixels: `(rows, columns)`, True where the spot is valid.
         placement: The part of a slide level the raster spans.
@@ -48,11 +54,11 @@ class RasterLayer:
         """
         rows, columns = self.pixels.shape
         own = self.placement
-        ratio = own.downsample / window.downsample
-        scale_x = columns / (own.width * ratio)
-        scale_y = rows / (own.height * ratio)
-        left = int((window.x - own.x * ratio) * scale_x)
-        top = int((window.y - own.y * ratio) * scale_y)
+        extent_x, extent_y = self._extent_in(window)
+        scale_x = columns / extent_x
+        scale_y = rows / extent_y
+        left = int((window.x - own.x * extent_x / own.width) * scale_x)
+        top = int((window.y - own.y * extent_y / own.height) * scale_y)
         width = int(window.width * scale_x)
         height = int(window.height * scale_y)
         seen = self.pixels[
@@ -60,30 +66,66 @@ class RasterLayer:
         ]
         return seen.size > 0 and float(seen.mean()) > min_fraction
 
-    def sample(self, window: Placement, shape: tuple[int, int]) -> NDArray[np.bool_]:
+    def sample(
+        self,
+        window: Placement,
+        shape: tuple[int, int],
+        rows: slice = slice(None),
+        columns: slice = slice(None),
+    ) -> NDArray[np.bool_]:
         """The raster at the centres of a map's pixels.
 
         Args:
             window: Where the map sits, on a slide level.
             shape: The map's rows and columns.
+            rows: Which rows of the map to answer for.
+            columns: Which columns of the map to answer for.
 
         Returns:
-            True where the raster says valid; False where the raster does not reach.
+            True where the raster says valid; False where the raster does not
+            reach. The array covers only the rows and columns asked for.
         """
-        rows, columns = self.pixels.shape
+        own_rows, own_columns = self.pixels.shape
         own = self.placement
-        ratio = own.downsample / window.downsample
+        extent_x, extent_y = self._extent_in(window)
         out_rows, out_columns = shape
-        x = (np.arange(out_columns) + 0.5) * (window.width / out_columns)
-        y = (np.arange(out_rows) + 0.5) * (window.height / out_rows)
-        column = np.floor(
-            (window.x + x - own.x * ratio) * (columns / (own.width * ratio))
+        x = (np.arange(*columns.indices(out_columns)) + 0.5) * (
+            window.width / out_columns
         )
-        row = np.floor((window.y + y - own.y * ratio) * (rows / (own.height * ratio)))
-        inside_x = (column >= 0) & (column < columns)
-        inside_y = (row >= 0) & (row < rows)
+        y = (np.arange(*rows.indices(out_rows)) + 0.5) * (window.height / out_rows)
+        column = np.floor(
+            (window.x + x - own.x * extent_x / own.width) * (own_columns / extent_x)
+        )
+        row = np.floor(
+            (window.y + y - own.y * extent_y / own.height) * (own_rows / extent_y)
+        )
+        inside_x = (column >= 0) & (column < own_columns)
+        inside_y = (row >= 0) & (row < own_rows)
         picked = self.pixels[
-            row.clip(0, rows - 1).astype(np.intp)[:, None],
-            column.clip(0, columns - 1).astype(np.intp)[None, :],
+            row.clip(0, own_rows - 1).astype(np.intp)[:, None],
+            column.clip(0, own_columns - 1).astype(np.intp)[None, :],
         ]
         return picked & inside_y[:, None] & inside_x[None, :]
+
+    def pixel_size(self) -> tuple[float, float]:
+        """The width and height of one raster pixel, in level-0 pixels."""
+        rows, columns = self.pixels.shape
+        width, height = self.placement.extent_level0
+        return width / columns, height / rows
+
+    def _extent_in(self, window: Placement) -> tuple[float, float]:
+        """The width and height of the raster's span in the window's pixels.
+
+        Args:
+            window: A placement on the level the answer is wanted in.
+
+        Returns:
+            The span through the levels' real sizes when both are known,
+            otherwise through their downsamples.
+        """
+        own = self.placement
+        if own.level_size is not None and window.level_size is not None:
+            (own_w, own_h), (level_w, level_h) = own.level_size, window.level_size
+            return own.width * level_w / own_w, own.height * level_h / own_h
+        ratio = own.downsample / window.downsample
+        return own.width * ratio, own.height * ratio

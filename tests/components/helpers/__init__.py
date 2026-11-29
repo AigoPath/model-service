@@ -3,6 +3,7 @@
 - `fake_slide(path)`: a small tiled TIFF that OpenSlide and pyvips open;
 - `fake_model(output=…)`: a model stand-in for `model.` dimensions,
   batch calls and the host's `infer(tile)`;
+- `mask_file(path, pixels)`: a yes/no mask as a tiled TIFF, for the `tissue_mask` input;
 - `positional_slide(path)`: a pyramidal slide, several non-integer levels,
   whose pixels spell their own position at every level;
 - `handles_for(resolved)`, `CATALOG_MODELS`, `identity`: model handles shaped
@@ -31,6 +32,7 @@ from tests.components.helpers.models import FakeModel, fake_model
 from tests.components.helpers.running import run_component
 from tests.components.helpers.slides import (
     fake_slide,
+    mask_file,
     position_of,
     positional_pixels,
     positional_slide,
@@ -48,6 +50,7 @@ __all__ = [
     "fake_slide",
     "handles_for",
     "identity",
+    "mask_file",
     "offline",
     "position_of",
     "positional_pixels",

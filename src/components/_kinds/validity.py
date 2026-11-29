@@ -92,7 +92,13 @@ class Validity:
             return False
         return self.regions is None or overlaps(self.regions, window)
 
-    def pixels(self, placement: Placement, shape: tuple[int, int]) -> NDArray[np.bool_]:
+    def pixels(
+        self,
+        placement: Placement,
+        shape: tuple[int, int],
+        rows: slice = slice(None),
+        columns: slice = slice(None),
+    ) -> NDArray[np.bool_]:
         """Which pixels of a map are valid.
 
         A pixel counts when its centre is valid in every layer, and inside
@@ -101,13 +107,31 @@ class Validity:
         Args:
             placement: Where the map sits, on a slide level.
             shape: The map's rows and columns.
+            rows: Which rows of the map to answer for; all by default.
+            columns: Which columns of the map to answer for; all by default.
 
         Returns:
-            True for each valid pixel.
+            True for each valid pixel, over the rows and columns asked for.
         """
-        valid = np.ones(shape, bool)
+        counts = (
+            len(range(*rows.indices(shape[0]))),
+            len(range(*columns.indices(shape[1]))),
+        )
+        valid = np.ones(counts, bool)
         for layer in self.layers:
-            valid &= layer.sample(placement, shape)
+            valid &= layer.sample(placement, shape, rows, columns)
         if self.regions is not None:
-            valid &= covered_pixels(self.regions, placement, shape)
+            valid &= covered_pixels(self.regions, placement, shape, rows, columns)
         return valid
+
+    def finest(self) -> tuple[float, float] | None:
+        """The smallest raster pixel of any layer, in level-0 pixels.
+
+        Returns:
+            Width and height of the finest layer's pixels along each axis, or
+            None when the band has no raster layer.
+        """
+        sizes = [layer.pixel_size() for layer in self.layers]
+        if not sizes:
+            return None
+        return min(w for w, _ in sizes), min(h for _, h in sizes)

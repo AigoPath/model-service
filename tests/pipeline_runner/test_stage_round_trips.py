@@ -2,8 +2,8 @@
 
 `positional_slide` pixels spell their own position at every level, so a map
 stitched from identity-scored tiles must equal the level it was cut from, and
-a stitched map cut and stitched again must equal itself. Regions found in one
-stage decide which tiles the next stage reads, exactly.
+a stitched map cut and stitched again must equal itself. A score map
+thresholded in one stage decides which tiles the next stage reads, exactly.
 """
 
 from __future__ import annotations
@@ -19,8 +19,10 @@ from components.gathers.stack import Stack
 from components.gathers.stitch import Stitch
 from components.outputs.write import Write
 from components.splits.tiles import Tiles
-from components.steps.threshold_regions import ThresholdRegions
+from components.steps.score_threshold import ScoreThreshold
+from components.steps.tissue_otsu import TissueOtsu
 from model_service.formats import embedding_table, score_grid
+from model_service.slides.tissue import find_tissue
 from tests.components.helpers import position_of, positional_slide
 from tests.support.pipeline_catalog import model_file
 from tests.support.plans import build, handle, load_models, run
@@ -75,7 +77,7 @@ def assert_is_the_level(
 
 
 @pytest.mark.parametrize(
-    ("tile_size", "mpp", "stride_fraction", "skip_background"),
+    ("tile_size", "mpp", "stride_fraction", "tissue"),
     [
         (256, 0.25, 0.5, False),
         (200, 0.475, 0.5, False),
@@ -94,17 +96,17 @@ def test_tiles_through_identity_into_stitch_reproduce_the_level(
     tile_size: int,
     mpp: float,
     stride_fraction: float,
-    skip_background: bool,
+    tissue: bool,
 ) -> None:
     model = scores_model(tmp_path / "catalog", tile_size, mpp)
     plan = build(
         [
+            *([TissueOtsu.from_options({})] if tissue else []),
             Tiles.from_options(
                 {
                     "tile_size": tile_size,
                     "mpp": mpp,
                     "stride_fraction": stride_fraction,
-                    "skip_background": skip_background,
                 }
             ),
             model,
@@ -119,7 +121,7 @@ def test_tiles_through_identity_into_stitch_reproduce_the_level(
     level, pixels = level_pixels(pyramid, mpp)
     stitched = score_grid.read(written["map"])
     assert_is_the_level(stitched, level, pixels)
-    if skip_background:
+    if tissue:
         assert not stitched.scored.all()
         # Tissue far from any glass edge is scored.
         ds = 3040 / pixels.shape[2]
@@ -130,9 +132,9 @@ def test_tiles_through_identity_into_stitch_reproduce_the_level(
         assert stitched.scored[: pixels.shape[1], : pixels.shape[2]].all()
 
 
-@pytest.mark.parametrize("skip_background", [False, True])
+@pytest.mark.parametrize("tissue", [False, True])
 def test_a_stitched_map_cut_and_stitched_again_is_itself(
-    tmp_path: Path, pyramid: Path, skip_background: bool
+    tmp_path: Path, pyramid: Path, tissue: bool
 ) -> None:
     models = load_models(
         tmp_path / "catalog",
@@ -148,13 +150,9 @@ def test_a_stitched_map_cut_and_stitched_again_is_itself(
     )
     plan = build(
         [
+            *([TissueOtsu.from_options({})] if tissue else []),
             Tiles.from_options(
-                {
-                    "tile_size": 200,
-                    "mpp": 0.475,
-                    "stride_fraction": 0.5,
-                    "skip_background": skip_background,
-                }
+                {"tile_size": 200, "mpp": 0.475, "stride_fraction": 0.5}
             ),
             models["first"],
             Stitch.from_options({}),
@@ -163,7 +161,6 @@ def test_a_stitched_map_cut_and_stitched_again_is_itself(
                     "tile_size": 96,
                     "mpp": 0.475,
                     "stride_fraction": 0.4,
-                    "skip_background": False,
                 }
             ),
             models["second"],
@@ -180,7 +177,7 @@ def test_a_stitched_map_cut_and_stitched_again_is_itself(
 
     level, pixels = level_pixels(pyramid, 0.475)
     again = score_grid.read(written["map"])
-    if not skip_background:
+    if not tissue:
         assert_is_the_level(again, level, pixels)
         return
     # Tiles of the map cover cells the first stage never scored, which hold 0.
@@ -194,7 +191,7 @@ def test_a_stitched_map_cut_and_stitched_again_is_itself(
     assert not again.scored.all()
 
 
-def test_regions_found_by_one_model_decide_the_tiles_of_the_next(
+def test_a_map_thresholded_after_one_model_decides_the_tiles_of_the_next(
     tmp_path: Path,
 ) -> None:
     slide = positional_slide(
@@ -221,13 +218,7 @@ def test_regions_found_by_one_model_decide_the_tiles_of_the_next(
     def corner(tile: np.ndarray) -> np.ndarray:
         return position_of(tile[:, 0, 0].T).astype(np.float32)
 
-    tiling = {
-        "tile_size": 128,
-        "mpp": 0.25,
-        "stride_fraction": 1.0,
-        "skip_background": False,
-        "region_of_interest": "ignored",
-    }
+    tiling = {"tile_size": 128, "mpp": 0.25, "stride_fraction": 1.0}
     plan = build(
         [
             Tiles.from_options(
@@ -235,12 +226,11 @@ def test_regions_found_by_one_model_decide_the_tiles_of_the_next(
                     "tile_size": 256,
                     "mpp": 0.25,
                     "stride_fraction": 1.0,
-                    "skip_background": False,
                 }
             ),
             models["segmenter"],
             Stitch.from_options({}),
-            ThresholdRegions.from_options({"threshold": 0.5}),
+            ScoreThreshold.from_options({"threshold": 0.5}),
             Tiles.from_options(tiling),
             models["grader"],
         ],
@@ -269,3 +259,74 @@ def test_regions_found_by_one_model_decide_the_tiles_of_the_next(
     )
     assert table.header.model_id == "grader"
     assert table.header.tile_size == 128
+
+
+def test_tissue_found_before_the_segmenter_still_limits_the_tiles_after_the_threshold(
+    tmp_path: Path, pyramid: Path
+) -> None:
+    models = load_models(
+        tmp_path / "catalog",
+        {
+            "segmenter": model_file(
+                256, 0.25, output="type: scores, shape: [1, 256, 256]"
+            ),
+            "grader": model_file(
+                128,
+                0.25,
+                output="type: embedding, summaries: [corner], shape: [2]",
+            ),
+        },
+    )
+
+    def stripes_off_the_glass(tile: np.ndarray) -> np.ndarray:
+        # The red channel is x % 256; glass is white in every channel.
+        glass = (tile == 255).all(axis=0, keepdims=True)
+        return ((tile[:1] >= 128) & ~glass).astype(np.float32)
+
+    def corner(tile: np.ndarray) -> np.ndarray:
+        return position_of(tile[:, 0, 0].T).astype(np.float32)
+
+    plan = build(
+        [
+            TissueOtsu.from_options({}),
+            Tiles.from_options({"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}),
+            models["segmenter"],
+            Stitch.from_options({}),
+            ScoreThreshold.from_options({"threshold": 0.5}),
+            Tiles.from_options({"tile_size": 128, "mpp": 0.25, "stride_fraction": 1.0}),
+            models["grader"],
+        ],
+        {"corners": Stack.from_options({})},
+        {
+            "segmenter": handle(stripes_off_the_glass),
+            "grader": handle(corner),
+        },
+    )
+
+    written = run(plan, pyramid, tmp_path)
+
+    with OpenSlide(pyramid) as opened:
+        tissue = find_tissue(opened).pixels
+    off_the_glass = np.ones((2280, 3040), bool)
+    for x0, y0, x1, y1 in GLASS:
+        off_the_glass[y0:y1, x0:x1] = False
+    grid = [
+        (int(x), int(y))
+        for x, y in grid_tiles(
+            slide_extent=(3040, 2280), tile_extent=(128, 128), stride=(128, 128)
+        )
+    ]
+    # A 128 px tile must have tissue under it (the mask is 95 x 71, 32
+    # level-0 pixels a pixel, so the tile is 4 pixels square) and a stripe
+    # pixel the segmenter scored off the glass. Each layer is asked on its own.
+    wanted = sorted(
+        (x, y)
+        for x, y in grid
+        if x % 256 == 128
+        and tissue[y // 32 : y // 32 + 4, x // 32 : x // 32 + 4].any()
+        and off_the_glass[y : y + 128, x : x + 128].any()
+    )
+    table = embedding_table.read(written["corners"])
+    assert sorted(tuple(c) for c in table.coordinates) == wanted
+    # The tissue step left tiles of the stripe out, and kept the rest.
+    assert 0 < len(wanted) < len([1 for x, _ in grid if x % 256 == 128])

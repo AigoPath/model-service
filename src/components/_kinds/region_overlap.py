@@ -1,8 +1,8 @@
 """Where regions in level-0 pixels meet a window of a slide level.
 
-Ratiopath's `tile_annotations` cuts the regions to the window, and rasterio's
+Ratiopath's `tile_annotations` cuts the regions to a tile, and rasterio's
 `geometry_mask`, as ratiopath's overlays use it, tells which pixels of a map
-over the window have their centre inside.
+over a window have their centre inside.
 """
 
 from __future__ import annotations
@@ -59,7 +59,11 @@ def overlaps(regions: Sequence[BaseGeometry], placement: Placement) -> bool:
 
 
 def covered_pixels(
-    regions: Sequence[BaseGeometry], placement: Placement, shape: tuple[int, int]
+    regions: Sequence[BaseGeometry],
+    placement: Placement,
+    shape: tuple[int, int],
+    rows: slice = slice(None),
+    columns: slice = slice(None),
 ) -> NDArray[np.bool_]:
     """Which pixels of a map over the window have their centre in the regions.
 
@@ -67,23 +71,32 @@ def covered_pixels(
         regions: Regions in level-0 pixels.
         placement: Where the map sits, on a slide level.
         shape: The map's rows and columns.
+        rows: Which rows of the map to answer for.
+        columns: Which columns of the map to answer for.
 
     Returns:
-        True for each pixel inside.
+        True for each pixel inside, over the rows and columns asked for.
     """
     import numpy as np
     import rasterio.features
     from rasterio.transform import Affine
     from shapely import get_parts
 
-    areas = [p for p in get_parts(window_part(regions, placement)) if p.area > 0]
-    if not areas:
-        return np.zeros(shape, bool)
-    rows, columns = shape
+    first_row, last_row, _ = rows.indices(shape[0])
+    first_column, last_column, _ = columns.indices(shape[1])
+    out_shape = (max(last_row - first_row, 0), max(last_column - first_column, 0))
+    areas = [p for p in get_parts(list(regions)) if not p.is_empty]
+    if not areas or 0 in out_shape:
+        return np.zeros(out_shape, bool)
+    step_x = placement.width * placement.downsample / shape[1]
+    step_y = placement.height * placement.downsample / shape[0]
     outside = rasterio.features.geometry_mask(
         geometries=areas,
-        out_shape=shape,
-        transform=Affine.translation(placement.x, placement.y)
-        * Affine.scale(placement.width / columns, placement.height / rows),
+        out_shape=out_shape,
+        transform=Affine.translation(
+            placement.x * placement.downsample + first_column * step_x,
+            placement.y * placement.downsample + first_row * step_y,
+        )
+        * Affine.scale(step_x, step_y),
     )
     return ~outside

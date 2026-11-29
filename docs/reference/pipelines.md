@@ -18,7 +18,7 @@ Each file in `catalog/pipelines/` is one slide-in, results-out job. The file nam
 
 Scores each pixel of a slide's tissue for epithelium into a heatmap.
 
-- **Steps:** `{use: tiles, stride_fraction: {parameter: stride_fraction}, skip_background: {parameter: skip_background}, min_tissue_fraction: {parameter: min_tissue_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1)
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Outputs:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** not offered
@@ -28,15 +28,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[0].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | `steps[0].skip_background` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | `steps[0].min_tissue_fraction` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prostate-heatmap`
 
 Scores each tile of a prostate slide into a heatmap.
 
-- **Steps:** `{use: tiles, stride_fraction: {parameter: stride_fraction}, skip_background: {parameter: skip_background}, min_tissue_fraction: {parameter: min_tissue_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1)
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Outputs:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** app “Prostate cancer heatmap” (ProstHM), modes: standalone, preprocessing; publishes `heatmap` as `continuous_pixelmap`; preprocesses PROSTATE/H_AND_E slides
@@ -46,15 +45,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[0].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | `steps[0].skip_background` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | `steps[0].min_tissue_fraction` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prov-gigapath-embeddings`
 
 Embeds each tissue tile of a slide with Prov-GigaPath into an HDF5 table.
 
-- **Steps:** `{use: tiles, stride_fraction: {parameter: stride_fraction}, skip_background: {parameter: skip_background}, min_tissue_fraction: {parameter: min_tissue_fraction}}` (224 px at 0.5 µm/px), model [`prov-gigapath`](models.md#prov-gigapath)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`prov-gigapath`](models.md#prov-gigapath)
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Outputs:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered
@@ -64,15 +62,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[0].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | `steps[0].skip_background` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | `steps[0].min_tissue_fraction` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `tumor-purity`
 
 Measures the share of epithelium in each region a user draws.
 
-- **Steps:** `{use: tiles, stride_fraction: {parameter: stride_fraction}, skip_background: {parameter: skip_background}, min_tissue_fraction: {parameter: min_tissue_fraction}, region_of_interest: required}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1), `{use: stitch}`
+- **Steps:** `{use: tissue_otsu}`, `{use: roi, required: true}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1), `{use: stitch}`
 - **Inputs:** `slide` (required), `region_of_interest` (required)
 - **Outputs:** `purity`: [`region_values`](formats.md#region_values) (`.json`), `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** app “Tumor purity” (TumPurity), modes: standalone; publishes `heatmap` as `continuous_pixelmap`
@@ -82,16 +79,15 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[0].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | `steps[0].skip_background` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | `steps[0].min_tissue_fraction` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 | `threshold` | number ≥ 0, ≤ 1 | `0.5` | `outputs.purity.threshold` | The score at or above which a pixel counts, from 0 to 1. |
 
 ## `virchow2-embeddings`
 
 Embeds each tissue tile of a slide with Virchow2 into an HDF5 table.
 
-- **Steps:** `{use: tiles, stride_fraction: {parameter: stride_fraction}, skip_background: {parameter: skip_background}, min_tissue_fraction: {parameter: min_tissue_fraction}}` (224 px at 0.5 µm/px), model [`virchow2`](models.md#virchow2)
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`virchow2`](models.md#virchow2)
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Outputs:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered
@@ -101,6 +97,5 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[0].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
-| `skip_background` | boolean | `true` | `steps[0].skip_background` | Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default. |
-| `min_tissue_fraction` | number ≥ 0, < 1 | `0.0` | `steps[0].min_tissue_fraction` | How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |

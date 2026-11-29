@@ -137,10 +137,10 @@ def assert_same_table(
 @pytest.mark.parametrize(
     "tile_options",
     [
-        {"tile_size": 64, "mpp": 0.5, "skip_background": False},
+        {"tile_size": 64, "mpp": 0.5},
         {"tile_size": 64, "mpp": 0.5},
         {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3},
-        {"tile_size": 300, "mpp": 0.5, "skip_background": False},
+        {"tile_size": 300, "mpp": 0.5},
     ],
     ids=str,
 )
@@ -182,7 +182,7 @@ def test_stack_writes_rows_in_grid_order_on_a_pyramid_with_glass(
 def test_the_batch_size_does_not_change_the_table(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
 
@@ -195,7 +195,7 @@ def test_the_batch_size_does_not_change_the_table(
 def test_a_slide_of_glass_gives_an_empty_table_with_its_header(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
     table = stacked(
         tmp_path, cut.grid, [], [], np.zeros((0, 2, 5), np.float32), ("a", "b")
@@ -247,7 +247,7 @@ def test_the_result_is_one_table_item_placed_over_the_level_with_the_rows_coordi
 def test_the_table_is_a_memory_map_that_release_removes(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
     stack = a_stack()
 
@@ -271,7 +271,7 @@ def test_the_table_is_a_memory_map_that_release_removes(
 def test_an_aborted_stack_leaves_no_file(
     tmp_path: Path, tissue_slide: Path, own_temp_folder: Path
 ) -> None:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
     stack = a_stack()
 
@@ -291,7 +291,7 @@ def test_an_aborted_stack_leaves_no_file(
 
 
 def an_open_stack(tmp_path: Path, tissue_slide: Path) -> tuple[Stack, Grid, Items]:
-    options = {"tile_size": 64, "mpp": 0.5, "skip_background": False}
+    options = {"tile_size": 64, "mpp": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide}, tmp_path)  # type: ignore[arg-type]
     stack = a_stack()
     stack.open(
@@ -365,7 +365,6 @@ def test_a_stack_over_the_tiles_of_a_map_names_the_table_in_level_pixels(
         "tile_size": 16,
         "mpp": 0.5,
         "stride_fraction": 1.0,
-        "skip_background": False,
     }
     cut = run_split(
         Tiles.from_options(options),  # type: ignore[arg-type]

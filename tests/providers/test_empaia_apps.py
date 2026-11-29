@@ -62,13 +62,14 @@ def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
         """
         parameters:
           stride_fraction: {default: 0.5}
-          skip_background: {default: true}
-          min_tissue_fraction: {default: 0.0}
+          flag: {default: true}
+          min_valid_fraction: {default: 0.0}
         steps:
+          - {use: pass_slide, flag: {parameter: flag}}
+          - {use: roi}
           - use: tiles
             stride_fraction: {parameter: stride_fraction}
-            skip_background: {parameter: skip_background}
-            min_tissue_fraction: {parameter: min_tissue_fraction}
+            min_valid_fraction: {parameter: min_valid_fraction}
           - {model: m1}
         outputs: {heatmap: {use: stitch}}
         providers:
@@ -158,21 +159,21 @@ def test_parameters_become_standalone_inputs_described_by_their_options(
     app = tmp_app(
         tmp_path,
         "modes:\n"
-        "  standalone: {parameters: [min_tissue_fraction, skip_background]}\n"
+        "  standalone: {parameters: [min_valid_fraction, flag]}\n"
         "  preprocessing:",
     )
 
-    assert app.ead["io"]["min_tissue_fraction"]["type"] == "float"
-    assert app.ead["io"]["min_tissue_fraction"]["description"].startswith(
-        "How much of a tile must be tissue"
+    assert app.ead["io"]["min_valid_fraction"]["type"] == "float"
+    assert app.ead["io"]["min_valid_fraction"]["description"].startswith(
+        "How much of a tile each mask"
     )
-    assert app.ead["io"]["skip_background"]["type"] == "bool"
+    assert app.ead["io"]["flag"]["type"] == "bool"
     # EMPAIA starts preprocessing with the slide alone, so it runs on the file's values.
     assert app.ead["modes"]["standalone"]["inputs"] == [
         "slide",
         "region_of_interest",
-        "min_tissue_fraction",
-        "skip_background",
+        "min_valid_fraction",
+        "flag",
     ]
     assert app.ead["modes"]["preprocessing"]["inputs"] == ["slide"]
     # The case browser pre-fills its form from the file's values and bounds;
@@ -180,8 +181,8 @@ def test_parameters_become_standalone_inputs_described_by_their_options(
     assert VIEWER_CONFIG_KEY in app.ead["configuration"]["global"]
     viewer = json.loads(app.global_configuration[VIEWER_CONFIG_KEY])
     assert viewer["inputs"] == {
-        "min_tissue_fraction": {"number": {"value": 0.0, "min": 0}},
-        "skip_background": {"bool": {"value": True}},
+        "min_valid_fraction": {"number": {"value": 0.0, "min": 0}},
+        "flag": {"bool": {"value": True}},
     }
 
 
@@ -219,8 +220,8 @@ def test_a_display_setting_the_inputs_type_lacks_is_refused(tmp_path: Path) -> N
         tmp_app(
             tmp_path,
             "modes:\n"
-            "  standalone: {parameters: [skip_background]}\n"
-            "viewer: {inputs: {skip_background: {unit: px}}}",
+            "  standalone: {parameters: [flag]}\n"
+            "viewer: {inputs: {flag: {unit: px}}}",
         )
 
 

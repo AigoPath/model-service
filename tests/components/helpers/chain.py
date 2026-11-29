@@ -24,12 +24,12 @@ from components import (
     Split,
     Value,
 )
-from components._kinds.run_context import TISSUE
+from components._kinds.run_context import TISSUE_MASK
 from model_service.formats import regions
 from model_service.formats.regions import Region
 from model_service.value_types import VALUE_TYPES
 from tests.components.helpers.running import fake_values
-from tests.components.helpers.slides import fake_slide
+from tests.components.helpers.slides import fake_slide, mask_file
 
 
 if TYPE_CHECKING:
@@ -68,10 +68,30 @@ def declared_reads(component: Chained) -> list[str]:
     inputs = component.inputs()
     if not all(isinstance(k, str) and isinstance(v, bool) for k, v in inputs.items()):
         failures.append(f"inputs() returned {inputs!r}, not input names and flags")
-    reads = component.reads()
-    if not reads <= {TISSUE}:
-        failures.append(f"reads() names {sorted(reads - {TISSUE})}, which a run lacks")
     return failures
+
+
+def fake_inputs(component: Chained, work_dir: Path) -> dict[str, Path]:
+    """The slide and every input the component requires, as files.
+
+    Args:
+        component: A chained component built from its example options.
+        work_dir: An empty directory for the files.
+
+    Returns:
+        Input paths by name: `slide`, and a regions file or a mask file for
+        each required input the component names.
+    """
+    inputs = {"slide": fake_slide(work_dir / "slide.tiff")}
+    for name, required in component.inputs().items():
+        if not required:
+            continue
+        if name == TISSUE_MASK:
+            inputs[name] = mask_file(work_dir / f"{name}.tiff", np.ones((64, 64), bool))
+        else:
+            inputs[name] = work_dir / f"{name}.geojson"
+            regions.write(inputs[name], (Region("all", box(0, 0, 256, 256)),))
+    return inputs
 
 
 def known(value: Value) -> Value:
@@ -128,11 +148,7 @@ def split(component: Split, work_dir: Path) -> list[str]:
     Returns:
         What failed.
     """
-    inputs = {"slide": fake_slide(work_dir / "slide.tiff")}
-    for name, required in component.inputs().items():
-        if required:
-            inputs[name] = work_dir / f"{name}.geojson"
-            regions.write(inputs[name], (Region("all", box(0, 0, 256, 256)),))
+    inputs = fake_inputs(component, work_dir)
     taken = known(component.takes.resolve(component.options))
     contract = component.link(taken)
     failures = []

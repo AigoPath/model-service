@@ -18,6 +18,7 @@ APP = """
     parameters:
       stride_fraction: {default: 0.5}
     steps:
+      - {use: roi}
       - {use: tiles, stride_fraction: {parameter: stride_fraction}}
       - {model: m1}
     outputs: {heatmap: {use: stitch}}
@@ -88,8 +89,8 @@ PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"
     [
         pytest.param(
             (
-                "{use: tiles,",
-                "{use: tiles, region_of_interest: required,",
+                "{use: roi}",
+                "{use: roi, required: true}",
             ),
             [
                 f"{PREFIX}.modes.preprocessing: preprocessing starts a job with "

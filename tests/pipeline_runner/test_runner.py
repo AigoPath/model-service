@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 KEYS = 49
 HEATMAP = "{heatmap: {use: stitch}}"
-ALL_TILES = "{use: tiles, skip_background: false}"
+ALL_TILES = "{use: tiles}"
 
 
 def pipeline(
@@ -119,7 +119,7 @@ def test_progress_is_the_share_of_keys_done_skipped_tiles_included(
     progress: list[float] = []
 
     run(
-        pipeline(tmp_path, HEATMAP),
+        pipeline(tmp_path, HEATMAP, tiles="{use: tissue_otsu}, {use: tiles}"),
         slide,
         {"heatmap": out / "heatmap.npz"},
         model,
@@ -168,7 +168,7 @@ def test_a_model_free_pipeline_runs_without_handles(
 ) -> None:
     resolved = pipeline(
         tmp_path,
-        tiles="{use: tiles, tile_size: 64, mpp: 0.5, skip_background: false}",
+        tiles="{use: tiles, tile_size: 64, mpp: 0.5}",
         steps="{use: mean_intensity}",
     )
 

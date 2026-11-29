@@ -44,7 +44,7 @@ def written(directory: Path, item: Items, taken: Value, name: str = "out") -> Pa
 def test_a_stitched_map_is_written_as_a_score_grid(tmp_path: Path) -> None:
     slide = fake_slide(tmp_path / "slide.tiff")
     cut = run_split(
-        Tiles.from_options({"tile_size": 64, "mpp": 0.5, "skip_background": False}),  # type: ignore[arg-type]
+        Tiles.from_options({"tile_size": 64, "mpp": 0.5}),  # type: ignore[arg-type]
         {"slide": slide},
         tmp_path,
     )
@@ -77,7 +77,7 @@ def test_a_stitched_map_is_written_as_a_score_grid(tmp_path: Path) -> None:
 def test_a_stacked_table_is_written_as_an_embedding_table(tmp_path: Path) -> None:
     slide = fake_slide(tmp_path / "slide.tiff")
     cut = run_split(
-        Tiles.from_options({"tile_size": 128, "mpp": 0.5, "skip_background": False}),  # type: ignore[arg-type]
+        Tiles.from_options({"tile_size": 128, "mpp": 0.5}),  # type: ignore[arg-type]
         {"slide": slide},
         tmp_path,
     )

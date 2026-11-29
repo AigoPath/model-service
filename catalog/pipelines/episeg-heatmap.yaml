@@ -5,13 +5,13 @@
 summary: Scores each pixel of a slide's tissue for epithelium into a heatmap.
 parameters:
   stride_fraction: {default: 0.5}
-  skip_background: {default: true}
-  min_tissue_fraction: {default: 0.0}
+  min_valid_fraction: {default: 0.0}
 steps:
+  - {use: tissue_otsu}
+  - {use: roi}
   - use: tiles
     stride_fraction: {parameter: stride_fraction}
-    skip_background: {parameter: skip_background}
-    min_tissue_fraction: {parameter: min_tissue_fraction}
+    min_valid_fraction: {parameter: min_valid_fraction}
   - {model: episeg-1}
 outputs:
   heatmap: {use: stitch}

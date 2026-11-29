@@ -55,7 +55,8 @@ def pipeline(root: Path, *, stride: float = 0.5, size: int = 1) -> Pipeline:
         "pipelines/a1.yaml",
         f"""
         steps:
-          - {{use: tiles, skip_background: false, stride_fraction: {stride}}}
+          - {{use: roi}}
+          - {{use: tiles, stride_fraction: {stride}}}
           - {{model: landmark}}
         outputs: {{heatmap: {{use: stitch}}}}
         """,
@@ -333,7 +334,9 @@ def test_the_regions_reach_the_outputs_with_their_ids(tmp_path: Path) -> None:
         "pipelines/a1.yaml",
         """
         steps:
-          - {use: tiles, skip_background: false}
+          - {use: tissue_otsu}
+          - {use: roi}
+          - {use: tiles}
           - {model: landmark}
           - {use: stitch}
         outputs: {purity: {use: region_fraction, threshold: 0.5}}

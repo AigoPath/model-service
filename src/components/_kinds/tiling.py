@@ -31,25 +31,17 @@ StrideFraction = Annotated[
         ),
     ),
 ]
-SkipBackground = Annotated[
-    bool,
-    Field(
-        description=(
-            "Whether tiles without tissue are skipped; they get no result. "
-            "Skipping is faster and leaves empty glass out. On by default."
-        )
-    ),
-]
-TissueFraction = Annotated[
+ValidFraction = Annotated[
     float,
     Field(
         ge=0,
         lt=1,
         allow_inf_nan=False,
         description=(
-            "How much of a tile must be tissue for it to be analysed, when "
-            "background is skipped: from 0 up to but not including 1. 0 "
-            "analyses every tile with any tissue; 0.5 needs at least half."
+            "How much of a tile each mask before `tiles` must say is valid for "
+            "the tile to be analysed: from 0 up to but not including 1. 0 "
+            "analyses every tile with any valid pixel; 0.5 needs more than "
+            "half. Drawn regions only need to share some area with the tile."
         ),
     ),
 ]

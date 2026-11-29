@@ -5,15 +5,14 @@
 summary: Measures the share of epithelium in each region a user draws.
 parameters:
   stride_fraction: {default: 0.5}
-  skip_background: {default: true}
-  min_tissue_fraction: {default: 0.0}
+  min_valid_fraction: {default: 0.0}
   threshold: {default: 0.5}
 steps:
+  - {use: tissue_otsu}
+  - {use: roi, required: true}
   - use: tiles
     stride_fraction: {parameter: stride_fraction}
-    skip_background: {parameter: skip_background}
-    min_tissue_fraction: {parameter: min_tissue_fraction}
-    region_of_interest: required
+    min_valid_fraction: {parameter: min_valid_fraction}
   - {model: episeg-1}
   - {use: stitch}
 outputs:

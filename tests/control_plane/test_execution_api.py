@@ -69,8 +69,7 @@ def catalog() -> Catalog:
 # configuration records.
 HEATMAP_DEFAULTS = {
     "stride_fraction": 0.5,
-    "skip_background": True,
-    "min_tissue_fraction": 0.0,
+    "min_valid_fraction": 0.0,
 }
 
 

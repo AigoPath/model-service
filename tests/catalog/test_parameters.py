@@ -32,7 +32,7 @@ ONE_VALUE_FOR_TWO_FRACTIONS = """
     steps:
       - use: tiles
         stride_fraction: {parameter: fraction}
-        min_tissue_fraction: {parameter: fraction}
+        min_valid_fraction: {parameter: fraction}
       - {model: m1}
     outputs: {heatmap: {use: stitch}}
 """
@@ -54,7 +54,7 @@ TWO_TILINGS = """
       - {use: tiles, stride_fraction: {parameter: first}}
       - {model: m1}
       - {use: stitch}
-      - {use: tiles, tile_size: 8, mpp: 32, stride_fraction: {parameter: second}, skip_background: false}
+      - {use: tiles, tile_size: 8, mpp: 32, stride_fraction: {parameter: second}}
       - {model: scores-model}
       - {use: stitch}
     outputs: {heatmap: {use: write}}
@@ -101,8 +101,7 @@ def test_options_neither_written_nor_bound_keep_the_components_defaults(
 ) -> None:
     options = pipeline(root, STRIDE).steps[0].component.options  # type: ignore[union-attr]
 
-    assert options.skip_background is True
-    assert options.min_tissue_fraction == 0.0
+    assert options.min_valid_fraction == 0.0
 
 
 def test_a_parameter_takes_its_schema_from_the_option_it_is_bound_to(
@@ -134,7 +133,7 @@ def test_a_parameter_shared_by_two_options_reaches_both(root: Path) -> None:
 
     options = tuned.steps[0].component.options  # type: ignore[union-attr]
     assert options.stride_fraction == 0.75
-    assert options.min_tissue_fraction == 0.75
+    assert options.min_valid_fraction == 0.75
 
 
 def test_a_caller_sets_parameters_by_name_and_nothing_else(root: Path) -> None:
@@ -159,11 +158,21 @@ def test_a_value_that_fails_a_bound_option_names_the_parameter(root: Path) -> No
 TILE_SIZE = """
     parameters:
       tile: {default: 64}
-      roi: {default: optional}
+      need: {default: false}
     steps:
+      - {use: roi, required: {parameter: need}}
       - use: tiles
         tile_size: {parameter: tile}
-        region_of_interest: {parameter: roi}
+      - {model: m1}
+    outputs: {heatmap: {use: stitch}}
+"""
+
+MODE = """
+    parameters:
+      choice: {default: a}
+    steps:
+      - {use: pass_slide, mode: {parameter: choice}}
+      - {use: tiles}
       - {model: m1}
     outputs: {heatmap: {use: stitch}}
 """
@@ -171,7 +180,7 @@ TILE_SIZE = """
 
 @pytest.mark.parametrize(
     ("values", "names"),
-    [({"tile": 128}, "tile"), ({"roi": "required"}, "roi")],
+    [({"tile": 128}, "tile"), ({"need": True}, "need")],
     ids=["a tile size the model does not take", "another input"],
 )
 def test_a_value_that_changes_what_a_component_takes_or_gives_is_refused(
@@ -189,17 +198,17 @@ def test_a_value_that_changes_what_a_component_takes_or_gives_is_refused(
 def test_a_value_that_keeps_what_a_component_takes_and_gives_is_taken(
     root: Path,
 ) -> None:
-    tuned = pipeline(root, TILE_SIZE).with_parameters({"roi": "optional"})
+    tuned = pipeline(root, TILE_SIZE).with_parameters({"need": False})
 
-    assert tuned.steps[0].component.options.region_of_interest == "optional"  # type: ignore[union-attr]
+    assert tuned.steps[0].component.options.required is False  # type: ignore[union-attr]
 
 
 def test_an_enumeration_option_binds_and_its_default_is_checked(root: Path) -> None:
-    loaded = pipeline(root, TILE_SIZE)
-    assert loaded.steps[0].component.options.region_of_interest == "optional"  # type: ignore[union-attr]
-    assert errors(root, TILE_SIZE.replace("{default: optional}", "{default: maybe}"))[
-        0
-    ].startswith(f"{FILE}:parameters.roi.default: `maybe` is invalid")
+    loaded = pipeline(root, MODE)
+    assert loaded.steps[0].component.options.mode == "a"  # type: ignore[union-attr]
+    assert errors(root, MODE.replace("{default: a}", "{default: maybe}"))[0].startswith(
+        f"{FILE}:parameters.choice.default: `maybe` is invalid"
+    )
 
 
 def test_the_default_is_kept_beside_the_effective_value(root: Path) -> None:
@@ -333,8 +342,7 @@ def test_the_repo_catalog_offers_todays_public_names() -> None:
 
     assert values["prostate-heatmap"] == {
         "stride_fraction": 0.5,
-        "skip_background": True,
-        "min_tissue_fraction": 0.0,
+        "min_valid_fraction": 0.0,
     }
     assert values["virchow2-embeddings"]["stride_fraction"] == 1.0
     assert values["tumor-purity"]["threshold"] == 0.5

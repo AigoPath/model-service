@@ -36,8 +36,7 @@ pytestmark = pytest.mark.anyio
 CATALOG = load_catalog(CATALOG_DIR, RATIONAI_TEST)
 SCHEDULE = "/v1/pipelines/prostate-heatmap/schedule"
 PARAMETERS = {
-    "min_tissue_fraction": 0.0,
-    "skip_background": True,
+    "min_valid_fraction": 0.0,
     "stride_fraction": 1.0,
 }
 RAN = ModelRun(

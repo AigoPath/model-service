@@ -61,7 +61,7 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
                 root / "catalog",
                 "pipelines/a1.yaml",
                 """
-                steps: [{use: tiles, skip_background: false}, {model: m1}]
+                steps: [{use: tiles}, {model: m1}]
                 outputs: {heatmap: {use: stitch}}
                 """,
             )

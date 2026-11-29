@@ -39,7 +39,6 @@ def tiles(**options: Any) -> Tiles:
 
 
 SLIDE = Value("slide", "object", (), "one")
-REGIONS = Value("regions", "object", (), "one")
 
 
 def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolution() -> (
@@ -53,17 +52,10 @@ def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolu
     assert contract.refusal is None
 
 
-def test_tiles_of_regions_take_regions() -> None:
-    contract = tiles().link(REGIONS)
-
-    assert contract.takes == REGIONS
-    assert contract.gives == Value("image", "uint8", (3, 64, 64), resolution=0.5)
-
-
 def test_tiles_of_a_scores_map_keep_its_channels() -> None:
     taken = Value("scores", "float32", (3, 120, 90), "one", resolution=0.5)
 
-    contract = tiles(skip_background=False).link(taken)
+    contract = tiles().link(taken)
 
     assert contract.takes.fits(taken)
     assert contract.gives.given(contract.takes, taken) == Value(
@@ -75,20 +67,10 @@ def test_tiles_of_a_scores_map_keep_its_channels() -> None:
 def test_tiles_of_a_map_at_another_resolution_do_not_fit_it() -> None:
     taken = Value("image", "uint8", (3, 120, 90), "one", resolution=0.25)
 
-    contract = tiles(skip_background=False).link(taken)
+    contract = tiles().link(taken)
 
     assert not contract.takes.fits(taken)
     assert str(contract.takes) == "image uint8[3,?,?] (one item) at 0.5 mpp"
-
-
-def test_tiles_of_a_map_refuse_to_skip_background() -> None:
-    taken = Value("scores", "float32", (1, 120, 90), "one", resolution=0.5)
-
-    refusal = tiles(skip_background=True).link(taken).refusal
-
-    assert refusal is not None
-    assert "skip_background" in refusal
-    assert tiles(skip_background=True).link(SLIDE).refusal is None
 
 
 def test_tiles_of_many_items_do_not_fit() -> None:
@@ -103,12 +85,8 @@ def test_a_value_of_another_type_gets_the_slide_contract_and_so_a_mismatch() -> 
     assert not tiles().link(taken).takes.fits(taken)
 
 
-def test_tiles_name_what_they_read_from_the_run() -> None:
-    assert tiles().inputs() == {"region_of_interest": False}
-    assert tiles(region_of_interest="required").inputs() == {"region_of_interest": True}
-    assert tiles(region_of_interest="ignored").inputs() == {}
-    assert tiles().reads() == {"tissue"}
-    assert tiles(skip_background=False).reads() == frozenset()
+def test_tiles_read_nothing_from_the_run_beside_the_slide() -> None:
+    assert tiles().inputs() == {}
 
 
 def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
@@ -242,28 +220,13 @@ def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:
             run.slide()
 
 
-def test_the_run_hands_out_one_slide_and_one_tissue_mask(tmp_path: Path) -> None:
+def test_the_run_hands_out_one_slide(tmp_path: Path) -> None:
     with RunContext(tmp_path, {"slide": fake_slide(tmp_path / "s.tiff")}) as run:
         assert run.slide() is run.slide()
-        first = run.tissue()
-        assert run.tissue() is first
-        assert 0 < first.fraction < 1
         item = run.slide_item()
         assert item.keys == ((),)
         assert item.values[0] is run.slide()
         assert item.placements == (Placement(0, 0, 0, 256, 256, 1.0),)
-
-
-def test_a_slide_too_uniform_for_tissue_detection_is_the_callers_error(
-    tmp_path: Path,
-) -> None:
-    flat = fake_slide(tmp_path / "flat.tiff", np.full((256, 256, 3), 240, np.uint8))
-
-    with (
-        RunContext(tmp_path, {"slide": flat}) as run,
-        pytest.raises(InvalidInvocation, match="too uniform"),
-    ):
-        run.tissue()
 
 
 def test_the_run_reads_the_region_of_interest_once(tmp_path: Path) -> None:

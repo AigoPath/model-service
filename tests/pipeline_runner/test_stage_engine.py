@@ -23,7 +23,8 @@ from components.gathers.stitch import Stitch
 from components.outputs.write import Write
 from components.splits.tiles import Tiles
 from components.steps.read_level import ReadLevel
-from components.steps.threshold_regions import ThresholdRegions
+from components.steps.score_threshold import ScoreThreshold
+from components.steps.tissue_otsu import TissueOtsu
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.formats import embedding_table
 from model_service.pipeline_runner.engine import run_plan
@@ -133,13 +134,13 @@ def cascade_plan(
     )
     loaded = load_models(root, files)
     steps: list[Any] = [
-        Tiles.from_options({**TILING, "skip_background": False}),
+        Tiles.from_options({**TILING}),
         loaded[models[0]],
         Stitch.from_options({}),
     ]
     for m in models[1:]:
         steps += [
-            Tiles.from_options({**ON_MAP, "skip_background": False}),
+            Tiles.from_options({**ON_MAP}),
             loaded[m],
             Stitch.from_options({}),
         ]
@@ -164,7 +165,11 @@ def test_stacked_embeddings_come_out_as_a_table_in_key_order_with_the_producers_
         return np.stack([corner(tile), corner(tile) + 1])
 
     plan = build(
-        [Tiles.from_options({**TILING, "skip_background": True}), models["encoder"]],
+        [
+            TissueOtsu.from_options({}),
+            Tiles.from_options({**TILING}),
+            models["encoder"],
+        ],
         {"table": Stack.from_options({})},
         {"encoder": Jittering(two_summaries, "digest")},
     )
@@ -216,9 +221,7 @@ def test_a_stacked_table_goes_to_a_model_that_takes_the_whole_slide(
     capture = Capture.from_options({})
     plan = build(
         [
-            Tiles.from_options(
-                {**TILING, "stride_fraction": 1.0, "skip_background": False}
-            ),
+            Tiles.from_options({**TILING, "stride_fraction": 1.0}),
             models["encoder"],
             Stack.from_options({}),
             models["aggregator"],
@@ -290,7 +293,11 @@ def test_a_plan_of_one_stage_reports_its_keys_share_skipped_keys_included(
         tmp_path / "catalog", {"id": model_file(200, 0.475, output=SCORES_200)}
     )
     plan = build(
-        [Tiles.from_options({**TILING, "skip_background": True}), models["id"]],
+        [
+            TissueOtsu.from_options({}),
+            Tiles.from_options({**TILING}),
+            models["id"],
+        ],
         {"map": Stitch.from_options({})},
         {"id": handle(identity_scores)},
     )
@@ -351,19 +358,16 @@ def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
                     "tile_size": 256,
                     "mpp": 0.25,
                     "stride_fraction": 1.0,
-                    "skip_background": False,
                 }
             ),
             models["segmenter"],
             Stitch.from_options({}),
-            ThresholdRegions.from_options({"threshold": 0.5}),
+            ScoreThreshold.from_options({"threshold": 0.5}),
             Tiles.from_options(
                 {
                     "tile_size": 128,
                     "mpp": 0.25,
                     "stride_fraction": 1.0,
-                    "skip_background": False,
-                    "region_of_interest": "ignored",
                 }
             ),
             models["grader"],
@@ -475,7 +479,7 @@ def test_outputs_are_written_all_or_none(tmp_path: Path, slide: Path) -> None:
 
     plan = build(
         [
-            Tiles.from_options({**TILING, "skip_background": False}),
+            Tiles.from_options({**TILING}),
             models["id"],
             Stitch.from_options({}),
         ],
@@ -508,7 +512,7 @@ def test_a_run_keeps_a_full_model_batch_in_flight(tmp_path: Path, slide: Path) -
             return tile.astype(np.float32)
 
     plan = build(
-        [Tiles.from_options({**TILING, "skip_background": False}), models["id"]],
+        [Tiles.from_options({**TILING}), models["id"]],
         {"map": Stitch.from_options({})},
         {"id": Counting(identity_scores, "digest")},
     )

@@ -74,13 +74,13 @@ if TYPE_CHECKING:
 PIPELINE = """
     parameters:
       stride_fraction: {default: 0.5}
-      skip_background: {default: true}
-      min_tissue_fraction: {default: 0.0}
+      min_valid_fraction: {default: 0.0}
     steps:
+      - {use: tissue_otsu}
+      - {use: roi}
       - use: tiles
         stride_fraction: {parameter: stride_fraction}
-        skip_background: {parameter: skip_background}
-        min_tissue_fraction: {parameter: min_tissue_fraction}
+        min_valid_fraction: {parameter: min_valid_fraction}
       - {model: m1}
     outputs: {heatmap: {use: stitch}}
     providers:
@@ -97,8 +97,7 @@ PIPELINE = """
 # The pipeline's parameters: what a job without configuration runs with.
 DEFAULT_CONFIGURATION: dict[str, JsonValue] = {
     "stride_fraction": 0.5,
-    "skip_background": True,
-    "min_tissue_fraction": 0.0,
+    "min_valid_fraction": 0.0,
 }
 API_URL = "https://empaia.invalid"
 

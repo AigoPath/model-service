@@ -123,8 +123,7 @@ async def test_pipelines_list_inputs_outputs_parameters_and_models() -> None:
         "heatmap": {"type": "continuous_pixelmap"}
     }
     assert {name: p["default"] for name, p in parameters.items()} == {
-        "min_tissue_fraction": 0.0,
-        "skip_background": True,
+        "min_valid_fraction": 0.0,
         "stride_fraction": 0.5,
     }
     stride = parameters["stride_fraction"]["schema"]
@@ -182,11 +181,10 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     (sent,) = runner.requests
     expected = resolve_run(CATALOG, "prostate-heatmap", {"stride_fraction": 1.0})
     assert sent.pipeline == expected.document
-    assert sent.pipeline["steps"][0]["stride_fraction"] == 1.0
+    assert sent.pipeline["steps"][2]["stride_fraction"] == 1.0
     assert sent.invocation.output_path == "out.npz"
     assert sent.invocation.configuration == {
-        "min_tissue_fraction": 0.0,
-        "skip_background": True,
+        "min_valid_fraction": 0.0,
         "stride_fraction": 1.0,
     }
 

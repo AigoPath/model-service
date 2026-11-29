@@ -37,11 +37,11 @@ def catalog(tmp_path: Path) -> Catalog:
         summary: Scores tiles.
         parameters:
           stride_fraction: {default: 0.5}
-          skip_background: {default: true}
+          min_valid_fraction: {default: 0.0}
         steps:
           - use: tiles
             stride_fraction: {parameter: stride_fraction}
-            skip_background: {parameter: skip_background}
+            min_valid_fraction: {parameter: min_valid_fraction}
           - {model: m1}
         outputs: {heatmap: {use: stitch}}
         """,
@@ -57,17 +57,15 @@ def test_a_run_resolves_every_option_and_names_its_models(
 
     assert resolved.document["parameters"] == {
         "stride_fraction": 0.25,
-        "skip_background": True,
+        "min_valid_fraction": 0.0,
     }
     assert resolved.document["steps"] == [
         {
             "use": "tiles",
             "tile_size": 64,
             "mpp": 0.5,
-            "region_of_interest": "optional",
             "stride_fraction": 0.25,
-            "skip_background": True,
-            "min_tissue_fraction": 0.0,
+            "min_valid_fraction": 0.0,
         },
         {"model": "m1"},
     ]
@@ -88,7 +86,7 @@ def test_a_run_resolves_every_option_and_names_its_models(
 
 
 def test_the_runner_reads_back_exactly_what_was_resolved(catalog: Catalog) -> None:
-    resolved = resolve_run(catalog, "a1", {"skip_background": False})
+    resolved = resolve_run(catalog, "a1", {"min_valid_fraction": 0.5})
 
     loaded = load_resolved(copy.deepcopy(resolved.document), registry=REGISTRY)
 
@@ -96,7 +94,7 @@ def test_the_runner_reads_back_exactly_what_was_resolved(catalog: Catalog) -> No
     assert loaded.digest == resolved.digest
     assert loaded.document["parameters"] == {
         "stride_fraction": 0.5,
-        "skip_background": False,
+        "min_valid_fraction": 0.5,
     }
     assert loaded.model_digests == {"m1": catalog.models["m1"].digest}
 

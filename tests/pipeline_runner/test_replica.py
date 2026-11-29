@@ -74,7 +74,7 @@ def resolved(tmp_path: Path) -> ResolvedPipeline:
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles, skip_background: false}, {model: m1}]
+        steps: [{use: tiles}, {model: m1}]
         outputs: {heatmap: {use: stitch}}
         """,
     )
@@ -213,7 +213,7 @@ def test_a_model_must_run_the_weights_its_file_pins(
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles, skip_background: false}, {model: m1}]
+        steps: [{use: tiles}, {model: m1}]
         outputs: {heatmap: {use: stitch}}
         """,
     )

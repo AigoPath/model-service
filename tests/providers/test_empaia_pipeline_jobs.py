@@ -60,6 +60,8 @@ PIPELINE = """
     parameters:
       stride_fraction: {default: 0.5}
     steps:
+      - {use: tissue_otsu}
+      - {use: roi}
       - {use: tiles, stride_fraction: {parameter: stride_fraction}}
       - {model: m1}
     outputs: {heatmap: {use: stitch}}
@@ -275,7 +277,7 @@ async def test_a_standalone_job_runs_the_pipeline_and_publishes_its_heatmap(
     # Admission: the pipeline, resolved with the user's parameter, and typed inputs.
     assert stored.target.pipeline_id == "a1"
     assert stored.target.pipeline is not None
-    assert stored.target.pipeline["steps"][0]["stride_fraction"] == 1.0
+    assert stored.target.pipeline["steps"][2]["stride_fraction"] == 1.0
     assert stored.priority == Priority.HIGH
     state = EmpaiaInputState.model_validate(stored.invocation.input_access.state)
     assert state.inputs == {
@@ -312,7 +314,7 @@ async def test_a_preprocessing_job_gets_the_slide_alone(
     assert list(stored.invocation.inputs) == ["slide"]
     # No parameters: EMPAIA starts preprocessing alone, on the file's defaults.
     assert stored.target.pipeline is not None
-    assert stored.target.pipeline["steps"][0]["stride_fraction"] == 0.5
+    assert stored.target.pipeline["steps"][2]["stride_fraction"] == 0.5
     assert stored.priority == Priority.NORMAL
     assert service.reads == []
 
@@ -347,7 +349,7 @@ async def test_the_app_configuration_overrides_the_default(
 
     assert stored.target.pipeline is not None
     assert stored.target.pipeline["parameters"] == {"stride_fraction": 0.25}
-    assert stored.target.pipeline["steps"][0]["stride_fraction"] == 0.25
+    assert stored.target.pipeline["steps"][2]["stride_fraction"] == 0.25
 
 
 async def test_the_same_job_posted_twice_runs_once(

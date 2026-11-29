@@ -1,8 +1,9 @@
 """RunContext: the run's own artifacts, which any component may read.
 
-The flowing value stays one thing; the slide, the regions a user drew and the
-tissue mask belong to the run. A component declares which it reads (`inputs()`
-and `reads()` on `Component`), and the run opens each on first use.
+The flowing value stays one thing; the slide and the inputs the run was given,
+such as the regions a user drew, belong to the run. A component declares the
+inputs it reads (`inputs()` on `Component`), and the run opens each on first
+use.
 """
 
 from __future__ import annotations
@@ -21,12 +22,11 @@ if TYPE_CHECKING:
     from ratiopath.openslide import OpenSlide
 
     from model_service.formats.regions import Region
-    from model_service.slides.tissue import TissueMask
 
 
 SLIDE = "slide"
 REGION_OF_INTEREST = "region_of_interest"
-TISSUE = "tissue"
+TISSUE_MASK = "tissue_mask"
 
 
 class RunContext:
@@ -54,7 +54,6 @@ class RunContext:
         self._slide: OpenSlide | None = None
         self._regions_read = False
         self._regions: tuple[Region, ...] | None = None
-        self._tissue: TissueMask | None = None
 
     def __enter__(self) -> Self:
         """Start the run's lifetime."""
@@ -113,19 +112,3 @@ class RunContext:
                 self._regions = read_regions(path)
             self._regions_read = True
         return self._regions
-
-    def tissue(self) -> TissueMask:
-        """The slide's tissue mask, computed once on first use.
-
-        Returns:
-            The mask.
-
-        Raises:
-            InvalidInvocation: The slide has no level coarse enough for tissue
-                detection or is too uniform for it.
-        """
-        if self._tissue is None:
-            from model_service.slides.tissue import find_tissue
-
-            self._tissue = find_tissue(self.slide())
-        return self._tissue

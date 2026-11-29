@@ -1,9 +1,10 @@
-"""`region_fraction`: per region, the share of its tissue that scores at or above a threshold.
+"""`region_fraction`: per region, the share of its valid pixels that score at or above a threshold.
 
-`model_service.slides.measure` compares the stitched score map with the run's
-tissue mask under each region, with ratiopath's and rasterio's geometry. The
-denominator is the tissue pixels of the region, so glass inside a drawn polygon
-does not lower the share.
+`model_service.slides.measure` compares the stitched score map with its
+validity band under each region, with ratiopath's and rasterio's geometry. The
+denominator is the band's valid pixels in the region, so glass a tissue step
+ruled out does not lower the share; without any masking step every pixel of
+the region counts.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 from pydantic import Field
 
 from components import Options, Output, Value
-from components._kinds.run_context import REGION_OF_INTEREST, TISSUE
+from components._kinds.run_context import REGION_OF_INTEREST
 from model_service.formats import region_values
 
 
@@ -45,16 +46,18 @@ class RegionFractionOptions(Options):
 
 
 class RegionFraction(Output):
-    """The share of each region's tissue whose score reaches the threshold.
+    """The share of each region's valid pixels whose score reaches the threshold.
 
     `outputs: {purity: {use: region_fraction}}` after a `stitch`. Writes
     `<name>.json` in the `region_values` format, one value per region of the
     run's `region_of_interest` in its order, or one value, `slide`, for the
-    whole slide when the run has none. A pixel is tissue by the run's tissue
-    mask and positive when the score map's cell under it was scored by some
-    tile and is at or above the threshold; a region with no tissue pixel has no
-    value. The map and the mask are compared on the finer of their grids, and a
-    pixel belongs to a region when its centre is inside the polygon.
+    whole slide when the run has none. A pixel is valid by the map's validity
+    band (what `tissue_otsu`, `roi` and the other narrowing steps before it
+    left) and positive when the score map's cell under it was scored by some
+    tile and is at or above the threshold; a region with no valid pixel has no
+    value. The map and the band's rasters are compared on the finer of their
+    grids, and a pixel belongs to a region when its centre is inside the
+    polygon.
     """
 
     name = "region_fraction"
@@ -72,18 +75,10 @@ class RegionFraction(Output):
         """
         return {REGION_OF_INTEREST: False}
 
-    def reads(self) -> frozenset[str]:
-        """The tissue mask, whose pixels are the denominator.
-
-        Returns:
-            Names of the run artifacts read.
-        """
-        return frozenset({TISSUE})
-
     def open(
         self, destination: Destination, value: Value, run: RunContext, grid: Grid | None
     ) -> None:
-        """Hold the run for its regions and tissue mask.
+        """Hold the run for its regions and slide.
 
         Args:
             destination: Where to write.
@@ -116,17 +111,16 @@ class RegionFraction(Output):
 
         Raises:
             ValueError: If no map came.
-            InvalidInvocation: The regions are unreadable, or tissue detection
-                cannot run on the slide.
+            InvalidInvocation: The regions are unreadable.
         """
-        from model_service.slides.measure import ScoreMap, tissue_share
+        from model_service.slides.measure import ScoreMap, valid_share
 
         if self._item is None:
             raise ValueError("region_fraction got no score map to measure")
         item, run = self._item, self._run
         placement = item.placements[0]
         regions = run.regions()
-        shares = tissue_share(
+        shares = valid_share(
             ScoreMap(
                 scores=item.values[0][0],
                 scored=item.meta.get("scored"),
@@ -134,7 +128,7 @@ class RegionFraction(Output):
                 origin=placement.origin_level0,
             ),
             self.options.threshold,
-            run.tissue().pixels,
+            item.validity,
             run.slide().level_dimensions[0],
             [None] if regions is None else [r.geometry for r in regions],
         )

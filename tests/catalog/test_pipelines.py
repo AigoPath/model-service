@@ -61,7 +61,7 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
     heatmap = catalog.pipelines[pipeline_id]
     (model_id,) = heatmap.models
     served = catalog.models[model_id]
-    tiles = heatmap.steps[0]
+    tiles = heatmap.steps[2]
 
     assert tiles.component is not None
     assert tiles.component.name == "tiles"
@@ -88,8 +88,7 @@ def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
 
     assert heatmap.parameter_values() == {
         "stride_fraction": 0.5,
-        "skip_background": True,
-        "min_tissue_fraction": 0.0,
+        "min_valid_fraction": 0.0,
     }
     assert heatmap.inputs == {"slide": True, "region_of_interest": False}
     assert heatmap.value == Value(
@@ -104,6 +103,8 @@ def test_tumor_purity_stitches_then_measures_and_writes_the_map() -> None:
     purity = load_catalog(CATALOG).pipelines["tumor-purity"]
 
     assert [s.label for s in purity.steps] == [
+        "`tissue_otsu`",
+        "`roi`",
         "`tiles`",
         "model `episeg-1`",
         "`stitch`",
@@ -116,20 +117,22 @@ def test_tumor_purity_stitches_then_measures_and_writes_the_map() -> None:
 
 
 @pytest.mark.parametrize(
-    ("roi", "inputs"),
+    ("steps", "inputs"),
     [
-        ("required", {"slide": True, "region_of_interest": True}),
-        ("optional", {"slide": True, "region_of_interest": False}),
-        ("ignored", {"slide": True}),
+        ("{use: roi, required: true}, ", {"slide": True, "region_of_interest": True}),
+        ("{use: roi}, ", {"slide": True, "region_of_interest": False}),
+        ("{use: mask_input}, ", {"slide": True, "tissue_mask": True}),
+        ("", {"slide": True}),
     ],
+    ids=["a required roi", "an optional roi", "a mask input", "no narrowing step"],
 )
 def test_inputs_follow_from_the_components(
-    root: Path, roi: str, inputs: dict[str, bool]
+    root: Path, steps: str, inputs: dict[str, bool]
 ) -> None:
     write(
         root,
         "pipelines/a1.yaml",
-        HEATMAP.replace("{use: tiles}", f"{{use: tiles, region_of_interest: {roi}}}"),
+        HEATMAP.replace("{use: tiles}", f"{steps}{{use: tiles}}"),
     )
 
     assert pipeline(root).inputs == inputs
@@ -143,7 +146,7 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
         "pipelines/a1.yaml",
         """
             steps:
-              - {use: tiles, region_of_interest: ignored}
+              - {use: tiles}
               - {model: m1}
               - {use: stitch}
             outputs: {purity: {use: region_fraction}, map: {use: write}}
@@ -157,7 +160,8 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
         "pipelines/a1.yaml",
         """
             steps:
-              - {use: tiles, region_of_interest: required}
+              - {use: roi, required: true}
+              - {use: tiles}
               - {model: m1}
               - {use: stitch}
             outputs: {purity: {use: region_fraction}}
@@ -476,14 +480,14 @@ MAP_PIPELINE = """
       - {use: tiles, tile_size: 64, mpp: 0.5}
       - {model: m1}
       - {use: stitch}
-      - {use: tiles, tile_size: 8, mpp: MPP, skip_background: SKIP}
+      - {use: tiles, tile_size: 8, mpp: MPP}
       - {model: scores-model}
       - {use: stitch}
     outputs: {heatmap: {use: write}}
 """
 
 
-def map_catalog(root: Path, mpp: str, skip: str) -> None:
+def map_catalog(root: Path, mpp: str) -> None:
     write(
         root,
         "models/scores-model.yaml",
@@ -495,18 +499,18 @@ def map_catalog(root: Path, mpp: str, skip: str) -> None:
     write(
         root,
         "pipelines/a1.yaml",
-        MAP_PIPELINE.replace("MPP", mpp).replace("SKIP", skip),
+        MAP_PIPELINE.replace("MPP", mpp),
     )
 
 
 def test_tiling_a_stitched_map_at_its_own_resolution_loads(root: Path) -> None:
-    map_catalog(root, "32", "false")
+    map_catalog(root, "32")
 
     assert pipeline(root).value.type == "scores"
 
 
 def test_tiling_a_map_at_another_resolution_is_refused(root: Path) -> None:
-    map_catalog(root, "16", "false")
+    map_catalog(root, "16")
 
     (error,) = errors(root)
     assert error.startswith(
@@ -516,14 +520,62 @@ def test_tiling_a_map_at_another_resolution_is_refused(root: Path) -> None:
     )
 
 
-def test_skipping_the_background_of_a_map_is_refused(root: Path) -> None:
-    map_catalog(root, "32", "true")
+def test_tiles_given_what_they_cannot_cut_are_refused(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            steps:
+              - {use: tiles, tile_size: 64, mpp: 0.5}
+              - {use: tiles}
+              - {model: m1}
+            outputs: {heatmap: {use: stitch}}
+        """,
+    )
+
+    error = errors(root)[0]
+    assert error.startswith(
+        f"{PATH}:steps[1]: `tiles` takes image uint8[3,?,?] (one item)"
+    )
+
+
+def test_a_score_threshold_refuses_what_is_not_a_score_map(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            steps:
+              - {use: read_level, mpp: 32}
+              - {use: score_threshold}
+              - {use: tiles}
+              - {model: m1}
+            outputs: {heatmap: {use: stitch}}
+        """,
+    )
 
     (error,) = errors(root)
-    assert error.startswith(
-        f"{PATH}:steps[3]: `tiles` cannot follow `stitch` at steps[2]"
+    assert error.startswith(f"{PATH}:steps[1]: `score_threshold` takes scores")
+
+
+def test_a_score_threshold_refuses_scores_that_are_not_one_stitched_map(
+    root: Path,
+) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        """
+            steps:
+              - {use: tiles}
+              - {model: m1}
+              - {use: score_threshold}
+              - {use: tiles}
+              - {model: m1}
+            outputs: {heatmap: {use: stitch}}
+        """,
     )
-    assert "skip_background" in error
+
+    (error,) = errors(root)
+    assert "put a gather (`stitch`) before it" in error
 
 
 @pytest.mark.parametrize(

@@ -591,7 +591,7 @@
     },
     "output_region_fraction": {
       "additionalProperties": false,
-      "description": "The share of each region's tissue whose score reaches the threshold.",
+      "description": "The share of each region's valid pixels whose score reaches the threshold.",
       "properties": {
         "threshold": {
           "anyOf": [
@@ -640,7 +640,7 @@
     },
     "split_tiles": {
       "additionalProperties": false,
-      "description": "Grid tiles of a slide level or a map, without background or tiles outside the regions.",
+      "description": "Grid tiles of a slide level or a map, where the validity band lets them through.",
       "properties": {
         "tile_size": {
           "anyOf": [
@@ -676,24 +676,6 @@
           "description": "Microns per pixel to read at (the closest slide level); the model directly after it takes when left out.",
           "title": "Mpp"
         },
-        "region_of_interest": {
-          "anyOf": [
-            {
-              "enum": [
-                "required",
-                "optional",
-                "ignored"
-              ],
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "default": "optional",
-          "description": "Whether a run must give regions of interest (`required`), may (`optional`) or may not (`ignored`), as a `regions` file; only tiles of a slide that overlap a region are read. A map's tiles do not follow it.",
-          "title": "Region Of Interest"
-        },
         "stride_fraction": {
           "anyOf": [
             {
@@ -709,20 +691,7 @@
           "description": "How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long.",
           "title": "Stride Fraction"
         },
-        "skip_background": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "default": true,
-          "description": "Whether tiles without tissue are skipped; they get no result. Skipping is faster and leaves empty glass out. On by default.",
-          "title": "Skip Background"
-        },
-        "min_tissue_fraction": {
+        "min_valid_fraction": {
           "anyOf": [
             {
               "exclusiveMaximum": 1,
@@ -734,8 +703,8 @@
             }
           ],
           "default": 0.0,
-          "description": "How much of a tile must be tissue for it to be analysed, when background is skipped: from 0 up to but not including 1. 0 analyses every tile with any tissue; 0.5 needs at least half.",
-          "title": "Min Tissue Fraction"
+          "description": "How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile.",
+          "title": "Min Valid Fraction"
         },
         "use": {
           "const": "tiles",
@@ -810,6 +779,23 @@
         "use"
       ],
       "title": "cls_mean_pool (step)",
+      "type": "object"
+    },
+    "step_mask_input": {
+      "additionalProperties": false,
+      "description": "Narrows the band to a mask given as the run input `tissue_mask`.",
+      "properties": {
+        "use": {
+          "const": "mask_input",
+          "description": "The step `mask_input`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "title": "mask_input (step)",
       "type": "object"
     },
     "step_normalize": {
@@ -950,6 +936,68 @@
       "title": "resize (step)",
       "type": "object"
     },
+    "step_roi": {
+      "additionalProperties": false,
+      "description": "Narrows the band to the regions of interest the run was given.",
+      "properties": {
+        "required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
+          "default": false,
+          "description": "Whether a run must give regions of interest, as a `regions` file. Without them, an optional `roi` narrows nothing.",
+          "title": "Required"
+        },
+        "use": {
+          "const": "roi",
+          "description": "The step `roi`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "title": "roi (step)",
+      "type": "object"
+    },
+    "step_score_threshold": {
+      "additionalProperties": false,
+      "description": "Turns a stitched score map into a limit on where later steps work.",
+      "properties": {
+        "threshold": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
+          "default": 0.5,
+          "description": "The score at or above which a cell stays valid, from 0 to 1. Cells no tile scored are never valid.",
+          "title": "Threshold"
+        },
+        "use": {
+          "const": "score_threshold",
+          "description": "The step `score_threshold`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "title": "score_threshold (step)",
+      "type": "object"
+    },
     "step_sigmoid": {
       "additionalProperties": false,
       "description": "Maps each logit to a probability on its own.",
@@ -984,28 +1032,13 @@
       "title": "softmax (step)",
       "type": "object"
     },
-    "step_threshold_regions": {
+    "step_tissue_otsu": {
       "additionalProperties": false,
-      "description": "Turns a score map into the regions where it reaches a threshold.",
+      "description": "Finds tissue on the slide's coarse level and narrows the band to it.",
       "properties": {
-        "threshold": {
-          "anyOf": [
-            {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "$ref": "#/$defs/ParameterRef"
-            }
-          ],
-          "default": 0.5,
-          "description": "The score at or above which a cell is inside a region, from 0 to 1. Cells no tile scored are never inside.",
-          "title": "Threshold"
-        },
         "use": {
-          "const": "threshold_regions",
-          "description": "The step `threshold_regions`.",
+          "const": "tissue_otsu",
+          "description": "The step `tissue_otsu`.",
           "title": "Use",
           "type": "string"
         }
@@ -1013,7 +1046,7 @@
       "required": [
         "use"
       ],
-      "title": "threshold_regions (step)",
+      "title": "tissue_otsu (step)",
       "type": "object"
     }
   },
@@ -1045,15 +1078,18 @@
               "mapping": {
                 "center_crop": "#/$defs/step_center_crop",
                 "cls_mean_pool": "#/$defs/step_cls_mean_pool",
+                "mask_input": "#/$defs/step_mask_input",
                 "normalize": "#/$defs/step_normalize",
                 "read_level": "#/$defs/step_read_level",
                 "resize": "#/$defs/step_resize",
+                "roi": "#/$defs/step_roi",
+                "score_threshold": "#/$defs/step_score_threshold",
                 "sigmoid": "#/$defs/step_sigmoid",
                 "softmax": "#/$defs/step_softmax",
                 "stack": "#/$defs/gather_stack",
                 "stitch": "#/$defs/gather_stitch",
-                "threshold_regions": "#/$defs/step_threshold_regions",
-                "tiles": "#/$defs/split_tiles"
+                "tiles": "#/$defs/split_tiles",
+                "tissue_otsu": "#/$defs/step_tissue_otsu"
               },
               "propertyName": "use"
             },
@@ -1065,6 +1101,9 @@
                 "$ref": "#/$defs/step_cls_mean_pool"
               },
               {
+                "$ref": "#/$defs/step_mask_input"
+              },
+              {
                 "$ref": "#/$defs/step_normalize"
               },
               {
@@ -1072,6 +1111,12 @@
               },
               {
                 "$ref": "#/$defs/step_resize"
+              },
+              {
+                "$ref": "#/$defs/step_roi"
+              },
+              {
+                "$ref": "#/$defs/step_score_threshold"
               },
               {
                 "$ref": "#/$defs/step_sigmoid"
@@ -1086,10 +1131,10 @@
                 "$ref": "#/$defs/gather_stitch"
               },
               {
-                "$ref": "#/$defs/step_threshold_regions"
+                "$ref": "#/$defs/split_tiles"
               },
               {
-                "$ref": "#/$defs/split_tiles"
+                "$ref": "#/$defs/step_tissue_otsu"
               }
             ]
           },

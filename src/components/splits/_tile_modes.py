@@ -3,9 +3,9 @@
 A mode answers for one kind of incoming value: the contract it makes with the
 chain (what it takes, gives and refuses) and how it cuts the item. `tiles`
 picks the mode by the incoming value's type and asks it; nothing else asks
-which mode is at work. The slide and regions modes read tiles of the run's
-slide through the team's `TileReader`; the map mode cuts an array a gather
-made, in the cells of the map.
+which mode is at work. The slide mode reads tiles of the run's slide through
+the team's `TileReader`; the map mode cuts an array a gather made, in the
+cells of the map. Both leave out what the item's validity band rules out.
 """
 
 from __future__ import annotations
@@ -26,13 +26,10 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
     from components._kinds.run_context import RunContext
-    from components._kinds.validity import Validity
     from components.splits.tiles import TilesOptions
-    from model_service.formats.regions import Region
 
 
 SLIDE_TAKES = Value("slide", "object", (), "one")
-REGIONS_TAKES = Value("regions", "object", (), "one")
 TILE_IMAGE = Value("image", "uint8", (3, "tile_size", "tile_size"))
 
 
@@ -129,9 +126,10 @@ def tiles_of(options: TilesOptions) -> Value:
 class SlideMode(TileMode):
     """Tiles of the run's slide at the level closest to `mpp`.
 
-    A tile is read when the item's band lets it through, together with the
-    tissue when background is skipped and the region of interest when the run
-    gave one. Each tile carries the item's band, not that narrowing.
+    A tile is read when the item's validity band lets it through: every
+    raster must say more than `min_valid_fraction` of the tile is valid, and
+    the regions, if any, must share some area with it. Each tile carries the
+    item's band.
     """
 
     def contract(self, options: TilesOptions, incoming: Value) -> Contract:
@@ -146,22 +144,6 @@ class SlideMode(TileMode):
         """
         return Contract(SLIDE_TAKES, tiles_of(options))
 
-    def gate(self, options: TilesOptions, item: Items, run: RunContext) -> Validity:
-        """Where a tile may be read: the item's band, limited to the region of interest.
-
-        Args:
-            options: The options of `tiles`.
-            item: The item cut.
-            run: The run's artifacts.
-
-        Returns:
-            The band a tile must pass.
-        """
-        regions = run.regions() if options.region_of_interest != "ignored" else None
-        if regions is None:
-            return item.validity
-        return item.validity.narrow_regions(r.geometry for r in regions)
-
     @contextmanager
     def cut(self, options: TilesOptions, item: Items, run: RunContext) -> Iterator[Cut]:
         """Lay out the grid over the slide level and read tiles from it.
@@ -175,8 +157,7 @@ class SlideMode(TileMode):
             The open cut.
 
         Raises:
-            InvalidInvocation: The slide or regions file is unreadable, or
-                tissue detection cannot run on the slide.
+            InvalidInvocation: The slide is unreadable.
         """
         import numpy as np
 
@@ -186,12 +167,6 @@ class SlideMode(TileMode):
         slide = run.slide()
         reader = TileReader(slide, mpp)
         extent_x, extent_y = slide.level_dimensions[reader.level]
-        gate = self.gate(options, item, run)
-        if options.skip_background:
-            gate = gate.narrow_raster(
-                run.tissue().pixels,
-                Placement(reader.level, 0, 0, extent_x, extent_y, reader.downsample),
-            )
         mpp_x, mpp_y = slide.slide_resolution(reader.level)
         parent = item.keys[0]
         grid = Grid(
@@ -206,7 +181,7 @@ class SlideMode(TileMode):
         )
 
         def load(chosen: Sequence[Key]) -> Items:
-            """Read the chosen tiles, dropping the ones the reader skips.
+            """Read the chosen tiles, dropping the ones the band rules out.
 
             Args:
                 chosen: Tile keys `(*parent, y, x)`.
@@ -224,6 +199,7 @@ class SlideMode(TileMode):
                         tile_size,
                         tile_size,
                         reader.downsample,
+                        level_size=(extent_x, extent_y),
                     ),
                 )
                 for key in chosen
@@ -231,7 +207,7 @@ class SlideMode(TileMode):
             kept = [
                 (key, placement)
                 for key, placement in placed
-                if gate.passes(placement, options.min_tissue_fraction)
+                if item.validity.passes(placement, options.min_valid_fraction)
             ]
             tiles: np.ndarray = (
                 np.stack([reader.read(key[-1], key[-2], tile_size) for key, _ in kept])
@@ -248,48 +224,12 @@ class SlideMode(TileMode):
         yield Cut(grid, grid_keys(parent, grid.extent, tile_size, stride), load)
 
 
-class RegionsMode(SlideMode):
-    """Tiles of the run's slide inside the regions the value holds.
-
-    When the run also has a region of interest, a tile must overlap what the
-    two share, not each of them apart.
-    """
-
-    def contract(self, options: TilesOptions, incoming: Value) -> Contract:
-        """Take regions, give RGB tiles of the slide.
-
-        Args:
-            options: The options of `tiles`.
-            incoming: The value at the end of the chain so far.
-
-        Returns:
-            The contract.
-        """
-        return Contract(REGIONS_TAKES, tiles_of(options))
-
-    def gate(self, options: TilesOptions, item: Items, run: RunContext) -> Validity:
-        """The band limited to the regions the item holds, then to the region of interest.
-
-        Args:
-            options: The options of `tiles`.
-            item: The item whose data is a tuple of regions.
-            run: The run's artifacts.
-
-        Returns:
-            The band a tile must pass.
-        """
-        held: tuple[Region, ...] = item.values[0]
-        within = item.with_validity(
-            item.validity.narrow_regions(r.geometry for r in held)
-        )
-        return super().gate(options, within, run)
-
-
 class MapMode(TileMode):
     """Tiles of a map a gather made, cut in its cells.
 
-    Which cells hold data is the map's own: a tile with no scored cell is
-    skipped. A map has no tissue, so `skip_background` is refused.
+    A tile is skipped when no cell of it is both scored and valid in the
+    map's band. `min_valid_fraction` does not apply: a map's cells are
+    whole or absent.
 
     Attributes:
         takes: The map it cuts, one item at the resolution `mpp` names.
@@ -312,7 +252,7 @@ class MapMode(TileMode):
             incoming: The value at the end of the chain so far.
 
         Returns:
-            The contract; it refuses `skip_background`.
+            The contract.
         """
         takes = replace(self.takes, resolution=options.mpp)
         gives = replace(
@@ -320,13 +260,7 @@ class MapMode(TileMode):
             shape=(*(self.takes.shape or ())[:1], "tile_size", "tile_size"),
             count="many",
         ).resolve(options)
-        refusal = (
-            "`skip_background` looks for tissue on the slide, and a map has none; "
-            "set `skip_background: false`; tiles with no scored cell are skipped anyway"
-            if options.skip_background
-            else None
-        )
-        return Contract(takes, gives, refusal)
+        return Contract(takes, gives)
 
     @contextmanager
     def cut(self, options: TilesOptions, item: Items, run: RunContext) -> Iterator[Cut]:
@@ -334,7 +268,8 @@ class MapMode(TileMode):
 
         Args:
             options: The options of `tiles`.
-            item: The map item; its `scored` metadata marks the cells with data.
+            item: The map item; its `scored` metadata and band mark the cells
+                with data.
             run: The run's artifacts, for the level's resolution.
 
         Yields:
@@ -346,7 +281,9 @@ class MapMode(TileMode):
         cells: np.ndarray = item.values[0]
         placement = item.placements[0]
         scored = item.meta.get("scored")
+        band = item.validity
         channels, height, width = cells.shape
+        span = placement.over(height, width)
         mpp_x, mpp_y = run.slide().slide_resolution(placement.level)
         parent = item.keys[0]
         grid = Grid(
@@ -363,8 +300,24 @@ class MapMode(TileMode):
         # White, as a slide read past its edge is; scores outside the map are 0.
         pad = 255 if cells.dtype == np.uint8 else 0
 
+        def has_data(y: int, x: int) -> bool:
+            """Whether a window holds a cell that is scored and valid.
+
+            Args:
+                y: The window's first row, in cells.
+                x: The window's first column, in cells.
+
+            Returns:
+                True when some cell of the window is both.
+            """
+            rows, columns = slice(y, y + tile_size), slice(x, x + tile_size)
+            valid = band.pixels(span, (height, width), rows, columns)
+            if scored is not None:
+                valid &= scored[rows, columns]
+            return bool(valid.any())
+
         def load(chosen: Sequence[Key]) -> Items:
-            """Cut the chosen windows, dropping the ones with no scored cell.
+            """Cut the chosen windows, dropping the ones with no scored valid cell.
 
             Args:
                 chosen: Tile keys `(*parent, y, x)` in cells.
@@ -376,10 +329,7 @@ class MapMode(TileMode):
             tiles: list[np.ndarray] = []
             for key in chosen:
                 y, x = key[-2], key[-1]
-                if (
-                    scored is not None
-                    and not scored[y : y + tile_size, x : x + tile_size].any()
-                ):
+                if not has_data(y, x):
                     continue
                 tile = np.full((channels, tile_size, tile_size), pad, cells.dtype)
                 window = cells[:, y : y + tile_size, x : x + tile_size]
@@ -400,6 +350,7 @@ class MapMode(TileMode):
                         round(tile_size / placement.scale),
                         placement.downsample,
                         placement.scale,
+                        placement.level_size,
                     )
                     for key in kept
                 ),
@@ -411,7 +362,6 @@ class MapMode(TileMode):
 
 MODES: dict[str, TileMode] = {
     "slide": SlideMode(),
-    "regions": RegionsMode(),
     "image": MapMode(Value("image", "uint8", (3, None, None), "one")),
     "scores": MapMode(Value("scores", "float32", ("c", None, None), "one")),
 }

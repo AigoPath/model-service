@@ -289,3 +289,95 @@ class TestPixels:
             (self.CENTRE_X >= 100) & (self.CENTRE_X < 250), self.SHAPE
         )
         np.testing.assert_array_equal(valid, in_regions & on_raster)
+
+
+class TestRealLevelSizes:
+    # Level 4 of the slide is 95 x 71 pixels and level 1 is 1600 x 1200: along y
+    # a raster pixel is 1200 / 71 = 16.9 level-1 pixels, not the 32 / 1.9 = 16.84
+    # that the downsamples give.
+    COARSE = Placement(4, 0, 0, 95, 71, 32.0, level_size=(95, 71))
+
+    def window(self, y: int) -> Placement:
+        return Placement(1, 0, y, 200, 200, 1.9, level_size=(1600, 1200))
+
+    def test_the_levels_real_sizes_decide_which_rows_a_window_reads(self) -> None:
+        # At y = 590 the window starts at row int(590 * 71 / 1200) = 34 and is
+        # int(200 * 71 / 1200) = 11 rows tall: rows 34..45. By the downsample
+        # ratio it would start at int(590 / 16.84) = 35.
+        for row, passes in [(33, False), (34, True), (44, True), (45, False)]:
+            pixels = np.zeros((71, 95), bool)
+            pixels[row, :] = True
+            band = Validity().narrow_raster(pixels, self.COARSE)
+
+            assert band.passes(self.window(590)) is passes, row
+
+    def test_without_the_sizes_the_downsample_ratio_maps_between_levels(self) -> None:
+        pixels = np.zeros((71, 95), bool)
+        pixels[34, :] = True
+        band = Validity().narrow_raster(pixels, LEVEL_3_WHOLE)
+        window = Placement(1, 0, 590, 200, 200, 1.9)
+
+        # Level 3 is 142 rows at 16: 590 * 1.9 / 16 / 2 = row 35.
+        assert not band.passes(window)
+
+    def test_the_sizes_apply_to_the_pixels_of_a_map_too(self) -> None:
+        pixels = np.zeros((71, 95), bool)
+        pixels[34:46, :] = True
+        band = Validity().narrow_raster(pixels, self.COARSE)
+        cells = Placement(1, 0, 590, 200, 200, 1.9, level_size=(1600, 1200))
+
+        valid = band.pixels(cells, (200, 200))
+
+        # Row r of the map is level-1 y 590 + r + 0.5, in the raster at
+        # (590 + r + 0.5) * 71 / 1200: raster rows 34..45 are y 574.6 to 777.5,
+        # so rows 0..186 of the map are valid (590 + 186.5 < 777.46).
+        assert valid[:187].all()
+        assert not valid[187:].any()
+
+
+class TestPixelsOfPartOfAMap:
+    MAP = Placement(1, 100, 50, 200, 100, 2.0, 0.1)
+
+    def test_rows_and_columns_give_the_slice_of_the_whole_answer(self) -> None:
+        band = (
+            Validity()
+            .narrow_raster(
+                raster((30, 40), slice(5, 25), slice(10, 25)),
+                Placement(1, 0, 0, 400, 300, 2.0),
+            )
+            .narrow_regions([box(250, 120, 480, 280)])
+        )
+
+        whole = band.pixels(self.MAP, (5, 10))
+
+        for rows, columns in [
+            (slice(1, 4), slice(2, 9)),
+            (slice(None), slice(3, 6)),
+            (slice(2, 3), slice(None)),
+            (slice(4, 99), slice(0, 99)),
+            (slice(3, 3), slice(None)),
+        ]:
+            part = band.pixels(self.MAP, (5, 10), rows, columns)
+            np.testing.assert_array_equal(part, whole[rows, columns])
+            assert part.shape == whole[rows, columns].shape
+
+    def test_the_finest_raster_pixel_is_the_smallest_along_each_axis(self) -> None:
+        band = (
+            Validity()
+            .narrow_raster(np.ones((30, 40), bool), Placement(1, 0, 0, 400, 300, 2.0))
+            .narrow_raster(np.ones((15, 80), bool), Placement(1, 0, 0, 400, 300, 2.0))
+        )
+
+        # 800 x 600 level-0 pixels over 40 x 30 and 80 x 15: 20 x 20 and 10 x 40.
+        assert band.finest() == (10.0, 20.0)
+        assert Validity().finest() is None
+        assert Validity().narrow_regions([box(0, 0, 1, 1)]).finest() is None
+
+
+def test_the_placement_of_a_map_follows_its_cells_not_the_level() -> None:
+    padded = Placement(0, 10, 20, 1000, 700, 1.0, 0.25)
+
+    over = padded.over(rows=200, columns=300)
+
+    assert (over.width, over.height) == (1200, 800)
+    assert (over.level, over.x, over.y, over.scale) == (0, 10, 20, 0.25)

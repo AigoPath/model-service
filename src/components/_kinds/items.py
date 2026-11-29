@@ -40,6 +40,10 @@ class Placement:
         scale: The resolution of the data: data pixels per pixel of the
             level. 1 for a tile read from the level; a map with one cell per
             8 level pixels has 0.125.
+        level_size: The level's whole width and height, when known. Levels of a
+            slide file have their own sizes, so a downsample alone does not
+            map a window of one level onto another exactly; a raster layer
+            uses these sizes where both are given.
     """
 
     level: int
@@ -49,6 +53,7 @@ class Placement:
     height: int
     downsample: float
     scale: float = 1.0
+    level_size: tuple[int, int] | None = None
 
     @property
     def origin_level0(self) -> tuple[float, float]:
@@ -59,6 +64,24 @@ class Placement:
     def extent_level0(self) -> tuple[float, float]:
         """The width and height in level-0 pixels, derived from the level's."""
         return (self.width * self.downsample, self.height * self.downsample)
+
+    def over(self, rows: int, columns: int) -> Placement:
+        """The placement of a map of `rows` x `columns` cells at this scale.
+
+        A gathered map can cover more than the level it was cut from, because
+        its grid is padded to whole tiles; its cells, not its extent, say how
+        far it reaches.
+
+        Args:
+            rows: The map's height in cells.
+            columns: The map's width in cells.
+
+        Returns:
+            This placement with the extent the cells cover.
+        """
+        return replace(
+            self, width=round(columns / self.scale), height=round(rows / self.scale)
+        )
 
 
 @dataclass(frozen=True)

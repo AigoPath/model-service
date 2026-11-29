@@ -743,6 +743,20 @@
       "title": "cls_mean_pool (step)",
       "type": "object"
     },
+    "step_mask_input": {
+      "additionalProperties": false,
+      "description": "Narrows the band to a mask given as the run input `tissue_mask`.",
+      "properties": {
+        "use": {
+          "const": "mask_input",
+          "description": "The step `mask_input`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "mask_input (step)",
+      "type": "object"
+    },
     "step_normalize": {
       "additionalProperties": false,
       "description": "Turns uint8 RGB tiles into the float32 input most PyTorch models expect.",
@@ -846,6 +860,42 @@
       "title": "resize (step)",
       "type": "object"
     },
+    "step_roi": {
+      "additionalProperties": false,
+      "description": "Narrows the band to the regions of interest the run was given.",
+      "properties": {
+        "use": {
+          "const": "roi",
+          "description": "The step `roi`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "roi (step)",
+      "type": "object"
+    },
+    "step_score_threshold": {
+      "additionalProperties": false,
+      "description": "Turns a stitched score map into a limit on where later steps work.",
+      "properties": {
+        "threshold": {
+          "default": 0.5,
+          "description": "The score at or above which a cell stays valid, from 0 to 1. Cells no tile scored are never valid.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "use": {
+          "const": "score_threshold",
+          "description": "The step `score_threshold`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "score_threshold (step)",
+      "type": "object"
+    },
     "step_sigmoid": {
       "additionalProperties": false,
       "description": "Maps each logit to a probability on its own.",
@@ -874,26 +924,18 @@
       "title": "softmax (step)",
       "type": "object"
     },
-    "step_threshold_regions": {
+    "step_tissue_otsu": {
       "additionalProperties": false,
-      "description": "Turns a score map into the regions where it reaches a threshold.",
+      "description": "Finds tissue on the slide's coarse level and narrows the band to it.",
       "properties": {
-        "threshold": {
-          "default": 0.5,
-          "description": "The score at or above which a cell is inside a region, from 0 to 1. Cells no tile scored are never inside.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Threshold",
-          "type": "number"
-        },
         "use": {
-          "const": "threshold_regions",
-          "description": "The step `threshold_regions`.",
+          "const": "tissue_otsu",
+          "description": "The step `tissue_otsu`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "threshold_regions (step)",
+      "title": "tissue_otsu (step)",
       "type": "object"
     }
   },
@@ -939,6 +981,9 @@
             "$ref": "#/$defs/step_cls_mean_pool"
           },
           {
+            "$ref": "#/$defs/step_mask_input"
+          },
+          {
             "$ref": "#/$defs/step_normalize"
           },
           {
@@ -948,13 +993,19 @@
             "$ref": "#/$defs/step_resize"
           },
           {
+            "$ref": "#/$defs/step_roi"
+          },
+          {
+            "$ref": "#/$defs/step_score_threshold"
+          },
+          {
             "$ref": "#/$defs/step_sigmoid"
           },
           {
             "$ref": "#/$defs/step_softmax"
           },
           {
-            "$ref": "#/$defs/step_threshold_regions"
+            "$ref": "#/$defs/step_tissue_otsu"
           }
         ]
       },
@@ -973,6 +1024,9 @@
             "$ref": "#/$defs/step_cls_mean_pool"
           },
           {
+            "$ref": "#/$defs/step_mask_input"
+          },
+          {
             "$ref": "#/$defs/step_normalize"
           },
           {
@@ -982,13 +1036,19 @@
             "$ref": "#/$defs/step_resize"
           },
           {
+            "$ref": "#/$defs/step_roi"
+          },
+          {
+            "$ref": "#/$defs/step_score_threshold"
+          },
+          {
             "$ref": "#/$defs/step_sigmoid"
           },
           {
             "$ref": "#/$defs/step_softmax"
           },
           {
-            "$ref": "#/$defs/step_threshold_regions"
+            "$ref": "#/$defs/step_tissue_otsu"
           }
         ]
       },

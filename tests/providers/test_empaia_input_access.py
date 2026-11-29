@@ -100,7 +100,7 @@ def heatmap(root: Path) -> ResolvedPipeline:
         catalog,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles, region_of_interest: ignored}, {model: m1}]
+        steps: [{use: tiles}, {model: m1}]
         outputs: {heatmap: {use: stitch}}
         """,
     )

@@ -59,7 +59,6 @@ from model_service.value_types import VALUE_TYPES
 from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
 from tests.components.helpers.running import fake_values, run_component
-from tests.components.helpers.slides import fake_slide
 
 
 if TYPE_CHECKING:
@@ -191,7 +190,7 @@ def _step(step: Step, work_dir: Path) -> list[str]:
         What failed.
     """
     takes = step.takes.resolve(step.options)
-    if takes.type == "slide":
+    if takes.type == "slide" or step.gives.type == "slide":
         return _slide_step(step, takes, work_dir)
     failures = []
     for n in (1, 3):
@@ -208,27 +207,33 @@ def _step(step: Step, work_dir: Path) -> list[str]:
 
 
 def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
-    """Check a step that takes the slide maps it to one item that fits what it gives.
+    """Check a step on the run's slide maps one item to one that fits what it gives.
+
+    A step that takes or gives the slide needs the run; it is given the slide
+    (or a fake item of what it takes) and the inputs it requires.
 
     Args:
         step: The step, built from its example options.
         takes: What it takes, resolved.
-        work_dir: An empty directory for a fake slide.
+        work_dir: An empty directory for a fake slide and inputs.
 
     Returns:
         What failed.
     """
-    inputs = {"slide": fake_slide(work_dir / "slide.tiff")}
-    with RunContext(work_dir / "run", inputs) as run:
-        item = run.slide_item()
+    with RunContext(work_dir / "run", chain.fake_inputs(step, work_dir)) as run:
         contract = step.link(takes)
+        item = (
+            run.slide_item()
+            if takes.type == "slide"
+            else chain.fake_items(replace(chain.known(takes), count="one"), 1)
+        )
         out = step.map(item, run)
     failures = []
     if len(out) != 1 or out.keys != item.keys:
         failures.append(
             f"gave {len(out)} items with keys {out.keys}; a step keeps them"
         )
-    taken = Value(takes.type, takes.dtype, (), takes.count)
+    taken = Value(takes.type, takes.dtype, item.values.shape[1:], takes.count)
     want = replace(contract.gives.given(contract.takes, taken), count="many")
     return failures + _value_matches(want, np.asarray(out.values), "gives")
 

@@ -103,15 +103,6 @@ class Component(ABC):
         """
         return {}
 
-    def reads(self) -> frozenset[str]:
-        """The run artifacts this component reads; they may follow from options.
-
-        Returns:
-            Names from `components._kinds.run_context`, e.g. `tissue` for the
-            tissue mask the run computes on first use.
-        """
-        return frozenset()
-
     def fresh(self) -> Self:
         """A new instance with the same options.
 

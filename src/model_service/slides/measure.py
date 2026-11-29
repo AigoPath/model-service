@@ -1,11 +1,12 @@
-"""Measure regions on a score map against the tissue under them.
+"""Measure regions on a score map against the valid pixels under them.
 
-A score map and the tissue mask sit on the same slide at different
-resolutions, and a region is a polygon in level-0 pixels. Everything is
-compared on the finer of the two grids, in bands of rows so a map the size of
-a slide level is never held whole: a pixel of that grid counts for a region
-when its centre is inside the polygon, as rasterio's `geometry_mask` decides,
-the same rule `components.Validity.pixels` uses.
+A score map and the layers of its validity band sit on the same slide at
+different resolutions, and a region is a polygon in level-0 pixels.
+Everything is compared on the finer of the map's cells and the band's finest
+raster, in bands of rows so a map the size of a slide level is never held
+whole: a pixel of that grid counts for a region when its centre is inside the
+polygon, as rasterio's `geometry_mask` decides, the same rule
+`components.Validity.pixels` uses.
 """
 
 from __future__ import annotations
@@ -16,12 +17,16 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from components import Placement
+
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from numpy.typing import NDArray
     from shapely.geometry.base import BaseGeometry
+
+    from components import Validity
 
 
 # Cells of the comparison grid handled at once.
@@ -45,60 +50,61 @@ class ScoreMap:
     origin: tuple[float, float] = (0.0, 0.0)
 
 
-def tissue_share(
+def valid_share(
     positive: ScoreMap,
     threshold: float,
-    tissue: NDArray[np.bool_],
+    band: Validity,
     extent: tuple[int, int],
     regions: Sequence[BaseGeometry | None],
 ) -> list[float | None]:
-    """For each region, the share of its tissue that the map scores at the threshold.
+    """For each region, the share of its valid pixels that the map scores at the threshold.
 
-    A pixel is tissue when the mask says so and positive when its map cell is
-    scored and at least `threshold`. A positive pixel off the tissue is not
-    counted, so the share never passes 1 and glass inside a region lowers
-    nothing.
+    A pixel is valid when the band says so and positive when its map cell is
+    scored and at least `threshold`. A positive pixel the band rules out is
+    not counted, so the share never passes 1 and glass inside a region lowers
+    nothing. A band with no layer and no regions rules nothing out.
 
     Args:
         positive: The score map.
         threshold: The score at or above which a cell is positive.
-        tissue: The tissue mask `(rows, columns)`, which spans the whole slide.
+        band: Where the map's value is valid.
         extent: The slide's level-0 width and height.
         regions: Polygons in level-0 pixels; None is the whole slide.
 
     Returns:
-        Positive tissue pixels over tissue pixels per region, in order; None
-        for a region with no tissue pixel.
+        Positive valid pixels over valid pixels per region, in order; None
+        for a region with no valid pixel.
     """
     width, height = extent
-    tissue_rows, tissue_columns = tissue.shape
     map_rows, map_columns = positive.scores.shape
-    step_x = min(positive.cell, width / tissue_columns)
-    step_y = min(positive.cell, height / tissue_rows)
-    columns = math.ceil(width / step_x)
-    rows = math.ceil(height / step_y)
+    finest = band.finest()
+    columns = math.ceil(
+        width / (positive.cell if finest is None else min(positive.cell, finest[0]))
+    )
+    rows = math.ceil(
+        height / (positive.cell if finest is None else min(positive.cell, finest[1]))
+    )
+    step_x = width / columns
+    step_y = height / rows
+    slide = Placement(0, 0, 0, width, height, 1.0)
 
     centre_x = (np.arange(columns) + 0.5) * step_x
     cell_x = np.floor((centre_x - positive.origin[0]) / positive.cell).astype(np.int64)
     inside_x = (cell_x >= 0) & (cell_x < map_columns)
     cell_x = cell_x.clip(0, map_columns - 1)
-    tissue_x = np.floor(centre_x / (width / tissue_columns)).astype(np.int64)
-    tissue_x = tissue_x.clip(0, tissue_columns - 1)
 
     inside = [0] * len(regions)
     hits = [0] * len(regions)
-    band = max(1, BAND_CELLS // columns)
-    for first in range(0, rows, band):
-        last = min(first + band, rows)
+    band_rows = max(1, BAND_CELLS // columns)
+    for first in range(0, rows, band_rows):
+        last = min(first + band_rows, rows)
         centre_y = (np.arange(first, last) + 0.5) * step_y
         cell_y = np.floor((centre_y - positive.origin[1]) / positive.cell)
         cell_y = cell_y.astype(np.int64)
         inside_y = (cell_y >= 0) & (cell_y < map_rows)
         cell_y = cell_y.clip(0, map_rows - 1)
-        tissue_y = np.floor(centre_y / (height / tissue_rows)).astype(np.int64)
-        tissue_y = tissue_y.clip(0, tissue_rows - 1)
 
-        on_tissue = tissue[tissue_y][:, tissue_x]
+        valid = band.pixels(slide, (rows, columns), slice(first, last))
         covered = inside_y[:, None] & inside_x[None, :]
         scores = positive.scores[cell_y][:, cell_x] >= threshold
         if positive.scored is not None:
@@ -108,7 +114,7 @@ def tissue_share(
             mask = _mask(region, (first, last), (rows, columns), (step_x, step_y))
             if mask is None:
                 continue
-            mask &= on_tissue
+            mask &= valid
             inside[index] += int(mask.sum())
             hits[index] += int((mask & scores).sum())
     return [h / n if n else None for h, n in zip(hits, inside, strict=True)]

@@ -152,6 +152,34 @@ def positional_slide(
     return path
 
 
+def mask_file(
+    path: Path, pixels: np.ndarray, *, levels: Sequence[np.ndarray] = ()
+) -> Path:
+    """Write a tiled TIFF of a yes/no mask, the way a mask input is given.
+
+    Args:
+        path: Where to write the mask.
+        pixels: `(rows, columns)` booleans for level 0, True for keep; they
+            are written as 255 and 0 in one grey channel.
+        levels: Booleans for each coarser level, finest first.
+
+    Returns:
+        The path written.
+    """
+    import tifffile
+
+    with tifffile.TiffWriter(path) as writer:
+        for index, level in enumerate((pixels, *levels)):
+            writer.write(
+                level.astype(np.uint8) * 255,
+                tile=(16, 16),
+                compression="deflate",
+                photometric="minisblack",
+                subfiletype=0 if index == 0 else 1,
+            )
+    return path
+
+
 def _tissue_on_glass() -> np.ndarray:
     """A deterministic slide: a pink disc of noisy tissue on white glass."""
     rng = np.random.default_rng(0)
