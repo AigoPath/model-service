@@ -11,10 +11,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pytest
 from ratiopath.openslide import OpenSlide
 from ratiopath.tiling import grid_tiles
 from shapely.geometry import box
 
+from components import InvalidInvocation
 from components.value_types import regions
 from components.value_types import scores as score_grid
 from components.value_types import table as embedding_table
@@ -136,6 +138,21 @@ def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
     np.testing.assert_array_equal(seen[0], level)
     score = score_grid.read(written)
     assert score.values[0, 0, 0] == np.float32(level[0].mean(dtype=np.float64) / 255)
+
+
+def test_a_level_of_another_size_than_the_model_takes_is_the_callers_error(
+    tmp_path: Path, positional: Path
+) -> None:
+    resolved = resolve(
+        tmp_path / "catalog",
+        "{use: read_level, mpp: 1.0}, {model: whole}",
+        "score",
+        {"whole": model_file(input="type: image, shape: [3, 512, 512], mpp: 1.0")},
+    )
+    handle = FakeHandle(lambda image: np.zeros((1, 1, 1), np.float32))
+
+    with pytest.raises(InvalidInvocation, match=r"takes \[3, 512, 512\]"):
+        run(resolved, {"slide": positional}, tmp_path / "s.npz", {"whole": handle})
 
 
 # ---- a mask and drawn regions against an analytic fixture ------------------

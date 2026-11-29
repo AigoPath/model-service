@@ -30,7 +30,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from components import Gather, Items, Producer, Split, Step
+from components import Gather, InvalidInvocation, Items, Producer, Split, Step
 from model_service.catalog.pipelines import ModelStep
 from model_service.pipeline_runner.models import model_call
 
@@ -114,8 +114,8 @@ class ModelMapper(Mapper):
             model: The model.
             handle: Its handle.
         """
-        self._model = model
         self._call = model_call(model, handle)
+        self._takes = model.input.shape
         self.label = f"model {model.id}"
         # Fewer items in flight than a model's batch leaves every batch
         # waiting out `wait_s` half empty.
@@ -131,7 +131,16 @@ class ModelMapper(Mapper):
 
         Returns:
             The outputs, float32, with the items' placements.
+
+        Raises:
+            InvalidInvocation: If the values are not the shape the model
+                takes, e.g. a slide's level of another size.
         """
+        given = items.values.shape[1:]
+        if given != self._takes:
+            raise InvalidInvocation(
+                f"{self.label} takes {list(self._takes)}, got {list(given)}"
+            )
         return items.with_values(await self._call(items.values))
 
 
