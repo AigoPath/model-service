@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from model_service.catalog.errors import render_path
 from model_service.catalog.pipelines import FOLDER
 from model_service.catalog.pipelines.document import Fields
+from model_service.providers.empaia.section import EMPAIA
 from model_service.reference.markdown import (
     GENERATED,
     code,
@@ -20,7 +21,7 @@ from model_service.reference.markdown import (
 if TYPE_CHECKING:
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import Pipeline, PipelineOutput, PipelineStep
-    from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
+    from model_service.providers.empaia.section import EmpaiaPipelineSettings
 
 
 def pipelines_page(catalog: Catalog) -> str:
@@ -76,7 +77,7 @@ def _pipeline(pipeline: Pipeline) -> list[str]:
         ],
         ["Inputs", _inputs(pipeline)],
         ["Output", _output(pipeline.output)],
-        ["EMPAIA", _empaia(pipeline.empaia) if pipeline.empaia else "not offered"],
+        ["EMPAIA", _empaia(app) if (app := pipeline.offer(EMPAIA)) else "not offered"],
         ["File", f"[`{file}`](../../{file})"],
     ]
     parameters = table(

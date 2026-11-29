@@ -18,8 +18,8 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from components import DirectAccess
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.scheduling import Priority
 from model_service.control_plane.http.handlers import install_error_handlers
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler

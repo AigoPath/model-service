@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from model_service.catalog import CatalogInvalid, load_catalog
+from model_service.catalog import CatalogInvalid
+from model_service.composition.catalog import load_catalog
 from tests.support.pipeline_catalog import write
 
 

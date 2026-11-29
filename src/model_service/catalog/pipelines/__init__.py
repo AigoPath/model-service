@@ -6,7 +6,9 @@ model, `{use: <component>}` a step, split or gather) and the name of the
 tile geometry against the model after each tiling step, checks that each step
 takes what the one before it gives, checks the final value can be written as a
 file and binds options to the file's `parameters`. `resolve_run` turns one into the document a run executes,
-and `load_resolved` reads that document back on the runner.
+and `load_resolved` reads that document back on the runner. `providers:`
+holds how providers offer the pipeline, one `PipelineSection` (section.py)
+per key, read with `pipeline.offer(section)`.
 """
 
 from model_service.catalog.pipelines.declaration import Pipeline

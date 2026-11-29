@@ -1,4 +1,4 @@
-"""The JSON schema of `providers:`, narrowed to the EAD types components handle."""
+"""The JSON schema of `providers.empaia`, narrowed to the EAD types components handle."""
 
 from __future__ import annotations
 
@@ -8,24 +8,21 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from pydantic.fields import FieldInfo
 
 from components import slots
-from model_service.catalog.pipelines.providers.fields import (
-    EmpaiaFields,
-    ProvidersFields,
-)
+from model_service.providers.empaia.section.fields import EmpaiaFields
 
 
 if TYPE_CHECKING:
     from model_service.registry import Registry
 
 
-def providers_schema(registry: Registry) -> type[BaseModel]:
-    """`providers:` for the file schema, with the EAD types components handle.
+def empaia_schema(registry: Registry) -> type[BaseModel]:
+    """`providers.empaia` for the file schema, with the EAD types components handle.
 
     Args:
         registry: The components files may name.
 
     Returns:
-        The model of `providers:`.
+        The model of `providers.empaia`.
     """
     input_types = sorted({c.ead_type for c in registry.usable_in(slots.EMPAIA_INPUTS)})
     output_types = sorted(
@@ -57,29 +54,22 @@ def providers_schema(registry: Registry) -> type[BaseModel]:
         output_types,
         "the type and the value type the output writes pick the publisher.",
     )
-    empaia = create_model(
+    return create_model(
         "EmpaiaApp",
         __base__=EmpaiaFields,
         __doc__="The EMPAIA app the pipeline becomes.",
         inputs=(dict[str, inputs], _described("inputs")),  # type: ignore[valid-type]
         outputs=(dict[str, outputs], _described("outputs")),  # type: ignore[valid-type]
     )
-    return create_model(
-        "Providers",
-        __base__=ProvidersFields,
-        __doc__="How the pipeline is offered beyond the public API.",
-        empaia=(empaia | None, _described("empaia", ProvidersFields)),
-    )
 
 
-def _described(name: str, model: type[BaseModel] = EmpaiaFields) -> FieldInfo:
-    """A copy of `model`'s field `name`, for a schema that narrows its type.
+def _described(name: str) -> FieldInfo:
+    """A copy of the `providers.empaia` field `name`, for a schema that narrows its type.
 
     Args:
         name: The field.
-        model: The model it belongs to.
 
     Returns:
         The field's info, description and default kept.
     """
-    return FieldInfo.merge_field_infos(model.model_fields[name])
+    return FieldInfo.merge_field_infos(EmpaiaFields.model_fields[name])

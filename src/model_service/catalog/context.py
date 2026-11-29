@@ -18,13 +18,14 @@ from model_service.catalog.validation import problems
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Set
+    from collections.abc import Callable, Mapping, Sequence, Set
 
     from pydantic import BaseModel
 
     from components import Component, Slot
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.models import Model
+    from model_service.catalog.pipelines.section import PipelineSection
     from model_service.registry import Registry
 
 
@@ -52,6 +53,7 @@ class ResolveContext:
     Attributes:
         binder: Binds options to values declared in the document; None when
             the document has none, as in a model file.
+        sections: The keys a pipeline's `providers:` may hold.
     """
 
     def __init__(
@@ -62,6 +64,7 @@ class ResolveContext:
         models: Mapping[str, Model] | None = None,
         failed_models: Set[str] = frozenset(),
         binder: OptionBinder | None = None,
+        sections: Sequence[PipelineSection[Any]] = (),
     ) -> None:
         """Bind the registry, the models and file attribution.
 
@@ -72,6 +75,7 @@ class ResolveContext:
             models: The models a pipeline may refer to, by ID.
             failed_models: IDs of model files that failed to resolve.
             binder: Binds options to values declared in the document.
+            sections: The keys a pipeline's `providers:` may hold.
         """
         self.document_id = document_id
         self.registry = registry
@@ -80,6 +84,7 @@ class ResolveContext:
         self.file_of = file_of
         self.errors: list[CatalogError] = []
         self.binder = binder
+        self.sections = sections
 
     def fresh(self, binder: OptionBinder | None = None) -> ResolveContext:
         """A context for the same document with no errors yet.
@@ -88,7 +93,8 @@ class ResolveContext:
             binder: Binds options to values the document declares.
 
         Returns:
-            A new context with this one's registry, models and file attribution.
+            A new context with this one's registry, models, sections and file
+            attribution.
         """
         return ResolveContext(
             self.registry,
@@ -97,6 +103,7 @@ class ResolveContext:
             self.models,
             self.failed_models,
             binder,
+            self.sections,
         )
 
     def binding(self, binder: OptionBinder) -> ResolveContext:

@@ -28,7 +28,7 @@ from model_service.providers.empaia.app_service.gateway import (
     AdmittedEmpaiaJobContext,
     EmpaiaInputState,
 )
-from model_service.registry.empaia import converter
+from model_service.providers.empaia.section.lookup import converter
 
 
 logger = logging.getLogger(__name__)

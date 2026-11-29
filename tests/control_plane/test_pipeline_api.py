@@ -9,8 +9,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from components.value_types import scores as score_grid
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.control_plane.app_factory import create_app, pipeline_resolver
 from model_service.control_plane.scheduler.dispatch import (

@@ -7,12 +7,13 @@ from typing import TYPE_CHECKING
 
 from components import slots
 from components.providers.empaia.converters.primitive import primitive_of
-from model_service.catalog.pipelines.providers.fields import (
-    EmpaiaFields,
-    ProvidersFields,
-)
 from model_service.providers.empaia.ead.vocabulary import AppMode, Trigger, ViewerConfig
-from model_service.registry.empaia import TYPE, converters_for, publishers_for
+from model_service.providers.empaia.section.fields import EmpaiaFields
+from model_service.providers.empaia.section.lookup import (
+    TYPE,
+    converters_for,
+    publishers_for,
+)
 
 
 if TYPE_CHECKING:
@@ -75,25 +76,20 @@ class EmpaiaPipelineSettings:
         ]
 
 
-def resolve_providers(
+def resolve_empaia(
     ctx: ResolveContext, value: object, pipeline: Pipeline
 ) -> EmpaiaPipelineSettings | None:
-    """Resolve `providers:` and run the EMPAIA checks.
+    """Resolve `providers.empaia` and run the EMPAIA checks.
 
     Args:
         ctx: Collects errors.
-        value: The `providers:` value; None when the pipeline has none.
+        value: The `providers.empaia` value.
         pipeline: The resolved pipeline.
 
     Returns:
-        The EMPAIA app, or None without `providers.empaia` or after an error.
+        The EMPAIA app, or None after an error.
     """
-    if value is None:
-        return None
-    providers = ctx.fields(ProvidersFields, value, ("providers",))
-    if providers is None or providers.empaia is None:
-        return None
-    fields = ctx.fields(EmpaiaFields, providers.empaia, PATH)
+    fields = ctx.fields(EmpaiaFields, value, PATH)
     if fields is None:
         return None
     inputs = _inputs(ctx, fields, pipeline)

@@ -16,16 +16,17 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from model_service.control_plane.catalog_files import CatalogError, read_catalog
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from pathlib import Path
 
     from model_service.catalog import Catalog
+    from model_service.catalog.pipelines.section import PipelineSection
 
 
 logger = logging.getLogger(__name__)
@@ -55,13 +56,17 @@ class MountedCatalog:
     """The catalog from a mounted directory, swapped when its files change."""
 
     def __init__(
-        self, directory: Path, read: Callable[[Path], Catalog] = read_catalog
+        self,
+        directory: Path,
+        sections: Sequence[PipelineSection[Any]] = (),
+        read: Callable[[Path, Sequence[PipelineSection[Any]]], Catalog] = read_catalog,
     ) -> None:
         """Load the mounted catalog.
 
         Args:
             directory: Where the ConfigMap is mounted.
-            read: Reads the catalog from the directory.
+            sections: The keys a pipeline's `providers:` may hold.
+            read: Reads the catalog from the directory, with the sections.
 
         Raises:
             CatalogError: If the catalog does not load; with no older catalog
@@ -69,8 +74,9 @@ class MountedCatalog:
         """
         self._directory = directory
         self._read = read
+        self._sections = sections
         self._fingerprint = _fingerprint(directory)
-        self._current: Catalog = read(directory)
+        self._current: Catalog = read(directory, sections)
         self._error: str | None = None
         self._watcher_stopped = False
 
@@ -84,7 +90,7 @@ class MountedCatalog:
         if seen == self._fingerprint:
             return False
         try:
-            catalog = self._read(self._directory)
+            catalog = self._read(self._directory, self._sections)
         except CatalogError as error:
             # Remembered, so the same broken files are reported once.
             self._fingerprint = seen

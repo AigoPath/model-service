@@ -76,7 +76,8 @@ from model_service.providers.empaia.jobs.payload import (
     job_context,
     schedule_payload,
 )
-from model_service.registry.empaia import publisher
+from model_service.providers.empaia.section import EMPAIA
+from model_service.providers.empaia.section.lookup import publisher
 
 
 if TYPE_CHECKING:
@@ -265,7 +266,7 @@ class EmpaiaProviderAdapter(ProviderAdapter):
         """
         found = self._catalog().pipelines if self._catalog else {}
         pipeline = found.get(pipeline_id)
-        if pipeline is None or pipeline.empaia is None:
+        if pipeline is None or pipeline.offer(EMPAIA) is None:
             raise InvalidScheduleRequestError(
                 f"pipeline {pipeline_id!r} is not offered in EMPAIA"
             )
@@ -442,7 +443,7 @@ async def _admit_pipeline(
     Raises:
         EmpaiaGatewayError: A parameter or input lookup failed.
     """
-    app = pipeline.empaia
+    app = pipeline.offer(EMPAIA)
     assert app is not None
     values = known_parameters(
         pipeline.parameters, f"pipeline {pipeline.id}", configuration, job_id

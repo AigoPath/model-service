@@ -32,18 +32,16 @@ from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.pipelines import checks, output, parameters, references
 from model_service.catalog.pipelines.declaration import Pipeline
 from model_service.catalog.pipelines.parameters import ParameterFields, ParameterName
-from model_service.catalog.pipelines.providers import (
-    providers_schema,
-    resolve_providers,
-)
+from model_service.catalog.pipelines.section import providers_schema, resolve_offers
 from model_service.catalog.schema import usable, with_bindings, with_use
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from components import Component
     from model_service.catalog.context import ResolveContext
+    from model_service.catalog.pipelines.section import PipelineSection
     from model_service.registry import Registry
 
 
@@ -129,10 +127,10 @@ def build_pipeline(
         declaration=document,
         reload=lambda again: resolve_pipeline(document, ctx.fresh(), again),
     )
-    empaia = resolve_providers(ctx, document.get("providers"), pipeline)
+    offers = resolve_offers(ctx, document.get("providers"), pipeline)
     if ctx.errors:
         return None
-    return replace(pipeline, empaia=empaia)
+    return replace(pipeline, offers=offers)
 
 
 def resolve_pipeline(
@@ -159,11 +157,14 @@ def resolve_pipeline(
     return pipeline
 
 
-def pipeline_schema(registry: Registry) -> type[BaseModel]:
-    """A pipeline file, with the steps there are.
+def pipeline_schema(
+    registry: Registry, sections: Sequence[PipelineSection[Any]] = ()
+) -> type[BaseModel]:
+    """A pipeline file, with the steps and the `providers:` keys there are.
 
     Args:
         registry: The components files may name.
+        sections: The keys `providers:` may hold.
 
     Returns:
         The file's model, for its JSON Schema.
@@ -179,7 +180,7 @@ def pipeline_schema(registry: Registry) -> type[BaseModel]:
             Field(None, description=info["steps"].description),
         ),
         providers=(
-            providers_schema(registry),
+            providers_schema(registry, sections),
             Field(None, description=info["providers"].description),
         ),
     )

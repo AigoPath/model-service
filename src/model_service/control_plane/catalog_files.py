@@ -13,11 +13,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
 from model_service.catalog import Catalog, CatalogInvalid, load_catalog
+
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from model_service.catalog.pipelines.section import PipelineSection
 
 
 CATALOG_FILE = "catalog.json"
@@ -27,11 +33,14 @@ class CatalogError(ValueError):
     """The mounted files do not form a valid catalog."""
 
 
-def read_catalog(directory: Path) -> Catalog:
+def read_catalog(
+    directory: Path, sections: Sequence[PipelineSection[Any]] = ()
+) -> Catalog:
     """Resolve the mounted catalog.
 
     Args:
         directory: Where the ConfigMap is mounted.
+        sections: The keys a pipeline's `providers:` may hold.
 
     Returns:
         The models and pipelines, as the catalog loader resolved them.
@@ -41,7 +50,7 @@ def read_catalog(directory: Path) -> Catalog:
             pipeline does not resolve (the message lists every error in the
             catalog's format).
     """
-    return _resolve(_read_json(directory / CATALOG_FILE))
+    return _resolve(_read_json(directory / CATALOG_FILE), sections)
 
 
 def _read_json(path: Path) -> Any:
@@ -62,7 +71,7 @@ def _read_json(path: Path) -> Any:
         raise CatalogError(f"cannot read model catalog file {path}") from error
 
 
-def _resolve(data: object) -> Catalog:
+def _resolve(data: object, sections: Sequence[PipelineSection[Any]]) -> Catalog:
     """Resolve `catalog.json` through the catalog loader.
 
     The loader reads a catalog directory, so the documents are written out
@@ -71,6 +80,7 @@ def _resolve(data: object) -> Catalog:
 
     Args:
         data: The parsed `catalog.json`: folder to `{id: document}`.
+        sections: The keys a pipeline's `providers:` may hold.
 
     Returns:
         The resolved catalog.
@@ -94,7 +104,7 @@ def _resolve(data: object) -> Catalog:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(yaml.safe_dump(document), encoding="utf-8")
         try:
-            catalog = load_catalog(root)
+            catalog = load_catalog(root, sections=sections)
         except CatalogInvalid as invalid:
             raise CatalogError(str(invalid)) from invalid
     return catalog

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from model_service.catalog import load_catalog
+from model_service.composition.catalog import load_catalog
 from model_service.model_host.deployment import DEFAULT_CACHE_ROOT, host_config
 
 

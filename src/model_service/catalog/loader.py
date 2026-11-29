@@ -30,11 +30,12 @@ from model_service.registry import default_registry
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
     from pathlib import Path
 
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.models import Model
+    from model_service.catalog.pipelines.section import PipelineSection
     from model_service.registry import Registry
 
 
@@ -69,6 +70,7 @@ def load_catalog(
     environment: Path | None = None,
     *,
     registry: Registry | None = None,
+    sections: Sequence[PipelineSection[Any]] = (),
 ) -> Catalog:
     """Read, patch and resolve every document of a catalog directory.
 
@@ -77,6 +79,8 @@ def load_catalog(
         environment: The folder of the environment whose patches to apply;
             None for the base files alone.
         registry: The components documents may name; this repo's by default.
+        sections: The keys a pipeline's `providers:` may hold; the composition
+            root's `load_catalog` passes every provider's.
 
     Returns:
         The resolved catalog.
@@ -84,7 +88,7 @@ def load_catalog(
     Raises:
         CatalogInvalid: With every error found, in the standard format.
     """
-    loader = _Loader(root, registry or default_registry())
+    loader = _Loader(root, registry or default_registry(), sections)
     if environment is not None and not environment.is_dir():
         known = ", ".join(p.name for p in environments(environment.parent)) or "none"
         loader.file_error(
@@ -103,15 +107,22 @@ def load_catalog(
 class _Loader:
     """One load: the files found, the errors so far."""
 
-    def __init__(self, root: Path, registry: Registry) -> None:
+    def __init__(
+        self,
+        root: Path,
+        registry: Registry,
+        sections: Sequence[PipelineSection[Any]],
+    ) -> None:
         """Start a load of one catalog root.
 
         Args:
             root: The catalog folder.
             registry: The components files may name.
+            sections: The keys a pipeline's `providers:` may hold.
         """
         self.root = root
         self.registry = registry
+        self.sections = sections
         self.errors: list[CatalogError] = []
 
     def show(self, path: Path) -> str:
@@ -326,7 +337,9 @@ class _Loader:
         Returns:
             The resolved document, or None after an error.
         """
-        ctx = ResolveContext(self.registry, file_of, stem, models, failed_models)
+        ctx = ResolveContext(
+            self.registry, file_of, stem, models, failed_models, sections=self.sections
+        )
         value = build(merged, ctx)
         if ctx.errors:
             self.errors += ctx.errors

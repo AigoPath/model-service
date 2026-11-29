@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from components import KINDS
+from model_service.providers.empaia.section import EMPAIA
 from model_service.reference.markdown import (
     GENERATED,
     code,
@@ -177,6 +178,6 @@ def _components_of(pipeline: Pipeline) -> list[Component]:
     """
     steps = [c for s in pipeline.steps for c in s.components()]
     offered: list[Component] = []
-    if pipeline.empaia is not None:
-        offered = [*pipeline.empaia.inputs.values(), *pipeline.empaia.outputs.values()]
+    if (app := pipeline.offer(EMPAIA)) is not None:
+        offered = [*app.inputs.values(), *app.outputs.values()]
     return [*steps, *offered]

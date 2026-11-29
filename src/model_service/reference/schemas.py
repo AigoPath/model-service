@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from model_service.catalog import models, pipelines
 from model_service.catalog.loader import FOLDERS, environments
 from model_service.catalog.schema import file_schema, patch_schema
+from model_service.composition.catalog import SECTIONS
 
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ def schema_files(registry: Registry, catalog: Path) -> dict[Path, str]:
     """
     by_folder = {
         models.FOLDER: models.model_schema(registry),
-        pipelines.FOLDER: pipelines.pipeline_schema(registry),
+        pipelines.FOLDER: pipelines.pipeline_schema(registry, SECTIONS),
     }
     files = {}
     for folder, model in by_folder.items():

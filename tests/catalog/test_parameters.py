@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from components import InvalidInvocation
-from model_service.catalog import CatalogInvalid, load_catalog
+from model_service.catalog import CatalogInvalid
 from model_service.catalog.pipelines import InvalidParameters, resolve_run
+from model_service.composition.catalog import load_catalog
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 

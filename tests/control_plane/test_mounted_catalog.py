@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from model_service.catalog import load_catalog
+from model_service.composition.catalog import SECTIONS, load_catalog
 from model_service.control_plane.catalog_files import CatalogError, read_catalog
 from model_service.control_plane.catalog_mount import MountedCatalog
 from tests.support.model_documents import model_document
@@ -18,9 +18,10 @@ from tests.support.paths import RATIONAI_TEST
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from model_service.catalog import Catalog
+    from model_service.catalog.pipelines.section import PipelineSection
 
 
 CATALOG = Path(__file__).resolve().parents[2] / "catalog"
@@ -93,7 +94,7 @@ def test_pipelines_load_beside_the_models_they_call(tmp_path: Path) -> None:
         pipelines={"prostate-heatmap": heatmap()},
     )
 
-    catalog = MountedCatalog(directory)
+    catalog = MountedCatalog(directory, SECTIONS)
 
     (pipeline,) = catalog.resolved.pipelines.values()
     assert pipeline.id == "prostate-heatmap"
@@ -125,14 +126,14 @@ async def test_the_watcher_survives_a_failing_reload_and_reports_it(
 ) -> None:
     broken = True
 
-    def read(directory: Path) -> Catalog:
+    def read(directory: Path, sections: Sequence[PipelineSection[Any]]) -> Catalog:
         # Say the temporary catalog can't be written: an OSError, not an invalid catalog.
         if broken and "other" in (directory / "catalog.json").read_text():
             raise OSError("no space left for the temporary catalog")
-        return read_catalog(directory)
+        return read_catalog(directory, sections)
 
     directory = mount(tmp_path / "mount", {"small": SMALL})
-    catalog = MountedCatalog(directory, read)
+    catalog = MountedCatalog(directory, read=read)
     watcher = asyncio.create_task(catalog.watch(0.01))
     try:
         mount(directory, {"other": SMALL})

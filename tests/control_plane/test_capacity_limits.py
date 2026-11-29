@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from model_service.catalog import load_catalog
+from model_service.composition.catalog import load_catalog
 from model_service.control_plane.app_factory import capacity_limits
 from model_service.control_plane.scheduler.targets import CapacityKey, CapacityKind
 from tests.support.pipeline_catalog import model_file, write

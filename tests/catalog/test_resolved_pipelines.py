@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 import pytest
 
 from components import InvalidInvocation
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import (
     ResolvedPipelineInvalid,
     load_resolved,
     resolve_run,
 )
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.failures import UnknownPipelineError
 from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write

@@ -8,6 +8,7 @@ Serve over one HTTP client.
 
 import httpx
 
+from model_service.composition.catalog import SECTIONS
 from model_service.control_plane.app_factory import build_control_plane
 from model_service.control_plane.catalog_mount import MountedCatalog
 from model_service.control_plane.scheduler.settings import SchedulerSettings
@@ -21,7 +22,7 @@ from model_service.providers.standalone import control_plane as standalone
 
 
 settings = SchedulerSettings()
-mounted = MountedCatalog(settings.model_catalog_dir)
+mounted = MountedCatalog(settings.model_catalog_dir, SECTIONS)
 app = build_control_plane(
     settings,
     storage=PostgresStorage(

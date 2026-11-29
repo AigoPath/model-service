@@ -99,6 +99,16 @@ def imported_names(path: Path) -> set[str]:
 SERVICE = SRC / "model_service"
 # Each package of `model_service`, and the packages it may not import.
 LAYERS = {
+    "registry": (
+        "catalog",
+        "contracts",
+        "http",
+        "control_plane",
+        "pipeline_runner",
+        "providers",
+        "composition",
+    ),
+    "catalog": ("http", "control_plane", "pipeline_runner", "providers", "composition"),
     "contracts": (
         "catalog",
         "http",
@@ -129,6 +139,18 @@ class ProcessBoundaryTests(unittest.TestCase):
             for path in sorted((SERVICE / package).rglob("*.py"))
             for module in all_imports(path)
             if under({module}, *(f"model_service.{name}" for name in forbidden))
+        ]
+
+        self.assertEqual(offenders, [])
+
+    def test_the_catalog_and_the_registry_know_no_provider(self) -> None:
+        """EMPAIA's catalog code is its `PipelineSection`, under providers/empaia/."""
+        offenders = [
+            f"{path.relative_to(SRC)}: {module}"
+            for package in ("catalog", "registry")
+            for path in sorted((SERVICE / package).rglob("*.py"))
+            for module in all_imports(path)
+            if "empaia" in module
         ]
 
         self.assertEqual(offenders, [])
@@ -183,10 +205,11 @@ class ProcessBoundaryTests(unittest.TestCase):
     ) -> None:
         """The control plane validates catalogs, so component declarations must stay light."""
         modules = loaded_modules(
-            "model_service.catalog, model_service.registry",
+            "model_service.composition.catalog, model_service.registry",
             then=(
                 "model_service.registry.default_registry(); "
-                f"model_service.catalog.load_catalog(__import__('pathlib').Path({str(CATALOG)!r}))"
+                "model_service.composition.catalog.load_catalog("
+                f"__import__('pathlib').Path({str(CATALOG)!r}))"
             ),
         )
 

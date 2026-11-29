@@ -25,7 +25,7 @@ from model_service.contracts.scheduling import (
     ProviderSuccess,
 )
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
-from model_service.registry.empaia import publisher
+from model_service.providers.empaia.section.lookup import publisher
 from tests.support.empaia_fixtures import SLIDE_ID, slide_info
 
 

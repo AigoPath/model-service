@@ -26,6 +26,7 @@ from model_service.providers.empaia.ead.vocabulary import (
     AppMode,
     Trigger,
 )
+from model_service.providers.empaia.section import EMPAIA
 from model_service.providers.empaia.tags import ANY, STAINS, TISSUES
 
 
@@ -170,7 +171,7 @@ def pipeline_apps(catalog: Catalog) -> list[PipelineApp]:
     return [
         pipeline_app(pipeline)
         for _, pipeline in sorted(catalog.pipelines.items())
-        if pipeline.empaia is not None
+        if pipeline.offer(EMPAIA) is not None
     ]
 
 
@@ -188,7 +189,7 @@ def pipeline_app(pipeline: Pipeline) -> PipelineApp:
         jsonschema.ValidationError: If the EAD fails the EAD v3 schema, or
             the viewer configuration the case browser's schema.
     """
-    empaia = pipeline.empaia
+    empaia = pipeline.offer(EMPAIA)
     if empaia is None:
         raise ValueError(f"{pipeline.id} is not offered in EMPAIA")
     ead = generate_ead(pipeline)
@@ -221,7 +222,7 @@ def generate_ead(pipeline: Pipeline) -> dict[str, Any]:
         ValueError: If the pipeline has no `providers.empaia`.
         jsonschema.ValidationError: If the EAD fails the EAD v3 schema.
     """
-    empaia = pipeline.empaia
+    empaia = pipeline.offer(EMPAIA)
     if empaia is None:
         raise ValueError(f"{pipeline.id} is not offered in EMPAIA")
     mode_inputs = {

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from model_service.catalog import load_catalog
+from model_service.composition.catalog import load_catalog
 from model_service.reference.components_page import components_page
 from model_service.reference.formats_page import formats_page
 from model_service.reference.models_page import models_page

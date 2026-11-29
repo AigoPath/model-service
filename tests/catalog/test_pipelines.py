@@ -8,7 +8,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from components import Value
-from model_service.catalog import CatalogInvalid, load_catalog
+from model_service import catalog
+from model_service.catalog import CatalogInvalid
+from model_service.composition.catalog import load_catalog
 from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
@@ -41,6 +43,19 @@ def errors(root: Path) -> list[str]:
     with pytest.raises(CatalogInvalid) as raised:
         load_catalog(root, registry=REGISTRY)
     return [str(error) for error in raised.value.errors]
+
+
+def test_a_providers_key_no_section_owns_is_an_error(root: Path) -> None:
+    """The catalog knows a provider's key only from the section it is given."""
+    write(root, "pipelines/a1.yaml", HEATMAP + "    providers: {empaia: {}}\n")
+
+    with pytest.raises(CatalogInvalid) as raised:
+        catalog.load_catalog(root, registry=REGISTRY)
+
+    assert [str(error) for error in raised.value.errors] == [
+        f"{PATH}:providers.empaia: unknown key `empaia`. Keys of this file: none. "
+        "Hint: remove it"
+    ]
 
 
 def heatmap_ids() -> list[str]:

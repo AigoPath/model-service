@@ -4,8 +4,11 @@
 environment's patches over the base files and resolves every model,
 then every pipeline, or raises `CatalogInvalid` listing every mistake as
 `<file>:<yaml path>: <what's wrong>. <what would fit>. Hint: <how to fix>`.
-The control plane, the catalog test and tools all load through it. It imports no Ray,
-ONNX Runtime, torch or OpenSlide.
+It knows no provider: a pipeline's `providers:` keys are the
+`PipelineSection`s it is given (catalog/pipelines/section.py), and the control
+plane, the reference, tools and tests load through
+`model_service.composition.catalog.load_catalog`, which passes every
+provider's. It imports no Ray, ONNX Runtime, torch or OpenSlide.
 """
 
 from model_service.catalog.catalog import Catalog

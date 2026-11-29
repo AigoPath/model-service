@@ -30,8 +30,8 @@ from components import TISSUE_MASK
 from components.value_types import regions
 from components.value_types import scores as score_grid
 from components.value_types import table as embedding_table
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.invocation import (
     InputAccessContext,
     Invocation,

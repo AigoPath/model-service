@@ -44,7 +44,7 @@ def problems(
             problem = Problem(
                 "unknown_" + noun,
                 f"unknown {noun} `{full}`",
-                f"{noun.capitalize()}s of {whose}: {', '.join(sorted(fields))}",
+                f"{noun.capitalize()}s of {whose}: {', '.join(sorted(fields)) or 'none'}",
             )
             hint = f"did you mean `{close[0]}`?" if close else "remove it"
         elif item["type"] == "missing":

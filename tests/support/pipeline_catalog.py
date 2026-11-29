@@ -12,8 +12,8 @@ import asyncio
 import textwrap
 from typing import TYPE_CHECKING, Any
 
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.pipeline_runner import run_pipeline
 from model_service.registry import Registry, default_registry
 

@@ -19,8 +19,8 @@ from httpx import (
     Response,
 )
 
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.result import InlineOutput, RunResult
 from model_service.contracts.scheduling import (
     ExecutionStatus,

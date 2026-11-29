@@ -1,4 +1,4 @@
-"""The keys of `providers:` and `providers.empaia` a catalog file may write."""
+"""The keys of `providers.empaia` a catalog file may write."""
 
 from __future__ import annotations
 
@@ -94,9 +94,3 @@ class EmpaiaFields(_Strict):
         default_factory=ViewerConfig,
         description="The AigoPath case browser's display settings, by io key.",
     )
-
-
-class ProvidersFields(_Strict):
-    """Every key of `providers:`."""
-
-    empaia: Any = Field(None, description="The EMPAIA app the pipeline becomes.")

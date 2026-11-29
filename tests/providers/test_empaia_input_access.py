@@ -15,8 +15,8 @@ import httpx
 from fastapi import FastAPI
 
 from components import DirectAccess, EmpaiaGatewayError, InvalidInvocation
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.contracts.invocation import (
     INVOCATION,

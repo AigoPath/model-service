@@ -15,7 +15,7 @@ import jwt
 import pytest
 from pydantic import ValidationError as SettingsError
 
-from model_service.catalog import load_catalog
+from model_service.composition.catalog import load_catalog
 from model_service.providers.empaia.credentials import (
     ClientCredentials,
     NoCredentials,
@@ -31,6 +31,7 @@ from model_service.providers.empaia.registration import (
     Marketplace,
     register_until_done,
 )
+from model_service.providers.empaia.section import EMPAIA
 from model_service.providers.empaia.settings import EmpaiaSettings
 from model_service.providers.empaia.triggers import PreprocessingTriggers
 from tests.support.paths import RATIONAI_TEST
@@ -137,7 +138,7 @@ def test_every_exposed_pipeline_yields_a_valid_app_in_every_environment() -> Non
                     json.loads(app.global_configuration[VIEWER_CONFIG_KEY])
                 )
 
-        offered = [i for i, e in catalog.pipelines.items() if e.empaia]
+        offered = [i for i, e in catalog.pipelines.items() if e.offer(EMPAIA)]
         assert [app.pipeline_id for app in apps] == offered
         assert "prostate-heatmap" in offered
 

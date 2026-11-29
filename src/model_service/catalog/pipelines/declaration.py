@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from model_service.catalog.errors import CatalogInvalid
 from model_service.catalog.pipelines.parameters import InvalidParameters
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from model_service.catalog.models import Model
     from model_service.catalog.pipelines.output import PipelineOutput
     from model_service.catalog.pipelines.parameters import Parameter
-    from model_service.catalog.pipelines.providers import EmpaiaPipelineSettings
+    from model_service.catalog.pipelines.section import PipelineSection
     from model_service.catalog.pipelines.steps import PipelineStep
 
 
@@ -39,8 +39,8 @@ class Pipeline:
         declaration: The file after the environment's patch.
         reload: Loads the file again with the parameter values it is given,
             raising `CatalogInvalid` for what fails.
-        empaia: The EMPAIA app it becomes, from `providers.empaia`; None if
-            it is not offered in EMPAIA.
+        offers: How each provider offers it, by its key under `providers:`;
+            read one with `offer`.
     """
 
     id: str
@@ -52,12 +52,24 @@ class Pipeline:
     inputs: Mapping[str, bool]
     declaration: dict[str, Any] = field(compare=False, repr=False)
     reload: Callable[[Mapping[str, Any]], Pipeline] = field(compare=False, repr=False)
-    empaia: EmpaiaPipelineSettings | None = None
+    offers: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def models(self) -> dict[str, Model]:
         """The models the model steps call, by ID, in step order."""
         return {m.id: m for s in self.steps for m in s.models()}
+
+    def offer[T](self, section: PipelineSection[T]) -> T | None:
+        """How a provider offers the pipeline.
+
+        Args:
+            section: The provider's section of `providers:`.
+
+        Returns:
+            What the section resolved, or None if the pipeline is not offered there.
+        """
+        # Only `section.resolve` stores under its key, so the value is its T.
+        return cast("T | None", self.offers.get(section.key))
 
     def parameter_values(self) -> dict[str, Any]:
         """The value each parameter has in this pipeline.

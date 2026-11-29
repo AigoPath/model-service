@@ -12,8 +12,9 @@ from typing import Any
 import pytest
 import yaml
 
-from model_service.catalog import load_catalog
+from model_service.composition.catalog import SECTIONS, load_catalog
 from model_service.control_plane.catalog_mount import MountedCatalog
+from model_service.providers.empaia.section import EMPAIA
 from tests.support.paths import RATIONAI_TEST
 
 
@@ -154,13 +155,13 @@ def test_the_control_plane_reads_the_rendered_catalog(tmp_path: Path) -> None:
     for name, text in data.items():
         (tmp_path / name).write_text(text, encoding="utf-8")
 
-    catalog = MountedCatalog(tmp_path)
+    catalog = MountedCatalog(tmp_path, SECTIONS)
 
     served = catalog.resolved.models
     assert sorted(served) == ["prostate-classifier-1", "prov-gigapath", "virchow2"]
     assert served["prostate-classifier-1"].takes.shape == (3, 512, 512)
     prostate = catalog.resolved.pipelines["prostate-heatmap"]
-    assert prostate.empaia is not None
+    assert prostate.offer(EMPAIA) is not None
     assert sorted(catalog.resolved.pipelines) == sorted(TEST_PIPELINES)
 
 

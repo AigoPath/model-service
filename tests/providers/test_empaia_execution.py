@@ -23,8 +23,8 @@ import jwt
 from fastapi import FastAPI
 
 from components import DirectAccess, EmpaiaGatewayError
-from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
+from model_service.composition.catalog import load_catalog
 from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.scheduling import (
     InvalidScheduleRequestError,
