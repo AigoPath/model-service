@@ -331,6 +331,38 @@ def test_a_failing_model_fails_the_run_with_its_code_and_writes_nothing(
     assert list(out.iterdir()) == []
 
 
+def test_a_model_call_that_fails_once_is_retried_and_the_run_succeeds(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    model = FakeHandle(fail_at=5, failures=1)
+
+    grid = score_grid.read(
+        run(heatmap(tmp_path), {"slide": slide}, out / "heatmap.npz", {"m1": model})
+    )
+
+    assert grid.scored.all()
+    assert model.calls == KEYS + 1
+
+
+def test_an_unexpected_error_fails_the_run_as_internal_and_not_retryable(
+    tmp_path: Path, slide: Path, out: Path
+) -> None:
+    def broken(_: float) -> None:
+        raise RuntimeError("bug")
+
+    with pytest.raises(RunFailure) as raised:
+        run(
+            heatmap(tmp_path),
+            {"slide": slide},
+            out / "heatmap.npz",
+            {"m1": FakeHandle()},
+            report_progress=broken,
+        )
+
+    assert (raised.value.code, raised.value.retryable) == ("run_internal_error", False)
+    assert list(out.iterdir()) == []
+
+
 def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:

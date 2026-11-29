@@ -59,7 +59,8 @@ async def run_pipeline(
         InvalidInvocation: For missing, unknown or unreadable inputs, or an
             output path that replaces an input or cannot be written.
         RunFailure: `model_failed`, `invalid_model_output`, or
-            `run_internal_error` for anything else that went wrong.
+            `run_internal_error` (not retryable) for anything else that went
+            wrong.
         ValueError: If a model step has no handle.
     """
     _check_inputs(pipeline, inputs)
@@ -79,7 +80,7 @@ async def run_pipeline(
         raise RunFailure(
             code=FailureCode.INTERNAL_ERROR,
             safe_message=f"pipeline {pipeline.id!r} failed unexpectedly",
-            retryable=True,
+            retryable=False,
         ) from error
 
 

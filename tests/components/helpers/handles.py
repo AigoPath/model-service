@@ -151,6 +151,7 @@ class FakeHandle:
         weights_revision: str = FAKE_WEIGHTS,
         *,
         fail_at: int = 0,
+        failures: int | None = None,
         held_from: int = 0,
         until: asyncio.Event | None = None,
         jitter: bool = False,
@@ -162,7 +163,10 @@ class FakeHandle:
             compute: Maps one tile to the model's output.
             digest: The declaration digest the pipeline was resolved with.
             weights_revision: The weights it reports running.
-            fail_at: The call number that raises `ConnectionError`; 0 for none.
+            fail_at: The first call number that raises `ConnectionError`; 0
+                for none.
+            failures: How many calls from `fail_at` on raise; `None` for
+                every one.
             held_from: The first call number held until `until` is set, or
                 for ever without it; 0 to hold none.
             until: What held calls wait for.
@@ -175,6 +179,7 @@ class FakeHandle:
         self._digest = digest
         self._weights_revision = weights_revision
         self._fail_at = fail_at
+        self._failures = failures
         self._held_from, self._until = held_from, until
         self._jitter, self._together = jitter, together
         self._open = 0
@@ -206,10 +211,14 @@ class FakeHandle:
             The model's output.
 
         Raises:
-            ConnectionError: On call number `fail_at`.
+            ConnectionError: On call number `fail_at` and, per `failures`,
+                the ones after it.
         """
         self.calls += 1
-        if self.calls == self._fail_at:
+        failing = self._fail_at and self.calls >= self._fail_at
+        if failing and (
+            self._failures is None or self.calls < self._fail_at + self._failures
+        ):
             raise ConnectionError("replica died")
         if self._held_from and self.calls >= self._held_from:
             self.held.set()

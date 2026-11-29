@@ -6,6 +6,7 @@ application, called through `infer` and `describe`.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
@@ -18,6 +19,11 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from model_service.catalog.models import Model
+
+logger = logging.getLogger(__name__)
+
+ATTEMPTS = 3
+"""Calls per tile before a failing model fails the run."""
 
 
 class ModelHandle(Protocol):
@@ -87,7 +93,8 @@ def model_call(
 ) -> Callable[[np.ndarray], Awaitable[np.ndarray]]:
     """Turn a model and its handle into a function of values.
 
-    Each tile is its own call, so the model batches tiles across runs. Every
+    Each tile is its own call, so the model batches tiles across runs. A
+    failed call is retried, up to `ATTEMPTS` calls in all. Every
     output of one function has the shape of the first, even where the
     declaration leaves a size open, so what collects them fits together.
 
@@ -101,7 +108,7 @@ def model_call(
 
     Raises:
         RunFailure: From the returned function: `model_failed` (retryable)
-            when a call fails, `invalid_model_output` (not retryable) when an
+            when every attempt at a call fails, `invalid_model_output` (not retryable) when an
             output breaks the model's `output:` declaration or changes shape.
     """
     first: tuple[int, ...] | None = None
@@ -118,6 +125,34 @@ def model_call(
             retryable=False,
         )
 
+    async def request(value: np.ndarray) -> np.ndarray:
+        """Call the handle, retrying a failed call.
+
+        Args:
+            value: What the model takes.
+
+        Returns:
+            The handle's output.
+
+        Raises:
+            ModelOutputError: At once, since a retry would break it again.
+            Exception: The last attempt's failure.
+        """
+        for attempt in range(1, ATTEMPTS):
+            try:
+                return await handle.infer(value)
+            except ModelOutputError:
+                raise
+            except Exception:
+                logger.warning(
+                    "model %s call failed, retrying (attempt %d of %d)",
+                    model.id,
+                    attempt,
+                    ATTEMPTS,
+                    exc_info=True,
+                )
+        return await handle.infer(value)
+
     async def infer(value: np.ndarray) -> np.ndarray:
         """Infer one tile's value and check the output against the declaration.
 
@@ -128,13 +163,13 @@ def model_call(
             The checked output.
 
         Raises:
-            RunFailure: `model_failed` (retryable) when the call fails,
+            RunFailure: `model_failed` (retryable) when every attempt fails,
                 `invalid_model_output` when the output breaks the declaration
                 or differs in shape from the first.
         """
         nonlocal first
         try:
-            output = await handle.infer(value)
+            output = await request(value)
         except ModelOutputError as error:
             raise invalid() from error
         except Exception as error:
