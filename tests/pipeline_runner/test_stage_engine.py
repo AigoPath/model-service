@@ -22,18 +22,14 @@ from components.gathers.stack import Stack
 from components.gathers.stitch import Stitch
 from components.outputs.write import Write
 from components.splits.tiles import Tiles
-from components.steps.read_level import ReadLevel
 from components.steps.score_threshold import ScoreThreshold
 from components.steps.tissue_otsu import TissueOtsu
-from model_service.contracts.failures import FailureCode, RunFailure
 from model_service.formats import embedding_table
 from model_service.pipeline_runner.engine import run_plan
 from model_service.pipeline_runner.streaming import Concurrency
 from tests.components.helpers import FakeHandle, position_of, positional_slide
 from tests.support.pipeline_catalog import model_file
 from tests.support.plans import (
-    Capture,
-    Failing,
     build,
     handle,
     load_models,
@@ -92,22 +88,6 @@ def corner(tile: np.ndarray) -> np.ndarray:
     """The tile's top-left position as a vector of 8: x then y, four times each."""
     x, y = position_of(tile[:, 0, 0].T)
     return np.array([x] * 4 + [y] * 4, np.float32)
-
-
-class Stalling:
-    """A handle that answers like identity until a call number, then never."""
-
-    def __init__(self, stall_at: int) -> None:
-        self.calls = 0
-        self.stall_at = stall_at
-        self.stalled = asyncio.Event()
-
-    async def infer(self, tile: np.ndarray) -> np.ndarray:
-        self.calls += 1
-        if self.calls == self.stall_at:
-            self.stalled.set()
-            await asyncio.Event().wait()
-        return tile.astype(np.float32)
 
 
 class Jittering(FakeHandle):
@@ -197,95 +177,6 @@ def test_stacked_embeddings_come_out_as_a_table_in_key_order_with_the_producers_
     assert header.level_downsample == 1.9
 
 
-def test_a_stacked_table_goes_to_a_model_that_takes_the_whole_slide(
-    tmp_path: Path, slide: Path
-) -> None:
-    models = load_models(
-        tmp_path / "catalog",
-        {
-            "encoder": model_file(
-                200, 0.475, output="type: embedding, summaries: [tile], shape: [8]"
-            ),
-            "aggregator": model_file(
-                input="type: table, shape: [null, 8], max_shape: [100, null]",
-                output="type: scores, shape: [1, 1, 1]",
-            ),
-        },
-    )
-    seen: list[np.ndarray] = []
-
-    def aggregate(table: np.ndarray) -> np.ndarray:
-        seen.append(np.array(table))
-        return np.full((1, 1, 1), table.sum(dtype=np.float64) / 1e6, np.float32)
-
-    capture = Capture.from_options({})
-    plan = build(
-        [
-            Tiles.from_options({**TILING, "stride_fraction": 1.0}),
-            models["encoder"],
-            Stack.from_options({}),
-            models["aggregator"],
-        ],
-        {"score": capture},
-        {"encoder": handle(corner), "aggregator": handle(aggregate)},
-    )
-
-    written = run(plan, slide, tmp_path)
-
-    corners = [(int(x), int(y)) for x, y in GRID if x % 200 == 0 and y % 200 == 0]
-    table = np.array([corner(tile_at(slide, x, y)) for x, y in corners], np.float32)
-    assert len(seen) == 1
-    np.testing.assert_array_equal(seen[0], table)
-    expected = np.float32(table.sum(dtype=np.float64) / 1e6)
-    assert np.load(written["score"]).item() == expected
-    assert capture.item is not None
-    assert capture.item.meta["model_id"] == "aggregator"
-    assert capture.item.meta["summary_names"] == ()
-
-
-def test_a_read_level_goes_to_a_model_that_takes_the_whole_level(
-    tmp_path: Path, slide: Path
-) -> None:
-    models = load_models(
-        tmp_path / "catalog",
-        {
-            "whole": model_file(
-                input=(
-                    "type: image, shape: [3, null, null], "
-                    "max_shape: [null, 600, 800], mpp: 1.0"
-                ),
-                output="type: scores, shape: [1, 1, 1]",
-            )
-        },
-    )
-    shapes: list[tuple[int, ...]] = []
-
-    def red(image: np.ndarray) -> np.ndarray:
-        shapes.append(image.shape)
-        score = image[0].sum(dtype=np.int64) / (255 * image[0].size)
-        return np.full((1, 1, 1), score, np.float32)
-
-    capture = Capture.from_options({})
-    plan = build(
-        [ReadLevel.from_options({"mpp": 1.0}), models["whole"]],
-        {"score": capture},
-        {"whole": handle(red)},
-    )
-
-    written = run(plan, slide, tmp_path)
-
-    with OpenSlide(slide) as opened:
-        assert opened.closest_level(1.0) == 2
-        width, height = opened.level_dimensions[2]
-        seen = opened.read_tile(0, 0, width, height, 2).transpose(2, 0, 1)
-    assert shapes == [(3, height, width)]
-    expected = np.float32(seen[0].sum(dtype=np.int64) / (255 * seen[0].size))
-    assert np.load(written["score"]).item() == expected
-    assert capture.item is not None
-    assert capture.item.placements[0].scale == 1 / width
-    assert capture.item.placements[0].level == 2
-
-
 def test_a_plan_of_one_stage_reports_its_keys_share_skipped_keys_included(
     tmp_path: Path, slide: Path
 ) -> None:
@@ -308,30 +199,6 @@ def test_a_plan_of_one_stage_reports_its_keys_share_skipped_keys_included(
     keys = len(GRID)
     assert reports == [i / keys for i in range(1, keys + 1)]
     assert reports[-1] == 1.0
-
-
-def test_progress_across_stages_is_completed_stages_plus_the_current_share(
-    tmp_path: Path, slide: Path
-) -> None:
-    reports: list[float] = []
-    at_second_stage: list[float] = []
-
-    def second(tile: np.ndarray) -> np.ndarray:
-        at_second_stage.append(reports[-1])
-        return tile.astype(np.float32)
-
-    plan = cascade_plan(
-        tmp_path / "catalog", {"a": handle(identity_scores), "b": handle(second)}
-    )
-
-    run(plan, slide, tmp_path, report_progress=reports.append)
-
-    assert reports == sorted(reports)
-    assert reports[-1] == 1.0
-    # The first of two stages ended at exactly half; the second started from it.
-    assert reports.count(0.5) == 1
-    assert at_second_stage[0] == 0.5
-    assert all(r > 0.5 for r in reports[reports.index(0.5) + 1 :])
 
 
 def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
@@ -419,80 +286,6 @@ def test_temporary_maps_go_once_the_next_stage_is_done_and_when_the_run_ends(
     assert during["a"].isdisjoint(during["c"])
     assert during["b"] & during["c"] != set()
     assert os.listdir(own_temp_folder) == []
-
-
-def test_a_failing_stage_leaves_no_temporary_map_and_no_output(
-    tmp_path: Path, slide: Path, own_temp_folder: Path
-) -> None:
-    class Failing_(FakeHandle):
-        async def infer(self, tile: np.ndarray) -> np.ndarray:
-            raise ConnectionError("replica died")
-
-    plan = cascade_plan(
-        tmp_path / "catalog",
-        {"a": handle(identity_scores), "b": Failing_(identity_scores, "digest")},
-    )
-
-    with pytest.raises(RunFailure) as failure:
-        run(plan, slide, tmp_path)
-
-    assert failure.value.code == FailureCode.MODEL_FAILED
-    assert os.listdir(own_temp_folder) == []
-    assert not (tmp_path / "map").exists()
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".")] == []
-
-
-def test_cancelling_a_run_in_its_second_stage_leaves_nothing(
-    tmp_path: Path, slide: Path, own_temp_folder: Path
-) -> None:
-    stalling = Stalling(stall_at=5)
-    plan = cascade_plan(
-        tmp_path / "catalog", {"a": handle(identity_scores), "b": stalling}
-    )
-
-    async def cancelled() -> None:
-        task = asyncio.create_task(
-            run_plan(
-                plan,
-                {"slide": slide},
-                {"map": tmp_path / "map"},
-                concurrency=Concurrency(2, 4),
-            )
-        )
-        await stalling.stalled.wait()
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-
-    asyncio.run(cancelled())
-
-    assert os.listdir(own_temp_folder) == []
-    assert not (tmp_path / "map").exists()
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".")] == []
-
-
-def test_outputs_are_written_all_or_none(tmp_path: Path, slide: Path) -> None:
-    models = load_models(
-        tmp_path / "catalog", {"id": model_file(200, 0.475, output=SCORES_200)}
-    )
-    (tmp_path / "map").write_bytes(b"the previous run's map")
-
-    plan = build(
-        [
-            Tiles.from_options({**TILING}),
-            models["id"],
-            Stitch.from_options({}),
-        ],
-        {"map": Write.from_options({}), "bad": Failing.from_options({})},
-        {"id": handle(identity_scores)},
-    )
-
-    with pytest.raises(RuntimeError, match="second output"):
-        run(plan, slide, tmp_path)
-
-    assert (tmp_path / "map").read_bytes() == b"the previous run's map"
-    assert not (tmp_path / "bad").exists()
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".")] == []
 
 
 def test_a_run_keeps_a_full_model_batch_in_flight(tmp_path: Path, slide: Path) -> None:

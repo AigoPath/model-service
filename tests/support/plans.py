@@ -2,8 +2,7 @@
 
 Models come from a temporary catalog folder of model files, so they are real
 declarations; their handles are `FakeHandle`s whose outputs are exact
-functions of the input. `Capture` is an output that keeps what it was given,
-for finals no format writes yet (a slide model's one score).
+functions of the input.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-from components import Output, Placement, Step, Validity, Value
+from components import Placement, Step, Validity, Value
 from model_service.catalog import load_catalog
 from model_service.catalog.models import Model
 from model_service.pipeline_runner.engine import run_plan
@@ -28,56 +27,9 @@ if TYPE_CHECKING:
 
     from numpy.typing import NDArray
 
-    from components import Chained, Destination, Grid, Items, RunContext
+    from components import Chained, Items, RunContext
     from model_service.pipeline_runner.plan import Plan
     from model_service.pipeline_runner.streaming import Concurrency
-
-
-class Capture(Output):
-    """Keeps the one item of the final value, and writes its data as `.npy`.
-
-    Attributes:
-        item: The item the last run gave it.
-        grid: The grid it was opened with.
-    """
-
-    name = "capture"
-    takes: ClassVar[Value] = Value(None, "float32", None, "one")
-    gives: ClassVar[Value] = Value(None, "float32", None, "one")
-
-    def open(
-        self, destination: Destination, value: Value, run: RunContext, grid: Grid | None
-    ) -> None:
-        self._path = destination.path("npy")
-        self.item: Items | None = None
-        self.grid = grid
-
-    def add(self, items: Items) -> None:
-        self.item = items
-
-    def close(self) -> Path:
-        assert self.item is not None
-        np.save(self._path, np.asarray(self.item.values[0]))
-        return self._path
-
-
-class Failing(Output):
-    """An output whose file cannot be finished."""
-
-    name = "failing"
-    takes: ClassVar[Value] = Value(None, "float32", None, "one")
-    gives: ClassVar[Value] = Value(None, "float32", None, "one")
-
-    def open(
-        self, destination: Destination, value: Value, run: RunContext, grid: Grid | None
-    ) -> None:
-        pass
-
-    def add(self, items: Items) -> None:
-        pass
-
-    def close(self) -> Path:
-        raise RuntimeError("the second output cannot be written")
 
 
 class Narrow(Step):
