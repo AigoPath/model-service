@@ -203,7 +203,7 @@ resolution can be used. The run must give the input.
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
 - **Inputs (example options):** `tissue_mask` (required)
-- **Used in:** no catalog file yet
+- **Used in:** [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask)
 - **Code:** [`src/components/steps/mask_input.py`](../../src/components/steps/mask_input.py)
 
 ### `normalize` (step)
@@ -283,7 +283,7 @@ nothing valid.
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
 - **Inputs (example options):** `region_of_interest` (optional)
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/steps/roi.py`](../../src/components/steps/roi.py)
 
 | Option | Type | Default | Description |
@@ -385,7 +385,7 @@ smaller than a tile.
 - **Example:** `{use: tiles, tile_size: 64, mpp: 0.5}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `image uint8[3,tile_size,tile_size]`
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/splits/tiles.py`](../../src/components/splits/tiles.py)
 
 | Option | Type | Default | Description |
@@ -442,7 +442,7 @@ the scale of its cells in `Placement.scale`.
 - **Takes:** `scores float32[c,?,?]`
 - **Gives:** `scores float32[c,?,?] (one item)`
 - **Items in order:** no
-- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
+- **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
 
 ## Converters

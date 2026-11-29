@@ -9,7 +9,7 @@ holds exactly. Files are compared by what they say, so a rewritten pipeline
 file that writes the same files passes unchanged.
 
 Regenerate the fixtures after a change that should alter them:
-`uv run python -m tests.support.golden`.
+`uv run python -m tests.support.golden [<case name> ...]`.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from shapely.geometry import Polygon
 
+from components._kinds.run_context import TISSUE_MASK
 from model_service.catalog import load_catalog
 from model_service.catalog.pipelines import resolve_run
 from model_service.contracts.invocation import (
@@ -38,7 +39,7 @@ from model_service.contracts.result import SharedArtifact
 from model_service.formats import embedding_table, regions, score_grid
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from tests.components.helpers import handles_for, positional_slide
+from tests.components.helpers import handles_for, mask_file, positional_slide
 from tests.support.paths import CATALOG, REPO
 
 
@@ -55,6 +56,9 @@ GLASS = ((2400, 0, 3040, 2280), (0, 1800, 1200, 2280))
 
 # Quadrilateral in level-0 pixels, partly over tiles, partly over glass.
 REGION = Polygon([(300, 200), (1900, 350), (1700, 1500), (500, 1300)])
+
+# A `tissue_mask` of 32 px blocks of level 0: every block that touches no glass.
+MASK_BLOCK = 32
 
 
 @dataclass(frozen=True)
@@ -79,10 +83,29 @@ CASES = (
     Case("episeg-heatmap"),
     Case("prostate-heatmap"),
     Case("prostate-heatmap", region=True),
+    Case("prostate-heatmap-mask"),
     Case("prov-gigapath-embeddings"),
     Case("virchow2-embeddings"),
     Case("virchow2-embeddings", region=True),
 )
+
+
+def tissue_mask(path: Path) -> Path:
+    """Write the mask of the slide's tissue a caller would give as `tissue_mask`.
+
+    Args:
+        path: Where to write the mask.
+
+    Returns:
+        The path written.
+    """
+    keep = np.ones((2280 // MASK_BLOCK, 3040 // MASK_BLOCK), bool)
+    for x0, y0, x1, y1 in GLASS:
+        keep[
+            y0 // MASK_BLOCK : -(-y1 // MASK_BLOCK),
+            x0 // MASK_BLOCK : -(-x1 // MASK_BLOCK),
+        ] = False
+    return mask_file(path, keep)
 
 
 def decode(path: Path, media_type: str) -> dict[str, np.ndarray]:
@@ -140,14 +163,18 @@ def run_case(
         catalog: The catalog folder holding the pipeline and its models.
 
     Returns:
-        The decoded content of each output file, by output name.
+        The decoded content of each output file, by output name. A pipeline
+        that takes `tissue_mask` is given `tissue_mask()`.
     """
+    resolved = resolve_run(load_catalog(catalog), case.pipeline)
     positional_slide(work_dir / "slide.tiff", glass=GLASS)
     inputs = {"slide": "slide.tiff"}
     if case.region:
         regions.write(work_dir / "regions.geojson", (regions.Region("r0", REGION),))
         inputs["region_of_interest"] = "regions.geojson"
-    resolved = resolve_run(load_catalog(catalog), case.pipeline)
+    if TISSUE_MASK in resolved.pipeline.inputs:
+        tissue_mask(work_dir / "mask.tiff")
+        inputs[TISSUE_MASK] = "mask.tiff"
     handles = handles_for(resolved)
     replica = PipelineReplica(
         ReplicaSettings(shared_storage_roots=(work_dir,)),
@@ -202,9 +229,15 @@ def load(case: Case) -> dict[str, dict[str, np.ndarray]]:
     return result
 
 
-def main() -> None:
-    """Capture every case from the repo's catalog into `FIXTURES`."""
+def main(names: list[str]) -> None:
+    """Capture cases from the repo's catalog into `FIXTURES`.
+
+    Args:
+        names: The fixture folders to capture; every case when empty.
+    """
     for case in CASES:
+        if names and case.name not in names:
+            continue
         with TemporaryDirectory() as directory:
             outputs = run_case(case, Path(directory))
         store(case, outputs)
@@ -213,4 +246,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

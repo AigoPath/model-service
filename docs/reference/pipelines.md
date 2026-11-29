@@ -31,6 +31,23 @@ Parameters:
 | `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
+## `prostate-heatmap-mask`
+
+Scores each tile of a prostate slide inside a given tissue mask into a heatmap.
+
+- **Steps:** `{use: mask_input}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1), `{use: stitch}`
+- **Inputs:** `slide` (required), `tissue_mask` (required), `region_of_interest` (optional)
+- **Output:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
+- **EMPAIA:** not offered
+- **File:** [`catalog/pipelines/prostate-heatmap-mask.yaml`](../../catalog/pipelines/prostate-heatmap-mask.yaml)
+
+Parameters:
+
+| Parameter | Type | Default | Sets | Description |
+| --- | --- | --- | --- | --- |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
+
 ## `prostate-heatmap`
 
 Scores each tile of a prostate slide into a heatmap.

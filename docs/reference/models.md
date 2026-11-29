@@ -48,7 +48,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Raw reply:** the score as a JSON float
 - **Batching:** up to 256 tiles, waiting 0.05 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 12}`
-- **Called by:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
+- **Called by:** [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Patched in:** rationai-test (`loader`)
 - **File:** [`catalog/models/prostate-classifier-1.yaml`](../../catalog/models/prostate-classifier-1.yaml)
 
