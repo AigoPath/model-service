@@ -53,7 +53,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 ## `prov-gigapath`
 
 - **Weights:** `{use: huggingface, repo: prov-gigapath/prov-gigapath, revision: 64f9e26c15019f2d4f6d9113c6822f88bb16b01b, files: [config.json, pytorch_model.bin]}`
-- **Runtime:** `{use: timm, transform: none}`
+- **Runtime:** `{use: timm}`
 - **Pre:** `{use: resize, size: 256, interpolation: bicubic}`, `{use: center_crop, size: 224}`, `{use: normalize, preset: imagenet}`
 - **Post:** `{use: one_summary}`
 - **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
@@ -69,8 +69,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 ## `virchow2`
 
 - **Weights:** `{use: huggingface, repo: paige-ai/Virchow2, revision: 3158645804b69e3f3bc4439d4116edddf0840a72, files: [config.json, model.safetensors]}`
-- **Runtime:** `{use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer: silu, autocast: fp16, transform: pretrained}`
-- **Pre:** none
+- **Runtime:** `{use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer: silu, autocast: fp16}`
+- **Pre:** `{use: resize, size: 224, interpolation: bicubic}`, `{use: center_crop, size: 224}`, `{use: normalize, preset: imagenet}`
 - **Post:** `{use: cls_mean_pool, registers: 4}`
 - **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
 - **Takes:** `image uint8[3,224,224] at 0.5 mpp`

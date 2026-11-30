@@ -576,16 +576,6 @@
           "title": "Autocast",
           "type": "string"
         },
-        "transform": {
-          "default": "none",
-          "description": "`pretrained` applies the transform timm derives from the folder's config (resize, crop, normalise) to each uint8 tile. `none` passes the batch as given, e.g. as `pre:` steps left it.",
-          "enum": [
-            "pretrained",
-            "none"
-          ],
-          "title": "Transform",
-          "type": "string"
-        },
         "use": {
           "const": "timm",
           "description": "The runtime `timm`.",

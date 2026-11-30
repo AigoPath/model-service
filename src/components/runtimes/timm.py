@@ -12,8 +12,6 @@ from components import Options, Runtime
 if TYPE_CHECKING:
     from pathlib import Path
 
-    import numpy as np
-
     from components import BatchFunction, RuntimeContext
 
 
@@ -30,7 +28,6 @@ class TimmOptions(Options):
         mlp_layer: The MLP block class, by name, if given.
         act_layer: The activation class, by name, if given.
         autocast: Mixed precision for the forward pass.
-        transform: Which per-tile transform turns tiles into model input.
     """
 
     num_classes: int | None = Field(
@@ -63,28 +60,21 @@ class TimmOptions(Options):
             "bfloat16 on CPU, which has no float16 autocast. `none` runs float32."
         ),
     )
-    transform: Literal["pretrained", "none"] = Field(
-        "none",
-        description=(
-            "`pretrained` applies the transform timm derives from the folder's "
-            "config (resize, crop, normalise) to each uint8 tile. `none` passes "
-            "the batch as given, e.g. as `pre:` steps left it."
-        ),
-    )
 
 
 class Timm(Runtime):
     """Runs a timm model on PyTorch, on the GPU when there is one.
 
     `runtime: {use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer:
-    silu, autocast: fp16, transform: pretrained}` reproduces Virchow2. The
-    weights are a folder laid out like a Hugging Face repository
-    (`config.json` and the weights file), as the `huggingface` loader fetches
-    it; timm reads the architecture and its arguments from `config.json`.
+    silu, autocast: fp16}` with `resize`, `center_crop` and `normalize` as
+    `pre:` steps reproduces Virchow2. The weights are a folder laid out like a
+    Hugging Face repository (`config.json` and the weights file), as the
+    `huggingface` loader fetches it; timm reads the architecture and its
+    arguments from `config.json`.
 
-    With `transform: pretrained` the runtime takes uint8 RGB tiles and
-    transforms each one; with `transform: none` it takes the float batch that
-    `pre:` steps produced. The output is the model's, as float32.
+    The runtime takes the float batch the `pre:` steps produce, as the model
+    file declares them; it applies no transform of its own. The output is the
+    model's, as float32.
     """
 
     name = "timm"
@@ -101,6 +91,7 @@ class Timm(Runtime):
         Returns:
             A function from a batch of tiles to the model's output.
         """
+        import numpy as np
         import timm
         import torch
 
@@ -109,7 +100,6 @@ class Timm(Runtime):
             f"local-dir:{path}", pretrained=True, **self._constructor_options()
         )
         model = model.to(self._device).eval()
-        prepare = self._transform(model)
         device = self._device
         # PyTorch's CPU autocast has no float16.
         dtype = torch.float16 if device.type == "cuda" else torch.bfloat16
@@ -119,12 +109,12 @@ class Timm(Runtime):
             """Run the model on a batch.
 
             Args:
-                batch: Tiles as the transform expects them.
+                batch: The model's input, as the `pre:` steps left it.
 
             Returns:
                 The model's output, float32.
             """
-            tensors = prepare(batch).to(device)
+            tensors = torch.from_numpy(np.ascontiguousarray(batch)).to(device)
             with (
                 torch.inference_mode(),
                 torch.autocast(device.type, dtype=dtype, enabled=autocast),
@@ -157,43 +147,3 @@ class Timm(Runtime):
                 module, attribute = names[choice]
                 options[key] = getattr(importlib.import_module(module), attribute)
         return options
-
-    def _transform(self, model: Any) -> Any:
-        """The function turning a NumPy batch into the model's input tensor.
-
-        Args:
-            model: The timm model, whose pretrained config gives the transform.
-
-        Returns:
-            A function from a NumPy batch to a tensor.
-        """
-        import numpy as np
-        import torch
-
-        if self.options.transform == "none":
-            return lambda batch: torch.from_numpy(np.ascontiguousarray(batch))
-
-        from PIL import Image
-        from timm.data.config import resolve_data_config
-        from timm.data.transforms_factory import create_transform
-
-        transform = create_transform(
-            **resolve_data_config(model.pretrained_cfg, model=model)
-        )
-
-        def pretrained(batch: np.ndarray) -> Any:
-            """Transform each uint8 tile as timm's pretrained config says.
-
-            Args:
-                batch: uint8 RGB tiles `(N, 3, H, W)`.
-
-            Returns:
-                The stacked transformed tiles.
-            """
-            images = (
-                Image.fromarray(np.ascontiguousarray(tile.transpose(1, 2, 0)))
-                for tile in batch
-            )
-            return torch.stack([transform(image) for image in images])
-
-        return pretrained

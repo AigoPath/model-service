@@ -29,6 +29,7 @@ def test_a_head_needs_nothing_but_its_own_declaration() -> None:
         **encoder.declaration,
         "input": {"type": "embedding", "shape": [2, 1280]},
         "output": {"type": "scores", "shape": [7, 1, 1]},
+        "pre": [],
         "post": [{"use": "softmax"}],
     }
 

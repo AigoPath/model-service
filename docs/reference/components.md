@@ -109,14 +109,15 @@ directory, so a changed model never reuses a stale engine.
 Runs a timm model on PyTorch, on the GPU when there is one.
 
 `runtime: {use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer:
-silu, autocast: fp16, transform: pretrained}` reproduces Virchow2. The
-weights are a folder laid out like a Hugging Face repository
-(`config.json` and the weights file), as the `huggingface` loader fetches
-it; timm reads the architecture and its arguments from `config.json`.
+silu, autocast: fp16}` with `resize`, `center_crop` and `normalize` as
+`pre:` steps reproduces Virchow2. The weights are a folder laid out like a
+Hugging Face repository (`config.json` and the weights file), as the
+`huggingface` loader fetches it; timm reads the architecture and its
+arguments from `config.json`.
 
-With `transform: pretrained` the runtime takes uint8 RGB tiles and
-transforms each one; with `transform: none` it takes the float batch that
-`pre:` steps produced. The output is the model's, as float32.
+The runtime takes the float batch the `pre:` steps produce, as the model
+file declares them; it applies no transform of its own. The output is the
+model's, as float32.
 
 - **Usable in:** model `runtime:`
 - **Example:** `{use: timm}`
@@ -129,7 +130,6 @@ transforms each one; with `transform: none` it takes the float batch that
 | `mlp_layer` | `swiglu_packed` | not set | The MLP block, passed to timm's constructor: `swiglu_packed` (timm's SwiGLUPacked, as Virchow2 needs). Left out, timm's default. |
 | `act_layer` | `silu` | not set | The activation, passed to timm's constructor: `silu` (torch's SiLU). Left out, timm's default. |
 | `autocast` | `fp16` or `none` | `none` | `fp16` runs the forward pass under autocast: float16 on a GPU, bfloat16 on CPU, which has no float16 autocast. `none` runs float32. |
-| `transform` | `pretrained` or `none` | `none` | `pretrained` applies the transform timm derives from the folder's config (resize, crop, normalise) to each uint8 tile. `none` passes the batch as given, e.g. as `pre:` steps left it. |
 
 ## Steps
 
@@ -154,7 +154,7 @@ torchvision does.
 - **Example:** `{use: center_crop, size: 224}`
 - **Takes:** `image uint8[3,?,?]`
 - **Gives:** `image uint8[3,size,size]`
-- **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
+- **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/steps/center_crop.py`](../../src/components/steps/center_crop.py)
 
 | Option | Type | Default | Description |
@@ -231,7 +231,7 @@ the result matches it bit for bit.
 - **Example:** `{use: normalize, preset: imagenet}`
 - **Takes:** `image uint8[3,height,width]`
 - **Gives:** `float32[3,height,width]`
-- **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
+- **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/steps/normalize.py`](../../src/components/steps/normalize.py)
 
 | Option | Type | Default | Description |
@@ -288,7 +288,7 @@ for bit; Pillow must be installed where the step runs.
 - **Example:** `{use: resize, size: 256, interpolation: bicubic}`
 - **Takes:** `image uint8[3,?,?]`
 - **Gives:** `image uint8[3,?,?]`
-- **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
+- **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/steps/resize.py`](../../src/components/steps/resize.py)
 
 | Option | Type | Default | Description |
