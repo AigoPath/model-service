@@ -94,9 +94,8 @@ def model_call(
     """Turn a model and its handle into a function of values.
 
     Each tile is its own call, so the model batches tiles across runs. A
-    failed call is retried, up to `ATTEMPTS` calls in all. Every
-    output of one function has the shape of the first, even where the
-    declaration leaves a size open, so what collects them fits together.
+    failed call is retried, up to `ATTEMPTS` calls in all. Every output has
+    the declared shape, so what collects them fits together.
 
     Args:
         model: The model a step calls.
@@ -109,9 +108,8 @@ def model_call(
     Raises:
         RunFailure: From the returned function: `model_failed` (retryable)
             when every attempt at a call fails, `invalid_model_output` (not retryable) when an
-            output breaks the model's `output:` declaration or changes shape.
+            output breaks the model's `output:` declaration.
     """
-    first: tuple[int, ...] | None = None
 
     def invalid() -> RunFailure:
         """The failure of an output that breaks the model's declaration.
@@ -164,10 +162,8 @@ def model_call(
 
         Raises:
             RunFailure: `model_failed` (retryable) when every attempt fails,
-                `invalid_model_output` when the output breaks the declaration
-                or differs in shape from the first.
+                `invalid_model_output` when the output breaks the declaration.
         """
-        nonlocal first
         try:
             output = await request(value)
         except ModelOutputError as error:
@@ -179,14 +175,9 @@ def model_call(
                 retryable=True,
             ) from error
         try:
-            checked = check_output(model, np.asarray(output))
+            return check_output(model, np.asarray(output))
         except ModelOutputError as error:
             raise invalid() from error
-        if first is None:
-            first = checked.shape
-        elif checked.shape != first:
-            raise invalid()
-        return checked
 
     async def call(values: np.ndarray) -> np.ndarray:
         """Infer one tile's value; the runner maps one key at a time.

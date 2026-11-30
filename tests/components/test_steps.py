@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from components.steps.center_crop import CenterCrop
+from components.steps.class_scores import ClassScores
 from components.steps.normalize import Normalize
 from components.steps.one_summary import OneSummary
 from components.steps.resize import Resize
@@ -65,6 +66,14 @@ def test_softmax_spans_every_value_of_a_row() -> None:
     out = run_component(Softmax, logits)
 
     np.testing.assert_allclose(out, np.full((1, 4, 1, 1), 0.25))
+
+
+def test_class_scores_give_each_classifier_output_a_cell() -> None:
+    scores = np.array([[0.25, 0.75], [0.5, 0.5]], dtype=np.float32)
+
+    out = run_component(ClassScores, scores)
+
+    np.testing.assert_array_equal(out, scores[:, :, np.newaxis, np.newaxis])
 
 
 def test_one_summary_gives_each_vector_a_summaries_axis() -> None:

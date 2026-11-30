@@ -43,14 +43,15 @@ TILE = 8
 
 
 class Brightness(Runtime):
-    """One score per tile: a sigmoid of the mean brightness."""
+    """One score per tile, `(1, 1, 1)`: a sigmoid of the mean brightness."""
 
     name = "brightness"
 
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
         def run(tiles: np.ndarray) -> np.ndarray:
             means = tiles.reshape(len(tiles), -1).mean(axis=1, dtype=np.float32) / 255
-            return (1 / (1 + np.exp(-(8 * means - 4)))).astype(np.float32)
+            scores = (1 / (1 + np.exp(-(8 * means - 4)))).astype(np.float32)
+            return scores.reshape(len(tiles), 1, 1, 1)
 
         return run
 
@@ -124,7 +125,11 @@ class Case:
 EMBEDDING = document(
     "row_tokens",
     post=[{"use": "cls_mean_pool", "registers": 2}],
-    output={"type": "embedding", "summaries": ["global", "local_mean"]},
+    output={
+        "type": "embedding",
+        "summaries": ["global", "local_mean"],
+        "shape": [2, 3],
+    },
 )
 
 CASES = (

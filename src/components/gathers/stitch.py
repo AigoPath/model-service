@@ -34,7 +34,6 @@ class Stitch(Gather):
     """
 
     name = "stitch"
-    ordered = True
     takes: ClassVar[Value] = Value(
         type="scores", dtype="float32", shape=("c", None, None)
     )

@@ -93,36 +93,21 @@
           "type": "array"
         },
         "shape": {
-          "anyOf": [
+          "description": "A tile's shape, `[summaries, dim]`, e.g. `[2, 1280]`.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
             {
-              "maxItems": 2,
-              "minItems": 2,
-              "prefixItems": [
-                {
-                  "exclusiveMinimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "exclusiveMinimum": 0,
-                      "type": "integer"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              ],
-              "type": "array"
+              "exclusiveMinimum": 0,
+              "type": "integer"
             },
             {
-              "type": "null"
+              "exclusiveMinimum": 0,
+              "type": "integer"
             }
           ],
-          "default": null,
-          "description": "A tile's shape, `[summaries, dim]`; `null` for the vector length if unknown. Left out, the length is unknown.",
-          "title": "Shape"
+          "title": "Shape",
+          "type": "array"
         }
       },
       "title": "EmbeddingOutput",
@@ -631,6 +616,20 @@
       "title": "center_crop (step)",
       "type": "object"
     },
+    "step_class_scores": {
+      "additionalProperties": false,
+      "description": "Gives a classifier's per-tile scores the axes of a score map.",
+      "properties": {
+        "use": {
+          "const": "class_scores",
+          "description": "The step `class_scores`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "class_scores (step)",
+      "type": "object"
+    },
     "step_cls_mean_pool": {
       "additionalProperties": false,
       "description": "Pools a ViT's tokens into two vectors: the class token and the patch mean.",
@@ -817,6 +816,9 @@
             "$ref": "#/$defs/step_center_crop"
           },
           {
+            "$ref": "#/$defs/step_class_scores"
+          },
+          {
             "$ref": "#/$defs/step_cls_mean_pool"
           },
           {
@@ -846,6 +848,9 @@
         "anyOf": [
           {
             "$ref": "#/$defs/step_center_crop"
+          },
+          {
+            "$ref": "#/$defs/step_class_scores"
           },
           {
             "$ref": "#/$defs/step_cls_mean_pool"

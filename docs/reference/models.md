@@ -39,7 +39,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Weights:** `{use: mlflow, uri: 'mlflow-artifacts:/65/aebc892f526047249b972f200bef4381/artifacts/checkpoints/epoch=0-step=6972/prostate_model_norm.onnx', sha256: a4db8c01735c6b4b992e1735e4bf9c1749e6e1b9dffa20b8e020cd3f0cabc3b1}`
 - **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 8, optimization_level: 3, threads: 4}`
 - **Pre:** none
-- **Post:** none
+- **Post:** `{use: class_scores}`
 - **Input:** `{type: image, shape: [3, 512, 512], mpp: 0.468}`
 - **Takes:** `image uint8[3,512,512] at 0.468 mpp`
 - **Gives:** `scores float32[1,1,1] at 239.616 mpp`

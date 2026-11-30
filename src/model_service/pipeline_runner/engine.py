@@ -27,7 +27,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from components import RunContext
 from model_service.pipeline_runner.staging import Staging, check_destination
@@ -35,7 +35,7 @@ from model_service.pipeline_runner.timing import Timings
 
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Iterable, Mapping
+    from collections.abc import Callable, Coroutine, Iterable, Mapping
     from concurrent.futures import Executor, Future
 
     from components import Cut, Gather, Items, Key
@@ -319,7 +319,6 @@ async def _stream(
             process,
             deliver,
             in_flight=max(run.in_flight, fan.batch_size),
-            ordered=fan.gather.ordered,
         )
     finally:
         # Cancelling a key leaves its thread reading; the cut must not close under it.
@@ -351,16 +350,15 @@ async def _join(reads: set[Future[Items]]) -> None:
 
 async def _stream_keys[K, R](
     keys: Iterable[K],
-    process: Callable[[K], Awaitable[R]],
+    process: Callable[[K], Coroutine[Any, Any, R]],
     deliver: Callable[[R], None],
     *,
     in_flight: int,
-    ordered: bool,
 ) -> None:
     """Process every key with at most `in_flight` keys at once.
 
-    Results reach `deliver` as each task finishes, or in key order when
-    `ordered`. A failure or a cancellation cancels the keys still running and
+    Results reach `deliver` in key order, so a gather sees the same order on
+    every run. A failure or a cancellation cancels the keys still running and
     waits for them before it propagates.
 
     Args:
@@ -368,43 +366,22 @@ async def _stream_keys[K, R](
         process: Turns one key into its result.
         deliver: Takes one finished key's result; it runs on the event loop.
         in_flight: Keys processed at once.
-        ordered: Whether results must reach `deliver` in key order.
     """
     pending: deque[asyncio.Task[R]] = deque()
 
-    async def finish(key: K) -> R:
-        """Process one key; deliver at once unless the order matters.
-
-        Args:
-            key: The key.
-
-        Returns:
-            Its result.
-        """
-        result = await process(key)
-        if not ordered:
-            deliver(result)
-        return result
-
     async def settle_one() -> None:
-        """Wait for one task: the oldest when ordered, else any."""
-        if ordered:
-            # The head stays registered until it is done, so cancelling
-            # the run reaches it.
-            result = await pending[0]
-            pending.popleft()
-            deliver(result)
-            return
-        finished, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
-        for task in finished:
-            pending.remove(task)
-            task.result()
+        """Wait for the oldest task and deliver its result."""
+        # The head stays registered until it is done, so cancelling the run
+        # reaches it.
+        result = await pending[0]
+        pending.popleft()
+        deliver(result)
 
     try:
         for key in keys:
             if len(pending) >= in_flight:
                 await settle_one()
-            pending.append(asyncio.create_task(finish(key)))
+            pending.append(asyncio.create_task(process(key)))
         while pending:
             await settle_one()
     finally:

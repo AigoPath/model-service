@@ -42,7 +42,8 @@ class Recording(Runtime):
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
         def run(tiles: np.ndarray) -> np.ndarray:
             Recording.batches.append(len(tiles))
-            return tiles.reshape(len(tiles), -1).mean(axis=1, dtype=np.float32) / 255
+            means = tiles.reshape(len(tiles), -1).mean(axis=1, dtype=np.float32)
+            return (means / 255)[:, np.newaxis]
 
         return run
 
@@ -73,12 +74,12 @@ class Logits(Runtime):
 
 
 class Wide(Runtime):
-    """Test runtime: one float64 score per tile."""
+    """Test runtime: one float64 score map of one cell per tile."""
 
     name = "wide"
 
     def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
-        return lambda tiles: np.full((len(tiles), 1), 0.5, np.float64)
+        return lambda tiles: np.full((len(tiles), 1, 1, 1), 0.5, np.float64)
 
 
 class FirstClass(Step):
@@ -100,6 +101,7 @@ def declaration(weights: Path, **blocks: Any) -> dict[str, Any]:
     return {
         "loader": {"use": "local", "path": str(weights)},
         "runtime": {"use": "onnx"},
+        "post": [{"use": "class_scores"}],
         "input": {"type": "image", "shape": [3, TILE, TILE], "mpp": 0.5},
         "output": {"type": "scores", "shape": [1, 1, 1], "range": [0, 1]},
         "batching": {"max_size": 4, "wait_s": 0.01},
@@ -288,7 +290,7 @@ def test_a_raw_request_that_is_not_the_declared_input_is_refused(
 
 
 @pytest.mark.parametrize(
-    ("graph", "output", "error"),
+    ("graph", "blocks", "error"),
     [
         (
             {"sigmoid": False, "shift": 2},
@@ -303,24 +305,23 @@ def test_a_raw_request_that_is_not_the_declared_input_is_refused(
         ),
         (
             {},
-            {"shape": [1, 2, 2]},
+            {"post": [], "output": {"type": "scores", "shape": [1, 2, 2]}},
             r"returned \(1,\) scores per tile, declared \(1, 2, 2\)",
         ),
     ],
     ids=["logits", "infinite", "shape"],
 )
 def test_an_output_that_breaks_its_declaration_fails_the_request(
-    tmp_path: Path, graph: dict[str, Any], output: dict[str, Any], error: str
+    tmp_path: Path, graph: dict[str, Any], blocks: dict[str, Any], error: str
 ) -> None:
-    document = declaration(onnx_graphs.scores(tmp_path / "m.onnx", **graph))
-    document["output"] = document["output"] | output
+    document = declaration(onnx_graphs.scores(tmp_path / "m.onnx", **graph), **blocks)
 
     with pytest.raises(ModelOutputError, match=f"^m1 {error}"):
         run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
 
 
 def test_an_output_that_is_not_float32_fails_the_request(tmp_path: Path) -> None:
-    document = declaration(tmp_path / "unused", runtime={"use": "wide"})
+    document = declaration(tmp_path / "unused", runtime={"use": "wide"}, post=[])
 
     with pytest.raises(
         ModelOutputError, match=r"^m1 returned float64, but every model output"
@@ -351,6 +352,7 @@ def test_an_embedding_of_another_length_than_declared_fails_the_request(
 ) -> None:
     document = declaration(
         onnx_graphs.scores(tmp_path / "m.onnx"),
+        post=[],
         output={"type": "embedding", "summaries": ["tile"], "shape": [1, 2]},
     )
 

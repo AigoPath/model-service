@@ -167,7 +167,6 @@ class Priority(IntEnum):
     Internal for now: providers set it, the public API does not take it.
     """
 
-    LOW = 0
     NORMAL = 1
     HIGH = 2
 

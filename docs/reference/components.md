@@ -161,6 +161,20 @@ torchvision does.
 | --- | --- | --- | --- |
 | `size` | integer > 0 | required | The edge of the centre square kept, in pixels. |
 
+### `class_scores` (step)
+
+Gives a classifier's per-tile scores the axes of a score map.
+
+`post: [{use: class_scores}]` turns `(classes,)` per item into `(classes,
+1, 1)`: one cell per tile, as `stitch` places it.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: class_scores}`
+- **Takes:** `float32[c]`
+- **Gives:** `scores float32[c,1,1]`
+- **Used in:** [`prostate-classifier-1`](models.md#prostate-classifier-1)
+- **Code:** [`src/components/steps/class_scores.py`](../../src/components/steps/class_scores.py)
+
 ### `cls_mean_pool` (step)
 
 Pools a ViT's tokens into two vectors: the class token and the patch mean.
@@ -413,7 +427,7 @@ smaller than a tile.
 Collects the items a split cut into one item.
 
 The runner calls `open` once, naming the model that makes the items, then
-`add` for each batch, then `close`, even when the split kept no tile. The
+`add` for each batch in key order, then `close`, even when the split kept no tile. The
 result is a single item whose data may be a temporary file; the
 runner calls `release` once the next stage has read it, or instead of
 `close` when the run fails. A pipeline ends with a gather when its
@@ -425,16 +439,13 @@ value type's format.
 Stacks each tile's embedding as a row of one table.
 
 `steps: [tiles, <encoder>, stack]`; as the last step it makes the
-pipeline's `embedding_table` file. Tiles must
-arrive in key order, which the runner does for a component that says it is
-`ordered`; the rows then follow the grid row by row, and tiles the split
-skipped have no row. A table with no tile is empty.
+pipeline's `embedding_table` file. Tiles arrive in key order, so the rows
+follow the grid row by row, and tiles the split skipped have no row. A table with no tile is empty.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stack}`
 - **Takes:** `embedding float32[?,?]`
 - **Gives:** `table float32[?,?,?] (one item)`
-- **Items in order:** yes
 - **Used in:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/gathers/stack.py`](../../src/components/gathers/stack.py)
 
@@ -453,7 +464,6 @@ order on every run and the map is the same to the bit.
 - **Example:** `{use: stitch}`
 - **Takes:** `scores float32[c,?,?]`
 - **Gives:** `scores float32[c,?,?] (one item)`
-- **Items in order:** yes
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
 

@@ -11,7 +11,7 @@ def model_document(tile_size: int = 64) -> dict[str, Any]:
         "loader": {"use": "local", "path": "/weights/model.onnx"},
         "runtime": {"use": "onnx"},
         "input": {"type": "image", "shape": [3, tile_size, tile_size], "mpp": 0.5},
-        "output": {"type": "embedding", "summaries": ["global"]},
+        "output": {"type": "embedding", "summaries": ["global"], "shape": [1, 8]},
         "batching": {"max_size": 8, "wait_s": 0},
         "resources": {"memory_gib": 1},
     }

@@ -52,8 +52,11 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   before it.
 - `output` is `{type: scores, shape: [channels, height, width]}` for a score
   map per tile (`[1, 1, 1]` is one score), or `{type: embedding, summaries:
-  [...]}` for an encoder; an embedding may add `shape`, `[summaries, dim]`
-  (`post: [{use: one_summary}]` gives an encoder's one vector that axis). Its resolution is not declared: a
+  [...], shape: [summaries, dim]}` for an encoder. Every tile's output must
+  have exactly that shape and be float32: `post: [{use: class_scores}]` gives
+  a classifier's `(classes,)` the shape `(classes, 1, 1)`, and `post: [{use:
+  one_summary}]` gives an encoder's one vector the shape `(1, dim)`. Its
+  resolution is not declared: a
   pipeline computes it as the input's `mpp` times the input size over the
   output size. Declare `range` whenever you know it. A model that returns
   logits instead of probabilities then fails on its first tile, instead of

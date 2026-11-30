@@ -118,14 +118,6 @@ class Component(ABC):
         """
         return []
 
-    def inputs(self) -> dict[str, bool]:
-        """The run inputs this component reads beside the slide; they may follow from options.
-
-        Returns:
-            Input name (e.g. `region_of_interest`) to whether it is required.
-        """
-        return {}
-
     def fresh(self) -> Self:
         """A new instance with the same options.
 

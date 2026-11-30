@@ -17,7 +17,7 @@ class Gather(Chained):
     """Collects the items a split cut into one item.
 
     The runner calls `open` once, naming the model that makes the items, then
-    `add` for each batch, then `close`, even when the split kept no tile. The
+    `add` for each batch in key order, then `close`, even when the split kept no tile. The
     result is a single item whose data may be a temporary file; the
     runner calls `release` once the next stage has read it, or instead of
     `close` when the run fails. A pipeline ends with a gather when its
@@ -27,21 +27,11 @@ class Gather(Chained):
     Attributes:
         takes: The value it takes, many items.
         gives: The value it gives, one item.
-        ordered: True if items must arrive in key order.
     """
 
     kind: ClassVar[str] = "gather"
     folder: ClassVar[str] = "gathers"
     counts: ClassVar[tuple[Count, Count]] = ("many", "one")
-    ordered: ClassVar[bool] = False
-
-    def facts(self) -> list[tuple[str, str]]:
-        """What it takes and gives, and whether it needs items in key order.
-
-        Returns:
-            Label and Markdown value.
-        """
-        return [*super().facts(), ("Items in order", "yes" if self.ordered else "no")]
 
     @abstractmethod
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:

@@ -87,6 +87,14 @@ class Chained(Component):
             self.takes.resolve(self.options), self.gives.resolve(self.options)
         )
 
+    def inputs(self) -> dict[str, bool]:
+        """The run inputs this component reads beside the slide; they may follow from options.
+
+        Returns:
+            Input name (e.g. `region_of_interest`) to whether it is required.
+        """
+        return {}
+
     def components(self) -> tuple[Self]:
         """The components a pipeline step runs in the runner's process.
 

@@ -92,17 +92,14 @@ def check_weights_output(model: Model, output: np.ndarray) -> None:
 
 
 def check_output(model: Model, output: np.ndarray) -> np.ndarray:
-    """Check one tile's output against `output:` and give it the declared shape.
-
-    Scores may come in any shape holding as many values as the declared
-    `shape`; they are returned in it. An embedding is one row per summary.
+    """Check one tile's output against `output:`: its exact shape and float32.
 
     Args:
         model: The model.
         output: One tile's output after `post:`.
 
     Returns:
-        The output, scores reshaped to the declared shape.
+        The output, unchanged.
 
     Raises:
         ModelOutputError: For a wrong shape, dtype, a non-finite value or a

@@ -678,6 +678,23 @@
       "title": "center_crop (step)",
       "type": "object"
     },
+    "step_class_scores": {
+      "additionalProperties": false,
+      "description": "Gives a classifier's per-tile scores the axes of a score map.",
+      "properties": {
+        "use": {
+          "const": "class_scores",
+          "description": "The step `class_scores`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "title": "class_scores (step)",
+      "type": "object"
+    },
     "step_cls_mean_pool": {
       "additionalProperties": false,
       "description": "Pools a ViT's tokens into two vectors: the class token and the patch mean.",
@@ -1023,6 +1040,7 @@
             "discriminator": {
               "mapping": {
                 "center_crop": "#/$defs/step_center_crop",
+                "class_scores": "#/$defs/step_class_scores",
                 "cls_mean_pool": "#/$defs/step_cls_mean_pool",
                 "mask_input": "#/$defs/step_mask_input",
                 "normalize": "#/$defs/step_normalize",
@@ -1043,6 +1061,9 @@
             "oneOf": [
               {
                 "$ref": "#/$defs/step_center_crop"
+              },
+              {
+                "$ref": "#/$defs/step_class_scores"
               },
               {
                 "$ref": "#/$defs/step_cls_mean_pool"

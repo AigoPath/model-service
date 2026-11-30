@@ -212,8 +212,6 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
     failures = []
     if not contract.takes.fits(taken):
         failures.append(f"link({taken}) takes {contract.takes}, which does not fit it")
-    if not isinstance(component.ordered, bool):
-        failures.append("ordered must be True or False")
     if failures:
         return failures
     gives = contract.gives.given(contract.takes, taken)

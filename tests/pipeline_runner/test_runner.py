@@ -363,14 +363,14 @@ def test_an_unexpected_error_fails_the_run_as_internal_and_not_retryable(
     assert list(out.iterdir()) == []
 
 
-def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
+def test_features_of_another_shape_than_declared_fail_the_run(
     tmp_path: Path, slide: Path, out: Path
 ) -> None:
     resolved = resolve(
         tmp_path / "catalog",
         "{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stack}",
         "embeddings",
-        {"m1": model_file(output="type: embedding, summaries: [tile]")},
+        {"m1": model_file(output="type: embedding, summaries: [tile], shape: [1, 4]")},
     )
     growing = FakeHandle(
         lambda _: np.ones((1, 4 if growing.calls < 5 else 5), np.float32)
@@ -475,8 +475,8 @@ def test_a_pipeline_runs_again_with_components_of_its_own(
     second = run(resolved, {"slide": slide}, out / "b.npz", {"m1": FakeHandle()})
 
     a, b = score_grid.read(first), score_grid.read(second)
-    # Tiles arrive in any order, so the averages agree to float precision.
-    np.testing.assert_allclose(a.values, b.values, atol=1e-6)
+    # Tiles arrive in key order, so the maps are the same to the bit.
+    np.testing.assert_array_equal(a.values, b.values)
     np.testing.assert_array_equal(a.scored, b.scored)
 
 

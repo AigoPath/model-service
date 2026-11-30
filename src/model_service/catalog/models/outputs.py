@@ -7,7 +7,6 @@ resolution it sits at.
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field, model_validator
@@ -113,25 +112,24 @@ class ScoresOutput(Block):
         return ()
 
     def conform(self, output: np.ndarray) -> np.ndarray:
-        """Give one tile's output the declared shape.
-
-        Scores may come in any shape holding as many values as `shape`.
+        """Check one tile's output has the declared shape.
 
         Args:
             output: One tile's output after `post:`.
 
         Returns:
-            The scores as `shape`.
+            The output unchanged.
 
         Raises:
-            OutputMismatch: If the number of values differs.
+            OutputMismatch: If the shape differs.
         """
-        if output.size != math.prod(self.shape):
+        if output.shape != self.shape:
             raise OutputMismatch(
                 f"{output.shape} scores per tile, declared {self.shape}",
-                "fix `output.shape`",
+                "fix `output.shape` or the `post:` steps, e.g. `class_scores` "
+                "for a classifier's `(classes,)`",
             )
-        return output.reshape(self.shape)
+        return output
 
     def check_values(self, output: np.ndarray) -> None:
         """Refuse a score outside the declared `range`.
@@ -170,28 +168,18 @@ class EmbeddingOutput(Block):
     Attributes:
         type: `embedding`.
         summaries: The summary names; one vector each, in this order.
-        shape: One tile's shape, `[summaries, dim]`; the vector length may
-            be `null`.
+        shape: One tile's shape, `[summaries, dim]`.
     """
 
     type: Literal["embedding"] = Field(description="`scores` or `embedding`.")
     summaries: tuple[Annotated[str, Field(min_length=1)], ...] = Field(
         min_length=1,
-        description=("Summary names, one vector each, e.g. `[global, local_mean]`."),
+        description="Summary names, one vector each, e.g. `[global, local_mean]`.",
     )
-    shape: (
-        tuple[
-            Annotated[int, Field(gt=0, strict=True)],
-            Annotated[int, Field(gt=0, strict=True)] | None,
-        ]
-        | None
-    ) = Field(
-        None,
-        description=(
-            "A tile's shape, `[summaries, dim]`; `null` for the vector length "
-            "if unknown. Left out, the length is unknown."
-        ),
-    )
+    shape: tuple[
+        Annotated[int, Field(gt=0, strict=True)],
+        Annotated[int, Field(gt=0, strict=True)],
+    ] = Field(description="A tile's shape, `[summaries, dim]`, e.g. `[2, 1280]`.")
 
     @model_validator(mode="after")
     def _one_vector_per_summary(self) -> EmbeddingOutput:
@@ -204,7 +192,7 @@ class EmbeddingOutput(Block):
             ValueError: If `shape` is not `[summaries, dim]`.
         """
         count = len(self.summaries)
-        if self.shape is not None and self.shape[0] != count:
+        if self.shape[0] != count:
             raise ValueError(
                 f"`shape` is {list(self.shape)}, but {count} summaries give a "
                 f"tile [{count}, dim]"
@@ -220,11 +208,9 @@ class EmbeddingOutput(Block):
         """The shape of one tile's embedding.
 
         Returns:
-            The declared shape; else `(summaries, ?)`.
+            The declared shape, `(summaries, dim)`.
         """
-        if self.shape is not None:
-            return self.shape
-        return (len(self.summaries), None)
+        return self.shape
 
     def resolution(self, mpp: float | None, taken: tuple[object, ...]) -> None:
         """An embedding has no place on the slide.
@@ -248,16 +234,11 @@ class EmbeddingOutput(Block):
             The output unchanged.
 
         Raises:
-            OutputMismatch: For another rank, number of summaries or length.
+            OutputMismatch: If the shape differs.
         """
-        want = self.tile_shape()
-        if output.ndim != len(want) or any(
-            w is not None and w != got
-            for w, got in zip(want, output.shape, strict=True)
-        ):
-            rendered = ", ".join("dim" if w is None else str(w) for w in want)
+        if output.shape != self.shape:
             raise OutputMismatch(
-                f"{output.shape} features per tile, declared ({rendered}) for "
+                f"{output.shape} features per tile, declared {self.shape} for "
                 f"summaries {list(self.summaries)}",
                 "fix `output.summaries`, `output.shape` or the `post:` steps",
             )
