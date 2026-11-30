@@ -7,8 +7,9 @@ Per request, in order:
 2. `pre:` steps run on the value alone, as a batch of one;
 3. values are batched (`batching.max_size`, `batching.wait_s`) and the runtime
    runs on the stacked batch;
-4. `post:` steps run on the tile's output alone, as a batch of one, so only
-   reduced data leaves the replica;
+4. the tile's output is checked against what the first `post:` step takes,
+   and the `post:` steps run on it alone, as a batch of one, so only reduced
+   data leaves the replica;
 5. the output is checked against `output:` (shape, dtype, finite, range).
 
 A raw request for the unreduced output skips steps 4 and 5; the raw route then
@@ -29,7 +30,12 @@ import numpy as np
 
 from components import RuntimeContext
 from model_service.model_host.batching import Batcher
-from model_service.model_host.guards import check_input, check_output, check_rows
+from model_service.model_host.guards import (
+    check_input,
+    check_output,
+    check_rows,
+    check_weights_output,
+)
 from model_service.model_host.replies import raw_reply
 
 
@@ -99,7 +105,8 @@ class ModelHost:
 
         Raises:
             ModelInputError: For a value that is not what the model takes.
-            ModelOutputError: For an output that breaks `output:`.
+            ModelOutputError: For an output of the weights the first `post:`
+                step does not take, or one that breaks `output:`.
         """
         return await self._infer(value, True)
 
@@ -144,6 +151,7 @@ class ModelHost:
         output = await self._batcher.submit(_apply(self.model.pre, value))
         if not post:
             return output
+        check_weights_output(self.model, output)
         return check_output(self.model, _apply(self.model.post, output))
 
     def _run_batch(self, tiles: list[np.ndarray]) -> list[np.ndarray]:

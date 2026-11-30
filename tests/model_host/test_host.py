@@ -15,7 +15,7 @@ import lz4.frame
 import numpy as np
 import pytest
 
-from components import Loader, Runtime
+from components import Loader, Runtime, Step, Value
 from model_service.catalog.models import resolve_model
 from model_service.model_host.guards import ModelInputError, ModelOutputError
 from model_service.model_host.host import ModelHost
@@ -63,9 +63,28 @@ class Downloading(Loader):
         return "downloaded"
 
 
-REGISTRY = Registry(
-    {(c.kind, c.name): c for c in [*default_registry(), Recording, Downloading]}
-)
+class Logits(Runtime):
+    """Test runtime: three logits per tile, `(tiles, 3)`."""
+
+    name = "logits"
+
+    def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
+        return lambda tiles: np.zeros((len(tiles), 3), np.float32)
+
+
+class FirstClass(Step):
+    """Test step: the first class of a `(classes, 1, 1)` score map."""
+
+    name = "first_class"
+    takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=("c", 1, 1))
+    gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=(1, 1, 1))
+
+    def __call__(self, values: np.ndarray) -> np.ndarray:
+        return values[:, :1]
+
+
+COMPONENTS = [*default_registry(), Recording, Downloading, Logits, FirstClass]
+REGISTRY = Registry({(c.kind, c.name): c for c in COMPONENTS})
 
 
 def declaration(weights: Path, **blocks: Any) -> dict[str, Any]:
@@ -274,6 +293,24 @@ def test_an_output_that_breaks_its_declaration_fails_the_request(
     document["output"] = document["output"] | output
 
     with pytest.raises(ModelOutputError, match=f"^m1 {error}"):
+        run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
+
+
+def test_weights_output_the_first_post_step_does_not_take_fails_the_request(
+    tmp_path: Path,
+) -> None:
+    document = declaration(
+        tmp_path / "unused",
+        runtime={"use": "logits"},
+        post=[{"use": "first_class"}],
+        output={"type": "scores", "shape": [1, 1, 1]},
+    )
+
+    with pytest.raises(
+        ModelOutputError,
+        match=r"^m1 returned float32\[3\] per tile from the weights, but "
+        r"`first_class` at post\[0\] takes float32\[c,1,1\]",
+    ):
         run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
 
 

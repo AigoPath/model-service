@@ -64,6 +64,33 @@ def check_rows(model: Model, output: np.ndarray, rows: int) -> None:
         )
 
 
+def check_weights_output(model: Model, output: np.ndarray) -> None:
+    """Refuse a tile's output from the weights that the first `post:` step does not take.
+
+    The weights' output is not declared, so loading takes the first `post:`
+    step to get what it takes; this holds it to that.
+
+    Args:
+        model: The model.
+        output: One tile's output from the runtime.
+
+    Raises:
+        ModelOutputError: For another dtype or shape than the step takes.
+    """
+    if not model.post:
+        return
+    step = model.post[0]
+    takes = step.takes.resolve(step.options)
+    given = Value(type=None, dtype=str(output.dtype), shape=tuple(output.shape))
+    if not takes.fits(given):
+        raise _error(
+            model,
+            f"{given} per tile from the weights, but `{step.name}` at post[0] "
+            f"takes {takes}",
+            "fix the `post:` steps",
+        )
+
+
 def check_output(model: Model, output: np.ndarray) -> np.ndarray:
     """Check one tile's output against `output:` and give it the declared shape.
 
