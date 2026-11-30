@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 
 
 DEFAULT_PACKAGE = "components"
+# The name every file of `components/_templates/` gives its component.
+TEMPLATE_NAME = "my_component"
 
 
 class RegistryError(TypeError):
@@ -52,7 +54,8 @@ class Registry:
             The registry of every concrete component found.
 
         Raises:
-            RegistryError: If two components of one kind share a name, or a
+            RegistryError: If two components of one kind share a name, one
+                kept the name its template gave it, or a
                 component sits in a folder its kind does not belong to or
                 directly in `package`, where no scan would find it.
         """
@@ -67,6 +70,12 @@ class Registry:
                         f"in {_path(package, kind.folder)}; move "
                         f"{component.__module__} to "
                         f"{_path(package, component.folder)}"
+                    )
+                    continue
+                if component.name == TEMPLATE_NAME:
+                    errors.append(
+                        f"{component.__module__} still has the template's name "
+                        f"{TEMPLATE_NAME!r}; give the {component.kind} its own"
                     )
                     continue
                 key = (component.kind, component.name)

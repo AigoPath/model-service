@@ -10,6 +10,7 @@ import pytest
 
 from components import KINDS, Component
 from model_service.registry import default_registry
+from model_service.registry.scan import TEMPLATE_NAME
 from tests.components.helpers import conformance
 
 
@@ -21,7 +22,7 @@ def copied(template: Path, directory: Path) -> type[Component]:
     name = f"copied_{template.stem}"
     text = (
         template.read_text()
-        .replace("my_component", name)
+        .replace(TEMPLATE_NAME, name)
         .replace("MyComponent", f"Copied{template.stem.title()}")
     )
     path = directory / f"{name}.py"
@@ -59,4 +60,11 @@ def test_a_copied_template_conforms(template: Path, tmp_path: Path) -> None:
 
 
 def test_the_templates_are_not_registered() -> None:
-    assert default_registry().named("my_component") == []
+    assert default_registry().named(TEMPLATE_NAME) == []
+
+
+@pytest.mark.parametrize(
+    "template", sorted(TEMPLATES.glob("[!_]*.py")), ids=lambda t: t.stem
+)
+def test_every_template_has_the_name_the_scan_refuses(template: Path) -> None:
+    assert f'name = "{TEMPLATE_NAME}"' in template.read_text()

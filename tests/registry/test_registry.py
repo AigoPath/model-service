@@ -51,6 +51,13 @@ def test_a_component_beside_the_kind_folders_fails_the_scan() -> None:
         Registry.scan("tests.support.broken_components.unfiled")
 
 
+def test_a_template_copied_without_a_name_of_its_own_fails_the_scan() -> None:
+    with pytest.raises(
+        RegistryError, match=r"unnamed\.steps\.select_class still has .*'my_component'"
+    ):
+        Registry.scan("tests.support.broken_components.unnamed")
+
+
 def test_a_name_that_is_not_snake_case_fails_when_the_class_is_created() -> None:
     with pytest.raises(TypeError, match="snake_case"):
 
