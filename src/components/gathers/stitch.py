@@ -39,10 +39,12 @@ class Stitch(Gather):
     scored. The result is placed over the level the tiles were cut from, with
     the scale of its cells in `Placement.scale`. A pipeline whose stride
     would split each score pixel into more than 16 cells along an axis fails
-    to load.
+    to load. Tiles arrive in key order, so overlapping scores sum in the same
+    order on every run and the map is the same to the bit.
     """
 
     name = "stitch"
+    ordered = True
     takes: ClassVar[Value] = Value(
         type="scores", dtype="float32", shape=("c", None, None)
     )

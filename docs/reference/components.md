@@ -435,13 +435,14 @@ marks the cells any tile covered, so a cell scored 0 differs from one never
 scored. The result is placed over the level the tiles were cut from, with
 the scale of its cells in `Placement.scale`. A pipeline whose stride
 would split each score pixel into more than 16 cells along an axis fails
-to load.
+to load. Tiles arrive in key order, so overlapping scores sum in the same
+order on every run and the map is the same to the bit.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stitch}`
 - **Takes:** `scores float32[c,?,?]`
 - **Gives:** `scores float32[c,?,?] (one item)`
-- **Items in order:** no
+- **Items in order:** yes
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/gathers/stitch.py`](../../src/components/gathers/stitch.py)
 
