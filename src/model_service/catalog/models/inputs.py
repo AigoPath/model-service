@@ -95,14 +95,15 @@ class ArrayInput(_Input):
 
     Attributes:
         type: `scores` or `embedding`.
-        dtype: The NumPy dtype of the data.
+        dtype: `float32`, the dtype of every model output.
     """
 
     type: Literal["scores", "embedding"] = Field(
         description="The value type of the input."
     )
-    dtype: Literal["float16", "float32"] = Field(
-        "float32", description="The NumPy dtype of the data; `float32` by default."
+    dtype: Literal["float32"] = Field(
+        "float32",
+        description="`float32`, as every model output is; the only dtype taken.",
     )
 
 

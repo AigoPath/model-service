@@ -15,12 +15,9 @@
           "type": "string"
         },
         "dtype": {
+          "const": "float32",
           "default": "float32",
-          "description": "The NumPy dtype of the data; `float32` by default.",
-          "enum": [
-            "float16",
-            "float32"
-          ],
+          "description": "`float32`, as every model output is; the only dtype taken.",
           "title": "Dtype",
           "type": "string"
         },
