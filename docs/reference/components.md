@@ -289,7 +289,7 @@ for bit; Pillow must be installed where the step runs.
 - **Example:** `{use: resize, size: 256, interpolation: bicubic}`
 - **Takes:** `image uint8[3,?,?]`
 - **Gives:** `image uint8[3,?,?]`
-- **Used in:** [`virchow2`](models.md#virchow2)
+- **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
 - **Code:** [`src/components/steps/resize.py`](../../src/components/steps/resize.py)
 
 | Option | Type | Default | Description |

@@ -65,7 +65,10 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   such as `resize`, `center_crop`, `normalize` or `cls_mean_pool`. Each takes
   the value the one before it gives, starting from the tile, and the last
   `post` step must give what `output` declares; the catalog check says which
-  step doesn't fit.
+  step doesn't fit. Declare the model's whole published preprocessing as
+  `pre` steps, even a step that changes nothing at the configured tile size,
+  such as Prov-GigaPath's resize to 256 of a 256 px tile: the file then
+  states the full recipe, and a later change of tile size stays correct.
 - `batching`, `resources` and the optional `serving` block size the Ray Serve
   deployment. [Models](../reference/models.md) shows what every
   key means and what the four existing models use.
