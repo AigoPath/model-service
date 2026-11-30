@@ -3,8 +3,8 @@
 A reference set is a directory:
 
 - `raw/<model>/tiles.npy`: the uint8 RGB tiles sent, shaped (n, size, size, 3);
-- `raw/<model>/replies.npz`: each reply decoded to an array, keyed `tile_<i>`
-  (see `compare_reply` for the shapes older sets hold);
+- `raw/<model>/replies.npz`: each reply decoded to float32 in the shape
+  `x-output-shape` gives, keyed `tile_<i>`;
 - `raw/<model>/case.json`: the slides, levels and positions the tiles came from;
 - `runs/<pipeline>/<slide>.<ext>`: the output of one synchronous run per slide.
 
@@ -93,6 +93,11 @@ MIN_COSINE = 0.9999
 MAX_NOISY_ROW_SHARE = 0.001
 COSINE_FLOOR = 0.9995
 
+STALE = (
+    "the reference set predates the current contract; re-record it with "
+    "tests/live/generate_references.py and update tests/live/manifest.json"
+)
+
 
 def sha256(path: Path) -> str:
     """Hash a file.
@@ -166,11 +171,6 @@ def compare_reply(
 ) -> str | None:
     """Compare one decoded raw reply with its reference.
 
-    References recorded before every reply became float32 in the shape
-    `x-output-shape` gives (a JSON score, a flat float16 map, a vector for
-    one summary) hold the same values in another shape and dtype, so the
-    reference takes the reply's shape when it holds as many values.
-
     Args:
         kind: How the reply is compared.
         actual: The reply now, float32.
@@ -179,9 +179,13 @@ def compare_reply(
     Returns:
         Why they differ, or None when they match within the live tolerances.
     """
-    if actual.size != expected.size:
-        return f"shape {actual.shape} != {expected.shape}"
-    expected = expected.astype(np.float32).reshape(actual.shape)
+    if expected.dtype != actual.dtype:
+        return f"reference dtype {expected.dtype} != reply {actual.dtype}: {STALE}"
+    if expected.shape != actual.shape:
+        return (
+            f"reply shape {actual.shape} != reference {expected.shape}; "
+            f"if the reference is older than the current contract, {STALE}"
+        )
     if kind == "embedding":
         similarity = float(cosine_rows(actual[None], expected[None])[0])
         if similarity < MIN_COSINE:
@@ -225,10 +229,6 @@ def compare_score_grids(actual: Path, expected: Path) -> list[str]:
 def compare_embedding_tables(actual: Path, expected: Path) -> list[str]:
     """Compare two embedding tables (HDF5) with the live tolerances.
 
-    A reference recorded as schema_version 2 holds the same values as
-    version 3: only a one-summary row lacked its summaries axis, (tiles, dim)
-    for (tiles, 1, dim). It is compared as version 3.
-
     Args:
         actual: The table a deployment wrote now.
         expected: The reference table.
@@ -239,14 +239,17 @@ def compare_embedding_tables(actual: Path, expected: Path) -> list[str]:
     import h5py
 
     with h5py.File(actual, "r") as a, h5py.File(expected, "r") as e:
-        attrs = dict(e.attrs)
-        if attrs.get("schema_version") == 2:
-            attrs["schema_version"] = 3
+        version = a.attrs.get("schema_version")
+        reference_version = e.attrs.get("schema_version")
+        if reference_version != version:
+            return [
+                f"reference schema_version {reference_version} != {version}: {STALE}"
+            ]
         problems = [
             f"attribute {key} differs"
-            for key in sorted(set(a.attrs) | set(attrs))
+            for key in sorted(set(a.attrs) | set(e.attrs))
             if not np.array_equal(
-                np.asarray(a.attrs.get(key)), np.asarray(attrs.get(key))
+                np.asarray(a.attrs.get(key)), np.asarray(e.attrs.get(key))
             )
         ]
         if not np.array_equal(a["coordinates"][()], e["coordinates"][()]):
@@ -254,8 +257,6 @@ def compare_embedding_tables(actual: Path, expected: Path) -> list[str]:
             return problems
         if "features" in a or "features" in e:
             features = e["features"][()]
-            if features.ndim == 2 and len(attrs["summary_names"]) == 1:
-                features = features[:, np.newaxis]
             if a["features"].shape != features.shape:
                 problems.append(
                     f"features shape {a['features'].shape} != {features.shape}"

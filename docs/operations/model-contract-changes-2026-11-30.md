@@ -46,6 +46,12 @@ conformance skips) both times, in about 48 s on the developer machine.
 
 ## Pending before deploy
 
+- **Live references:** re-record all of them, raw and runs, for
+  prostate-classifier-1, virchow2 and prov-gigapath with the current images,
+  using `tests/live/generate_references.py`, then update
+  `tests/live/manifest.json`. The live comparison takes exact shapes, dtypes
+  and `schema_version` and converts nothing, so the current set (float16 maps,
+  JSON scores, schema_version 2 tables) fails it until then.
 - **prov-gigapath:** its live raw and run references were recorded with a
   224 px tile cropped to 196 px. They need recording again on the cluster.
 - **virchow2:** the live golden check confirms the pre steps against timm's
