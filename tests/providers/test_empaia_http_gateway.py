@@ -132,6 +132,56 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 finally:
                     await gateway.close()
 
+    async def slide_error(self, handle: httpx.MockTransport) -> EmpaiaGatewayError:
+        """Materialize a slide against the transport and return the failure."""
+        gateway = HttpEmpaiaGateway(
+            "https://empaia.example",
+            "job-1",
+            "credential",
+            client=await self.appservice(handle),
+        )
+        try:
+            with (
+                TemporaryDirectory() as directory,
+                self.assertRaises(EmpaiaGatewayError) as raised,
+            ):
+                await Wsi(Wsi.Options()).materialize(
+                    gateway, EmpaiaInput("slide"), Path(directory)
+                )
+        finally:
+            await gateway.close()
+        return raised.exception
+
+    async def test_a_failed_direct_access_request_is_retryable(self) -> None:
+        """Verify an outage of the direct-access route does not fail the job for good."""
+
+        def dropped(request: httpx.Request) -> httpx.Response:
+            """Drop the connection."""
+            raise httpx.ConnectError("dropped", request=request)
+
+        for handle in (lambda _request: httpx.Response(503), dropped):
+            with self.subTest(handle=handle.__name__):
+                error = await self.slide_error(httpx.MockTransport(handle))
+
+                self.assertTrue(error.retryable)
+
+    async def test_a_slide_without_a_direct_access_path_is_refused(self) -> None:
+        """Verify a 404, a rejection and a malformed answer of the route are final."""
+        answers = [
+            httpx.Response(404),
+            httpx.Response(400),
+            httpx.Response(200, json={"storage_path": None}),
+            httpx.Response(200, json={"physical_path": 7}),
+            httpx.Response(200, json=["slide.tiff"]),
+        ]
+        for answer in answers:
+            with self.subTest(answer=answer.status_code, body=answer.content):
+                error = await self.slide_error(
+                    httpx.MockTransport(lambda _request, answer=answer: answer)
+                )
+
+                self.assertFalse(error.retryable)
+
     async def test_configuration_rejects_nested_nonfinite_values(self) -> None:
         """Verify configuration rejects nested nonfinite values."""
         gateway = HttpEmpaiaGateway(

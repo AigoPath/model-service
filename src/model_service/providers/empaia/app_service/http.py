@@ -21,6 +21,7 @@ from model_service.providers.empaia.app_service.gateway import (
 )
 from model_service.providers.empaia.app_service.responses import (
     ConfigurationResponse,
+    DirectAccessResponse,
 )
 
 
@@ -161,9 +162,10 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             input has no direct-access path.
 
         Raises:
-            EmpaiaGatewayError: As `_call` classifies a failed request.
+            EmpaiaGatewayError: As `_call` classifies a failed request; not
+                retryable if the answer is malformed.
         """
-        info = await self._call(self._client.get_direct_access_info(name))
+        info = await self._call(self._direct_access_info(name))
         # CDS answers the path under its own data directory (physical_path)
         # and relative to it (storage_path); model-service mounts the slide
         # volume where CDS does, so the absolute path resolves here too.
@@ -173,6 +175,32 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             storage_path=Path(info.path),
             supported=info.direct_access_supported,
         )
+
+    async def _direct_access_info(self, name: str) -> DirectAccessResponse | None:
+        """GET the direct-access route's answer for an input.
+
+        Args:
+            name: The EMPAIA input key.
+
+        Returns:
+            The answer, or None on a 404: the route has no path for the input.
+
+        Raises:
+            ClientError, TimeoutError, ValueError: For `_call` to classify.
+            EmpaiaGatewayError: Not retryable if the answer is malformed.
+        """
+        # The SDK's `get_direct_access_info` answers None for a failed request
+        # as for a 404, which would fail a job for good over an outage; its
+        # session is used here so that a failure is raised.
+        response = await self._client._session.get(
+            f"/v3/rationai/{self._job_id}/slides/{name}/direct-access",
+            raise_for_status=False,
+        )
+        if response.status == 404:
+            response.release()
+            return None
+        response.raise_for_status()
+        return DirectAccessResponse.parse(await response.json())
 
     async def post_output(self, name: str, body: Any) -> None:
         """POST the guarded output body.
