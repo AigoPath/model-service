@@ -14,7 +14,7 @@ files in `catalog/` built from **components** in `src/components/`.
   [docs/guides/write-a-component.md](docs/guides/write-a-component.md).
 - Looking up a component's options, a model, a pipeline or a format:
   read `docs/reference/`. It is generated; after changing components,
-  `src/model_service/formats/` or `catalog/`, run
+  `src/components/value_types/` or `catalog/`, run
   `PYTHONPATH=src uv run tools/generate.py` and commit what it writes
   (`tests/test_generated.py` fails until you do).
 - Checking catalog files: `uv run pytest tests/catalog`. Before deploying a
