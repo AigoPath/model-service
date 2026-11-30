@@ -4,23 +4,22 @@ An EMPAIA app registered as `http::<target>/pipelines/<id>` reaches
 `POST /pipelines/<id>` with what an app container would get: the App API URL,
 the job ID and the job token. The registration names what runs; the job's
 inputs and configuration are read from the App API like a container would.
-Submission is idempotent per job: JES's `Idempotency-Key` is the job ID, so a
-different key is rejected. The response's `Location` is then polled
-with `GET` and cancelled with `DELETE`. Remote statuses are `ExecutionStatus`
-values.
+Submission is idempotent per job ID: repeating it returns the existing
+execution. The response's `Location` is then polled with `GET` and cancelled
+with `DELETE`. Remote statuses are `ExecutionStatus` values.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Header, Response, status
+from fastapi import APIRouter, Response, status
 from pydantic import Field
 
 from model_service.contracts.scheduling import ExecutionStatus, PipelineScheduleRequest
 from model_service.http.auth import Access, Action
-from model_service.http.errors import ERRORS, ApiErrorCode, http_error
+from model_service.http.errors import ERRORS
 from model_service.providers.empaia.app_service.gateway import PROVIDER_NAME
 from model_service.providers.empaia.jobs.payload import EmpaiaSchedulePayload
 
@@ -38,14 +37,11 @@ class EmpaiaExecutionRequest:
         app_api: The job's App Service URL.
         job_id: The EMPAIA job id.
         access_token: The job's App Service token.
-        env: Operator-defined container env; unused.
     """
 
     app_api: Annotated[str, Field(min_length=1)]
     job_id: Annotated[str, Field(min_length=1)]
     access_token: Annotated[str, Field(min_length=1)]
-    # Operator-defined container env; model-service has no use for it.
-    env: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,37 +70,6 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
     access = access or Access()
     router = APIRouter(prefix="/v1/empaia")
 
-    async def admit(
-        request: PipelineScheduleRequest,
-        body: EmpaiaExecutionRequest,
-        response: Response,
-        idempotency_key: str | None,
-    ) -> EmpaiaExecutionStatus:
-        """Admit a job, idempotently per job ID, and point `Location` at it.
-
-        Args:
-            request: The schedule request built from the body.
-            body: The EMPAIA execution request.
-            response: The response, given `Location` and the status code.
-            idempotency_key: The `Idempotency-Key` header; must be the job ID if set.
-
-        Returns:
-            The execution's status.
-
-        Raises:
-            HTTPException: 422 if the idempotency key isn't the job ID.
-        """
-        if idempotency_key is not None and idempotency_key != body.job_id:
-            raise http_error(
-                422,
-                ApiErrorCode.INVALID_REQUEST,
-                "Idempotency-Key must be the job ID",
-            )
-        result = await scheduler.schedule(request)
-        response.status_code = 202 if result.created else 200
-        response.headers["Location"] = f"/v1/empaia/executions/{result.execution.id}"
-        return remote_status(result.execution)
-
     @router.post(
         "/pipelines/{pipeline_id}",
         status_code=status.HTTP_202_ACCEPTED,
@@ -115,21 +80,19 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
         pipeline_id: str,
         body: EmpaiaExecutionRequest,
         response: Response,
-        idempotency_key: Annotated[str | None, Header()] = None,
     ) -> EmpaiaExecutionStatus:
-        """Admit an EMPAIA job as a run of the pipeline its app exposes.
+        """Admit an EMPAIA job as a run of the pipeline its app exposes, idempotently per job ID.
 
         Args:
             pipeline_id: The pipeline the app runs.
             body: The job's App Service URL, id and token.
-            response: The response, 201 for a new execution or 200 for a repeat.
-            idempotency_key: Optional; must equal the job id.
+            response: The response, 202 for a new execution or 200 for a
+                repeat, with `Location` pointing at the execution.
 
         Returns:
             The execution's status.
 
         Raises:
-            HTTPException: 422 if the key differs from the job id.
             UnknownPipelineError, ScheduleConflictError,
             InvalidScheduleRequestError, SchedulingUnavailableError: The
                 pipeline is not deployed, or not offered in EMPAIA, or the job
@@ -139,7 +102,10 @@ def create_router(scheduler: Scheduler, access: Access | None = None) -> APIRout
         request = PipelineScheduleRequest(
             pipeline_id=pipeline_id, provider=PROVIDER_NAME, body=_payload(body)
         )
-        return await admit(request, body, response, idempotency_key)
+        result = await scheduler.schedule(request)
+        response.status_code = 202 if result.created else 200
+        response.headers["Location"] = f"/v1/empaia/executions/{result.execution.id}"
+        return remote_status(result.execution)
 
     @router.get(
         "/executions/{execution_id}",

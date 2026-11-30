@@ -33,7 +33,6 @@ JOB = {
     "app_api": "https://app-service.example/v3/",
     "job_id": "job-1",
     "access_token": TOKEN,
-    "env": {"SERVICE_NAME": "ignored"},
 }
 
 
@@ -90,11 +89,7 @@ class EmpaiaRouteTests(unittest.IsolatedAsyncioTestCase):
     async def test_submission_runs_the_apps_pipeline(self) -> None:
         scheduler = ScriptedScheduler(view(ExecutionStatus.QUEUED))
         async with client(scheduler) as http:
-            response = await http.post(
-                SUBMIT,
-                json=JOB,
-                headers={"Idempotency-Key": "job-1"},
-            )
+            response = await http.post(SUBMIT, json=JOB)
 
         self.assertEqual(response.status_code, 202, response.text)
         self.assertEqual(
@@ -116,17 +111,6 @@ class EmpaiaRouteTests(unittest.IsolatedAsyncioTestCase):
                 )
             ],
         )
-
-    async def test_idempotency_key_must_be_the_job_id(self) -> None:
-        scheduler = ScriptedScheduler(view(ExecutionStatus.QUEUED))
-        async with client(scheduler) as http:
-            response = await http.post(
-                SUBMIT, json=JOB, headers={"Idempotency-Key": "another-job"}
-            )
-
-        self.assertEqual(response.status_code, 422)
-        self.assertEqual(response.json()["detail"]["code"], "invalid_request")
-        self.assertEqual(scheduler.requests, [])
 
     async def test_unknown_pipeline_and_invalid_body_are_rejected_safely(
         self,
