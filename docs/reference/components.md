@@ -392,7 +392,7 @@ smaller than a tile.
 | --- | --- | --- | --- |
 | `tile_size` | integer > 0 | not set | Tile edge in pixels; the model directly after it takes when left out. |
 | `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the model directly after it takes when left out. |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. The closest distance that shares a divisor of at least a sixteenth of the tile with it is used, so overlapping tiles line up. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## Gathers

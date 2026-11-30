@@ -155,22 +155,14 @@ def test_tiles_of_a_slide_are_those_overlapping_the_region_of_interest(
     ("tile_size", "fraction", "stride"),
     [
         (64, 0.5, 32),
-        (64, 0.3, 20),
-        (64, 0.05, 4),
+        (64, 0.3, 19),
+        (64, 0.05, 3),
         (4, 0.05, 1),
         (10, 0.25, 2),
         (7, 0.5, 4),
-        # 169 px shares no divisor with 512, 160 px shares 32.
-        (512, 0.33, 160),
-        (512, 0.05, 32),
-        (224, 0.33, 70),
-        # 299 = 13 * 23: only multiples of 23 share enough with it.
-        (299, 0.5, 161),
-        (512, 0.5, 256),
-        (224, 1.0, 224),
     ],
 )
-def test_the_stride_is_the_share_of_the_tile_lined_up_with_it(
+def test_the_stride_is_a_share_of_the_tile_rounded_and_at_least_one_pixel(
     tmp_path: Path, tissue_slide: Path, tile_size: int, fraction: float, stride: int
 ) -> None:
     options = {
