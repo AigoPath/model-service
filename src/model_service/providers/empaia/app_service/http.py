@@ -25,6 +25,7 @@ from model_service.providers.empaia.app_service.gateway import (
 )
 from model_service.providers.empaia.app_service.responses import (
     ConfigurationResponse,
+    ModeResponse,
 )
 
 
@@ -108,14 +109,11 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             The job's mode.
 
         Raises:
-            EmpaiaGatewayError: Not retryable if the mode is unknown; otherwise
-                as `_call` classifies a failed request.
+            EmpaiaGatewayError: Not retryable if the reply has no known mode;
+                otherwise as `_call` classifies a failed request.
         """
         value = await self._call(self._client.get_mode())
-        try:
-            return JobMode(value)
-        except ValueError as error:
-            raise EmpaiaGatewayError.invalid("EMPAIA job mode is unknown") from error
+        return ModeResponse.parse(value).mode
 
     async def has_input(self, name: str) -> bool:
         """Check whether the job has the named input.
@@ -289,6 +287,10 @@ class HttpEmpaiaGateway(EmpaiaGateway):
 
     async def _call[T](self, operation: Awaitable[T], *, mutation: bool = False) -> T:
         """Await an SDK call, translating failures without exposing upstream details.
+
+        aiohttp resends a PUT once when a reused connection drops before any
+        answer, so a finalize or failure report that landed can come back as a
+        409 and be classed as rejected with a known outcome.
 
         Args:
             operation: The SDK call.

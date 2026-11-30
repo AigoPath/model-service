@@ -84,6 +84,8 @@ reloads it. If the new catalog doesn't load, the control plane keeps the old one
 Every rollout builds the three images from `uv.lock`, tagged by commit. The
 EMPAIA SDK is a git dependency on a GitLab fork, so each build needs
 `--ssh default`.
+The SDK fetches EMPAIA-Models as a git submodule from gitlab.com, so the
+build also needs HTTPS access to gitlab.com.
 
 ```sh
 REV=$(git rev-parse --short HEAD)

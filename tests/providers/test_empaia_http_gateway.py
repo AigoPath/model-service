@@ -22,6 +22,7 @@ from components.providers.empaia.publishers.primitive import primitive_body
 from components.value_types import regions
 from components.value_types.scores import FORMAT, ScoreGrid
 from components.value_types.scores import write as write_score_grid
+from model_service.providers.empaia.app_service.gateway import JobMode
 from model_service.providers.empaia.app_service.http import HttpEmpaiaGateway
 from tests.support.empaia_fixtures import PIXELMAP_ID, SLIDE_ID, created, slide_data
 
@@ -215,13 +216,37 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await gateway.close()
 
-    async def test_mutation_guard_runs_before_authenticated_request(self) -> None:
-        """Verify mutation guard runs before authenticated request."""
+    async def test_mode_reply_needs_a_known_mode(self) -> None:
+        """Verify a mode reply without a known mode is a nonretryable gateway error."""
+        replies = iter([{"mode": "PREPROCESSING"}, {}, {"mode": "UNKNOWN"}])
+        gateway = HttpEmpaiaGateway(
+            await self.appservice(
+                httpx.MockTransport(
+                    lambda _request: httpx.Response(200, json=next(replies))
+                )
+            ),
+            "job-1",
+            "credential",
+        )
+        try:
+            self.assertEqual(await gateway.get_mode(), JobMode.PREPROCESSING)
+            for _ in range(2):
+                with self.assertRaises(EmpaiaGatewayError) as raised:
+                    await gateway.get_mode()
+                self.assertFalse(raised.exception.retryable)
+        finally:
+            await gateway.close()
+
+    async def test_mutation_guard_runs_first_and_a_refusal_sends_nothing(self) -> None:
+        """Verify the mutation guard runs before the request and a refusing one sends none."""
         events: list[str] = []
+        refusal: Exception | None = None
 
         async def guard() -> None:
-            """Record that mutation guarding ran before the fake authenticated HTTP request."""
+            """Record that mutation guarding ran, refusing once `refusal` is set."""
             events.append("guard")
+            if refusal is not None:
+                raise refusal
 
         def handle(request: httpx.Request) -> httpx.Response:
             """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
@@ -241,6 +266,11 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(events, ["guard", "request"])
             self.assertTrue(raised.exception.retryable)
             self.assertTrue(raised.exception.outcome_unknown)
+            refusal = RuntimeError("claim lost")
+            with self.assertRaises(RuntimeError) as refused:
+                await gateway.finalize()
+            self.assertIs(refused.exception, refusal)
+            self.assertEqual(events, ["guard", "request", "guard"])
         finally:
             await gateway.close()
 

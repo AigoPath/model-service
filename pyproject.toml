@@ -88,8 +88,8 @@ docs = ["mkdocs>=1.6.0", "mkdocs-material>=9.6.0", "pymdown-extensions>=10.0"]
 conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
 
 [tool.uv.sources]
-# Our fork of the EMPAIA SDK, with EMPAIA-Models vendored in (no submodule).
-rationai-empaia = { git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git", rev = "828833088ac24a0eab659456613c2d56ff4e9944" }
+# Our fork of the EMPAIA SDK; it fetches EMPAIA-Models as a git submodule from gitlab.com/empaia.
+rationai-empaia = { git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git", rev = "e412e03f775059df9631781ce26f4ec7b1e1a02b" }
 # PyPI only has a download stub for this package.
 tensorrt-cu12-libs = { index = "nvidia" }
 # PyPI's Linux torch is the CUDA build; the CPU one is a fraction of its size.

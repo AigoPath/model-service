@@ -11,6 +11,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from components import EmpaiaGatewayError
+from model_service.providers.empaia.app_service.gateway import JobMode
 
 
 type FiniteNumber = Annotated[float, Field(allow_inf_nan=False)]
@@ -65,6 +66,16 @@ class ConfigurationResponse(EmpaiaResponse):
                 "EMPAIA configuration contains ambiguous values", retryable=False
             )
         return self.global_values | self.customer_values
+
+
+class ModeResponse(EmpaiaResponse):
+    """The App Service's answer to how the job was started.
+
+    Attributes:
+        mode: The job's mode.
+    """
+
+    mode: Annotated[JobMode, Field(strict=False)]
 
 
 class DirectAccessResponse(EmpaiaResponse):
