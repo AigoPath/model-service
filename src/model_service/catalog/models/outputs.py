@@ -1,8 +1,8 @@
 """The `output:` block of a model file: what one item the model gives is.
 
-Each variant answers for itself: the shape of one item, how a raw output is
-checked and given that shape, how it reads in the reference, and the
-resolution it sits at.
+Each variant answers for itself: the shape of one item, how an output of
+another shape or out-of-range values is reported, how it reads in the
+reference, and the resolution it sits at.
 """
 
 from __future__ import annotations
@@ -82,14 +82,6 @@ class ScoresOutput(Block):
             raise ValueError("range must be [low, high] with low <= high")
         return self
 
-    def tile_shape(self) -> tuple[int | None, ...]:
-        """The shape of one tile's scores.
-
-        Returns:
-            `(channels, height, width)`.
-        """
-        return self.shape
-
     def resolution(self, mpp: float | None, taken: tuple[object, ...]) -> float | None:
         """The resolution of the scores: the input's, scaled by output over input size.
 
@@ -111,25 +103,20 @@ class ScoresOutput(Block):
         """Scores have no summaries."""
         return ()
 
-    def conform(self, output: np.ndarray) -> np.ndarray:
-        """Check one tile's output has the declared shape.
+    def shape_mismatch(self, shape: tuple[int, ...]) -> OutputMismatch:
+        """Describe one tile's scores that have another shape than declared.
 
         Args:
-            output: One tile's output after `post:`.
+            shape: The shape the tile's output had.
 
         Returns:
-            The output unchanged.
-
-        Raises:
-            OutputMismatch: If the shape differs.
+            The mismatch, with the keys to fix.
         """
-        if output.shape != self.shape:
-            raise OutputMismatch(
-                f"{output.shape} scores per tile, declared {self.shape}",
-                "fix `output.shape` or the `post:` steps, e.g. `class_scores` "
-                "for a classifier's `(classes,)`",
-            )
-        return output
+        return OutputMismatch(
+            f"{shape} scores per tile, declared {self.shape}",
+            "fix `output.shape` or the `post:` steps, e.g. `class_scores` "
+            "for a classifier's `(classes,)`",
+        )
 
     def check_values(self, output: np.ndarray) -> None:
         """Refuse a score outside the declared `range`.
@@ -204,14 +191,6 @@ class EmbeddingOutput(Block):
         """The summary names, one vector each."""
         return self.summaries
 
-    def tile_shape(self) -> tuple[int | None, ...]:
-        """The shape of one tile's embedding.
-
-        Returns:
-            The declared shape, `(summaries, dim)`.
-        """
-        return self.shape
-
     def resolution(self, mpp: float | None, taken: tuple[object, ...]) -> None:
         """An embedding has no place on the slide.
 
@@ -224,25 +203,20 @@ class EmbeddingOutput(Block):
         """
         return None
 
-    def conform(self, output: np.ndarray) -> np.ndarray:
-        """Check one tile's output has a vector per summary, of the declared length.
+    def shape_mismatch(self, shape: tuple[int, ...]) -> OutputMismatch:
+        """Describe one tile's features that have another shape than declared.
 
         Args:
-            output: One tile's output after `post:`.
+            shape: The shape the tile's output had.
 
         Returns:
-            The output unchanged.
-
-        Raises:
-            OutputMismatch: If the shape differs.
+            The mismatch, with the keys to fix.
         """
-        if output.shape != self.shape:
-            raise OutputMismatch(
-                f"{output.shape} features per tile, declared {self.shape} for "
-                f"summaries {list(self.summaries)}",
-                "fix `output.summaries`, `output.shape` or the `post:` steps",
-            )
-        return output
+        return OutputMismatch(
+            f"{shape} features per tile, declared {self.shape} for "
+            f"summaries {list(self.summaries)}",
+            "fix `output.summaries`, `output.shape` or the `post:` steps",
+        )
 
     def check_values(self, output: np.ndarray) -> None:
         """Accept any finite features: an embedding declares no range.

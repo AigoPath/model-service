@@ -116,12 +116,11 @@ def declared(model_id: str, output: Output) -> Value:
         output: The block.
 
     Returns:
-        Scores as their shape; an embedding as `[summaries,?]`, unless it
-        declares its length.
+        The block's type and shape, float32.
     """
     return Value(
         type=output.type,
         dtype="float32",
-        shape=output.tile_shape(),
+        shape=output.shape,
         origin=f"model {model_id}",
     )

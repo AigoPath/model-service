@@ -174,10 +174,12 @@ def model_call(
                 safe_message=f"model {model.id!r} request failed",
                 retryable=True,
             ) from error
+        output = np.asarray(output)
         try:
-            return check_output(model, np.asarray(output))
+            check_output(model, output)
         except ModelOutputError as error:
             raise invalid() from error
+        return output
 
     async def call(values: np.ndarray) -> np.ndarray:
         """Infer one tile's value; the runner maps one key at a time.

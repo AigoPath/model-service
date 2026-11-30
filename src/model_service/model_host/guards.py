@@ -91,15 +91,12 @@ def check_weights_output(model: Model, output: np.ndarray) -> None:
         )
 
 
-def check_output(model: Model, output: np.ndarray) -> np.ndarray:
+def check_output(model: Model, output: np.ndarray) -> None:
     """Check one tile's output against `output:`: its exact shape and float32.
 
     Args:
         model: The model.
         output: One tile's output after `post:`.
-
-    Returns:
-        The output, unchanged.
 
     Raises:
         ModelOutputError: For a wrong shape, dtype, a non-finite value or a
@@ -107,26 +104,21 @@ def check_output(model: Model, output: np.ndarray) -> np.ndarray:
     """
     declared = model.output
     try:
-        output = declared.conform(output)
-    except OutputMismatch as error:
-        raise _error(model, error.returned, error.hint) from error
-    if output.dtype != np.float32:
-        raise _error(
-            model,
-            f"{output.dtype}, but every model output is float32",
-            "cast the output to float32 in the runtime or a `post:` step",
-        )
-    if not np.isfinite(output).all():
-        raise _error(
-            model,
-            "a value that is not finite",
-            "check the weights and the input normalisation",
-        )
-    try:
+        if output.shape != declared.shape:
+            raise declared.shape_mismatch(output.shape)
+        if output.dtype != np.float32:
+            raise OutputMismatch(
+                f"{output.dtype}, but every model output is float32",
+                "cast the output to float32 in the runtime or a `post:` step",
+            )
+        if not np.isfinite(output).all():
+            raise OutputMismatch(
+                "a value that is not finite",
+                "check the weights and the input normalisation",
+            )
         declared.check_values(output)
     except OutputMismatch as error:
         raise _error(model, error.returned, error.hint) from error
-    return output
 
 
 def _error(model: Model, returned: str, hint: str) -> ModelOutputError:

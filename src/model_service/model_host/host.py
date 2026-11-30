@@ -108,7 +108,9 @@ class ModelHost:
         check_input(self.model, value)
         output = await self._batcher.submit(_apply(self.model.pre, value))
         check_weights_output(self.model, output)
-        return check_output(self.model, _apply(self.model.post, output))
+        output = _apply(self.model.post, output)
+        check_output(self.model, output)
+        return output
 
     async def raw(self, body: bytes, headers: Mapping[str, str]) -> RawReply:
         """Answer a raw-inference request; see `replies` for the contract.
