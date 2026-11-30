@@ -28,7 +28,7 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. The closest distance that shares a divisor of at least a sixteenth of the tile with it is used, so overlapping tiles line up. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prostate-heatmap-mask`
@@ -45,7 +45,7 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. The closest distance that shares a divisor of at least a sixteenth of the tile with it is used, so overlapping tiles line up. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prostate-heatmap`
@@ -62,7 +62,7 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. The closest distance that shares a divisor of at least a sixteenth of the tile with it is used, so overlapping tiles line up. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prov-gigapath-embeddings`
@@ -79,7 +79,7 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. The closest distance that shares a divisor of at least a sixteenth of the tile with it is used, so overlapping tiles line up. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `virchow2-embeddings`
@@ -96,5 +96,5 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. The closest distance that shares a divisor of at least a sixteenth of the tile with it is used, so overlapping tiles line up. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |

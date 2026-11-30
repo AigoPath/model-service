@@ -10,6 +10,7 @@ Each tile is channels-first, as models take it. Its key is `(y, x)`.
 
 from __future__ import annotations
 
+import math
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -40,6 +41,34 @@ class TilesOptions(TileGeometryOptions):
     min_valid_fraction: ValidFraction = 0.0
 
 
+# Overlapping tiles line up on cells of gcd(tile, stride) pixels, and a gather
+# that averages them holds one value per cell: a stride of 169 px under 512 px
+# tiles would make 1 px cells, a map the size of the level. A stride keeps at
+# least this share of the tile as their common divisor.
+CELLS_PER_TILE = 16
+
+
+def aligned_stride(tile_size: int, stride_fraction: float) -> int:
+    """The stride closest to the share asked for that lines up with the tile.
+
+    Args:
+        tile_size: Tile edge in pixels.
+        stride_fraction: The stride asked for, as a share of the tile.
+
+    Returns:
+        The stride in pixels closest to `stride_fraction * tile_size`, at
+        least 1, whose common divisor with the tile is at least a sixteenth
+        of the tile; the larger of two equally close.
+    """
+    wanted = max(1, round(stride_fraction * tile_size))
+    aligned = (
+        stride
+        for stride in range(1, tile_size + 1)
+        if math.gcd(stride, tile_size) * CELLS_PER_TILE >= tile_size
+    )
+    return min(aligned, key=lambda stride: (abs(stride - wanted), -stride))
+
+
 def geometry(options: TilesOptions) -> tuple[int, float, int]:
     """The tile size, resolution and stride the options settle on.
 
@@ -47,8 +76,8 @@ def geometry(options: TilesOptions) -> tuple[int, float, int]:
         options: The options of `tiles`.
 
     Returns:
-        Tile edge in pixels, microns per pixel, and the stride in pixels:
-        `max(1, round(stride_fraction * tile_size))`.
+        Tile edge in pixels, microns per pixel, and the stride in pixels
+        (`aligned_stride`).
 
     Raises:
         ValueError: If `tile_size` or `mpp` was never filled in.
@@ -56,7 +85,7 @@ def geometry(options: TilesOptions) -> tuple[int, float, int]:
     tile_size, mpp = options.tile_size, options.mpp
     if tile_size is None or mpp is None:
         raise ValueError("tiles needs tile_size and mpp before it cuts")
-    return tile_size, mpp, max(1, round(options.stride_fraction * tile_size))
+    return tile_size, mpp, aligned_stride(tile_size, options.stride_fraction)
 
 
 def grid_keys(extent: tuple[int, int], tile_size: int, stride: int) -> list[Key]:

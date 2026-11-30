@@ -250,6 +250,19 @@ def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
     assert result.values.shape == (1, 1, *new.values.shape[1:])
 
 
+def test_a_stride_that_does_not_divide_the_tile_keeps_cells_coarse(
+    tmp_path: Path, tissue_slide: Path
+) -> None:
+    options = {"tile_size": 64, "mpp": 0.5, "stride_fraction": 0.33}
+
+    _, grid = cut_and_stitch(
+        tmp_path, tissue_slide, options, lambda _: np.zeros((1, 1, 1), np.float32)
+    )
+
+    # 21 px, the rounded share, would stitch 1 px cells; 20 px stitches 4 px.
+    assert grid.cell_size == 4.0
+
+
 def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     tmp_path: Path, tissue_slide: Path
 ) -> None:
