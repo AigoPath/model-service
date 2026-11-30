@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from pydantic import Field, ValidationInfo, field_validator
 
@@ -23,8 +23,6 @@ from components import (
     Items,
     Options,
     Split,
-    StrideFraction,
-    ValidFraction,
     Value,
 )
 
@@ -33,6 +31,37 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from components import Key, RunContext
+
+
+StrideFraction = Annotated[
+    float,
+    Field(
+        ge=1 / 16,
+        le=1,
+        multiple_of=1 / 16,
+        allow_inf_nan=False,
+        description=(
+            "How far apart tiles are, as a share of the tile size: a multiple "
+            "of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by "
+            "side; 0.5 overlaps them by half, for a finer result that takes "
+            "about four times as long."
+        ),
+    ),
+]
+ValidFraction = Annotated[
+    float,
+    Field(
+        ge=0,
+        lt=1,
+        allow_inf_nan=False,
+        description=(
+            "How much of a tile each mask before `tiles` must say is valid for "
+            "the tile to be analysed: from 0 up to but not including 1. 0 "
+            "analyses every tile with any valid pixel; 0.5 needs more than "
+            "half. Drawn regions only need to share some area with the tile."
+        ),
+    ),
+]
 
 
 class TilesOptions(Options):

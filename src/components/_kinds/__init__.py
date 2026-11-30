@@ -11,7 +11,6 @@
 - validity.py: `Validity`, the band of places where an item's value means
   anything (rasters in raster_layer.py).
 - run_context.py: `RunContext`, the run's slide and the inputs the caller gave.
-- tiling.py: the options tiling components share.
 - options.py: `Options`, the base of a component's options.
 - values.py: `Value` and `Dim`, what a component takes and gives.
 - problems.py: `Problem`, a failed check on a component's use, and
@@ -61,10 +60,6 @@ from components._kinds.runtime import (
 from components._kinds.slots import Slot
 from components._kinds.split import Cut, Split
 from components._kinds.step import MapStep, Step
-from components._kinds.tiling import (
-    StrideFraction,
-    ValidFraction,
-)
 from components._kinds.validity import Validity
 from components._kinds.values import Dim, Value
 
@@ -118,8 +113,6 @@ __all__ = [
     "Slot",
     "Split",
     "Step",
-    "StrideFraction",
-    "ValidFraction",
     "Validity",
     "Value",
 ]
