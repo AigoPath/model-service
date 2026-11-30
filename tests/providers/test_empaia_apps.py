@@ -69,6 +69,8 @@ def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
           - {use: pass_slide, flag: {parameter: flag}}
           - {use: roi}
           - use: tiles
+            tile_size: 64
+            mpp: 0.5
             stride_fraction: {parameter: stride_fraction}
             min_valid_fraction: {parameter: min_valid_fraction}
           - {model: m1}
@@ -197,7 +199,7 @@ def test_display_settings_land_in_the_block_of_the_inputs_type(
         "  standalone: {parameters: [stride_fraction]}\n"
         "viewer:\n"
         "  inputs:\n"
-        "    stride_fraction: {label: Stride, step: 0.05, unit: tiles}\n"
+        "    stride_fraction: {label: Stride, step: 0.0625, unit: tiles}\n"
         "    region_of_interest: {keep_visible: false}",
     )
 
@@ -207,9 +209,9 @@ def test_display_settings_land_in_the_block_of_the_inputs_type(
             "label": "Stride",
             "number": {
                 "value": 0.5,
-                "min": 0.05,
+                "min": 0.0625,
                 "max": 1,
-                "step": 0.05,
+                "step": 0.0625,
                 "unit": "tiles",
             },
         },

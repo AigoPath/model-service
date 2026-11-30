@@ -19,7 +19,7 @@ from model_service.catalog.chain import Linkable
 
 
 if TYPE_CHECKING:
-    from components import Chained, Contract, TileGeometryOptions, Value
+    from components import Chained, Contract, Value
     from model_service.catalog.models import Model
 
 
@@ -55,25 +55,6 @@ class PipelineStep(Linkable, Protocol):
 
         Returns:
             One for a model step, none for a component step.
-        """
-        ...
-
-    def tile_geometry(self) -> TileGeometryOptions | None:
-        """The tile geometry options of the step, if it cuts tiles.
-
-        Returns:
-            The options, or None for a step that does not.
-        """
-        ...
-
-    def with_geometry(self, values: dict[str, Any]) -> PipelineStep:
-        """The step with its tile geometry options set.
-
-        Args:
-            values: The options, `tile_size` and `mpp` included.
-
-        Returns:
-            The new step.
         """
         ...
 
@@ -138,22 +119,3 @@ class ModelStep:
             A tuple of the one model.
         """
         return (self.model,)
-
-    def tile_geometry(self) -> None:
-        """A model cuts no tiles.
-
-        Returns:
-            None.
-        """
-        return None
-
-    def with_geometry(self, values: dict[str, Any]) -> ModelStep:
-        """A model step has no tile geometry to set.
-
-        Args:
-            values: Unused.
-
-        Returns:
-            The step as it is.
-        """
-        return self

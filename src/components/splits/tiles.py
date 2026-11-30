@@ -14,15 +14,16 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from pydantic import Field, ValidationInfo, field_validator
+
 from components import (
     Contract,
     Cut,
     Grid,
     Items,
-    Spacing,
+    Options,
     Split,
     StrideFraction,
-    TileGeometryOptions,
     ValidFraction,
     Value,
 )
@@ -34,30 +35,55 @@ if TYPE_CHECKING:
     from components import Key, RunContext
 
 
-class TilesOptions(TileGeometryOptions):
-    """Options of `tiles`."""
+class TilesOptions(Options):
+    """Options of `tiles`.
 
+    Attributes:
+        tile_size: Tile edge in pixels.
+        mpp: Microns per pixel to read at.
+        stride_fraction: How far apart tiles are, as a share of `tile_size`.
+        min_valid_fraction: How much of a tile the validity band must pass.
+    """
+
+    tile_size: int = Field(gt=0, description="Tile edge in pixels.", strict=True)
+    mpp: float = Field(
+        gt=0,
+        allow_inf_nan=False,
+        description="Microns per pixel to read at (the closest slide level).",
+    )
     stride_fraction: StrideFraction = 0.5
     min_valid_fraction: ValidFraction = 0.0
 
+    @field_validator("stride_fraction")
+    @classmethod
+    def _whole_stride(cls, value: float, info: ValidationInfo) -> float:
+        """Refuse a stride that is not a whole number of pixels.
 
-def geometry(options: TilesOptions) -> tuple[int, float, int]:
-    """The tile size, resolution and stride the options settle on.
+        A whole stride keeps every tile on the same pixel grid, which is what
+        lets `stitch` average the tiles' scores cell by cell.
 
-    Args:
-        options: The options of `tiles`.
+        Args:
+            value: The stride fraction.
+            info: The fields validated so far, `tile_size` among them.
 
-    Returns:
-        Tile edge in pixels, microns per pixel, and the stride in pixels:
-        `max(1, round(stride_fraction * tile_size))`.
+        Returns:
+            The stride fraction.
 
-    Raises:
-        ValueError: If `tile_size` or `mpp` was never filled in.
-    """
-    tile_size, mpp = options.tile_size, options.mpp
-    if tile_size is None or mpp is None:
-        raise ValueError("tiles needs tile_size and mpp before it cuts")
-    return tile_size, mpp, max(1, round(options.stride_fraction * tile_size))
+        Raises:
+            ValueError: If `tile_size * stride_fraction` is not whole.
+        """
+        tile_size = info.data.get("tile_size")
+        if tile_size is not None and not (tile_size * value).is_integer():
+            raise ValueError(
+                f"tile_size {tile_size} times stride_fraction {value} must be "
+                "a whole number of pixels"
+            )
+        return value
+
+    @property
+    def stride(self) -> int:
+        """The distance between neighbouring tiles in pixels."""
+        return int(self.tile_size * self.stride_fraction)
 
 
 def grid_keys(extent: tuple[int, int], tile_size: int, stride: int) -> list[Key]:
@@ -106,25 +132,6 @@ class Tiles(Split):
     )
     options: TilesOptions
 
-    def tile_geometry(self) -> TilesOptions:
-        """The options, whose `tile_size` and `mpp` the model after `tiles` may fill in.
-
-        Returns:
-            The options.
-        """
-        return self.options
-
-    def spacing(self) -> Spacing | None:
-        """The tile edge and stride the options settle on.
-
-        Returns:
-            The spacing, or None while `tile_size` or `mpp` is unset.
-        """
-        if self.options.tile_size is None or self.options.mpp is None:
-            return None
-        tile_size, _, stride = geometry(self.options)
-        return Spacing(tile_size, stride)
-
     def link(self, incoming: Value) -> Contract:
         """The slide taken, RGB tiles given at the resolution `mpp` names.
 
@@ -152,13 +159,13 @@ class Tiles(Split):
 
         Raises:
             InvalidInvocation: The slide is unreadable.
-            ValueError: If `tile_size` or `mpp` was never filled in.
         """
         import numpy as np
 
         from components.slides.tile_reader import TileReader
 
-        tile_size, mpp, stride = geometry(self.options)
+        tile_size, stride = self.options.tile_size, self.options.stride
+        mpp = self.options.mpp
         reader = TileReader(run.slide(), mpp)
         level = run.level_placement(reader.level)
         grid = Grid(

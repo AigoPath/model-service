@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 from shapely import box
 
 from components import Items, Placement, Validity
@@ -80,7 +81,7 @@ def assert_consistent(cut: Any) -> None:
     "options",
     [
         {"tile_size": 64, "mpp": 0.5},
-        {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3},
+        {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3125},
         {"tile_size": 64, "mpp": 0.5, "min_valid_fraction": 0.5},
         {"tile_size": 300, "mpp": 0.5},
     ],
@@ -100,9 +101,9 @@ def test_tiles_of_a_slide_on_a_tissue_slide_are_consistent(
     "options",
     [
         {"tile_size": 256, "mpp": 0.25, "stride_fraction": 0.5},
-        {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.4},
+        {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.375},
         {"tile_size": 128, "mpp": 1.0, "min_valid_fraction": 0.25},
-        {"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.7},
+        {"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.6875},
         {"tile_size": 3500, "mpp": 0.25},
     ],
     ids=str,
@@ -155,14 +156,13 @@ def test_tiles_of_a_slide_are_those_overlapping_the_region_of_interest(
     ("tile_size", "fraction", "stride"),
     [
         (64, 0.5, 32),
-        (64, 0.3, 19),
-        (64, 0.05, 3),
-        (4, 0.05, 1),
-        (10, 0.25, 2),
-        (7, 0.5, 4),
+        (64, 0.3125, 20),
+        (64, 0.0625, 4),
+        (16, 0.0625, 1),
+        (8, 0.25, 2),
     ],
 )
-def test_the_stride_is_a_share_of_the_tile_rounded_and_at_least_one_pixel(
+def test_the_stride_is_a_share_of_the_tile(
     tmp_path: Path, tissue_slide: Path, tile_size: int, fraction: float, stride: int
 ) -> None:
     options = {
@@ -174,6 +174,20 @@ def test_the_stride_is_a_share_of_the_tile_rounded_and_at_least_one_pixel(
     cut = run_split(Tiles.from_options(options), {"slide": tissue_slide})
 
     assert cut.grid.stride == (stride, stride)
+
+
+@pytest.mark.parametrize(
+    ("tile_size", "fraction"),
+    [(64, 0.3), (64, 0.05), (7, 0.5), (8, 0.0625)],
+    ids=["off the sixteenths", "under a sixteenth", "half pixel", "under a pixel"],
+)
+def test_a_stride_that_is_no_whole_sixteenth_of_the_tile_is_refused(
+    tile_size: int, fraction: float
+) -> None:
+    options = {"tile_size": tile_size, "mpp": 0.5, "stride_fraction": fraction}
+
+    with pytest.raises(ValidationError, match="stride_fraction"):
+        Tiles.from_options(options)
 
 
 def test_the_grid_covers_a_tile_even_when_the_slide_is_smaller(

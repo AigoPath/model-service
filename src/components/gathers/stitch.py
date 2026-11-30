@@ -8,26 +8,18 @@ next step has read it, or after writing it when `stitch` ends the pipeline.
 
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Gather, Items, Problem, Value
+from components import Gather, Items, Value
 
 
 if TYPE_CHECKING:
     from ratiopath.masks.mask_builders import MaskBuilder
 
-    from components import Grid, Producer, Spacing
-
-
-# MaskBuilder averages on cells of gcd(tile, stride * out) / out level pixels,
-# `out` being a score map's edge: a 512 px tile cut 169 px apart with one
-# score each gives 1 px cells, a map as large as the level. A score pixel may
-# span at most this many cells along an axis.
-MAX_CELLS_PER_SCORE = 16
+    from components import Grid, Producer
 
 
 class Stitch(Gather):
@@ -37,9 +29,7 @@ class Stitch(Gather):
     reaches past the level's edge when the last tile does; a `scored` mask
     marks the cells any tile covered, so a cell scored 0 differs from one never
     scored. The result is placed over the level the tiles were cut from, with
-    the scale of its cells in `Placement.scale`. A pipeline whose stride
-    would split each score pixel into more than 16 cells along an axis fails
-    to load. Tiles arrive in key order, so overlapping scores sum in the same
+    the scale of its cells in `Placement.scale`. Tiles arrive in key order, so overlapping scores sum in the same
     order on every run and the map is the same to the bit.
     """
 
@@ -52,39 +42,6 @@ class Stitch(Gather):
         type="scores", dtype="float32", shape=("c", None, None), count="one"
     )
     _mask: MaskBuilder[np.float32, dict[str, np.ndarray]] | None = None
-
-    def check_spacing(self, spacing: Spacing, value: Value) -> Problem | None:
-        """Refuse tiles whose stride would split each score into too many cells.
-
-        Args:
-            spacing: The tiles the split before it cuts.
-            value: The scores taken, `(c, h, w)`.
-
-        Returns:
-            The problem, or None when every score pixel spans at most
-            `MAX_CELLS_PER_SCORE` cells along each axis, or the scores' size
-            is not known.
-        """
-        shape = value.shape
-        if shape is None or len(shape) != 3:
-            return None
-        tile, stride = spacing.tile, spacing.stride
-        for edge in shape[1:]:
-            if not isinstance(edge, int):
-                return None
-            common = math.gcd(tile, stride * edge)
-            cells = tile // common
-            if cells > MAX_CELLS_PER_SCORE:
-                return Problem(
-                    "stride",
-                    f"a stride of {stride} px under tile_size {tile} would make "
-                    f"{self.label} average on cells of {common / edge:g} px, "
-                    f"{cells} to a score pixel of {tile / edge:g} px along an "
-                    f"axis; at most {MAX_CELLS_PER_SCORE}",
-                    f"A stride for which gcd({tile}, stride * {edge}) is at "
-                    f"least {tile / MAX_CELLS_PER_SCORE:g}",
-                )
-        return None
 
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Size the map from the grid and the shape of the scores.
@@ -110,6 +67,8 @@ class Stitch(Gather):
         ):
             raise ValueError(f"stitch needs a known scores shape, got {value}")
         self._grid = grid
+        # `tiles` keeps the stride a whole multiple of tile_size / 16, so a
+        # score pixel spans at most 16 of the cells MaskBuilder averages on.
         self._mask = MaskBuilder(
             source_extents=(grid.extent[1], grid.extent[0]),
             source_tile_extent=(grid.tile_extent[1], grid.tile_extent[0]),

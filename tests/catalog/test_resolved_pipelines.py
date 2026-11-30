@@ -41,6 +41,8 @@ def catalog(tmp_path: Path) -> Catalog:
           min_valid_fraction: {default: 0.0}
         steps:
           - use: tiles
+            tile_size: 64
+            mpp: 0.5
             stride_fraction: {parameter: stride_fraction}
             min_valid_fraction: {parameter: min_valid_fraction}
           - {model: m1}
@@ -116,7 +118,11 @@ def test_the_digest_follows_parameters_and_models(
 ) -> None:
     default = resolve_run(catalog, "a1")
     tuned = resolve_run(catalog, "a1", {"stride_fraction": 0.25})
-    write(tmp_path / "catalog", "models/m1.yaml", model_file(mpp=0.25))
+    write(
+        tmp_path / "catalog",
+        "models/m1.yaml",
+        model_file().replace("max_size: 8", "max_size: 4"),
+    )
     other_model = resolve_run(
         load_catalog(tmp_path / "catalog", registry=REGISTRY), "a1"
     )
@@ -165,7 +171,7 @@ def test_the_runner_reads_back_a_model_that_takes_another_models_output(
         root,
         "pipelines/a1.yaml",
         """
-        steps: [{use: tiles}, {model: encoder}, {model: classifier}, {use: stitch}]
+        steps: [{use: tiles, tile_size: 64, mpp: 0.5}, {model: encoder}, {model: classifier}, {use: stitch}]
         output: heatmap
         """,
     )

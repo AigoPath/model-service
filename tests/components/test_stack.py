@@ -106,7 +106,7 @@ def assert_same_table(
     "tile_options",
     [
         {"tile_size": 64, "mpp": 0.5},
-        {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3},
+        {"tile_size": 32, "mpp": 0.5, "stride_fraction": 0.3125},
         {"tile_size": 300, "mpp": 0.5},
     ],
     ids=str,
@@ -130,8 +130,8 @@ def test_stack_writes_a_row_per_tile_with_the_grids_header_on_a_slide(
     "tile_options",
     [
         {"tile_size": 256, "mpp": 0.25, "stride_fraction": 0.5},
-        {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.4},
-        {"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.7},
+        {"tile_size": 128, "mpp": 0.475, "stride_fraction": 0.375},
+        {"tile_size": 64, "mpp": 4.0, "stride_fraction": 0.6875},
     ],
     ids=str,
 )

@@ -582,14 +582,10 @@
               "type": "integer"
             },
             {
-              "type": "null"
-            },
-            {
               "$ref": "#/$defs/ParameterRef"
             }
           ],
-          "default": null,
-          "description": "Tile edge in pixels; the model directly after it takes when left out.",
+          "description": "Tile edge in pixels.",
           "title": "Tile Size"
         },
         "mpp": {
@@ -599,21 +595,18 @@
               "type": "number"
             },
             {
-              "type": "null"
-            },
-            {
               "$ref": "#/$defs/ParameterRef"
             }
           ],
-          "default": null,
-          "description": "Microns per pixel to read at (the closest slide level); the model directly after it takes when left out.",
+          "description": "Microns per pixel to read at (the closest slide level).",
           "title": "Mpp"
         },
         "stride_fraction": {
           "anyOf": [
             {
               "maximum": 1,
-              "minimum": 0.05,
+              "minimum": 0.0625,
+              "multipleOf": 0.0625,
               "type": "number"
             },
             {
@@ -621,7 +614,7 @@
             }
           ],
           "default": 0.5,
-          "description": "How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long.",
+          "description": "How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long.",
           "title": "Stride Fraction"
         },
         "min_valid_fraction": {
@@ -647,6 +640,8 @@
         }
       },
       "required": [
+        "tile_size",
+        "mpp",
         "use"
       ],
       "title": "tiles (split)",

@@ -19,8 +19,6 @@ from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
-    from components._kinds.problems import Problem
-    from components._kinds.tiling import TileGeometryOptions
     from components._kinds.values import Count, Value
 
 
@@ -35,19 +33,6 @@ class Contract:
 
     takes: Value
     gives: Value
-
-
-@dataclass(frozen=True)
-class Spacing:
-    """The square tiles a split cuts, as its options fix them at load.
-
-    Attributes:
-        tile: Tile edge in pixels.
-        stride: Distance between neighbouring tiles in pixels.
-    """
-
-    tile: int
-    stride: int
 
 
 class Chained(Component):
@@ -101,45 +86,6 @@ class Chained(Component):
         return Contract(
             self.takes.resolve(self.options), self.gives.resolve(self.options)
         )
-
-    def tile_geometry(self) -> TileGeometryOptions | None:
-        """The tile geometry options, if this component cuts tiles at a model's size.
-
-        Returns:
-            The options, or None for a component that cuts no such tiles.
-        """
-        return None
-
-    def with_geometry(self, values: dict[str, Any]) -> Self:
-        """The component rebuilt with its tile geometry options set.
-
-        Args:
-            values: The options, `tile_size` and `mpp` filled in.
-
-        Returns:
-            A new component.
-        """
-        return self.from_options(values)
-
-    def spacing(self) -> Spacing | None:
-        """The tiles this component cuts, if it is a split whose options fix them.
-
-        Returns:
-            The spacing, or None for a component that cuts no grid.
-        """
-        return None
-
-    def check_spacing(self, spacing: Spacing, value: Value) -> Problem | None:
-        """Check, at load, that this component can gather tiles cut at `spacing`.
-
-        Args:
-            spacing: The tiles the split before it cuts.
-            value: The value it takes, every size the catalog knows.
-
-        Returns:
-            What doesn't fit, or None.
-        """
-        return None
 
     def components(self) -> tuple[Self]:
         """The components a pipeline step runs in the runner's process.

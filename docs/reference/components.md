@@ -389,9 +389,9 @@ smaller than a tile.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `tile_size` | integer > 0 | not set | Tile edge in pixels; the model directly after it takes when left out. |
-| `mpp` | number > 0 | not set | Microns per pixel to read at (the closest slide level); the model directly after it takes when left out. |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `tile_size` | integer > 0 | required | Tile edge in pixels. |
+| `mpp` | number > 0 | required | Microns per pixel to read at (the closest slide level). |
+| `stride_fraction` | number ≥ 0.0625, ≤ 1 | `0.5` | How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## Gathers
@@ -432,9 +432,7 @@ Places each tile's score map on one map, averaging where tiles overlap.
 reaches past the level's edge when the last tile does; a `scored` mask
 marks the cells any tile covered, so a cell scored 0 differs from one never
 scored. The result is placed over the level the tiles were cut from, with
-the scale of its cells in `Placement.scale`. A pipeline whose stride
-would split each score pixel into more than 16 cells along an axis fails
-to load. Tiles arrive in key order, so overlapping scores sum in the same
+the scale of its cells in `Placement.scale`. Tiles arrive in key order, so overlapping scores sum in the same
 order on every run and the map is the same to the bit.
 
 - **Usable in:** pipeline `steps:`

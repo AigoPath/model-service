@@ -77,6 +77,8 @@ PIPELINE = """
       - {use: tissue_otsu}
       - {use: roi}
       - use: tiles
+        tile_size: 64
+        mpp: 0.5
         stride_fraction: {parameter: stride_fraction}
         min_valid_fraction: {parameter: min_valid_fraction}
       - {model: m1}

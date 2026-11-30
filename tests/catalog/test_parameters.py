@@ -24,7 +24,7 @@ STRIDE = """
     parameters:
       stride: {default: 0.5}
     steps:
-      - {use: tiles, stride_fraction: {parameter: stride}}
+      - {use: tiles, tile_size: 64, mpp: 0.5, stride_fraction: {parameter: stride}}
       - {model: m1}
       - {use: stitch}
     output: heatmap
@@ -45,7 +45,7 @@ TWO_TILINGS = """
       first: {default: 0.5}
       second: {default: 1.0}
     steps:
-      - {use: tiles, stride_fraction: {parameter: first}}
+      - {use: tiles, tile_size: 64, mpp: 0.5, stride_fraction: {parameter: first}}
       - {model: m1}
       - {use: stitch}
       - {use: score_threshold}
@@ -96,7 +96,7 @@ def test_a_parameter_takes_its_schema_from_the_option_it_is_bound_to(
 
     assert stride.default == 0.5
     assert stride.schema["type"] == "number"
-    assert (stride.schema["minimum"], stride.schema["maximum"]) == (0.05, 1)
+    assert (stride.schema["minimum"], stride.schema["maximum"]) == (0.0625, 1)
     assert stride.schema["description"].startswith("How far apart tiles are")
 
 
@@ -169,6 +169,7 @@ TILE_SIZE = """
       - {use: roi, required: {parameter: need}}
       - use: tiles
         tile_size: {parameter: tile}
+        mpp: 0.5
       - {model: m1}
       - {use: stitch}
     output: heatmap
@@ -179,7 +180,7 @@ MODE = """
       choice: {default: a}
     steps:
       - {use: pass_slide, mode: {parameter: choice}}
-      - {use: tiles}
+      - {use: tiles, tile_size: 64, mpp: 0.5}
       - {model: m1}
       - {use: stitch}
     output: heatmap
@@ -191,13 +192,14 @@ def test_a_value_the_model_does_not_take_is_refused_by_the_load_checks(
 ) -> None:
     with pytest.raises(
         InvalidParameters,
-        match=r"invalid parameters of a1: tile; .*steps\[1\]\.tile_size: `128`, "
-        r"but model `m1` right after it takes 64",
+        match=r"invalid parameters of a1: tile; .*steps\[2\]: model `m1` takes "
+        r"image uint8\[3,64,64\] at 0\.5 mpp \(model m1\), but `tiles` at "
+        r"steps\[1\] gives image uint8\[3,128,128\]",
     ):
         pipeline(root, TILE_SIZE).with_parameters({"tile": 128})
 
 
-def test_a_stride_that_would_stitch_cells_too_fine_is_refused_as_a_parameter(
+def test_a_stride_off_the_sixteenths_is_refused_as_a_parameter(
     root: Path,
 ) -> None:
     write(root, "pipelines/a1.yaml", STRIDE)
@@ -205,8 +207,8 @@ def test_a_stride_that_would_stitch_cells_too_fine_is_refused_as_a_parameter(
 
     with pytest.raises(
         InvalidInvocation,
-        match=r"invalid parameters of a1: stride; .*steps\[0\]: a stride of 21 px "
-        r"under tile_size 64 would make `stitch` average on cells of 1 px",
+        match=r"invalid parameters of a1: stride; .*steps\[0\]\.stride_fraction: "
+        r"`0\.33` is invalid: input should be a multiple of 0\.0625",
     ):
         resolve_run(catalog, "a1", {"stride": 0.33})
 

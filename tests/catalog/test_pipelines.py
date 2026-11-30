@@ -21,8 +21,9 @@ if TYPE_CHECKING:
 
 CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 
-HEATMAP = """
-    steps: [{use: tiles}, {model: m1}, {use: stitch}]
+TILES = "{use: tiles, tile_size: 64, mpp: 0.5}"
+HEATMAP = f"""
+    steps: [{TILES}, {{model: m1}}, {{use: stitch}}]
     output: heatmap
 """
 PATH = "catalog/pipelines/a1.yaml"
@@ -113,7 +114,7 @@ def test_inputs_follow_from_the_components(
     write(
         root,
         "pipelines/a1.yaml",
-        HEATMAP.replace("{use: tiles}", f"{steps}{{use: tiles}}"),
+        HEATMAP.replace(TILES, f"{steps}{TILES}"),
     )
 
     assert pipeline(root).inputs == inputs
@@ -129,7 +130,7 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
             steps:
               - {use: roi}
               - {use: roi, required: true}
-              - {use: tiles}
+              - {use: tiles, tile_size: 64, mpp: 0.5}
               - {model: m1}
               - {use: stitch}
             output: heatmap
@@ -145,7 +146,7 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
             steps:
               - {use: roi, required: true}
               - {use: roi}
-              - {use: tiles}
+              - {use: tiles, tile_size: 64, mpp: 0.5}
               - {model: m1}
               - {use: stitch}
             output: heatmap
@@ -153,64 +154,6 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
     )
 
     assert pipeline(root).inputs == {"slide": True, "region_of_interest": True}
-
-
-def test_a_tiling_step_takes_its_geometry_from_the_model_after_it(root: Path) -> None:
-    write(root, "pipelines/a1.yaml", HEATMAP)
-
-    tiles = pipeline(root).steps[0].spelled_out()
-
-    assert (tiles["tile_size"], tiles["mpp"]) == (64, 0.5)
-
-
-def test_explicit_geometry_that_agrees_with_the_model_loads(root: Path) -> None:
-    write(
-        root,
-        "pipelines/a1.yaml",
-        HEATMAP.replace("{use: tiles}", "{use: tiles, tile_size: 64, mpp: 0.5}"),
-    )
-
-    assert pipeline(root).steps[0].spelled_out()["tile_size"] == 64
-
-
-@pytest.mark.parametrize(
-    ("output", "gather"),
-    [
-        ("type: embedding, summaries: [tile], shape: [8]", "stack"),
-        ("type: scores, shape: [1, 64, 64]", "stitch"),
-    ],
-    ids=["embeddings stacked", "scores as fine as the tile"],
-)
-def test_a_stride_sharing_no_divisor_with_the_tile_loads_where_cells_stay_coarse(
-    root: Path, output: str, gather: str
-) -> None:
-    write(root, "models/m1.yaml", model_file(output=output))
-    write(
-        root,
-        "pipelines/a1.yaml",
-        HEATMAP.replace("{use: tiles}", "{use: tiles, stride_fraction: 0.33}")
-        .replace("stitch", gather)
-        .replace("heatmap", "out"),
-    )
-
-    assert pipeline(root).steps[0].spelled_out()["stride_fraction"] == 0.33
-
-
-def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> None:
-    write(
-        root,
-        "pipelines/a1.yaml",
-        """
-            steps:
-              - {use: tiles, tile_size: 96, mpp: 0.5}
-              - {use: center_crop, size: 64}
-              - {model: m1}
-              - {use: stitch}
-            output: heatmap
-        """,
-    )
-
-    assert pipeline(root).steps[0].spelled_out()["tile_size"] == 96
 
 
 @pytest.mark.parametrize(
@@ -260,68 +203,39 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
         ),
         pytest.param(
             {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    "{use: tiles}", "{use: tiles, tile_size: 128}"
-                )
-            },
-            [
-                f"{PATH}:steps[0].tile_size: `128`, but model `m1` right after it "
-                "takes 64. The model's value, tile_size 64 and mpp 0.5. Hint: "
-                "remove `tile_size`"
-            ],
-            id="geometry conflicts with the model",
-        ),
-        pytest.param(
-            {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    "{use: tiles}", "{use: tiles, mpp: 1.0}"
-                )
-            },
-            [f"{PATH}:steps[0].mpp: `1.0`, but model `m1` right after it takes 0.5."],
-            id="resolution conflicts with the model",
-        ),
-        pytest.param(
-            {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    "{use: tiles}", "{use: tiles, stride_fraction: 0.33}"
-                )
-            },
-            [
-                f"{PATH}:steps[0]: a stride of 21 px under tile_size 64 would make "
-                "`stitch` average on cells of 1 px, 64 to a score pixel of 64 px "
-                "along an axis; at most 16. A stride for which gcd(64, stride * 1) "
-                "is at least 4. Hint: change the stride of `tiles`"
-            ],
-            id="a stride that stitches cells too fine",
-        ),
-        pytest.param(
-            {
                 "pipelines/a1.yaml": """
-                    steps:
-                      - {use: tiles}
-                      - {use: center_crop, size: 64}
-                      - {model: m1}
-                      - {use: stitch}
+                    steps: [{use: tiles}, {model: m1}, {use: stitch}]
                     output: heatmap
                 """
             },
             [
-                f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`, and no model "
-                "right after it takes square tiles of fixed size at a known "
-                "resolution to give them. E.g. `tile_size: 256, mpp: 1.0`. Hint: "
-                "set `tile_size` and `mpp`"
+                f"{PATH}:steps[0].tile_size: missing option `tile_size`.",
+                f"{PATH}:steps[0].mpp: missing option `mpp`.",
             ],
-            id="inference blocked by a step in between",
+            id="tiles without its geometry",
         ),
         pytest.param(
             {
-                "pipelines/a1.yaml": """
-                    steps: [{use: tiles}]
-                    output: heatmap
-                """
+                "pipelines/a1.yaml": HEATMAP.replace(
+                    TILES, "{use: tiles, tile_size: 64, mpp: 0.5, stride_fraction: 0.3}"
+                )
             },
-            [f"{PATH}:steps[0]: `tiles` leaves out `tile_size, mpp`"],
-            id="no model after the tiling step",
+            [f"{PATH}:steps[0].stride_fraction: `0.3` is invalid"],
+            id="a stride fraction off the sixteenths",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": HEATMAP.replace(
+                    TILES,
+                    "{use: tiles, tile_size: 8, mpp: 0.5, stride_fraction: 0.0625}",
+                )
+            },
+            [
+                f"{PATH}:steps[0].stride_fraction: `0.0625` is invalid: value "
+                "error, tile_size 8 times stride_fraction 0.0625 must be a whole "
+                "number of pixels."
+            ],
+            id="a stride that is no whole pixel",
         ),
         pytest.param(
             {
@@ -358,7 +272,7 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
         pytest.param(
             {
                 "pipelines/a1.yaml": """
-                    steps: [{use: tiles}, {model: m1}, {use: stitch}, {use: stitch}]
+                    steps: [{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stitch}, {use: stitch}]
                     output: heatmap
                 """
             },
@@ -379,7 +293,7 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
         pytest.param(
             {
                 "pipelines/a1.yaml": """
-                    steps: [{use: tiles}, {model: m1}]
+                    steps: [{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}]
                     output: heatmap
                 """
             },
@@ -410,7 +324,7 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
         pytest.param(
             {
                 "pipelines/a1.yaml": """
-                    steps: [{use: tiles}, {model: m1}, {use: stitch}]
+                    steps: [{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stitch}]
                     output: {parameter: x}
                 """
             },
@@ -421,7 +335,9 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
             id="binding the output refused",
         ),
         pytest.param(
-            {"pipelines/a1.yaml": "steps: [{use: tiles}, {model: m1}, {use: stitch}]"},
+            {
+                "pipelines/a1.yaml": "steps: [{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stitch}]"
+            },
             [f"{PATH}:output: missing key `output`."],
             id="no output",
         ),
@@ -458,10 +374,10 @@ def test_a_score_threshold_refuses_scores_that_are_not_one_stitched_map(
         "pipelines/a1.yaml",
         """
             steps:
-              - {use: tiles}
+              - {use: tiles, tile_size: 64, mpp: 0.5}
               - {model: m1}
               - {use: score_threshold}
-              - {use: tiles}
+              - {use: tiles, tile_size: 64, mpp: 0.5}
               - {model: m1}
               - {use: stitch}
             output: heatmap

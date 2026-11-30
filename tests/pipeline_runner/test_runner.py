@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 
 KEYS = 49
-HEATMAP = "{use: tiles}, {model: m1}, {use: stitch}"
+HEATMAP = "{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stitch}"
 
 
 def heatmap(tmp_path: Path, steps: str = HEATMAP) -> ResolvedPipeline:
@@ -368,7 +368,7 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
 ) -> None:
     resolved = resolve(
         tmp_path / "catalog",
-        "{use: tiles}, {model: m1}, {use: stack}",
+        "{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stack}",
         "embeddings",
         {"m1": model_file(output="type: embedding, summaries: [tile]")},
     )

@@ -2,8 +2,7 @@
 
 At admission the control plane resolves the pipeline with the caller's parameters into one
 JSON document. It records the value of every parameter, every step with all of
-its options (defaults, inferred tile geometry and the parameters' values
-included, bindings replaced by values), the output's name, each model it calls
+its options (defaults and the parameters' values included, bindings replaced by values), the output's name, each model it calls
 with its declaration and digest, and a digest over all of it:
 
 ```json

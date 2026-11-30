@@ -18,7 +18,7 @@ Each file in `catalog/pipelines/` is one slide-in, results-out job. The file nam
 
 Scores each pixel of a slide's tissue for epithelium into a heatmap.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (1024 px at 0.468 µm/px), model [`episeg-1`](models.md#episeg-1), `{use: stitch}`
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, tile_size: 1024, mpp: 0.468, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`episeg-1`](models.md#episeg-1), `{use: stitch}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Output:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** not offered
@@ -28,14 +28,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.0625, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prostate-heatmap-mask`
 
 Scores each tile of a prostate slide inside a given tissue mask into a heatmap.
 
-- **Steps:** `{use: mask_input}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1), `{use: stitch}`
+- **Steps:** `{use: mask_input}`, `{use: roi}`, `{use: tiles, tile_size: 512, mpp: 0.468, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`prostate-classifier-1`](models.md#prostate-classifier-1), `{use: stitch}`
 - **Inputs:** `slide` (required), `tissue_mask` (required), `region_of_interest` (optional)
 - **Output:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** not offered
@@ -45,14 +45,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.0625, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prostate-heatmap`
 
 Scores each tile of a prostate slide into a heatmap.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (512 px at 0.468 µm/px), model [`prostate-classifier-1`](models.md#prostate-classifier-1), `{use: stitch}`
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, tile_size: 512, mpp: 0.468, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`prostate-classifier-1`](models.md#prostate-classifier-1), `{use: stitch}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Output:** `heatmap`: [`score_grid`](formats.md#score_grid) (`.npz`)
 - **EMPAIA:** app “Prostate cancer heatmap” (ProstHM), modes: standalone, preprocessing; publishes `heatmap` as `continuous_pixelmap`; preprocesses PROSTATE/H_AND_E slides
@@ -62,14 +62,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.0625, ≤ 1 | `0.5` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `prov-gigapath-embeddings`
 
 Embeds each tissue tile of a slide with Prov-GigaPath into an HDF5 table.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`prov-gigapath`](models.md#prov-gigapath), `{use: stack}`
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, tile_size: 224, mpp: 0.5, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`prov-gigapath`](models.md#prov-gigapath), `{use: stack}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Output:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered
@@ -79,14 +79,14 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.0625, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |
 
 ## `virchow2-embeddings`
 
 Embeds each tissue tile of a slide with Virchow2 into an HDF5 table.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}` (224 px at 0.5 µm/px), model [`virchow2`](models.md#virchow2), `{use: stack}`
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, tile_size: 224, mpp: 0.5, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`virchow2`](models.md#virchow2), `{use: stack}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Output:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered
@@ -96,5 +96,5 @@ Parameters:
 
 | Parameter | Type | Default | Sets | Description |
 | --- | --- | --- | --- | --- |
-| `stride_fraction` | number ≥ 0.05, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: from 0.05 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
+| `stride_fraction` | number ≥ 0.0625, ≤ 1 | `1.0` | `steps[2].stride_fraction` | How far apart tiles are, as a share of the tile size: a multiple of 1/16 (0.0625) from 0.0625 up to 1. 1 places tiles side by side; 0.5 overlaps them by half, for a finer result that takes about four times as long. |
 | `min_valid_fraction` | number ≥ 0, < 1 | `0.0` | `steps[2].min_valid_fraction` | How much of a tile each mask before `tiles` must say is valid for the tile to be analysed: from 0 up to but not including 1. 0 analyses every tile with any valid pixel; 0.5 needs more than half. Drawn regions only need to share some area with the tile. |

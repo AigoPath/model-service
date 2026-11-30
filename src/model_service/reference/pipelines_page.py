@@ -113,15 +113,11 @@ def _step(step: PipelineStep, written: object) -> str:
         written: The step as the file wrote it.
 
     Returns:
-        A link to a model step's model, or the step as written, with the
-        tile geometry the model gave a tiling step.
+        A link to a model step's model, or the step as written.
     """
     if models := step.models():
         return ", ".join(f"model [`{m.id}`](models.md#{m.id})" for m in models)
-    options = step.tile_geometry()
-    if options is None:
-        return code(written)
-    return f"{code(written)} ({options.tile_size} px at {options.mpp} µm/px)"
+    return code(written)
 
 
 def _inputs(pipeline: Pipeline) -> str:

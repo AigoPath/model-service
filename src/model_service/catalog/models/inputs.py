@@ -89,18 +89,6 @@ class ImageInput(_Input):
             )
         return self
 
-    def tile_geometry(self) -> tuple[int, float] | None:
-        """The tile size and resolution a tiling step could take from the model.
-
-        Returns:
-            `(edge, mpp)` for a square tile of fixed size at a known
-            resolution, else None.
-        """
-        _, height, width = self.shape
-        if height == width and self.mpp is not None:
-            return height, self.mpp
-        return None
-
 
 class ArrayInput(_Input):
     """A score map or an embedding, taken as one array.
@@ -116,14 +104,6 @@ class ArrayInput(_Input):
     dtype: Literal["float16", "float32"] = Field(
         "float32", description="The NumPy dtype of the data; `float32` by default."
     )
-
-    def tile_geometry(self) -> None:
-        """No tile geometry: only an image is cut from a slide.
-
-        Returns:
-            None.
-        """
-        return None
 
 
 type Input = Annotated[ImageInput | ArrayInput, Field(discriminator="type")]

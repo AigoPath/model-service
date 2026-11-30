@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 ENCODER = model_file(output="type: embedding, summaries: [a, b], shape: [2, 4]")
 GRADER = model_file(input="type: embedding, shape: [2, 4]")
 CASCADE = """
-    steps: [{use: tiles}, {model: first}, {model: second}, {use: stitch}]
+    steps: [{use: tiles, tile_size: 64, mpp: 0.5}, {model: first}, {model: second}, {use: stitch}]
     output: heatmap
 """
 

@@ -28,8 +28,7 @@ class Pipeline:
         id: The pipeline ID, the file name.
         summary: One line saying what it does.
         parameters: What callers may change, by name.
-        steps: Component steps and model steps, in order, tile geometry
-            filled in.
+        steps: Component steps and model steps, in order.
         links: One link per step, as the load-time walk met it: the value
             before the step and what it takes and gives there. The runner
             compiles from them without checking the chain again.

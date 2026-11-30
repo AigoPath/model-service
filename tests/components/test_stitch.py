@@ -85,7 +85,7 @@ def level_pixels(slide: Path, mpp: float) -> tuple[int, np.ndarray]:
         (200, 0.475, 0.5, False),
         (200, 0.475, 1.0, True),
         (256, 0.25, 0.5, True),
-        (64, 1.0, 0.7, False),
+        (64, 1.0, 0.6875, False),
     ],
     ids=str,
 )
@@ -171,7 +171,7 @@ def render(grid: score_grid.ScoreGrid) -> np.ndarray:
     [
         (112, 80, 0.5, 1),
         (128, 96, 1.0, 1),
-        (112, 82, 0.3, 1),
+        (112, 82, 0.3125, 1),
         (112, 80, 0.5, 2),
         (112, 80, 0.5, 3),
         (112, 80, 0.5, 64),

@@ -89,7 +89,7 @@ def test_primitive_is_no_input_type(tmp_path: Path) -> None:
         parameters:
           stride_fraction: {default: 0.5}
         steps:
-          - {use: tiles, stride_fraction: {parameter: stride_fraction}}
+          - {use: tiles, tile_size: 64, mpp: 0.5, stride_fraction: {parameter: stride_fraction}}
           - {model: m1}
           - {use: stitch}
         output: heatmap

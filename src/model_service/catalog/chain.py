@@ -59,8 +59,7 @@ class Link:
         source: The component or step.
         incoming: The value at the end of the chain before it, with every size
             known so far.
-        contract: What it takes and gives after `incoming`; it may refuse a
-            value it takes, with a reason of its own.
+        contract: What it takes and gives after `incoming`.
     """
 
     path: YamlPath

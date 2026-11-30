@@ -109,11 +109,9 @@ def build_pipeline(
     declared = binder.parameters()
     if fields is None or declared is None or steps is None or ctx.errors:
         return None
-    filled = checks.fill_geometry(ctx, steps)
-    walk = chain.follow(ctx, chain.End(chain.SLIDE, "the run's slide"), "steps", filled)
+    walk = chain.follow(ctx, chain.End(chain.SLIDE, "the run's slide"), "steps", steps)
     if ctx.errors or walk is None:
         return None
-    checks.spacing(ctx, filled, walk.links)
     checked = output.check(ctx, fields.output, walk.end)
     if ctx.errors or checked is None:
         return None
@@ -121,10 +119,10 @@ def build_pipeline(
         id=ctx.document_id,
         summary=fields.summary,
         parameters=declared,
-        steps=tuple(filled),
+        steps=tuple(steps),
         links=walk.links,
         output=checked,
-        inputs=checks.inputs(filled),
+        inputs=checks.inputs(steps),
         declaration=document,
         reload=lambda again: resolve_pipeline(document, ctx.fresh(), again),
     )

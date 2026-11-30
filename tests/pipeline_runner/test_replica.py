@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from model_service.catalog.pipelines import ResolvedPipeline
 
 
-HEATMAP = "{use: tiles}, {model: m1}, {use: stitch}"
+HEATMAP = "{use: tiles, tile_size: 64, mpp: 0.5}, {model: m1}, {use: stitch}"
 WEIGHTS = "/weights/model.onnx"
 
 

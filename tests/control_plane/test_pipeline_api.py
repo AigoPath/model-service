@@ -128,7 +128,7 @@ async def test_pipelines_list_inputs_outputs_parameters_and_models() -> None:
     }
     stride = parameters["stride_fraction"]["schema"]
     assert stride["type"] == "number"
-    assert (stride["minimum"], stride["maximum"]) == (0.05, 1)
+    assert (stride["minimum"], stride["maximum"]) == (0.0625, 1)
     assert stride["description"].startswith("How far apart tiles are")
     assert "default" not in stride
 

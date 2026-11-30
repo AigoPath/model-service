@@ -186,11 +186,6 @@ the band of the item that was cut.
   file once the next stage has read it, and `abort()` is called instead of
   `close` when the run fails. A gather that ends the pipeline makes its output:
   the runner writes the result in its value type's format.
-- A split whose options fix its tiles says so in `spacing()` (tile edge and
-  stride in pixels), and a gather that cannot put back every spacing refuses
-  one in `check_spacing(spacing, value)` with a `Problem`; the catalog reports
-  it at the split when the pipeline loads. `stitch` refuses a stride that
-  would split each score pixel into more than 16 cells along an axis.
 - A gather places its result with `grid.placement(scale)` and leaves on it
   what its value type's writer needs: `stitch` the `scored` mask (which cells
   any tile covered); `stack` the `producer` (the model's ID and summary names)

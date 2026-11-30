@@ -77,7 +77,11 @@ def test_a_misspelt_option_is_flagged(schema: str, document: dict[str, Any]) -> 
 def pipeline_document(**source: Any) -> dict[str, Any]:
     return {
         "parameters": {"stride": {"default": 0.5}},
-        "steps": [{"use": "tiles", **source}, {"model": "m1"}, {"use": "stitch"}],
+        "steps": [
+            {"use": "tiles", "tile_size": 64, "mpp": 0.5, **source},
+            {"model": "m1"},
+            {"use": "stitch"},
+        ],
         "output": "heatmap",
     }
 

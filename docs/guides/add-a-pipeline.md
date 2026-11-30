@@ -26,6 +26,8 @@ steps:
   - {use: tissue_otsu}
   - {use: roi}
   - use: tiles
+    tile_size: 512
+    mpp: 0.468
     stride_fraction: {parameter: stride_fraction}
     min_valid_fraction: {parameter: min_valid_fraction}
   - {model: prostate-classifier-1}
@@ -42,18 +44,14 @@ change what differs:
   every step takes what the step before it gives, and the last value is the
   output. A step is a split (one item to many, like `tiles`), a map (each
   item to one, like a model) or a gather (many to one, like `stitch`).
-- `tiles` leaves `tile_size` and `mpp` out to take them from the model
-  directly after it (its `input.shape` and `input.mpp`), so the geometry can't
-  drift from what the model expects. With another step in between, or no model
-  after it, write both; a value that contradicts the model right after it is a
-  load error. The resolved document records the geometry that was inferred.
-  A model after another needs only that the value before it fits what it
+- `tiles` needs `tile_size` and `mpp`. A model right after it takes what
+  its `input.shape` and `input.mpp` say, and the chain check refuses tiles of
+  another size or resolution. A model after another needs only that the value before it fits what it
   takes: `[tiles, {model: virchow2}, {model: tissue-head}]`.
 - Options are written as values (`stride_fraction: 1.0` places tiles side by
-  side, 0.5 overlaps them by half) or bound to a parameter. Before a
-  `stitch`, a stride that shares too small a divisor with the tile (169 px
-  under 512 px tiles) is a load error, since it would stitch a map far finer
-  than the scores. Options you
+  side, 0.5 overlaps them by half) or bound to a parameter.
+  `stride_fraction` is a multiple of 1/16 and `tile_size * stride_fraction`
+  a whole number of pixels, so tiles stay on one pixel grid. Options you
   neither write nor bind keep the component's default. The pipeline's inputs
   are the slide and whatever its components read beside it.
 - Where `tiles` cuts is a **gate**, and the file says what makes it. The value

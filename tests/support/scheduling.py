@@ -61,7 +61,7 @@ def scheduling_catalog() -> Catalog:
                 root,
                 f"pipelines/{pipeline_id}.yaml",
                 f"""
-                steps: [{{use: roi}}, {{use: tiles}}, {{model: {model_id}}}, {{use: stitch}}]
+                steps: [{{use: roi}}, {{use: tiles, tile_size: 64, mpp: 0.5}}, {{model: {model_id}}}, {{use: stitch}}]
                 output: heatmap
                 """,
             )
