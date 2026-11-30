@@ -15,7 +15,7 @@ Start from the model most like yours:
 | --- | --- |
 | ONNX classifier, one score per tile | `prostate-classifier-1.yaml` |
 | ONNX segmentation, a score map per tile | `episeg-1.yaml` |
-| Encoder on the Hugging Face Hub | `virchow2.yaml`, or `prov-gigapath.yaml` if it needs its own resize and normalisation |
+| Encoder on the Hugging Face Hub | `virchow2.yaml`, or `prov-gigapath.yaml` if it needs its own crop and normalisation |
 
 ```sh
 cp catalog/models/prostate-classifier-1.yaml catalog/models/my-classifier.yaml

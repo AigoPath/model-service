@@ -54,10 +54,10 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 
 - **Weights:** `{use: huggingface, repo: prov-gigapath/prov-gigapath, revision: 64f9e26c15019f2d4f6d9113c6822f88bb16b01b, files: [config.json, pytorch_model.bin]}`
 - **Runtime:** `{use: timm}`
-- **Pre:** `{use: resize, size: 256, interpolation: bicubic}`, `{use: center_crop, size: 224}`, `{use: normalize, preset: imagenet}`
+- **Pre:** `{use: center_crop, size: 224}`, `{use: normalize, preset: imagenet}`
 - **Post:** `{use: one_summary}`
-- **Input:** `{type: image, shape: [3, 224, 224], mpp: 0.5}`
-- **Takes:** `image uint8[3,224,224] at 0.5 mpp`
+- **Input:** `{type: image, shape: [3, 256, 256], mpp: 0.5}`
+- **Takes:** `image uint8[3,256,256] at 0.5 mpp`
 - **Gives:** `embedding float32[1,1536]`
 - **Output:** embedding, float32: tile
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill

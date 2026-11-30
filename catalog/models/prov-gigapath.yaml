@@ -1,16 +1,16 @@
 # yaml-language-server: $schema=../.schemas/models.schema.json
 # Prov-GigaPath's tile encoder (Microsoft and Providence), a DINOv2 ViT-g at
-# patch 16. Per 224 px tile at 0.5 mpp (20x): the class token, 1536 values,
+# patch 16. Per 256 px tile at 0.5 mpp (20x): the class token, 1536 values,
 # as the one summary `tile`.
-# As when the golden references were recorded, the 224 px tile is resized
-# to 256 and cropped to 224, so the encoder sees only its centre 196 px. The fix (256 px tiles) ships later
-# under a new model ID.
+# The official transform resizes to 256 and crops the centre 224; on a 256 px
+# tile the resize changes nothing, so only the crop and normalisation remain
+# and the encoder sees 224 px at 0.5 mpp.
 # The revision is the `main` commit the golden references were recorded with.
 loader: {use: huggingface, repo: prov-gigapath/prov-gigapath, revision: 64f9e26c15019f2d4f6d9113c6822f88bb16b01b, files: [config.json, pytorch_model.bin]}
 runtime: {use: timm}
-pre: [{use: resize, size: 256, interpolation: bicubic}, {use: center_crop, size: 224}, {use: normalize, preset: imagenet}]
+pre: [{use: center_crop, size: 224}, {use: normalize, preset: imagenet}]
 post: [{use: one_summary}]
-input: {type: image, shape: [3, 224, 224], mpp: 0.5}
+input: {type: image, shape: [3, 256, 256], mpp: 0.5}
 output: {type: embedding, summaries: [tile], shape: [1, 1536]}
 batching: {max_size: 512, wait_s: 0.1}
 resources: {gpus: 1, cpus: 4, memory_gib: 8}

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../.schemas/pipelines.schema.json
-# Tiles at the model's 224 px and 0.5 µm/px side by side, an optional region
+# Tiles at the model's 256 px and 0.5 µm/px side by side, an optional region
 # of interest. Each row is the class token.
 summary: Embeds each tissue tile of a slide with Prov-GigaPath into an HDF5 table.
 parameters:
@@ -9,7 +9,7 @@ steps:
   - {use: tissue_otsu}
   - {use: roi}
   - use: tiles
-    tile_size: 224
+    tile_size: 256
     mpp: 0.5
     stride_fraction: {parameter: stride_fraction}
     min_valid_fraction: {parameter: min_valid_fraction}

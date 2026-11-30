@@ -106,17 +106,17 @@ def virchow2(tile: np.ndarray) -> np.ndarray:
 
 
 def prov_gigapath(tile: np.ndarray) -> np.ndarray:
-    """One summary: the centre 196 pixels' channel means plus the index.
+    """One summary: the centre 224 pixels' channel means plus the index.
 
-    The real encoder crops 224 px tiles to their centre 196 px.
+    The real encoder crops 256 px tiles to their centre 224 px.
 
     Args:
-        tile: uint8 `(3, 224, 224)`.
+        tile: uint8 `(3, 256, 256)`.
 
     Returns:
         float32 `(1, 1536)`; values from `EMBEDDING_DIM` on are zeros.
     """
-    features = _channel_means(tile, 196, EMBEDDING_DIM) + np.arange(EMBEDDING_DIM)
+    features = _channel_means(tile, 224, EMBEDDING_DIM) + np.arange(EMBEDDING_DIM)
     return _zero_padded(features.astype(np.float32), PROV_GIGAPATH_DIM)[np.newaxis]
 
 

@@ -69,7 +69,7 @@ Parameters:
 
 Embeds each tissue tile of a slide with Prov-GigaPath into an HDF5 table.
 
-- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, tile_size: 224, mpp: 0.5, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`prov-gigapath`](models.md#prov-gigapath), `{use: stack}`
+- **Steps:** `{use: tissue_otsu}`, `{use: roi}`, `{use: tiles, tile_size: 256, mpp: 0.5, stride_fraction: {parameter: stride_fraction}, min_valid_fraction: {parameter: min_valid_fraction}}`, model [`prov-gigapath`](models.md#prov-gigapath), `{use: stack}`
 - **Inputs:** `slide` (required), `region_of_interest` (optional)
 - **Output:** `embeddings`: [`embedding_table`](formats.md#embedding_table) (`.h5`)
 - **EMPAIA:** not offered

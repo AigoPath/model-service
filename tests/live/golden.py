@@ -68,7 +68,7 @@ RAW_CASES = {
         RawCase("prostate-classifier-1", "score", 512, 0.468),
         RawCase("episeg-1", "score_map", 1024, 0.468),
         RawCase("virchow2", "embedding", 224, 0.5),
-        RawCase("prov-gigapath", "embedding", 224, 0.5),
+        RawCase("prov-gigapath", "embedding", 256, 0.5),
     )
 }
 

@@ -35,8 +35,9 @@ class ResizeOptions(Options):
 class Resize(Step):
     """Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.
 
-    `pre: [{use: resize, size: 256, interpolation: bicubic}]` scales a 224 px
-    tile to 256 px, as Prov-GigaPath's transform does. Pillow does the
+    `pre: [{use: resize, size: 256, interpolation: bicubic}]` scales the
+    shorter side of each tile to 256 px; a tile already that size passes
+    unchanged, as Virchow2's 224 px resize of 224 px tiles does. Pillow does the
     resampling, with its antialiasing, so the pixels match torchvision's bit
     for bit; Pillow must be installed where the step runs.
     """
