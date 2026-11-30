@@ -51,7 +51,8 @@ class TilesOptions(Options):
         allow_inf_nan=False,
         description="Microns per pixel to read at (the closest slide level).",
     )
-    stride_fraction: StrideFraction = 0.5
+    # validate_default: the default stride must be whole too, e.g. for an odd tile_size.
+    stride_fraction: StrideFraction = Field(0.5, validate_default=True)
     min_valid_fraction: ValidFraction = 0.0
 
     @field_validator("stride_fraction")

@@ -213,6 +213,39 @@ def test_a_stride_off_the_sixteenths_is_refused_as_a_parameter(
         resolve_run(catalog, "a1", {"stride": 0.33})
 
 
+def test_an_odd_tile_size_with_the_default_stride_is_refused_at_load(
+    root: Path,
+) -> None:
+    (error,) = errors(
+        root,
+        """
+    steps:
+      - {use: tiles, tile_size: 101, mpp: 0.5}
+      - {model: m1}
+      - {use: stitch}
+    output: heatmap
+""",
+    )
+
+    assert error.startswith(f"{FILE}:steps[0].stride_fraction: ")
+    assert "tile_size 101 times stride_fraction 0.5 must be a whole number" in error
+    assert error.endswith("Hint: change `stride_fraction`")
+
+
+def test_a_tile_size_that_makes_the_stride_fractional_is_refused_as_a_parameter(
+    root: Path,
+) -> None:
+    write(root, "pipelines/a1.yaml", TILE_SIZE)
+    catalog = load_catalog(root, registry=REGISTRY)
+
+    with pytest.raises(
+        InvalidInvocation,
+        match=r"invalid parameters of a1: tile; .*steps\[1\]\.stride_fraction: .*"
+        r"tile_size 65 times stride_fraction 0\.5 must be a whole number of pixels",
+    ):
+        resolve_run(catalog, "a1", {"tile": 65})
+
+
 def test_a_value_that_makes_an_input_required_is_taken_and_the_run_needs_it(
     root: Path,
 ) -> None:
