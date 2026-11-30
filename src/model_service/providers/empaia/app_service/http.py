@@ -29,7 +29,7 @@ from model_service.providers.empaia.app_service.responses import (
 
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable
+    from collections.abc import Awaitable, Callable
 
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
@@ -73,6 +73,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         self._job_id = job_id
         self._client = Client(api_url, job_id, credential, timeout=timeout)
         self._direct_access = DirectAccessRoute(api_url, job_id, credential, timeout)
+        self._before_mutation: MutationGuard | None = None
 
     @property
     def job_id(self) -> str:
@@ -85,7 +86,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         Args:
             callback: Awaited before each external write.
         """
-        self._client.set_before_mutation(callback)
+        self._before_mutation = callback
 
     async def get_configuration(self) -> dict[str, JsonValue]:
         """GET and validate job configuration, rejecting overlapping global/customer keys.
@@ -188,7 +189,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         Raises:
             EmpaiaGatewayError: As `_call` classifies a failed request as a mutation.
         """
-        await self._call(self._client.post_output(name, body), mutation=True)
+        await self._mutate(lambda: self._client.post_output(name, body))
 
     async def finalize(self) -> None:
         """PUT the guarded successful job-finalization request.
@@ -196,7 +197,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         Raises:
             EmpaiaGatewayError: As `_call` classifies a failed request as a mutation.
         """
-        await self._call(self._client.put_finalize(), mutation=True)
+        await self._mutate(self._client.put_finalize)
 
     async def report_progress(self, fraction: float) -> None:
         """PUT the job's progress.
@@ -218,7 +219,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         Raises:
             EmpaiaGatewayError: As `_call` classifies a failed request as a mutation.
         """
-        await self._call(self._client.put_failure(message[:255]), mutation=True)
+        await self._mutate(lambda: self._client.put_failure(message[:255]))
 
     async def close(self) -> None:
         """Close the gateway's HTTP clients and release their network resources."""
@@ -255,11 +256,10 @@ class HttpEmpaiaGateway(EmpaiaGateway):
                 as a mutation.
         """
         try:
-            await self._call(
-                self._client.upload_pixelmap_pyramid(
+            await self._mutate(
+                lambda: self._client.upload_pixelmap_pyramid(
                     key=name, name=name, wsi_id=slide_id, tile_sets=tile_sets
-                ),
-                mutation=True,
+                )
             )
         except (RuntimeError, OSError) as error:
             # The SDK gave up on a tile after its own retries, or could not write
@@ -267,6 +267,25 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             raise EmpaiaGatewayError(
                 "EMPAIA pixelmap upload failed", retryable=False, outcome_unknown=True
             ) from error
+
+    async def _mutate[T](self, write: Callable[[], Awaitable[T]]) -> T:
+        """Await the guard, then start and await the SDK write as a mutation.
+
+        The write is created only after the guard returns, so a refusing guard
+        leaves no SDK call behind.
+
+        Args:
+            write: Starts the SDK call.
+
+        Returns:
+            The call's result.
+
+        Raises:
+            EmpaiaGatewayError: As `_call` classifies a failed request as a mutation.
+        """
+        if self._before_mutation is not None:
+            await self._before_mutation()
+        return await self._call(write(), mutation=True)
 
     async def _call[T](self, operation: Awaitable[T], *, mutation: bool = False) -> T:
         """Await an SDK call, translating failures without exposing upstream details.

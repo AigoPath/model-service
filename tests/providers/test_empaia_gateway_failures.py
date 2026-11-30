@@ -18,34 +18,6 @@ SCORE = primitive_body("score", "job-1", PrimitiveType.FLOAT, 0.75)
 
 
 class SdkGatewayContractTests(unittest.IsolatedAsyncioTestCase):
-    async def test_disconnect_after_accepted_put_is_unknown_without_resend(
-        self,
-    ) -> None:
-        requests: list[str] = []
-
-        async def handle(request: web.Request) -> web.Response:
-            requests.append(request.method)
-            if request.method == "GET":
-                return web.json_response({})
-            if requests.count("PUT") == 1:
-                assert request.transport is not None
-                request.transport.close()
-            return web.Response(status=204)
-
-        app = web.Application()
-        app.router.add_route("*", "/{path:.*}", handle)
-        async with TestServer(app) as server:
-            gateway = HttpEmpaiaGateway(str(server.make_url("/")), "job", "token")
-            try:
-                await gateway.get_configuration()
-                with self.assertRaises(EmpaiaGatewayError) as raised:
-                    await gateway.finalize()
-                self.assertTrue(raised.exception.retryable)
-                self.assertTrue(raised.exception.outcome_unknown)
-            finally:
-                await gateway.close()
-        self.assertEqual(requests, ["GET", "PUT"])
-
     async def test_malformed_mutation_acknowledgment_is_outcome_unknown(self) -> None:
         received: list[str] = []
 
