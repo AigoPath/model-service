@@ -43,6 +43,14 @@ def test_a_component_in_another_kinds_folder_fails_the_scan() -> None:
         Registry.scan("tests.support.broken_components.misplaced")
 
 
+def test_a_component_beside_the_kind_folders_fails_the_scan() -> None:
+    with pytest.raises(
+        RegistryError,
+        match=r"loose_step is a step in .*unfiled\.loose_step.*unfiled/steps/",
+    ):
+        Registry.scan("tests.support.broken_components.unfiled")
+
+
 def test_a_name_that_is_not_snake_case_fails_when_the_class_is_created() -> None:
     with pytest.raises(TypeError, match="snake_case"):
 

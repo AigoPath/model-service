@@ -53,7 +53,8 @@ class Registry:
 
         Raises:
             RegistryError: If two components of one kind share a name, or a
-                component sits in a folder its kind does not belong to.
+                component sits in a folder its kind does not belong to or
+                directly in `package`, where no scan would find it.
         """
         found: dict[tuple[str, str], type[Component]] = {}
         errors: list[str] = []
@@ -77,6 +78,12 @@ class Registry:
                     )
                     continue
                 found[key] = component
+        errors += [
+            f"{component.name} is a {component.kind} in {component.__module__}, "
+            f"outside every folder that is scanned; move it to "
+            f"{_path(package, component.folder)}"
+            for component in _components_in(package)
+        ]
         if errors:
             raise RegistryError("\n".join(errors))
         return cls(found)
