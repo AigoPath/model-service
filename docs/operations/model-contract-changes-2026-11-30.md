@@ -17,8 +17,9 @@ What changed, in brief (the designs are in the guides and
 - Every embedding is `(summaries, dim)`, and outputs must have their declared
   shape exactly, with no reshaping.
 - `virchow2` declares timm's pretrained transform as `resize`, `center_crop`
-  and `normalize` pre steps. `prov-gigapath` takes 256 px tiles and crops the
-  centre 224 px. `prostate-classifier-1` maps its graph's output to a
+  and `normalize` pre steps. `prov-gigapath` takes 256 px tiles and declares its
+  whole official transform: `resize` 256 (a no-op on those tiles), `center_crop`
+  224, `normalize`. `prostate-classifier-1` maps its graph's output to a
   `(1, 1, 1)` score with `class_scores`. `episeg-1` applies its ONNX Runtime
   session options (one intra-op thread, all graph optimisations, sequential
   execution), which its old class ignored.
@@ -51,9 +52,8 @@ conformance skips) both times, in about 48 s on the developer machine.
   using `tests/live/generate_references.py`, then update
   `tests/live/manifest.json`. The live comparison takes exact shapes, dtypes
   and `schema_version` and converts nothing, so the current set (float16 maps,
-  JSON scores, schema_version 2 tables) fails it until then.
-- **prov-gigapath:** its live raw and run references were recorded with a
-  224 px tile cropped to 196 px. They need recording again on the cluster.
+  JSON scores, schema_version 2 tables, and prov-gigapath's old 224 px tiles
+  cropped to 196 px) fails it until then.
 - **virchow2:** the live golden check confirms the pre steps against timm's
   own transform on real weights.
 - **prostate-classifier-1:** that the real ONNX graph returns `(N, 1)`, which
