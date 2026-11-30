@@ -12,9 +12,6 @@ Per request, in order:
    data leaves the replica;
 5. the output is checked against `output:` (shape, dtype, finite, range).
 
-A raw request for the unreduced output skips steps 4 and 5; the raw route then
-applies each post step's `unreduced` hook (`replies.unreduced`).
-
 Steps run one tile at a time, so a tile's result never depends on the batch
 it arrived in.
 """
@@ -108,7 +105,10 @@ class ModelHost:
             ModelOutputError: For an output of the weights the first `post:`
                 step does not take, or one that breaks `output:`.
         """
-        return await self._infer(value, True)
+        check_input(self.model, value)
+        output = await self._batcher.submit(_apply(self.model.pre, value))
+        check_weights_output(self.model, output)
+        return check_output(self.model, _apply(self.model.post, output))
 
     async def raw(self, body: bytes, headers: Mapping[str, str]) -> RawReply:
         """Answer a raw-inference request in the reply format of this output.
@@ -120,7 +120,7 @@ class ModelHost:
         Returns:
             The reply.
         """
-        return await raw_reply(self.model, body, headers, self._infer)
+        return await raw_reply(self.model, body, headers, self.infer)
 
     def describe(self) -> dict[str, Any]:
         """What is running, for comparison with the catalog.
@@ -136,23 +136,6 @@ class ModelHost:
             "weights_revision": self.model.loader.revision(),
             "execution_providers": self.model.runtime.active_providers(),
         }
-
-    async def _infer(self, value: np.ndarray, post: bool) -> np.ndarray:
-        """Infer one value; without `post`, return the runtime's output unchecked.
-
-        Args:
-            value: What the model takes.
-            post: Whether to run the post steps and check the output.
-
-        Returns:
-            The tile's output.
-        """
-        check_input(self.model, value)
-        output = await self._batcher.submit(_apply(self.model.pre, value))
-        if not post:
-            return output
-        check_weights_output(self.model, output)
-        return check_output(self.model, _apply(self.model.post, output))
 
     def _run_batch(self, tiles: list[np.ndarray]) -> list[np.ndarray]:
         """Run the runtime on one batch and split it back into tiles.

@@ -724,7 +724,7 @@
       "properties": {
         "registers": {
           "default": 0,
-          "description": "Register tokens after the class token, left out of the mean and of unpooled tokens (Virchow2 has 4).",
+          "description": "Register tokens after the class token, left out of the mean (Virchow2 has 4).",
           "minimum": 0,
           "title": "Registers",
           "type": "integer"

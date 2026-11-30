@@ -38,7 +38,6 @@ SLIDES = (
     "97b654fd-d0b4-58e2-84d6-7b599f1ed331.mrxs",
 )
 TILES_PER_SLIDE = 16
-UNPOOLED_TILES = 4
 
 
 def tissue_positions(
@@ -103,7 +102,7 @@ def read_tile(
 
 
 def call_raw(
-    client: httpx.Client, case: RawCase, tile: NDArray[np.uint8], *, pooled: bool = True
+    client: httpx.Client, case: RawCase, tile: NDArray[np.uint8]
 ) -> NDArray[np.generic]:
     """Send a tile to a model's raw route and decode the reply.
 
@@ -111,18 +110,14 @@ def call_raw(
         client: Client with the Serve base URL.
         case: The model.
         tile: The RGB tile.
-        pooled: For embeddings, whether the route pools the tokens.
 
     Returns:
         The decoded reply.
     """
     import lz4.frame
 
-    headers = {} if pooled else {"x-pool-tokens": "false"}
     response = client.post(
-        f"/{case.model}/",
-        content=lz4.frame.compress(tile.tobytes()),
-        headers=headers,
+        f"/{case.model}/", content=lz4.frame.compress(tile.tobytes())
     )
     response.raise_for_status()
     if case.kind == "score":
@@ -156,11 +151,6 @@ def record_raw(args: argparse.Namespace) -> None:
     with httpx.Client(base_url=args.serve_url, timeout=args.timeout) as client:
         for i, tile in enumerate(tiles):
             replies[f"tile_{i:03d}"] = call_raw(client, case, tile)
-        if case.kind == "embedding" and case.model == "virchow2":
-            for i, tile in enumerate(tiles[:UNPOOLED_TILES]):
-                replies[f"unpooled_{i:03d}"] = call_raw(
-                    client, case, tile, pooled=False
-                )
     np.save(out / "tiles.npy", np.stack(tiles))
     np.savez(out / "replies.npz", **replies)
     (out / "case.json").write_text(

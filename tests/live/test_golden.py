@@ -110,9 +110,8 @@ def test_raw_route_matches_references(model: str) -> None:
         base_url=require("MODEL_SERVICE_SERVE_URL"), timeout=1800
     ) as client:
         for key, reference in expected.items():
-            pooled = key.startswith("tile_")
             tile = tiles[int(key.rsplit("_", 1)[1])]
-            actual = call_raw(client, case, tile, pooled=pooled)
+            actual = call_raw(client, case, tile)
             if problem := compare_reply(case.kind, actual, reference):
                 problems.append(f"{key}: {problem}")
     assert problems == []

@@ -8,9 +8,8 @@ Both ends come from the value types, with no per-model code:
   input's size is refused while it is being decompressed;
 - the reply is written by the output type's `RawEncoding`: one score as a
   JSON float, a score map as LZ4 bytes, an embedding as LZ4 bytes with
-  `x-output-shape`. For an embedding, `x-pool-tokens: false` skips `post:`
-  and replies with the runtime's output as each `post:` step's `unreduced`
-  leaves it, and `x-output-dtype` casts the features (float32 by default).
+  `x-output-shape`. For an embedding, `x-output-dtype` casts the features
+  (float32 by default).
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ if TYPE_CHECKING:
 
     from model_service.catalog.models import Model
 
-    type Infer = Callable[[np.ndarray, bool], Awaitable[np.ndarray]]
+    type Infer = Callable[[np.ndarray], Awaitable[np.ndarray]]
 
 __all__ = ["RawReply", "raw_reply"]
 
@@ -43,7 +42,7 @@ async def raw_reply(
         model: The model.
         body: The LZ4-compressed input.
         headers: The request headers, lowercase names.
-        infer: Infers one value (e.g. a CHW tile), with or without `post:`.
+        infer: Infers one value (e.g. a CHW tile), `post:` included.
 
     Returns:
         The reply.
@@ -55,26 +54,7 @@ async def raw_reply(
     data = await asyncio.to_thread(_decompress, model, body)
     value = _read(model, data)
     encoding = _encoding(model.output.type)
-    post = encoding.runs_post(headers)
-    output = await infer(value, post)
-    if not post:
-        output = unreduced(model, output)
-    return encoding.reply(output, headers)
-
-
-def unreduced(model: Model, output: np.ndarray) -> np.ndarray:
-    """What an unreduced reply holds: the runtime's output, as each post step leaves it.
-
-    Args:
-        model: The model.
-        output: The runtime's output for one item.
-
-    Returns:
-        The output after the `unreduced` hook of each `post:` step, in order.
-    """
-    for step in model.post:
-        output = step.unreduced(output)
-    return output
+    return encoding.reply(await infer(value), headers)
 
 
 def _encoding(type_name: str) -> RawEncoding:

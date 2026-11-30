@@ -36,13 +36,9 @@ reads and writes its own bodies in `src/model_service/value_types/`):
 | `scores` with a larger map (`episeg-1`) | The scores' raw bytes in the declared `dtype`, LZ4-compressed, shaped as the declared `output.shape`. |
 | `embedding` (`virchow2`, `prov-gigapath`) | The features' raw bytes, LZ4-compressed, with their shape in the `x-output-shape` header. |
 
-An embedding request may send two headers:
-
-- `x-output-dtype: float16` casts the features (default `float32`);
-- `x-pool-tokens: false` skips the model's `post:` steps. Virchow2 then
-  returns its class token and patch tokens instead of the two pooled
-  vectors, without its register tokens: each `post:` step says what an
-  unreduced reply leaves out of what it reduces (`Step.unreduced`).
+An embedding request may send `x-output-dtype: float16` to cast the features
+(default `float32`). The reply is always what the model file declares: Virchow2
+returns its two pooled vectors, shape `(2, 1280)`.
 
 An input of the wrong size or above `max_shape`, or an output that breaks the declaration (wrong
 shape, NaN, a score outside the declared `range`), fails the request with the

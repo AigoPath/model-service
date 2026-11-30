@@ -18,20 +18,8 @@ if TYPE_CHECKING:
 class EmbeddingEncoding(RawEncoding):
     """Features as LZ4 bytes with their shape in `x-output-shape`.
 
-    `x-output-dtype` casts the features (float32 by default). `x-pool-tokens:
-    false` asks for the runtime's output before the `post:` steps.
+    `x-output-dtype` casts the features (float32 by default).
     """
-
-    def runs_post(self, headers: Mapping[str, str]) -> bool:
-        """Whether `x-pool-tokens` leaves the `post:` steps on.
-
-        Args:
-            headers: The request headers, lowercase names.
-
-        Returns:
-            False only for `x-pool-tokens: false`.
-        """
-        return headers.get("x-pool-tokens", "true").lower() == "true"
 
     def reply(self, output: np.ndarray, headers: Mapping[str, str]) -> RawReply:
         """Write the features cast to the asked dtype, with their shape.

@@ -135,10 +135,6 @@ What each part is for:
 - Import heavy libraries (torch, ONNX Runtime, OpenSlide) inside methods,
   never at the top of the module. The control plane imports every component to check
   catalog files and must stay free of them.
-- A step that reduces what the runtime gives (pooling tokens, dropping
-  register tokens) may override `unreduced(output)`, which says what a raw caller who
-  asks for the unreduced reply gets left of one item's runtime output;
-  `cls_mean_pool` drops its register tokens. The default keeps everything.
 - Override `hint()` if you can tell a file author which value to change when
   a check fails; `huggingface.py` does it for a bad `revision`.
 

@@ -100,22 +100,6 @@ class Step(Chained):
         """
         return items.with_values(self(items.values))
 
-    def unreduced(self, output: np.ndarray) -> np.ndarray:
-        """What an unreduced raw reply keeps of the data this step would reduce.
-
-        A model host answers a raw request for the runtime's output before its
-        `post:` steps; each step then says what it would have left out. A step
-        that reduces data overrides this; the default keeps everything. The steps apply in order to one item's runtime output.
-
-        Args:
-            output: One item's unreduced data, after the hooks of the steps
-                before this one.
-
-        Returns:
-            The data without what this step leaves out of its result.
-        """
-        return output
-
 
 class MapStep(Step):
     """A step that works on items and the run, so only a pipeline can use it.

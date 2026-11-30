@@ -173,8 +173,7 @@ vectors leave the replica.
 
 The mean is computed with PyTorch, the way the encoder's own code pools,
 so the features match it bit for bit; PyTorch must be installed where
-the step runs. A raw-inference caller that asks for unpooled tokens gets
-the class token and the patch tokens, without the registers (`unreduced`).
+the step runs.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: cls_mean_pool, registers: 4}`
@@ -185,7 +184,7 @@ the class token and the patch tokens, without the registers (`unreduced`).
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `registers` | integer ≥ 0 | `0` | Register tokens after the class token, left out of the mean and of unpooled tokens (Virchow2 has 4). |
+| `registers` | integer ≥ 0 | `0` | Register tokens after the class token, left out of the mean (Virchow2 has 4). |
 
 ### `mask_input` (step)
 

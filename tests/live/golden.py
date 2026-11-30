@@ -3,8 +3,7 @@
 A reference set is a directory:
 
 - `raw/<model>/tiles.npy`: the uint8 RGB tiles sent, shaped (n, size, size, 3);
-- `raw/<model>/replies.npz`: each reply decoded to an array, keyed `tile_<i>`
-  (and `unpooled_<i>` for the embedding route without pooling);
+- `raw/<model>/replies.npz`: each reply decoded to an array, keyed `tile_<i>`;
 - `raw/<model>/case.json`: the slides, levels and positions the tiles came from;
 - `runs/<pipeline>/<slide>.<ext>`: the output of one synchronous run per slide.
 

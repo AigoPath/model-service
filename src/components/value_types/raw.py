@@ -44,8 +44,7 @@ class RawEncoding:
     """The plain raw form of a value type: bytes in the array's dtype and shape.
 
     Override `decode` where the body is laid out differently from the array,
-    `reply` where the reply is not the compressed bytes, and `runs_post` where
-    a caller may ask for the runtime's output before `post:` steps.
+    and `reply` where the reply is not the compressed bytes.
     """
 
     def decode(self, data: bytes, dtype: str, shape: tuple[int, ...]) -> np.ndarray:
@@ -65,22 +64,11 @@ class RawEncoding:
         """
         return np.frombuffer(data, dtype=dtype).reshape(shape)
 
-    def runs_post(self, headers: Mapping[str, str]) -> bool:
-        """Whether the request wants the model's `post:` steps to run.
-
-        Args:
-            headers: The request headers, lowercase names.
-
-        Returns:
-            True unless the type lets a caller ask for the unreduced output.
-        """
-        return True
-
     def reply(self, output: np.ndarray, headers: Mapping[str, str]) -> RawReply:
         """Write one item's output as a reply.
 
         Args:
-            output: The output after `post:` (or unreduced, see `runs_post`).
+            output: The output after `post:`.
             headers: The request headers, lowercase names.
 
         Returns:

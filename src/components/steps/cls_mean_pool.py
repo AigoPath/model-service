@@ -21,8 +21,8 @@ class ClsMeanPoolOptions(Options):
         0,
         ge=0,
         description=(
-            "Register tokens after the class token, left out of the mean and of "
-            "unpooled tokens (Virchow2 has 4)."
+            "Register tokens after the class token, left out of the mean "
+            "(Virchow2 has 4)."
         ),
         strict=True,
     )
@@ -38,8 +38,7 @@ class ClsMeanPool(Step):
 
     The mean is computed with PyTorch, the way the encoder's own code pools,
     so the features match it bit for bit; PyTorch must be installed where
-    the step runs. A raw-inference caller that asks for unpooled tokens gets
-    the class token and the patch tokens, without the registers (`unreduced`).
+    the step runs.
     """
 
     name = "cls_mean_pool"
@@ -64,15 +63,3 @@ class ClsMeanPool(Step):
         patches = tokens[:, 1 + self.options.registers :]
         pooled = torch.stack([tokens[:, 0], patches.mean(dim=1)], dim=1)
         return pooled.numpy()
-
-    def unreduced(self, output: np.ndarray) -> np.ndarray:
-        """Drop the register tokens, which pooling leaves out.
-
-        Args:
-            output: The runtime's tokens for one item, `(tokens, dim)`.
-
-        Returns:
-            The class token and the patch tokens.
-        """
-        registers = np.arange(1, 1 + self.options.registers)
-        return np.delete(output, registers, axis=0)

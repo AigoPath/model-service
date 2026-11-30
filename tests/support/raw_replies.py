@@ -138,12 +138,6 @@ CASES = (
         ),
     ),
     Case("embedding", EMBEDDING),
-    Case("embedding_unpooled", EMBEDDING, {"x-pool-tokens": "false"}),
-    Case(
-        "embedding_unpooled_float16",
-        EMBEDDING,
-        {"x-pool-tokens": "false", "x-output-dtype": "float16"},
-    ),
     Case("embedding_float16", EMBEDDING, {"x-output-dtype": "float16"}),
 )
 
