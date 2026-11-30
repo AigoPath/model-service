@@ -301,6 +301,16 @@ class ScheduleRouteTests(ApiTestCase):
             provider,
         ):
             self.assert_error(response, 422, "invalid_request")
+        self.assertIn("header idempotency-key", no_key.json()["detail"]["message"])
+
+    async def test_the_api_description_requires_the_idempotency_key(self) -> None:
+        operation = self.app().openapi()["paths"][
+            "/v1/pipelines/{pipeline_id}/schedule"
+        ]
+
+        [header] = [p for p in operation["post"]["parameters"] if p["in"] == "header"]
+        self.assertEqual(header["name"], "idempotency-key")
+        self.assertTrue(header["required"])
 
 
 class DisconnectTests(ApiTestCase):

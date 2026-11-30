@@ -17,7 +17,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Header, Request, Response, status
 from pydantic import Field
 
 from model_service.contracts.caller_request import RunRequest
@@ -33,7 +33,7 @@ from model_service.control_plane.http.synchronous import (
     runs_unavailable,
 )
 from model_service.http.auth import Access, Action
-from model_service.http.errors import ERRORS, ApiErrorCode, http_error
+from model_service.http.errors import ERRORS
 
 
 if TYPE_CHECKING:
@@ -43,27 +43,6 @@ if TYPE_CHECKING:
     from model_service.catalog.pipelines import Pipeline
     from model_service.contracts.scheduling import ProviderName, Scheduler
     from model_service.control_plane.synchronous_runs import SynchronousPipelineService
-
-
-def require_idempotency_key(
-    idempotency_key: Annotated[str | None, Header(min_length=1)] = None,
-) -> str:
-    """Require the `Idempotency-Key` header that names a durable submission.
-
-    Args:
-        idempotency_key: The header value, or None if absent.
-
-    Returns:
-        The idempotency key.
-
-    Raises:
-        HTTPException: 422 if the header is missing.
-    """
-    if idempotency_key is None:
-        raise http_error(
-            422, ApiErrorCode.INVALID_REQUEST, "Idempotency-Key header is required"
-        )
-    return idempotency_key
 
 
 class ImmediatePipelineRequest(RunRequest):
@@ -254,7 +233,7 @@ def create_router(
         pipeline_id: str,
         body: ScheduledPipelineRequest,
         response: Response,
-        idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+        idempotency_key: Annotated[str, Header(min_length=1)],
     ) -> ScheduleResult:
         """Schedule a pipeline run as a durable execution.
 

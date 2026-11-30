@@ -398,13 +398,30 @@ def _invalid_body_message(error: RequestValidationError) -> str:
         error: The validation error.
 
     Returns:
-        The message, e.g. `request body is invalid: deadline_at: ...`.
+        The message, e.g. `request is invalid: deadline_at: ...`; a field
+        outside the body is named with where it is, e.g. `header
+        idempotency-key: ...`.
     """
     # Pydantic's `msg` describes the rule; the rejected value is only in `input`.
-    problems = [
-        f"{'.'.join(str(part) for part in item['loc'][1:]) or 'body'}: {item['msg']}"
-        for item in error.errors()[:5]
-    ]
+    problems = [f"{_where(item['loc'])}: {item['msg']}" for item in error.errors()[:5]]
     if not problems:
-        return "request body is invalid"
-    return f"request body is invalid: {'; '.join(problems)}"
+        return "request is invalid"
+    return f"request is invalid: {'; '.join(problems)}"
+
+
+def _where(loc: tuple[int | str, ...]) -> str:
+    """Name a failing field of a request.
+
+    Args:
+        loc: Where FastAPI found it: `body`, `header`, `query` or `path`, then
+            the field's path.
+
+    Returns:
+        The dotted path of a body field, or `body`; another field with its
+        place before it.
+    """
+    place, *path = (str(part) for part in loc)
+    name = ".".join(path)
+    if place == "body":
+        return name or "body"
+    return f"{place} {name}"
