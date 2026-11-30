@@ -45,7 +45,7 @@ sequenceDiagram
 | `providers/empaia/ead/` | `apps.py` merges the components' fragments into each app's EAD v3; `vocabulary.py` holds modes, triggers and viewer settings; `viewer.py` builds the case browser's config (syntax version 2, checked against its vendored `aigopath-viewer.schema.json`) |
 | `providers/empaia/registration.py`, `triggers.py` | At startup, retried: register the apps, align the preprocessing triggers, delete owned apps no pipeline has (namespace `org.empaia.rationai.…` and image on this JES target) |
 | `providers/empaia/jobs/` | The JES-facing routes, payload parsing, the scheduler adapter (`adapter.py`, which also runs the publication loop), input access |
-| `providers/empaia/app_service/` | The App Service gateway, one method per SDK call family, over the `rationai.empaia` SDK client |
+| `providers/empaia/app_service/` | The App Service gateway, one method per SDK call family, over the `rationai.empaia` SDK client; the RationAI direct-access route goes over model-service's own session (`direct_access.py`), so a failed request is retryable and only a 404 means the slide has no path |
 
 ## Modes and data types
 

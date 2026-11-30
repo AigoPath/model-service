@@ -6,7 +6,6 @@ import unittest
 
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from rationai.empaia import Client
 
 from components import EmpaiaGatewayError, PrimitiveType
 from components.providers.empaia.publishers.primitive import primitive_body
@@ -61,7 +60,6 @@ class SdkGatewayContractTests(unittest.IsolatedAsyncioTestCase):
                 str(server.make_url("/")),
                 "job",
                 "private-token",
-                client=Client(str(server.make_url("/")), "job", "private-token"),
             )
             try:
                 with self.assertRaises(EmpaiaGatewayError) as raised:

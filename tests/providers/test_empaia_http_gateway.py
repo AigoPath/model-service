@@ -11,7 +11,6 @@ import httpx
 import numpy as np
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from rationai.empaia import Client
 
 from components import EmpaiaGatewayError, EmpaiaInput, EmpaiaOutput, PrimitiveType
 from components.providers.empaia.converters.rectangle import Rectangle
@@ -53,8 +52,8 @@ SLIDE = {
 class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     """Exercise AppService HTTP shapes, input materialization, and uncertain publication outcomes."""
 
-    async def appservice(self, transport: httpx.MockTransport) -> Client:
-        """Serve HTTP response fixtures over loopback using the real SDK transport."""
+    async def appservice(self, transport: httpx.MockTransport) -> str:
+        """Serve HTTP response fixtures over loopback and return the server's URL."""
         errors = []
 
         async def handle(request: web.Request) -> web.Response:
@@ -85,9 +84,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         server = TestServer(app)
         await server.start_server()
         self.addAsyncCleanup(server.close)
-        client = Client(str(server.make_url("/")), "job-1", "credential")
-        self.addAsyncCleanup(client.close)
-        return client
+        return str(server.make_url("/"))
 
     async def test_invalid_rectangle_geometry_is_a_safe_integration_error(self) -> None:
         """Verify invalid rectangle geometry is a safe integration error."""
@@ -117,10 +114,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
 
                 gateway = HttpEmpaiaGateway(
-                    "https://empaia.example",
+                    await self.appservice(httpx.MockTransport(handle)),
                     "job-1",
                     "credential",
-                    client=await self.appservice(httpx.MockTransport(handle)),
                 )
                 try:
                     with self.assertRaises(EmpaiaGatewayError) as raised:
@@ -135,10 +131,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def slide_error(self, handle: httpx.MockTransport) -> EmpaiaGatewayError:
         """Materialize a slide against the transport and return the failure."""
         gateway = HttpEmpaiaGateway(
-            "https://empaia.example",
+            await self.appservice(handle),
             "job-1",
             "credential",
-            client=await self.appservice(handle),
         )
         try:
             with (
@@ -165,6 +160,24 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertTrue(error.retryable)
 
+    async def test_a_404_of_the_direct_access_route_means_no_path(self) -> None:
+        """Verify the route's 404, asked with the job's credential, gives no path."""
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(request.headers["Authorization"], "Bearer credential")
+            self.assertEqual(
+                request.url.path, "/v3/rationai/job-1/slides/slide/direct-access"
+            )
+            return httpx.Response(404)
+
+        gateway = HttpEmpaiaGateway(
+            await self.appservice(httpx.MockTransport(handle)), "job-1", "credential"
+        )
+        try:
+            self.assertIsNone(await gateway.direct_access("slide"))
+        finally:
+            await gateway.close()
+
     async def test_a_slide_without_a_direct_access_path_is_refused(self) -> None:
         """Verify a 404, a rejection and a malformed answer of the route are final."""
         answers = [
@@ -185,10 +198,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_configuration_rejects_nested_nonfinite_values(self) -> None:
         """Verify configuration rejects nested nonfinite values."""
         gateway = HttpEmpaiaGateway(
-            "https://empaia.example",
-            "job-1",
-            "credential",
-            client=await self.appservice(
+            await self.appservice(
                 httpx.MockTransport(
                     lambda _request: httpx.Response(
                         200,
@@ -196,6 +206,8 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
                 )
             ),
+            "job-1",
+            "credential",
         )
         try:
             with self.assertRaises(EmpaiaGatewayError):
@@ -218,10 +230,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(503)
 
         gateway = HttpEmpaiaGateway(
-            "https://empaia.example",
+            await self.appservice(httpx.MockTransport(handle)),
             "job-1",
             "credential",
-            client=await self.appservice(httpx.MockTransport(handle)),
         )
         gateway.set_before_mutation(guard)
         try:
@@ -260,12 +271,10 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
                 raise AssertionError(request.url.path)
 
-            client = await self.appservice(httpx.MockTransport(handle))
             gateway = HttpEmpaiaGateway(
-                "https://empaia.example",
+                await self.appservice(httpx.MockTransport(handle)),
                 "job-1",
                 "credential",
-                client=client,
             )
             workspace = Path(directory) / "workspace"
             workspace.mkdir()
@@ -295,10 +304,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json={})
 
         gateway = HttpEmpaiaGateway(
-            "https://empaia.example",
+            await self.appservice(httpx.MockTransport(handle)),
             "job-1",
             "credential",
-            client=await self.appservice(httpx.MockTransport(handle)),
         )
 
         await gateway.post_output(
@@ -344,10 +352,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(503)
 
         gateway = HttpEmpaiaGateway(
-            "https://empaia.example",
+            await self.appservice(httpx.MockTransport(handle)),
             "job-1",
             "credential",
-            client=await self.appservice(httpx.MockTransport(handle)),
         )
         try:
             self.assertTrue(await gateway.has_input("slide"))
@@ -381,10 +388,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
 
         with TemporaryDirectory() as directory:
             gateway = HttpEmpaiaGateway(
-                "https://empaia.example",
+                await self.appservice(httpx.MockTransport(handle)),
                 "job-1",
                 "credential",
-                client=await self.appservice(httpx.MockTransport(handle)),
             )
 
             destination = await RECTANGLE.materialize(
@@ -434,10 +440,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 ScoreGrid(values, scored, 0, (384, 256), 64.0, (0.25, 0.25)),
             )
             gateway = HttpEmpaiaGateway(
-                "https://empaia.example",
+                await self.appservice(httpx.MockTransport(handle)),
                 "job-1",
                 "credential",
-                client=await self.appservice(httpx.MockTransport(handle)),
             )
             commit = await ContinuousPixelmap.from_options(
                 {"type": "continuous_pixelmap"}
@@ -453,10 +458,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_configuration_rejects_ambiguous_sections(self) -> None:
         """Verify configuration rejects ambiguous sections."""
         gateway = HttpEmpaiaGateway(
-            "https://empaia.example",
-            "job-1",
-            "credential",
-            client=await self.appservice(
+            await self.appservice(
                 httpx.MockTransport(
                     lambda _request: httpx.Response(
                         200,
@@ -464,6 +466,8 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
                 )
             ),
+            "job-1",
+            "credential",
         )
 
         with self.assertRaises(EmpaiaGatewayError) as raised:

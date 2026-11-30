@@ -1,6 +1,7 @@
 """The App Service over HTTP through the EMPAIA SDK, with safe failure classes.
 
-One method per SDK call family (`EmpaiaGateway`); converters and publishers
+One method per SDK call family (`EmpaiaGateway`), and the direct-access route
+on model-service's own session (`DirectAccessRoute`); converters and publishers
 turn inputs and outputs into these calls. Writes run a durable guard first and
 mark outcomes that may have applied as unknown.
 """
@@ -14,6 +15,9 @@ from aiohttp import ClientError, ClientResponseError, ContentTypeError
 from rationai.empaia import Client
 
 from components import DirectAccess, EmpaiaGatewayError
+from model_service.providers.empaia.app_service.direct_access import (
+    DirectAccessRoute,
+)
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGateway,
     EmpaiaJobContext,
@@ -21,7 +25,6 @@ from model_service.providers.empaia.app_service.gateway import (
 )
 from model_service.providers.empaia.app_service.responses import (
     ConfigurationResponse,
-    DirectAccessResponse,
 )
 
 
@@ -48,17 +51,15 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         job_id: str,
         credential: str,
         *,
-        client: Client | None = None,
+        timeout: float | None = None,
     ) -> None:
-        """Require complete connection settings and select the SDK client.
-
-        close() closes even an injected client.
+        """Require complete connection settings and build the job's clients.
 
         Args:
             api_url: The App Service URL of the job.
             job_id: The EMPAIA job ID.
             credential: The job's token.
-            client: The SDK client; one is built from the connection settings if omitted.
+            timeout: Total seconds per request; None keeps aiohttp's default.
 
         Raises:
             EmpaiaGatewayError: If `api_url`, `job_id` or `credential` is empty; not
@@ -70,7 +71,8 @@ class HttpEmpaiaGateway(EmpaiaGateway):
                 retryable=False,
             )
         self._job_id = job_id
-        self._client = client or Client(api_url, job_id, credential)
+        self._client = Client(api_url, job_id, credential, timeout=timeout)
+        self._direct_access = DirectAccessRoute(api_url, job_id, credential, timeout)
 
     @property
     def job_id(self) -> str:
@@ -165,7 +167,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             EmpaiaGatewayError: As `_call` classifies a failed request; not
                 retryable if the answer is malformed.
         """
-        info = await self._call(self._direct_access_info(name))
+        info = await self._call(self._direct_access.get(name))
         # CDS answers the path under its own data directory (physical_path)
         # and relative to it (storage_path); model-service mounts the slide
         # volume where CDS does, so the absolute path resolves here too.
@@ -175,32 +177,6 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             storage_path=Path(info.path),
             supported=info.direct_access_supported,
         )
-
-    async def _direct_access_info(self, name: str) -> DirectAccessResponse | None:
-        """GET the direct-access route's answer for an input.
-
-        Args:
-            name: The EMPAIA input key.
-
-        Returns:
-            The answer, or None on a 404: the route has no path for the input.
-
-        Raises:
-            ClientError, TimeoutError, ValueError: For `_call` to classify.
-            EmpaiaGatewayError: Not retryable if the answer is malformed.
-        """
-        # The SDK's `get_direct_access_info` answers None for a failed request
-        # as for a 404, which would fail a job for good over an outage; its
-        # session is used here so that a failure is raised.
-        response = await self._client._session.get(
-            f"/v3/rationai/{self._job_id}/slides/{name}/direct-access",
-            raise_for_status=False,
-        )
-        if response.status == 404:
-            response.release()
-            return None
-        response.raise_for_status()
-        return DirectAccessResponse.parse(await response.json())
 
     async def post_output(self, name: str, body: Any) -> None:
         """POST the guarded output body.
@@ -245,8 +221,9 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         await self._call(self._client.put_failure(message[:255]), mutation=True)
 
     async def close(self) -> None:
-        """Close the gateway's HTTP client and release its network resources."""
+        """Close the gateway's HTTP clients and release their network resources."""
         await self._client.close()
+        await self._direct_access.close()
 
     async def slide_info(self, name: str) -> SlideInfo:
         """Fetch the slide with every level's downsample factor, as pixelmap tiles need.
@@ -371,12 +348,7 @@ def http_gateway_factory(settings: EmpaiaSettings) -> EmpaiaGatewayFactory:
             context.api_url,
             context.job_id,
             context.credential,
-            client=Client(
-                context.api_url,
-                context.job_id,
-                context.credential,
-                timeout=settings.app_service_timeout_seconds,
-            ),
+            timeout=settings.app_service_timeout_seconds,
         )
 
     return create
