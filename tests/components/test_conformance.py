@@ -7,10 +7,12 @@ skipped by name after its declaration passes.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
+import numpy as np
 import pytest
 
+from components import Step, Value
 from model_service.registry import Registry, default_registry
 from tests.components.helpers import conformance
 
@@ -34,3 +36,23 @@ def test_the_component_conforms(component: type[Component], tmp_path: Path) -> N
             f"{component.kind} `{component.name}` has no entry in "
             "tests/components/helpers/offline.py; only its declaration was checked"
         )
+
+
+def test_a_step_that_keeps_a_size_it_declares_reduced_does_not_conform(
+    tmp_path: Path,
+) -> None:
+    class KeepsEveryClass(Step):
+        """Says it gives one class and gives them all."""
+
+        name = "keeps_every_class"
+        takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=("c", 1, 1))
+        gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=(1, 1, 1))
+
+        def __call__(self, values: np.ndarray) -> np.ndarray:
+            """Pass the values through."""
+            return values
+
+    failures = conformance.check(KeepsEveryClass, tmp_path)
+
+    assert len(failures) == 2
+    assert all("gives is declared as" in failure for failure in failures)

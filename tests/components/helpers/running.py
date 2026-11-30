@@ -13,8 +13,14 @@ if TYPE_CHECKING:
     from components import Component
 
 
+# The size a fake value has where its declaration leaves one open. Not 1, so
+# a component that keeps a size it declares reduced is told from one that
+# reduces it.
+UNKNOWN_SIZE = 2
+
+
 def fake_values(value: Value, items: int) -> np.ndarray:
-    """Random values as declared; unknown sizes become 1.
+    """Random values as declared; unknown sizes become `UNKNOWN_SIZE`.
 
     A value of any rank (`Value(None, dtype, None)`) gets one dimension.
 
@@ -26,7 +32,9 @@ def fake_values(value: Value, items: int) -> np.ndarray:
         `(items, *shape)`: uint8 and int values take 0..255, floats 0..1.
     """
     rng = np.random.default_rng(0)
-    dims = tuple(d if isinstance(d, int) else 1 for d in value.shape or (None,))
+    dims = tuple(
+        d if isinstance(d, int) else UNKNOWN_SIZE for d in value.shape or (None,)
+    )
     dtype = np.dtype(value.dtype)
     shape = (items, *dims)
     if np.issubdtype(dtype, np.integer):

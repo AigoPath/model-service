@@ -27,7 +27,7 @@ from components import (
 )
 from components.value_types import regions
 from components.value_types.regions import Region
-from tests.components.helpers.running import fake_values
+from tests.components.helpers.running import UNKNOWN_SIZE, fake_values
 from tests.components.helpers.slides import fake_slide, mask_file
 
 
@@ -82,7 +82,7 @@ def fake_inputs(component: Chained, work_dir: Path) -> dict[str, Path]:
 
 
 def known(value: Value) -> Value:
-    """A resolved value with every unknown size set to 1, as `fake_values` does.
+    """A resolved value with every unknown size set as `fake_values` does.
 
     Args:
         value: A resolved declaration.
@@ -94,7 +94,7 @@ def known(value: Value) -> Value:
     return Value(
         type=value.type,
         dtype=value.dtype,
-        shape=tuple(d if isinstance(d, int) else 1 for d in shape),
+        shape=tuple(d if isinstance(d, int) else UNKNOWN_SIZE for d in shape),
         count=value.count,
         resolution=value.resolution,
     )
