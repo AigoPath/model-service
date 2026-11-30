@@ -2,6 +2,7 @@
 
 - geometry: a tiling step takes `tile_size` and `mpp` from the model directly
   after it, and a value it was given must agree with that model;
+- spacing: a gather can put back the tiles the split before it cuts;
 - inputs: the slide, and what the steps read beside it.
 
 The chain check, that each step takes the value the one before it gives, is
@@ -16,6 +17,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
+    from components import Spacing
+    from model_service.catalog.chain import Link
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
     from model_service.catalog.pipelines.steps import PipelineStep
@@ -93,6 +96,36 @@ def _filled(
             )
     values = options.model_dump(exclude_unset=True) | wanted
     return step.with_geometry(values)
+
+
+def spacing(
+    ctx: ResolveContext, steps: Sequence[PipelineStep], links: Sequence[Link]
+) -> None:
+    """Check each gather can put back the tiles the split before it cuts.
+
+    The problem is reported at the split, whose options set the tiles.
+
+    Args:
+        ctx: Collects errors.
+        steps: The steps, geometry filled in.
+        links: One link per step, as the chain check met it.
+    """
+    cut: tuple[Link, Spacing] | None = None
+    for step, link in zip(steps, links, strict=True):
+        for component in step.components():
+            if (spaced := component.spacing()) is not None:
+                cut = (link, spaced)
+            elif (
+                cut is not None
+                and (problem := component.check_spacing(cut[1], link.incoming))
+                is not None
+            ):
+                ctx.error(
+                    cut[0].path,
+                    problem.message,
+                    problem.fits,
+                    f"change the stride of {cut[0].label}",
+                )
 
 
 def inputs(steps: Iterable[PipelineStep]) -> dict[str, bool]:

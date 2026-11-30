@@ -197,6 +197,20 @@ def test_a_value_the_model_does_not_take_is_refused_by_the_load_checks(
         pipeline(root, TILE_SIZE).with_parameters({"tile": 128})
 
 
+def test_a_stride_that_would_stitch_cells_too_fine_is_refused_as_a_parameter(
+    root: Path,
+) -> None:
+    write(root, "pipelines/a1.yaml", STRIDE)
+    catalog = load_catalog(root, registry=REGISTRY)
+
+    with pytest.raises(
+        InvalidInvocation,
+        match=r"invalid parameters of a1: stride; .*steps\[0\]: a stride of 21 px "
+        r"under tile_size 64 would make `stitch` average on cells of 1 px",
+    ):
+        resolve_run(catalog, "a1", {"stride": 0.33})
+
+
 def test_a_value_that_makes_an_input_required_is_taken_and_the_run_needs_it(
     root: Path,
 ) -> None:

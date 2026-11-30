@@ -173,6 +173,29 @@ def test_explicit_geometry_that_agrees_with_the_model_loads(root: Path) -> None:
     assert pipeline(root).steps[0].spelled_out()["tile_size"] == 64
 
 
+@pytest.mark.parametrize(
+    ("output", "gather"),
+    [
+        ("type: embedding, summaries: [tile], shape: [8]", "stack"),
+        ("type: scores, shape: [1, 64, 64]", "stitch"),
+    ],
+    ids=["embeddings stacked", "scores as fine as the tile"],
+)
+def test_a_stride_sharing_no_divisor_with_the_tile_loads_where_cells_stay_coarse(
+    root: Path, output: str, gather: str
+) -> None:
+    write(root, "models/m1.yaml", model_file(output=output))
+    write(
+        root,
+        "pipelines/a1.yaml",
+        HEATMAP.replace("{use: tiles}", "{use: tiles, stride_fraction: 0.33}")
+        .replace("stitch", gather)
+        .replace("heatmap", "out"),
+    )
+
+    assert pipeline(root).steps[0].spelled_out()["stride_fraction"] == 0.33
+
+
 def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> None:
     write(
         root,
@@ -256,6 +279,20 @@ def test_explicit_geometry_stands_when_another_step_sits_between(root: Path) -> 
             },
             [f"{PATH}:steps[0].mpp: `1.0`, but model `m1` right after it takes 0.5."],
             id="resolution conflicts with the model",
+        ),
+        pytest.param(
+            {
+                "pipelines/a1.yaml": HEATMAP.replace(
+                    "{use: tiles}", "{use: tiles, stride_fraction: 0.33}"
+                )
+            },
+            [
+                f"{PATH}:steps[0]: a stride of 21 px under tile_size 64 would make "
+                "`stitch` average on cells of 1 px, 64 to a score pixel of 64 px "
+                "along an axis; at most 16. A stride for which gcd(64, stride * 1) "
+                "is at least 4. Hint: change the stride of `tiles`"
+            ],
+            id="a stride that stitches cells too fine",
         ),
         pytest.param(
             {

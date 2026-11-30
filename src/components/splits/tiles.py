@@ -19,6 +19,7 @@ from components import (
     Cut,
     Grid,
     Items,
+    Spacing,
     Split,
     StrideFraction,
     TileGeometryOptions,
@@ -112,6 +113,17 @@ class Tiles(Split):
             The options.
         """
         return self.options
+
+    def spacing(self) -> Spacing | None:
+        """The tile edge and stride the options settle on.
+
+        Returns:
+            The spacing, or None while `tile_size` or `mpp` is unset.
+        """
+        if self.options.tile_size is None or self.options.mpp is None:
+            return None
+        tile_size, _, stride = geometry(self.options)
+        return Spacing(tile_size, stride)
 
     def link(self, incoming: Value) -> Contract:
         """The slide taken, RGB tiles given at the resolution `mpp` names.

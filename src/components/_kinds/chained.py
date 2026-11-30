@@ -19,6 +19,7 @@ from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
+    from components._kinds.problems import Problem
     from components._kinds.tiling import TileGeometryOptions
     from components._kinds.values import Count, Value
 
@@ -34,6 +35,19 @@ class Contract:
 
     takes: Value
     gives: Value
+
+
+@dataclass(frozen=True)
+class Spacing:
+    """The square tiles a split cuts, as its options fix them at load.
+
+    Attributes:
+        tile: Tile edge in pixels.
+        stride: Distance between neighbouring tiles in pixels.
+    """
+
+    tile: int
+    stride: int
 
 
 class Chained(Component):
@@ -106,6 +120,26 @@ class Chained(Component):
             A new component.
         """
         return self.from_options(values)
+
+    def spacing(self) -> Spacing | None:
+        """The tiles this component cuts, if it is a split whose options fix them.
+
+        Returns:
+            The spacing, or None for a component that cuts no grid.
+        """
+        return None
+
+    def check_spacing(self, spacing: Spacing, value: Value) -> Problem | None:
+        """Check, at load, that this component can gather tiles cut at `spacing`.
+
+        Args:
+            spacing: The tiles the split before it cuts.
+            value: The value it takes, every size the catalog knows.
+
+        Returns:
+            What doesn't fit, or None.
+        """
+        return None
 
     def components(self) -> tuple[Self]:
         """The components a pipeline step runs in the runner's process.

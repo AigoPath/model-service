@@ -113,6 +113,7 @@ def build_pipeline(
     walk = chain.follow(ctx, chain.End(chain.SLIDE, "the run's slide"), "steps", filled)
     if ctx.errors or walk is None:
         return None
+    checks.spacing(ctx, filled, walk.links)
     checked = output.check(ctx, fields.output, walk.end)
     if ctx.errors or checked is None:
         return None

@@ -433,7 +433,9 @@ Places each tile's score map on one map, averaging where tiles overlap.
 reaches past the level's edge when the last tile does; a `scored` mask
 marks the cells any tile covered, so a cell scored 0 differs from one never
 scored. The result is placed over the level the tiles were cut from, with
-the scale of its cells in `Placement.scale`.
+the scale of its cells in `Placement.scale`. A pipeline whose stride
+would split each score pixel into more than 16 cells along an axis fails
+to load.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stitch}`

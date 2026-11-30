@@ -4,7 +4,8 @@
   (runtime.py), `Step` and `MapStep` (step.py), `Split` (split.py), `Gather` (gather.py),
   `InputConverter` (converter.py), `Publisher` (publisher.py). They share
   `Component` (component.py); the three that sit in a pipeline's chain also
-  share `Chained` (chained.py), which says what each takes and gives.
+  share `Chained` (chained.py), which says what each takes and gives, and
+  the `Spacing` of the tiles a split cuts.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
   where it sits on the slide, and `Producer`, the model whose outputs a
   gather collects.
@@ -25,7 +26,7 @@ Nothing here imports `model_service` at run time, so a component module can
 import its kind without loading the service.
 """
 
-from components._kinds.chained import Chained, Contract
+from components._kinds.chained import Chained, Contract, Spacing
 from components._kinds.component import NAME, Component
 from components._kinds.converter import EmpaiaInput, InputConverter
 from components._kinds.empaia import (
@@ -119,6 +120,7 @@ __all__ = [
     "RuntimeContext",
     "SlideLevel",
     "Slot",
+    "Spacing",
     "Split",
     "Step",
     "StrideFraction",

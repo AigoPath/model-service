@@ -50,7 +50,10 @@ change what differs:
   A model after another needs only that the value before it fits what it
   takes: `[tiles, {model: virchow2}, {model: tissue-head}]`.
 - Options are written as values (`stride_fraction: 1.0` places tiles side by
-  side, 0.5 overlaps them by half) or bound to a parameter. Options you
+  side, 0.5 overlaps them by half) or bound to a parameter. Before a
+  `stitch`, a stride that shares too small a divisor with the tile (169 px
+  under 512 px tiles) is a load error, since it would stitch a map far finer
+  than the scores. Options you
   neither write nor bind keep the component's default. The pipeline's inputs
   are the slide and whatever its components read beside it.
 - Where `tiles` cuts is a **gate**, and the file says what makes it. The value
