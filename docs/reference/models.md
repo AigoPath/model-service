@@ -21,14 +21,13 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 ## `episeg-1`
 
 - **Weights:** `{use: mlflow, uri: 'mlflow-artifacts:/10/39f821ed5b964c71a603cc6db196f9fd/artifacts/checkpoints/epoch=19-step=32020/model.onnx/model.onnx'}`
-- **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 6, optimization_level: 3, output_dtype: float16}`
+- **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 6, optimization_level: 3}`
 - **Pre:** none
 - **Post:** none
 - **Input:** `{type: image, shape: [3, 1024, 1024], mpp: 0.468}`
 - **Takes:** `image uint8[3,1024,1024] at 0.468 mpp`
 - **Gives:** `scores float32[1,1024,1024] at 0.468 mpp`
-- **Output:** scores, float16 (1, 1024, 1024) per tile, in [0, 1]
-- **Raw reply:** LZ4-compressed float16 bytes
+- **Output:** scores, float32 (1, 1024, 1024) per tile, in [0, 1]
 - **Batching:** up to 8 tiles, waiting 0.1 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 12}`
 - **Called by:** [`episeg-heatmap`](pipelines.md#episeg-heatmap)
@@ -45,7 +44,6 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Takes:** `image uint8[3,512,512] at 0.468 mpp`
 - **Gives:** `scores float32[1,1,1] at 239.616 mpp`
 - **Output:** scores, float32 (1, 1, 1) per tile, in [0, 1]
-- **Raw reply:** the score as a JSON float
 - **Batching:** up to 256 tiles, waiting 0.05 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 12}`
 - **Called by:** [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
@@ -62,7 +60,6 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Takes:** `image uint8[3,224,224] at 0.5 mpp`
 - **Gives:** `embedding float32[1536]`
 - **Output:** embedding, float32: tile
-- **Raw reply:** LZ4-compressed features with an `x-output-shape` header
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 8}`
 - **Called by:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings)
@@ -79,7 +76,6 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Takes:** `image uint8[3,224,224] at 0.5 mpp`
 - **Gives:** `embedding float32[2,1280]`
 - **Output:** embedding, float32: global, local_mean
-- **Raw reply:** LZ4-compressed features with an `x-output-shape` header
 - **Batching:** up to 512 tiles, waiting 0.1 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 8}`
 - **Called by:** [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)

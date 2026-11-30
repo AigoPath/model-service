@@ -2,44 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import TYPE_CHECKING
-
-import numpy as np
-
 from components.value_types.declaration import ValueType
-from components.value_types.raw import RawEncoding, RawReply
-
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-
-class EmbeddingEncoding(RawEncoding):
-    """Features as LZ4 bytes with their shape in `x-output-shape`.
-
-    `x-output-dtype` casts the features (float32 by default).
-    """
-
-    def reply(self, output: np.ndarray, headers: Mapping[str, str]) -> RawReply:
-        """Write the features cast to the asked dtype, with their shape.
-
-        Args:
-            output: One item's features.
-            headers: The request headers, lowercase names.
-
-        Returns:
-            The LZ4 bytes and `x-output-shape`.
-        """
-        dtype = np.dtype(headers.get("x-output-dtype", "float32").lower())
-        features = output.astype(dtype, copy=False)
-        return replace(
-            super().reply(features, headers),
-            headers={"x-output-shape": str(features.shape)},
-        )
 
 
 VALUE_TYPE = ValueType(
-    description="A feature vector, or one vector per summary of the model.",
-    raw_encoding=EmbeddingEncoding(),
+    description="A feature vector, or one vector per summary of the model."
 )

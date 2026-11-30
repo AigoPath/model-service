@@ -111,14 +111,17 @@ class ModelHost:
         return check_output(self.model, _apply(self.model.post, output))
 
     async def raw(self, body: bytes, headers: Mapping[str, str]) -> RawReply:
-        """Answer a raw-inference request in the reply format of this output.
+        """Answer a raw-inference request; see `replies` for the contract.
 
         Args:
-            body: The LZ4-compressed input, e.g. a uint8 tile `(height, width, 3)`.
-            headers: The request headers.
+            body: The LZ4-compressed input, e.g. a uint8 tile `(3, 512, 512)`.
+            headers: The request headers, `x-input-shape` among them.
 
         Returns:
             The reply.
+
+        Raises:
+            RawRequestError: For a request the route refuses.
         """
         return await raw_reply(self.model, body, headers, self.infer)
 

@@ -55,10 +55,10 @@ class Model:
     def gives(self) -> Value:
         """The value a model step gives in a pipeline.
 
-        The output as float32, which the runner casts to, at the resolution
-        the input's scales to: input mpp times input size over output size.
+        The output at the resolution the input's scales to: input mpp times
+        input size over output size.
         """
-        value = declared(self.id, self.output, "float32")
+        value = declared(self.id, self.output)
         mpp = self.output.resolution(self.input.mpp, self.input.shape)
         return replace(value, resolution=mpp)
 
@@ -108,13 +108,12 @@ class Model:
         return hashlib.sha256(text.encode()).hexdigest()
 
 
-def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
-    """The value an `output:` block declares for each tile.
+def declared(model_id: str, output: Output) -> Value:
+    """The value an `output:` block declares for each tile, always float32.
 
     Args:
         model_id: The model, named as the value's origin.
         output: The block.
-        dtype: The dtype to give it; the block's own by default.
 
     Returns:
         Scores as their shape; an embedding as `[?]` for one summary, else
@@ -122,7 +121,7 @@ def declared(model_id: str, output: Output, dtype: str | None = None) -> Value:
     """
     return Value(
         type=output.type,
-        dtype=dtype or output.dtype,
+        dtype="float32",
         shape=output.tile_shape(),
         origin=f"model {model_id}",
     )

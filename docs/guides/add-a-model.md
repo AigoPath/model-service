@@ -50,13 +50,6 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   at; get it right, because pipelines read the slide level closest to it.
   A model names no other model, so any step that gives this value can come
   before it.
-- A size of `shape` that varies from item to item is written `null` (or a
-  name), and `max_shape` then gives the largest size of each such axis, e.g.
-  `shape: [null, 1280]` with `max_shape: [4096, 1280]`; the file is refused
-  without it. The runtime must take variable shapes: `timm` does, `onnx` does
-  unless `tensorrt: true`, which needs every size fixed. The host runs such an
-  input alone, in a worker thread, and refuses one above `max_shape`; raw
-  callers send the shape in `x-input-shape` ([raw inference](../available-models.md)).
 - `output` is `{type: scores, shape: [channels, height, width]}` for a score
   map per tile (`[1, 1, 1]` is one score), or `{type: embedding, summaries:
   [...]}` for an encoder; an embedding may add `shape`, `[dim]` for one summary
@@ -114,7 +107,7 @@ and lists every mistake in one run. Each error names the file, the YAML path,
 what's wrong, what would fit and how to fix it:
 
 ```text
-catalog/models/my-classifier.yaml:runtime.thread: unknown option `thread`. Options of `onnx`: fp16, optimization_level, output_dtype, tensorrt, threads, workspace_gib. Hint: did you mean `threads`?
+catalog/models/my-classifier.yaml:runtime.thread: unknown option `thread`. Options of `onnx`: fp16, optimization_level, tensorrt, threads, workspace_gib. Hint: did you mean `threads`?
 ```
 
 Then regenerate the reference docs, which list your model, and commit them

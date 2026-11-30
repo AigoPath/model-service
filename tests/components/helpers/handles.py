@@ -44,15 +44,15 @@ def prostate_classifier_1(tile: np.ndarray) -> np.ndarray:
 
 
 def episeg_1(tile: np.ndarray) -> np.ndarray:
-    """A score per pixel: its red value over 255, in float16 as the model's file says.
+    """A score per pixel: its red value over 255.
 
     Args:
         tile: uint8 `(3, 1024, 1024)`.
 
     Returns:
-        float16 `(1, 1024, 1024)` in [0, 1].
+        float32 `(1, 1024, 1024)` in [0, 1].
     """
-    return (tile[0].astype(np.float32) / 255).astype(np.float16)[None]
+    return (tile[0].astype(np.float32) / 255)[None]
 
 
 def _channel_means(tile: np.ndarray, edge: int, dim: int) -> np.ndarray:

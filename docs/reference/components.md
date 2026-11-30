@@ -103,7 +103,6 @@ directory, so a changed model never reuses a stale engine.
 | `optimization_level` | integer ≥ 0, ≤ 5 | `1` | TensorRT builder optimisation level: higher builds slower and may run faster. |
 | `fp16` | boolean | `true` | Let TensorRT use FP16 kernels. |
 | `threads` | integer ≥ 1 | `1` | ONNX Runtime's intra-op threads. |
-| `output_dtype` | `float32` or `float16` | not set | Cast the graph's output to this dtype, e.g. `float16` to halve a score map; left out, the output keeps the graph's dtype. |
 
 ### `timm` (runtime)
 

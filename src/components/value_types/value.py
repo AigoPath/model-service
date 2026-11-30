@@ -18,7 +18,6 @@ from components.value_types.declaration import (
     UnsupportedFormat,
     ValueType,
 )
-from components.value_types.raw import JsonEncoding
 
 
 if TYPE_CHECKING:
@@ -89,6 +88,5 @@ def write_item(path: Path, item: Items) -> None:
 VALUE_TYPE = ValueType(
     description="One scalar: a bool, a number or a string.",
     format=FORMAT,
-    raw_encoding=JsonEncoding(),
     writer=write_item,
 )

@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from components import Items
-    from components.value_types.raw import RawEncoding
 
 
 class ValueTypeError(ValueError):
@@ -87,8 +86,6 @@ class ValueType:
         description: One sentence on what the data is.
         format: The data format a value of this type is stored in, or None
             if it has no file form.
-        raw_encoding: How the raw inference route reads and writes it, or
-            None if it never goes over that route.
         writer: Writes one item of this type in its `format`, or None if a
             pipeline never ends in it.
         name: The name `Value.type` carries, e.g. `scores`: the name of the
@@ -99,7 +96,6 @@ class ValueType:
 
     description: str
     format: Format | None = None
-    raw_encoding: RawEncoding | None = None
     writer: Callable[[Path, Items], None] | None = None
     name: str = field(default="", compare=False)
     module: str = field(default="", compare=False)

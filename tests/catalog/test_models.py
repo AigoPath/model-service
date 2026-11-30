@@ -159,5 +159,5 @@ def test_an_unknown_nested_key_is_named_by_its_full_path(root: Path) -> None:
         "catalog/models/m1.yaml:batching.wait: unknown key `batching.wait`. "
         "Keys of batching: max_size, wait_s. Hint: did you mean `wait_s`?",
         "catalog/models/m1.yaml:output.shpe: unknown key `output.shpe`. Keys of "
-        "output: dtype, range, shape, type. Hint: did you mean `shape`?",
+        "output: range, shape, type. Hint: did you mean `shape`?",
     ]

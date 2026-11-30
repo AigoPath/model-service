@@ -1,26 +1,24 @@
-"""The raw-inference route: an LZ4 body in, a reply in the output type's format out.
+"""The raw-inference route: one input straight to a model, one output back.
 
-Both ends come from the value types, with no per-model code:
+One contract for every model:
 
-- the body is read by the input type's `RawEncoding`: an image is
-  `(height, width, 3)` (channels last), any other input is its bytes in its
-  dtype and shape. A body that decompresses to more than the declared
-  input's size is refused while it is being decompressed;
-- the reply is written by the output type's `RawEncoding`: one score as a
-  JSON float, a score map as LZ4 bytes, an embedding as LZ4 bytes with
-  `x-output-shape`. For an embedding, `x-output-dtype` casts the features
-  (float32 by default).
+- request: one LZ4 frame of the input's bytes in the declared `input.dtype`
+  and `input.shape`, C order (an image is channels first, `(3, height,
+  width)`), with that shape in `x-input-shape`, e.g. `3,512,512`. A missing
+  or unreadable header is a 400; a header that differs from the declared
+  shape, or a body that is not a whole frame of exactly that many bytes, is
+  a 422. Decompression stops past the declared size;
+- reply: `application/octet-stream`, one LZ4 frame of the output's float32
+  bytes, C order, with its shape in `x-output-shape`, e.g. `1,1,1`.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
-
-from components.value_types import RawEncoding, RawReply, get
-from model_service.model_host.guards import ModelInputError
 
 
 if TYPE_CHECKING:
@@ -30,7 +28,42 @@ if TYPE_CHECKING:
 
     type Infer = Callable[[np.ndarray], Awaitable[np.ndarray]]
 
-__all__ = ["RawReply", "raw_reply"]
+INPUT_SHAPE = "x-input-shape"
+OUTPUT_SHAPE = "x-output-shape"
+
+
+class RawRequestError(ValueError):
+    """A raw request the route refuses.
+
+    Attributes:
+        status: The HTTP status to answer with.
+    """
+
+    def __init__(self, status: int, message: str) -> None:
+        """Hold the status and a message safe to show the caller.
+
+        Args:
+            status: 400 for a malformed request, 422 for one the model
+                does not take.
+            message: What is wrong, naming nothing the caller sent.
+        """
+        super().__init__(message)
+        self.status = status
+
+
+@dataclass(frozen=True)
+class RawReply:
+    """An HTTP reply of the raw-inference route.
+
+    Attributes:
+        content: The LZ4 frame of the output's float32 bytes.
+        headers: `x-output-shape`.
+        media_type: Always `application/octet-stream`.
+    """
+
+    content: bytes
+    headers: dict[str, str]
+    media_type: ClassVar[str] = "application/octet-stream"
 
 
 async def raw_reply(
@@ -42,90 +75,79 @@ async def raw_reply(
         model: The model.
         body: The LZ4-compressed input.
         headers: The request headers, lowercase names.
-        infer: Infers one value (e.g. a CHW tile), `post:` included.
+        infer: Infers one value (e.g. a CHW tile), `post:` included; its
+            output is float32.
 
     Returns:
         The reply.
 
     Raises:
-        ModelInputError: For a body that is not a whole LZ4 frame or does
-            not decompress to the declared input.
+        RawRequestError: For a missing or wrong `x-input-shape`, or a body
+            that is not a whole LZ4 frame of the declared input.
     """
+    import lz4.frame
+
+    _check_shape(model, headers.get(INPUT_SHAPE))
     data = await asyncio.to_thread(_decompress, model, body)
-    value = _read(model, data)
-    encoding = _encoding(model.output.type)
-    return encoding.reply(await infer(value), headers)
+    value = np.frombuffer(data, dtype=model.input.dtype).reshape(model.input.shape)
+    output = await infer(value)
+    return RawReply(
+        lz4.frame.compress(np.ascontiguousarray(output).tobytes()),
+        {OUTPUT_SHAPE: ",".join(map(str, output.shape))},
+    )
 
 
-def _encoding(type_name: str) -> RawEncoding:
-    """The raw encoding of a value type.
+def _check_shape(model: Model, header: str | None) -> None:
+    """Refuse a request whose `x-input-shape` is not the declared input shape.
 
     Args:
-        type_name: The type's name.
-
-    Returns:
-        Its encoding.
+        model: The model.
+        header: The header's value, if sent.
 
     Raises:
-        ModelInputError: If the type never crosses the raw route.
+        RawRequestError: 400 if the header is missing or not comma-separated
+            integers, 422 if it differs from the declared shape.
     """
-    encoding = get(type_name).raw_encoding
-    if encoding is None:
-        raise ModelInputError(f"{type_name} values do not go over the raw route")
-    return encoding
+    if header is None:
+        raise RawRequestError(400, f"{INPUT_SHAPE} is required")
+    try:
+        shape = tuple(int(size) for size in header.split(","))
+    except ValueError as error:
+        raise RawRequestError(
+            400, f"{INPUT_SHAPE} must be comma-separated integers"
+        ) from error
+    if shape != model.input.shape:
+        raise RawRequestError(
+            422, f"{INPUT_SHAPE} must equal the model's declared input shape"
+        )
 
 
 def _decompress(model: Model, body: bytes) -> bytes:
-    """Decompress a body, stopping at the size of the input.
+    """Decompress a body, stopping past the size of the input.
 
     Args:
         model: The model.
         body: The LZ4-compressed input.
 
     Returns:
-        The input's bytes.
+        The input's bytes, exactly as many as the declared input holds.
 
     Raises:
-        ModelInputError: If the body is not a whole LZ4 frame, or holds more
-            bytes than the declared input.
+        RawRequestError: 422 if the body is not a whole LZ4 frame of exactly
+            the declared input's size.
     """
     import lz4.frame
 
     declared = model.input
-    largest = np.dtype(declared.dtype).itemsize * int(np.prod(declared.shape))
+    size = np.dtype(declared.dtype).itemsize * int(np.prod(declared.shape))
+    refused = RawRequestError(
+        422, "the body must be one LZ4 frame of the declared input"
+    )
     decompressor = lz4.frame.LZ4FrameDecompressor()
     try:
-        data = decompressor.decompress(body, max_length=largest + 1)
+        data = decompressor.decompress(body, max_length=size + 1)
     except RuntimeError as error:
-        raise ModelInputError(f"{model.id}: the body is not an LZ4 frame") from error
-    if len(data) > largest:
-        raise ModelInputError(
-            f"{model.id}: the body decompresses to more than {largest} bytes, "
-            "the largest input it takes"
-        )
-    if not decompressor.eof:
-        raise ModelInputError(f"{model.id}: the body is an incomplete LZ4 frame")
+        raise refused from error
+    if len(data) != size or not decompressor.eof:
+        raise refused
     return data
-
-
-def _read(model: Model, data: bytes) -> np.ndarray:
-    """Read a decompressed body as the model's input.
-
-    Args:
-        model: The model.
-        data: The body.
-
-    Returns:
-        The input, as the model declares it.
-
-    Raises:
-        ModelInputError: If the body does not fit the shape.
-    """
-    declared = model.input
-    try:
-        return _encoding(declared.type).decode(data, declared.dtype, declared.shape)
-    except ValueError as error:
-        raise ModelInputError(
-            f"{model.id}: the body holds {len(data)} bytes, which do not fit "
-            f"{declared.dtype} shape {declared.shape}"
-        ) from error

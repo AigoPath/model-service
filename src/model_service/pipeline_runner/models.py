@@ -198,6 +198,6 @@ def model_call(
             The model's output, float32, as a batch of one.
         """
         (value,) = values
-        return (await infer(value))[np.newaxis].astype(np.float32, copy=False)
+        return (await infer(value))[np.newaxis]
 
     return call

@@ -62,7 +62,6 @@ def models_page(catalog: Catalog, environments: Path) -> str:
             ["Takes", code(str(model.takes))],
             ["Gives", code(str(model.gives))],
             ["Output", model.output.describe()],
-            ["Raw reply", model.output.describe_reply()],
             [
                 "Batching",
                 f"up to {model.batching.max_size} tiles, waiting "

@@ -17,7 +17,6 @@ outputs stay there (copy them next to the raw references, then `--manifest`):
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -109,23 +108,22 @@ def call_raw(
     Args:
         client: Client with the Serve base URL.
         case: The model.
-        tile: The RGB tile.
+        tile: The RGB tile, `(size, size, 3)`.
 
     Returns:
-        The decoded reply.
+        The float32 output in the shape `x-output-shape` gives.
     """
     import lz4.frame
 
+    pixels = np.ascontiguousarray(tile.transpose(2, 0, 1))
     response = client.post(
-        f"/{case.model}/", content=lz4.frame.compress(tile.tobytes())
+        f"/{case.model}/",
+        content=lz4.frame.compress(pixels.tobytes()),
+        headers={"x-input-shape": ",".join(map(str, pixels.shape))},
     )
     response.raise_for_status()
-    if case.kind == "score":
-        return np.asarray(response.json(), dtype=np.float64)
+    shape = tuple(int(size) for size in response.headers["x-output-shape"].split(","))
     data = lz4.frame.decompress(response.content)
-    if case.kind == "score_map":
-        return np.frombuffer(data, dtype=case.dtype).copy()
-    shape = ast.literal_eval(response.headers["x-output-shape"])
     return np.frombuffer(data, dtype=np.float32).reshape(shape).copy()
 
 

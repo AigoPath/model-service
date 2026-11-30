@@ -114,11 +114,11 @@ def check_output(model: Model, output: np.ndarray) -> np.ndarray:
         output = declared.conform(output)
     except OutputMismatch as error:
         raise _error(model, error.returned, error.hint) from error
-    if output.dtype != np.dtype(declared.dtype):
+    if output.dtype != np.float32:
         raise _error(
             model,
-            f"{output.dtype}, declared {declared.dtype}",
-            "fix `output.dtype`",
+            f"{output.dtype}, but every model output is float32",
+            "cast the output to float32 in the runtime or a `post:` step",
         )
     if not np.isfinite(output).all():
         raise _error(

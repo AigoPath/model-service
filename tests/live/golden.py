@@ -3,7 +3,8 @@
 A reference set is a directory:
 
 - `raw/<model>/tiles.npy`: the uint8 RGB tiles sent, shaped (n, size, size, 3);
-- `raw/<model>/replies.npz`: each reply decoded to an array, keyed `tile_<i>`;
+- `raw/<model>/replies.npz`: each reply decoded to an array, keyed `tile_<i>`
+  (see `compare_reply` for the shapes older sets hold);
 - `raw/<model>/case.json`: the slides, levels and positions the tiles came from;
 - `runs/<pipeline>/<slide>.<ext>`: the output of one synchronous run per slide.
 
@@ -36,18 +37,16 @@ class RawCase:
 
     Attributes:
         model: The model's ID, also its route prefix.
-        kind: How its reply is decoded: a JSON float, an LZ4 score map or an
-            LZ4 embedding with a shape header.
+        kind: How its reply is compared: scores by absolute difference, an
+            embedding by cosine similarity.
         tile_size: Edge of the square RGB tile it takes.
         mpp: Microns per pixel the tiles are read at.
-        dtype: The score map's element type (score maps only).
     """
 
     model: str
     kind: ReplyKind
     tile_size: int
     mpp: float
-    dtype: str = "float32"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +66,7 @@ RAW_CASES = {
     case.model: case
     for case in (
         RawCase("prostate-classifier-1", "score", 512, 0.468),
-        RawCase("episeg-1", "score_map", 1024, 0.468, dtype="float16"),
+        RawCase("episeg-1", "score_map", 1024, 0.468),
         RawCase("virchow2", "embedding", 224, 0.5),
         RawCase("prov-gigapath", "embedding", 224, 0.5),
     )
@@ -167,16 +166,22 @@ def compare_reply(
 ) -> str | None:
     """Compare one decoded raw reply with its reference.
 
+    References recorded before every reply became float32 in the shape
+    `x-output-shape` gives (a JSON score, a flat float16 map, a vector for
+    one summary) hold the same values in another shape and dtype, so the
+    reference takes the reply's shape when it holds as many values.
+
     Args:
-        kind: How the reply was decoded.
-        actual: The reply now.
+        kind: How the reply is compared.
+        actual: The reply now, float32.
         expected: The recorded reply.
 
     Returns:
         Why they differ, or None when they match within the live tolerances.
     """
-    if actual.shape != expected.shape:
+    if actual.size != expected.size:
         return f"shape {actual.shape} != {expected.shape}"
+    expected = expected.astype(np.float32).reshape(actual.shape)
     if kind == "embedding":
         similarity = float(cosine_rows(actual[None], expected[None])[0])
         if similarity < MIN_COSINE:

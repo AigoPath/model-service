@@ -31,17 +31,14 @@ from components.value_types.declaration import (
     UnsupportedFormat,
     ValueType,
 )
-from components.value_types.raw import JsonEncoding, RawEncoding
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
 
     from numpy.typing import NDArray
 
     from components import Items
-    from components.value_types.raw import RawReply
 
 
 FORMAT = Format(
@@ -130,24 +127,6 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> ScoreGrid:
         )
 
 
-class ScoresEncoding(RawEncoding):
-    """One score per tile as a JSON float, a score map as LZ4 bytes."""
-
-    def reply(self, output: np.ndarray, headers: Mapping[str, str]) -> RawReply:
-        """Write a single score as JSON, a map as its compressed bytes.
-
-        Args:
-            output: One tile's scores, `(channels, height, width)`.
-            headers: The request headers, lowercase names.
-
-        Returns:
-            The reply.
-        """
-        if output.size == 1:
-            return JsonEncoding().reply(output, headers)
-        return super().reply(output, headers)
-
-
 def write_item(path: Path, item: Items) -> None:
     """Write a score map as a `score_grid` file.
 
@@ -180,6 +159,5 @@ VALUE_TYPE = ValueType(
         "also has a `scored` mask of the cells any tile covered."
     ),
     format=FORMAT,
-    raw_encoding=ScoresEncoding(),
     writer=write_item,
 )

@@ -6,7 +6,6 @@ Built from a declaration, on stand-in ONNX graphs.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import math
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -19,6 +18,7 @@ from components import Loader, Runtime, Step, Value
 from model_service.catalog.models import resolve_model
 from model_service.model_host.guards import ModelInputError, ModelOutputError
 from model_service.model_host.host import ModelHost
+from model_service.model_host.replies import RawRequestError
 from model_service.registry import Registry, default_registry
 from tests.support import onnx_graphs
 
@@ -72,6 +72,15 @@ class Logits(Runtime):
         return lambda tiles: np.zeros((len(tiles), 3), np.float32)
 
 
+class Wide(Runtime):
+    """Test runtime: one float64 score per tile."""
+
+    name = "wide"
+
+    def load(self, path: Path, context: RuntimeContext) -> BatchFunction:
+        return lambda tiles: np.full((len(tiles), 1), 0.5, np.float64)
+
+
 class FirstClass(Step):
     """Test step: the first class of a `(classes, 1, 1)` score map."""
 
@@ -83,7 +92,7 @@ class FirstClass(Step):
         return values[:, :1]
 
 
-COMPONENTS = [*default_registry(), Recording, Downloading, Logits, FirstClass]
+COMPONENTS = [*default_registry(), Recording, Downloading, Logits, Wide, FirstClass]
 REGISTRY = Registry({(c.kind, c.name): c for c in COMPONENTS})
 
 
@@ -221,46 +230,61 @@ def test_a_runtime_without_tensorrt_builds_without_a_warning(
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
-def raw(served: ModelHost, tile: np.ndarray, **headers: str) -> Any:
-    body = lz4.frame.compress(np.ascontiguousarray(tile.transpose(1, 2, 0)))
+def raw(served: ModelHost, body: bytes, headers: dict[str, str]) -> Any:
     return run(served, lambda s: s.raw(body, headers))
 
 
-def test_a_single_score_replies_as_a_json_float(tmp_path: Path) -> None:
-    # A black tile scores sigmoid(-12), small enough to print with an exponent.
-    graph = onnx_graphs.scores(tmp_path / "m.onnx", shift=-12)
-    black, gray = np.zeros((3, TILE, TILE), np.uint8), tiles(1)[0]
-
-    replies = [raw(host(declaration(graph), tmp_path), t) for t in (black, gray)]
-
-    assert [r.media_type for r in replies] == ["application/json"] * 2
-    # ONNX Runtime's float32 sigmoid is an approximation, coarse this far out.
-    np.testing.assert_allclose(
-        [json.loads(r.content) for r in replies],
-        [1 / (1 + math.exp(12)), 1 / (1 + math.exp(-(8 * gray.mean() / 255 - 12)))],
-        rtol=1e-2,
-    )
+def tile_request(tile: np.ndarray) -> tuple[bytes, dict[str, str]]:
+    shape = ",".join(map(str, tile.shape))
+    return lz4.frame.compress(np.ascontiguousarray(tile)), {"x-input-shape": shape}
 
 
-def test_the_onnx_runtime_casts_its_output_to_the_asked_dtype(
+def test_a_raw_reply_is_the_float32_output_as_lz4_with_its_shape(
     tmp_path: Path,
 ) -> None:
-    graph = onnx_graphs.scores(tmp_path / "m.onnx", per_pixel=True)
-    output = {
-        "type": "scores",
-        "shape": [1, TILE, TILE],
-        "dtype": "float16",
-    }
-    document = declaration(
-        graph, runtime={"use": "onnx", "output_dtype": "float16"}, output=output
-    )
+    graph = onnx_graphs.scores(tmp_path / "m.onnx")
     tile = tiles(1)[0]
+    served = host(declaration(graph), tmp_path)
 
-    scores = run(host(document, tmp_path), lambda s: s.infer(tile))
+    reply = raw(served, *tile_request(tile))
 
-    expected = 1 / (1 + np.exp(-(8 * tile.mean(axis=0) / 255 - 4)))
-    assert scores.dtype == np.float16
-    np.testing.assert_allclose(scores, [expected], rtol=1e-3)
+    scores = np.frombuffer(lz4.frame.decompress(reply.content), np.float32)
+    assert reply.media_type == "application/octet-stream"
+    assert reply.headers == {"x-output-shape": "1,1,1"}
+    np.testing.assert_array_equal(scores, run(served, lambda s: s.infer(tile)).ravel())
+
+
+@pytest.mark.parametrize(
+    ("headers", "body", "status"),
+    [
+        ({}, None, 400),
+        ({"x-input-shape": "(3, 8, 8)"}, None, 400),
+        ({"x-input-shape": "3,8,4"}, None, 422),
+        ({"x-input-shape": "8,8,3"}, None, 422),
+        ({"x-input-shape": "3,8,8"}, b"not lz4", 422),
+        ({"x-input-shape": "3,8,8"}, lz4.frame.compress(bytes(3 * 8 * 7)), 422),
+        ({"x-input-shape": "3,8,8"}, lz4.frame.compress(bytes(3 * 8 * 9)), 422),
+    ],
+    ids=[
+        "no shape",
+        "a shape that is no list of integers",
+        "another shape",
+        "channels last",
+        "no LZ4 frame",
+        "too few bytes",
+        "too many bytes",
+    ],
+)
+def test_a_raw_request_that_is_not_the_declared_input_is_refused(
+    tmp_path: Path, headers: dict[str, str], body: bytes | None, status: int
+) -> None:
+    served = host(declaration(onnx_graphs.scores(tmp_path / "m.onnx")), tmp_path)
+    sent = body if body is not None else tile_request(tiles(1)[0])[0]
+
+    with pytest.raises(RawRequestError) as raised:
+        raw(served, sent, headers)
+
+    assert raised.value.status == status
 
 
 @pytest.mark.parametrize(
@@ -282,9 +306,8 @@ def test_the_onnx_runtime_casts_its_output_to_the_asked_dtype(
             {"shape": [1, 2, 2]},
             r"returned \(1,\) scores per tile, declared \(1, 2, 2\)",
         ),
-        ({}, {"dtype": "float16"}, "returned float32, declared float16"),
     ],
-    ids=["logits", "infinite", "shape", "dtype"],
+    ids=["logits", "infinite", "shape"],
 )
 def test_an_output_that_breaks_its_declaration_fails_the_request(
     tmp_path: Path, graph: dict[str, Any], output: dict[str, Any], error: str
@@ -293,6 +316,15 @@ def test_an_output_that_breaks_its_declaration_fails_the_request(
     document["output"] = document["output"] | output
 
     with pytest.raises(ModelOutputError, match=f"^m1 {error}"):
+        run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
+
+
+def test_an_output_that_is_not_float32_fails_the_request(tmp_path: Path) -> None:
+    document = declaration(tmp_path / "unused", runtime={"use": "wide"})
+
+    with pytest.raises(
+        ModelOutputError, match=r"^m1 returned float64, but every model output"
+    ):
         run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
 
 
@@ -381,7 +413,7 @@ def test_a_heads_raw_request_is_its_value(tmp_path: Path) -> None:
     features = np.array([2.0, 7.0, 0.0], np.float32)
     served = head(tmp_path)
 
-    reply = run(served, lambda s: s.raw(lz4.frame.compress(features.tobytes()), {}))
+    reply = raw(served, *tile_request(features))
 
     scores = np.frombuffer(lz4.frame.decompress(reply.content), np.float32)
     np.testing.assert_allclose(scores, run(served, lambda s: s.infer(features)).ravel())

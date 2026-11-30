@@ -9,18 +9,19 @@ wrapper only adapts Serve to `ModelHost`:
   `user_config` change;
 - handle methods: `infer(value)` and `describe()`;
 - `GET /describe`: the same `describe()` reply, for people and scripts;
-- `POST /`: the raw-inference route, replying in the output kind's format.
+- `POST /`: the raw-inference route (`replies.py` holds its contract).
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from ray import serve
 
 from model_service.model_host.deployment import DEPLOYMENT_NAME, host_config
 from model_service.model_host.host import ModelHost
+from model_service.model_host.replies import RawRequestError
 
 
 if TYPE_CHECKING:
@@ -74,12 +75,19 @@ class ModelDeployment:
         """The raw-inference route.
 
         Args:
-            request: An LZ4-compressed input, e.g. a uint8 tile `(height, width, 3)`.
+            request: An LZ4-compressed input, e.g. a uint8 tile `(3, 512, 512)`,
+                with its shape in `x-input-shape`.
 
         Returns:
-            The reply in the declared output's format.
+            The LZ4-compressed float32 output, its shape in `x-output-shape`.
+
+        Raises:
+            HTTPException: 400 or 422 for a request the route refuses.
         """
-        reply = await self.host.raw(await request.body(), request.headers)
+        try:
+            reply = await self.host.raw(await request.body(), request.headers)
+        except RawRequestError as error:
+            raise HTTPException(error.status, str(error)) from error
         return Response(
             content=reply.content, media_type=reply.media_type, headers=reply.headers
         )

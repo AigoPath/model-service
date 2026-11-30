@@ -115,13 +115,6 @@
           "default": null,
           "description": "A tile's shape: `[dim]` for one summary, else `[summaries, dim]`; `null` for the vector length if unknown. Left out, the length is unknown.",
           "title": "Shape"
-        },
-        "dtype": {
-          "const": "float32",
-          "default": "float32",
-          "description": "`float32`.",
-          "title": "Dtype",
-          "type": "string"
         }
       },
       "title": "EmbeddingOutput",
@@ -253,16 +246,6 @@
           ],
           "title": "Shape",
           "type": "array"
-        },
-        "dtype": {
-          "default": "float32",
-          "description": "The scores' dtype: `float32` or `float16`.",
-          "enum": [
-            "float32",
-            "float16"
-          ],
-          "title": "Dtype",
-          "type": "string"
         },
         "range": {
           "anyOf": [
@@ -533,23 +516,6 @@
           "minimum": 1,
           "title": "Threads",
           "type": "integer"
-        },
-        "output_dtype": {
-          "anyOf": [
-            {
-              "enum": [
-                "float32",
-                "float16"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Cast the graph's output to this dtype, e.g. `float16` to halve a score map; left out, the output keeps the graph's dtype.",
-          "title": "Output Dtype"
         },
         "use": {
           "const": "onnx",

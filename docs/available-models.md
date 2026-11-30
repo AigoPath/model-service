@@ -7,42 +7,19 @@ inside the cluster). The control plane doesn't proxy these calls; use a
 models a deployment serves is in `GET /v1/models` on the control plane, and
 [Models](reference/models.md) lists the ones in `catalog/`.
 
-## Request
+## Request and reply
 
-The body is one input, compressed with LZ4's frame format. The declared
-`input.type` says how it is laid out, and `GET /v1/models/<id>` returns the
-declaration under `declaration.input`:
+Every model takes one LZ4 frame of its input's bytes in the declared
+`input.dtype` and `input.shape` (C order, an image channels first), with that
+shape in `x-input-shape` (e.g. `3,512,512`), and answers with one LZ4 frame of
+its float32 output as `application/octet-stream`, with the output's shape in
+`x-output-shape` (e.g. `1,1,1`). `GET /v1/models/<id>` returns the declaration
+under `declaration.input` and `declaration.output`.
 
-- an `image` (a tile model) is uint8 RGB in `(height, width, 3)` order
-  (channels last); the size is `input.shape`, `[3, height, width]`;
-- any other type (`embedding`, `scores`, `table`) is the array's bytes in
-  `input.dtype`, C order, in `input.shape`.
-
-One unknown size in `input.shape` is inferred from the body's length. A model
-with several, or one that wants to be explicit, takes the whole shape as the
-model declares it (channels first, even for an image) in `x-input-shape`,
-e.g. `x-input-shape: (3, 480, 640)`. The header must keep every size the file
-fixes, and no axis may exceed `input.max_shape`; a model with a variable shape
-runs such an input alone, in a worker thread, so it never waits for a batch.
-
-## Reply
-
-The format follows from the value type of the model's `output:` (each type
-reads and writes its own bodies in `src/model_service/value_types/`):
-
-| `output:` | Reply |
-| --- | --- |
-| `scores` of shape `[1, 1, 1]` (`prostate-classifier-1`) | The score as a JSON float. |
-| `scores` with a larger map (`episeg-1`) | The scores' raw bytes in the declared `dtype`, LZ4-compressed, shaped as the declared `output.shape`. |
-| `embedding` (`virchow2`, `prov-gigapath`) | The features' raw bytes, LZ4-compressed, with their shape in the `x-output-shape` header. |
-
-An embedding request may send `x-output-dtype: float16` to cast the features
-(default `float32`). The reply is always what the model file declares: Virchow2
-returns its two pooled vectors, shape `(2, 1280)`.
-
-An input of the wrong size or above `max_shape`, or an output that breaks the declaration (wrong
-shape, NaN, a score outside the declared `range`), fails the request with the
-reason.
+A missing or malformed `x-input-shape` is a 400. A shape that differs from the
+declared one, or a body that is not one frame of exactly that input, is a 422.
+An output that breaks the declaration (wrong shape, NaN, a score outside the
+declared `range`) fails the request.
 
 ## What a replica runs
 
@@ -65,22 +42,20 @@ they are built. The call wakes a model scaled to zero, like any request.
 ## Example
 
 ```python
-import ast
-
 import httpx
 import lz4.frame
 import numpy as np
 
-tile = np.zeros((224, 224, 3), dtype=np.uint8)  # virchow2 takes 224 px tiles
+tile = np.zeros((3, 224, 224), dtype=np.uint8)  # virchow2 takes 224 px tiles
 response = httpx.post(
     "http://model-service-serve-svc:8000/virchow2/",
     content=lz4.frame.compress(tile.tobytes()),
-    headers={"x-output-dtype": "float16"},
+    headers={"x-input-shape": ",".join(map(str, tile.shape))},
     timeout=600,
 )
 response.raise_for_status()
-shape = ast.literal_eval(response.headers["x-output-shape"])
-features = np.frombuffer(lz4.frame.decompress(response.content), np.float16).reshape(shape)
+shape = tuple(int(size) for size in response.headers["x-output-shape"].split(","))
+features = np.frombuffer(lz4.frame.decompress(response.content), np.float32).reshape(shape)
 print(features.shape)  # (2, 1280): the class token and the patch mean
 ```
 

@@ -46,8 +46,9 @@ class ScoresOutput(Block):
     Attributes:
         type: `scores`.
         shape: `[channels, height, width]`; `[1, 1, 1]` is one score per tile.
-        dtype: The scores' NumPy dtype.
         range: The interval every score must lie in, if declared.
+
+    Every model output is float32.
     """
 
     type: Literal["scores"] = Field(description="`scores` or `embedding`.")
@@ -60,9 +61,6 @@ class ScoresOutput(Block):
             "`[channels, height, width]` of a tile's scores; `[1, 1, 1]` is one "
             "score per tile."
         ),
-    )
-    dtype: Literal["float32", "float16"] = Field(
-        "float32", description="The scores' dtype: `float32` or `float16`."
     )
     range: tuple[float, float] | None = Field(
         None,
@@ -85,11 +83,6 @@ class ScoresOutput(Block):
         if self.range is not None and self.range[0] > self.range[1]:
             raise ValueError("range must be [low, high] with low <= high")
         return self
-
-    @property
-    def one_per_tile(self) -> bool:
-        """Whether a tile gets a single score, not a map."""
-        return math.prod(self.shape) == 1
 
     def tile_shape(self) -> tuple[int | None, ...]:
         """The shape of one tile's scores.
@@ -169,17 +162,7 @@ class ScoresOutput(Block):
         """
         shape = ", ".join(map(str, self.shape))
         limits = f", in [{self.range[0]:g}, {self.range[1]:g}]" if self.range else ""
-        return f"scores, {self.dtype} ({shape}) per tile{limits}"
-
-    def describe_reply(self) -> str:
-        """What the raw-inference route replies, in words.
-
-        Returns:
-            The reply format.
-        """
-        if self.one_per_tile:
-            return "the score as a JSON float"
-        return f"LZ4-compressed {self.dtype} bytes"
+        return f"scores, float32 ({shape}) per tile{limits}"
 
 
 class EmbeddingOutput(Block):
@@ -190,7 +173,6 @@ class EmbeddingOutput(Block):
         summaries: The summary names; one vector each, in this order.
         shape: One tile's shape, `[dim]` for one summary, else
             `[summaries, dim]`; the vector length may be `null`.
-        dtype: The features' NumPy dtype.
     """
 
     type: Literal["embedding"] = Field(description="`scores` or `embedding`.")
@@ -209,7 +191,6 @@ class EmbeddingOutput(Block):
             "unknown."
         ),
     )
-    dtype: Literal["float32"] = Field("float32", description="`float32`.")
 
     @model_validator(mode="after")
     def _one_vector_per_summary(self) -> EmbeddingOutput:
@@ -298,15 +279,7 @@ class EmbeddingOutput(Block):
         Returns:
             Type, dtype and summaries.
         """
-        return f"embedding, {self.dtype}: {', '.join(self.summaries)}"
-
-    def describe_reply(self) -> str:
-        """What the raw-inference route replies, in words.
-
-        Returns:
-            The reply format.
-        """
-        return "LZ4-compressed features with an `x-output-shape` header"
+        return f"embedding, float32: {', '.join(self.summaries)}"
 
 
 type Output = Annotated[ScoresOutput | EmbeddingOutput, Field(discriminator="type")]

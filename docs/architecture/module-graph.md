@@ -99,8 +99,8 @@ A few arrows cross into packages of another process at module level only:
   inside their methods only, so the control plane never loads OpenSlide;
 - `pipeline_runner` imports `model.guards` to check each model's
   output against its declaration;
-- `model_host.replies` reads and writes raw bodies through the value types
-  (`value_types.get(...).raw_encoding`), so it imports no step.
+- `model_host.replies` holds the raw route's one contract for every model,
+  so it imports no step and no value type.
 
 Between the two top-level packages, `components._kinds` imports nothing from
 `model_service` at run time (`tests/test_process_boundaries.py` checks it).

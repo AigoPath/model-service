@@ -18,7 +18,7 @@ import json
 import shutil
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -115,12 +115,10 @@ class Case:
     Attributes:
         name: The fixture folder's name.
         model: The model document.
-        headers: The request headers.
     """
 
     name: str
     model: dict[str, Any]
-    headers: dict[str, str] = field(default_factory=dict)
 
 
 EMBEDDING = document(
@@ -138,30 +136,30 @@ CASES = (
         ),
     ),
     Case("embedding", EMBEDDING),
-    Case("embedding_float16", EMBEDDING, {"x-output-dtype": "float16"}),
 )
 
 
 def tile() -> np.ndarray:
-    """The tile every case sends: seeded noise, channels last.
+    """The tile every case sends: seeded noise, channels first.
 
     Returns:
-        uint8 `(TILE, TILE, 3)`.
+        uint8 `(3, TILE, TILE)`.
     """
     rng = np.random.default_rng(20261128)
-    return rng.integers(0, 256, (TILE, TILE, 3), dtype=np.uint8)
+    return rng.integers(0, 256, (3, TILE, TILE), dtype=np.uint8)
 
 
-def request(pixels: np.ndarray) -> bytes:
-    """The body a client posts for a tile.
+def request(pixels: np.ndarray) -> tuple[bytes, dict[str, str]]:
+    """The body and headers a client posts for a tile.
 
     Args:
-        pixels: `(height, width, 3)`.
+        pixels: `(3, height, width)`.
 
     Returns:
-        The LZ4-compressed pixels.
+        The LZ4-compressed pixels and their shape in `x-input-shape`.
     """
-    return lz4.frame.compress(np.ascontiguousarray(pixels))
+    shape = ",".join(map(str, pixels.shape))
+    return lz4.frame.compress(np.ascontiguousarray(pixels)), {"x-input-shape": shape}
 
 
 def reply(case: Case, pixels: np.ndarray) -> RawReply:
@@ -169,7 +167,7 @@ def reply(case: Case, pixels: np.ndarray) -> RawReply:
 
     Args:
         case: The case.
-        pixels: The tile, `(height, width, 3)`.
+        pixels: The tile, `(3, height, width)`.
 
     Returns:
         The host's reply.
@@ -177,7 +175,7 @@ def reply(case: Case, pixels: np.ndarray) -> RawReply:
     with tempfile.TemporaryDirectory() as cache:
         model = resolve_model("m1", case.model, REGISTRY)
         host = ModelHost(model, cache_root=Path(cache))
-        return asyncio.run(host.raw(request(pixels), case.headers))
+        return asyncio.run(host.raw(*request(pixels)))
 
 
 def store(case: Case) -> None:
