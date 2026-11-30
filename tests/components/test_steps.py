@@ -14,6 +14,7 @@ import pytest
 
 from components.steps.center_crop import CenterCrop
 from components.steps.normalize import Normalize
+from components.steps.one_summary import OneSummary
 from components.steps.resize import Resize
 from components.steps.sigmoid import Sigmoid
 from components.steps.softmax import Softmax
@@ -64,6 +65,14 @@ def test_softmax_spans_every_value_of_a_row() -> None:
     out = run_component(Softmax, logits)
 
     np.testing.assert_allclose(out, np.full((1, 4, 1, 1), 0.25))
+
+
+def test_one_summary_gives_each_vector_a_summaries_axis() -> None:
+    vectors = np.arange(6, dtype=np.float32).reshape(2, 3)
+
+    out = run_component(OneSummary, vectors)
+
+    np.testing.assert_array_equal(out, vectors[:, np.newaxis])
 
 
 def test_sigmoid_maps_each_logit_on_its_own() -> None:

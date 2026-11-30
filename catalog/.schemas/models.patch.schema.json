@@ -83,7 +83,7 @@
           "type": "string"
         },
         "summaries": {
-          "description": "Summary names, one vector each, e.g. `[global, local_mean]`; with one summary a tile's output is one vector.",
+          "description": "Summary names, one vector each, e.g. `[global, local_mean]`.",
           "items": {
             "minLength": 1,
             "type": "string"
@@ -95,17 +95,25 @@
         "shape": {
           "anyOf": [
             {
-              "items": {
-                "anyOf": [
-                  {
-                    "exclusiveMinimum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "exclusiveMinimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
               "type": "array"
             },
             {
@@ -113,7 +121,7 @@
             }
           ],
           "default": null,
-          "description": "A tile's shape: `[dim]` for one summary, else `[summaries, dim]`; `null` for the vector length if unknown. Left out, the length is unknown.",
+          "description": "A tile's shape, `[summaries, dim]`; `null` for the vector length if unknown. Left out, the length is unknown.",
           "title": "Shape"
         }
       },
@@ -696,6 +704,20 @@
       "title": "normalize (step)",
       "type": "object"
     },
+    "step_one_summary": {
+      "additionalProperties": false,
+      "description": "Gives a model's vector the summaries axis an embedding has.",
+      "properties": {
+        "use": {
+          "const": "one_summary",
+          "description": "The step `one_summary`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "one_summary (step)",
+      "type": "object"
+    },
     "step_resize": {
       "additionalProperties": false,
       "description": "Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.",
@@ -801,6 +823,9 @@
             "$ref": "#/$defs/step_normalize"
           },
           {
+            "$ref": "#/$defs/step_one_summary"
+          },
+          {
             "$ref": "#/$defs/step_resize"
           },
           {
@@ -827,6 +852,9 @@
           },
           {
             "$ref": "#/$defs/step_normalize"
+          },
+          {
+            "$ref": "#/$defs/step_one_summary"
           },
           {
             "$ref": "#/$defs/step_resize"

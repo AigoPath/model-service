@@ -42,8 +42,6 @@ from components._kinds.items import (
     Key,
     Placement,
     Producer,
-    fits_summaries,
-    summary_shape,
 )
 from components._kinds.loader import Loader
 from components._kinds.options import Options
@@ -124,6 +122,4 @@ __all__ = [
     "ValidFraction",
     "Validity",
     "Value",
-    "fits_summaries",
-    "summary_shape",
 ]

@@ -6,26 +6,25 @@ A data format is a named, versioned file shape that a value type is written in. 
 
 ## `embedding_table`
 
-- **Media type:** `application/vnd.rationai.embedding-table+hdf5; version=2`
+- **Media type:** `application/vnd.rationai.embedding-table+hdf5; version=3`
 - **File suffix:** `.h5`
 - **Value type:** `table`
 - **Made by:** [`stack`](components.md#stack-gather)
 - **Published to EMPAIA by:** no publisher yet
 - **Code:** [`src/components/value_types/table.py`](../../src/components/value_types/table.py)
 
-`embedding_table` v2: one feature row per tile of a slide level.
+`embedding_table` v3: one feature row per tile of a slide level.
 
-Media type `application/vnd.rationai.embedding-table+hdf5; version=2`. An
-HDF5 file (`.h5`), whose `schema_version` attribute is 2:
+Media type `application/vnd.rationai.embedding-table+hdf5; version=3`. An
+HDF5 file (`.h5`), whose `schema_version` attribute is 3:
 
 - `coordinates`: int64 (tiles, 2), each tile's top-left corner (x, y) in
   pixels of the slide level the tiles were read at;
-- `features`: float32, row i belonging to coordinate i. With one summary a
-  row is the model's vector, (tiles, dim); with several it holds one vector
-  per summary, in `summary_names` order, (tiles, summaries, dim). A table
-  with no tile (every tile was background) is (0, 0) or (0, summaries, 0);
+- `features`: float32 (tiles, summaries, dim), row i belonging to coordinate
+  i and holding one vector per summary, in `summary_names` order. A table
+  with no tile (every tile was background) is (0, summaries, 0);
 - file attributes, the header:
-  - `schema_version`: 2;
+  - `schema_version`: 3;
   - `model_id`: the model that computed the features;
   - `summary_names`: the names of its summaries, e.g. `global`,
     `local_mean` (strings);

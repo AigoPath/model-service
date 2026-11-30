@@ -121,36 +121,6 @@ class Grid:
         )
 
 
-def summary_shape(summaries: int) -> tuple[int | None, ...]:
-    """The shape of one tile's embedding: one vector per summary.
-
-    Args:
-        summaries: How many summaries the model gives.
-
-    Returns:
-        `(dim,)` for one summary, `(summaries, dim)` for several, with `None`
-        for the vector length.
-    """
-    return (None,) if summaries == 1 else (summaries, None)
-
-
-def fits_summaries(summaries: int, shape: tuple[int | None, ...]) -> bool:
-    """Whether an embedding of this shape is one vector per summary.
-
-    Args:
-        summaries: How many summaries the model gives.
-        shape: One tile's embedding, without the batch axis.
-
-    Returns:
-        True when `shape` has the rank of `summary_shape(summaries)` and the
-        number of vectors it fixes.
-    """
-    wanted = summary_shape(summaries)
-    return len(shape) == len(wanted) and all(
-        w is None or w == got for w, got in zip(wanted, shape, strict=True)
-    )
-
-
 @dataclass(frozen=True)
 class Producer:
     """The model that made an item's data.

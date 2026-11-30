@@ -88,7 +88,7 @@ def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
                 256, 0.25, output="type: scores, shape: [1, 256, 256]"
             ),
             "grader": model_file(
-                128, 0.25, output="type: embedding, summaries: [corner], shape: [2]"
+                128, 0.25, output="type: embedding, summaries: [corner], shape: [1, 2]"
             ),
         },
     )
@@ -100,7 +100,7 @@ def test_progress_counts_every_key_of_a_stage_whose_tiles_are_all_dropped(
         tmp_path / "corners.h5",
         {
             "segmenter": FakeHandle(lambda _: np.zeros((1, 256, 256), np.float32)),
-            "grader": FakeHandle(corner),
+            "grader": FakeHandle(lambda tile: corner(tile)[np.newaxis]),
         },
         report_progress=reports.append,
     )
@@ -372,7 +372,9 @@ def test_features_that_change_shape_between_tiles_fail_the_embedding_table(
         "embeddings",
         {"m1": model_file(output="type: embedding, summaries: [tile]")},
     )
-    growing = FakeHandle(lambda _: np.ones(4 if growing.calls < 5 else 5, np.float32))
+    growing = FakeHandle(
+        lambda _: np.ones((1, 4 if growing.calls < 5 else 5), np.float32)
+    )
 
     with pytest.raises(RunFailure) as raised:
         run(resolved, {"slide": slide}, out / "embeddings.h5", {"m1": growing})

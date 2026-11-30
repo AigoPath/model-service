@@ -351,12 +351,13 @@ def test_an_embedding_of_another_length_than_declared_fails_the_request(
 ) -> None:
     document = declaration(
         onnx_graphs.scores(tmp_path / "m.onnx"),
-        output={"type": "embedding", "summaries": ["tile"], "shape": [2]},
+        output={"type": "embedding", "summaries": ["tile"], "shape": [1, 2]},
     )
 
     with pytest.raises(
         ModelOutputError,
-        match=r"^m1 returned \(1,\) features per tile, declared \(2\) for summaries",
+        match=r"^m1 returned \(1,\) features per tile, declared \(1, 2\) for "
+        r"summaries",
     ):
         run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
 

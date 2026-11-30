@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 LAYOUT_ATTRS: dict[str, Any] = {
-    "schema_version": 2,
+    "schema_version": 3,
     "model_id": "virchow2",
     "summary_names": ("global", "local_mean"),
     "coordinate_space": "slide_level",
@@ -42,7 +42,7 @@ def write_layout(
     coordinates: Any = ((0, 0), (224, 0)),
     features: Any = None,
 ) -> Path:
-    """An HDF5 file with the datasets and attributes of embedding_table v2."""
+    """An HDF5 file with the datasets and attributes of embedding_table v3."""
     if features is None:
         features = np.arange(2 * 2 * 3, dtype=np.float32).reshape(2, 2, 3)
     with h5py.File(path, "w") as file:
@@ -81,9 +81,9 @@ def test_a_file_in_the_layout_reads(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("summaries", "features"),
     [
-        (("tile",), np.array([[0.5, 1.5], [2.5, 3.5]], np.float32)),
+        (("tile",), np.array([[[0.5, 1.5]], [[2.5, 3.5]]], np.float32)),
         (("global", "local_mean"), np.ones((2, 2, 4), np.float32)),
-        (("tile",), np.empty((0, 0), np.float32)),
+        (("tile",), np.empty((0, 1, 0), np.float32)),
         (("global", "local_mean"), np.empty((0, 2, 0), np.float32)),
     ],
     ids=["one summary", "two summaries", "empty, one summary", "empty, two"],

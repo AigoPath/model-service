@@ -1,16 +1,15 @@
-"""`embedding_table` v2: one feature row per tile of a slide level.
+"""`embedding_table` v3: one feature row per tile of a slide level.
 
-Media type `application/vnd.rationai.embedding-table+hdf5; version=2`. An
-HDF5 file (`.h5`), whose `schema_version` attribute is 2:
+Media type `application/vnd.rationai.embedding-table+hdf5; version=3`. An
+HDF5 file (`.h5`), whose `schema_version` attribute is 3:
 
 - `coordinates`: int64 (tiles, 2), each tile's top-left corner (x, y) in
   pixels of the slide level the tiles were read at;
-- `features`: float32, row i belonging to coordinate i. With one summary a
-  row is the model's vector, (tiles, dim); with several it holds one vector
-  per summary, in `summary_names` order, (tiles, summaries, dim). A table
-  with no tile (every tile was background) is (0, 0) or (0, summaries, 0);
+- `features`: float32 (tiles, summaries, dim), row i belonging to coordinate
+  i and holding one vector per summary, in `summary_names` order. A table
+  with no tile (every tile was background) is (0, summaries, 0);
 - file attributes, the header:
-  - `schema_version`: 2;
+  - `schema_version`: 3;
   - `model_id`: the model that computed the features;
   - `summary_names`: the names of its summaries, e.g. `global`,
     `local_mean` (strings);
@@ -41,7 +40,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from components import fits_summaries
 from components.value_types.declaration import (
     Format,
     UnsupportedFormat,
@@ -60,7 +58,7 @@ if TYPE_CHECKING:
 
 FORMAT = Format(
     name="embedding_table",
-    version=2,
+    version=3,
     extension="h5",
     type_name="embedding-table",
     container="hdf5",
@@ -148,7 +146,7 @@ class EmbeddingTable:
     Attributes:
         header: Where the tiles come from and what computed them.
         coordinates: int64 (tiles, 2), each tile's top-left (x, y).
-        features: float32 (tiles, dim), or (tiles, summaries, dim).
+        features: float32 (tiles, summaries, dim).
     """
 
     header: Header
@@ -193,7 +191,7 @@ class TableWriter:
 
         Args:
             coordinates: (rows, 2) tile corners.
-            features: (rows, dim) for one summary, else (rows, summaries, dim).
+            features: (rows, summaries, dim).
 
         Raises:
             RowShapeError: If a row's shape is not the summaries' or differs
@@ -202,7 +200,7 @@ class TableWriter:
         rows = len(coordinates)
         shape = features.shape[1:]
         if self._features is None:
-            if not fits_summaries(self._summaries, shape):
+            if len(shape) != 2 or shape[0] != self._summaries:
                 raise RowShapeError(
                     f"features shaped {shape} per tile; {self._summaries} "
                     "summaries make one row per summary"
@@ -229,9 +227,8 @@ class TableWriter:
     def close(self) -> None:
         """Finish the table: `features` when no row came, `tile_count`, then the file."""
         if self._features is None:
-            shape = (0, 0) if self._summaries == 1 else (0, self._summaries, 0)
             self._features = self._file.create_dataset(
-                "features", shape=shape, dtype="float32"
+                "features", shape=(0, self._summaries, 0), dtype="float32"
             )
         self._file.attrs["tile_count"] = len(self._coordinates)
         self._file.close()
@@ -249,7 +246,7 @@ def read(path: Path, media_type: str = FORMAT.media_type) -> EmbeddingTable:
 
     Raises:
         UnsupportedFormat: For a media type or version this reader doesn't
-            know, or a file whose `schema_version` is not 2.
+            know, or a file whose `schema_version` is not 3.
     """
     import h5py
 
@@ -315,8 +312,7 @@ def write_item(path: Path, item: Items) -> None:
 
 VALUE_TYPE = ValueType(
     description=(
-        "Stacked rows (rows, dim) or (rows, summaries, dim), each with its "
-        "placement, in key order."
+        "Stacked rows (rows, summaries, dim), each with its placement, in key order."
     ),
     format=FORMAT,
     writer=write_item,

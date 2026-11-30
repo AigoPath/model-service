@@ -226,6 +226,21 @@ the result matches it bit for bit.
 | `mean` | [number, number, number] | not set | Per-channel (RGB) mean, on the [0, 1] scale. |
 | `std` | [number, number, number] | not set | Per-channel (RGB) standard deviation, on the [0, 1] scale. |
 
+### `one_summary` (step)
+
+Gives a model's vector the summaries axis an embedding has.
+
+`post: [{use: one_summary}]` turns an encoder's `(dim,)` per item into
+`(1, dim)`, the one summary its `output.summaries` names, e.g.
+Prov-GigaPath's class token.
+
+- **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
+- **Example:** `{use: one_summary}`
+- **Takes:** `float32[dim]`
+- **Gives:** `embedding float32[1,dim]`
+- **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
+- **Code:** [`src/components/steps/one_summary.py`](../../src/components/steps/one_summary.py)
+
 ### `read_level` (step)
 
 Reads the slide level closest to `mpp` as one RGB image.
@@ -417,8 +432,8 @@ skipped have no row. A table with no tile is empty.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stack}`
-- **Takes:** `embedding float32[...]`
-- **Gives:** `table float32[...] (one item)`
+- **Takes:** `embedding float32[?,?]`
+- **Gives:** `table float32[?,?,?] (one item)`
 - **Items in order:** yes
 - **Used in:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/gathers/stack.py`](../../src/components/gathers/stack.py)

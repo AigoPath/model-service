@@ -160,12 +160,12 @@ def test_the_runner_reads_back_a_model_that_takes_another_models_output(
     write(
         root,
         "models/encoder.yaml",
-        model_file(output="type: embedding, summaries: [a], shape: [4]"),
+        model_file(output="type: embedding, summaries: [a], shape: [1, 4]"),
     )
     write(
         root,
         "models/classifier.yaml",
-        model_file(input="type: embedding, shape: [4]"),
+        model_file(input="type: embedding, shape: [1, 4]"),
     )
     write(
         root,

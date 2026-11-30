@@ -731,6 +731,20 @@
       "title": "normalize (step)",
       "type": "object"
     },
+    "step_one_summary": {
+      "additionalProperties": false,
+      "description": "Gives a model's vector the summaries axis an embedding has.",
+      "properties": {
+        "use": {
+          "const": "one_summary",
+          "description": "The step `one_summary`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "title": "one_summary (step)",
+      "type": "object"
+    },
     "step_read_level": {
       "additionalProperties": false,
       "description": "Reads the slide level closest to `mpp` as one RGB image.",
@@ -926,6 +940,9 @@
               },
               {
                 "$ref": "#/$defs/step_normalize"
+              },
+              {
+                "$ref": "#/$defs/step_one_summary"
               },
               {
                 "$ref": "#/$defs/step_read_level"

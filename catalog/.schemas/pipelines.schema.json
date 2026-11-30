@@ -784,6 +784,23 @@
       "title": "normalize (step)",
       "type": "object"
     },
+    "step_one_summary": {
+      "additionalProperties": false,
+      "description": "Gives a model's vector the summaries axis an embedding has.",
+      "properties": {
+        "use": {
+          "const": "one_summary",
+          "description": "The step `one_summary`.",
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "use"
+      ],
+      "title": "one_summary (step)",
+      "type": "object"
+    },
     "step_read_level": {
       "additionalProperties": false,
       "description": "Reads the slide level closest to `mpp` as one RGB image.",
@@ -1009,6 +1026,7 @@
                 "cls_mean_pool": "#/$defs/step_cls_mean_pool",
                 "mask_input": "#/$defs/step_mask_input",
                 "normalize": "#/$defs/step_normalize",
+                "one_summary": "#/$defs/step_one_summary",
                 "read_level": "#/$defs/step_read_level",
                 "resize": "#/$defs/step_resize",
                 "roi": "#/$defs/step_roi",
@@ -1034,6 +1052,9 @@
               },
               {
                 "$ref": "#/$defs/step_normalize"
+              },
+              {
+                "$ref": "#/$defs/step_one_summary"
               },
               {
                 "$ref": "#/$defs/step_read_level"

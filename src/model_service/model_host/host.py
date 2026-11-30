@@ -97,8 +97,8 @@ class ModelHost:
             value: What the model takes, e.g. uint8 RGB `(3, 512, 512)`.
 
         Returns:
-            Scores in the declared shape, or the embedding: `(dim,)` for one
-            summary, else `(len(summaries), dim)`.
+            Scores in the declared shape, or the embedding `(len(summaries),
+            dim)`.
 
         Raises:
             ModelInputError: For a value that is not what the model takes.

@@ -125,7 +125,7 @@ class ContractTests(unittest.TestCase):
         )
         self.assertEqual(
             embedding_table.FORMAT.media_type,
-            "application/vnd.rationai.embedding-table+hdf5; version=2",
+            "application/vnd.rationai.embedding-table+hdf5; version=3",
         )
 
     def test_run_request_keeps_its_field_names(self) -> None:

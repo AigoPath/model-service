@@ -114,10 +114,10 @@ def prov_gigapath(tile: np.ndarray) -> np.ndarray:
         tile: uint8 `(3, 224, 224)`.
 
     Returns:
-        float32 `(1536,)`; values from `EMBEDDING_DIM` on are zeros.
+        float32 `(1, 1536)`; values from `EMBEDDING_DIM` on are zeros.
     """
     features = _channel_means(tile, 196, EMBEDDING_DIM) + np.arange(EMBEDDING_DIM)
-    return _zero_padded(features.astype(np.float32), PROV_GIGAPATH_DIM)
+    return _zero_padded(features.astype(np.float32), PROV_GIGAPATH_DIM)[np.newaxis]
 
 
 def brightness(tile: np.ndarray) -> np.ndarray:

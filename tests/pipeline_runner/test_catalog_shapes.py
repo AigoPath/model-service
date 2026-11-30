@@ -47,6 +47,11 @@ def stripes(tile: np.ndarray) -> np.ndarray:
     return (tile[:1] >= 128).astype(np.float32)
 
 
+def corner_summary(tile: np.ndarray) -> np.ndarray:
+    """The tile's corner as an embedding of one summary, `(1, 2)`."""
+    return corner(tile)[np.newaxis]
+
+
 # ---- an encoder, a model on its embeddings, then stitch --------------------
 
 
@@ -61,10 +66,10 @@ def test_a_model_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
         "heatmap",
         {
             "encoder": model_file(
-                200, 0.475, output="type: embedding, summaries: [tile], shape: [2]"
+                200, 0.475, output="type: embedding, summaries: [tile], shape: [1, 2]"
             ),
             "classifier": model_file(
-                input="type: embedding, shape: [2]",
+                input="type: embedding, shape: [1, 2]",
                 output="type: scores, shape: [1, 1, 1]",
             ),
         },
@@ -77,10 +82,10 @@ def test_a_model_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
     )
 
     def x_of(features: np.ndarray) -> np.ndarray:
-        return np.full((1, 1, 1), features[0] / 1600, np.float32)
+        return np.full((1, 1, 1), features[0, 0] / 1600, np.float32)
 
     def x_of_tile(tile: np.ndarray) -> np.ndarray:
-        return x_of(corner(tile))
+        return x_of(corner_summary(tile))
 
     assert encoded.pipeline.output.value.resolution is None
     inputs = {"slide": positional}
@@ -89,7 +94,7 @@ def test_a_model_after_an_encoder_scores_each_tile_like_a_scorer_on_pixels(
             encoded,
             inputs,
             tmp_path / "chained.npz",
-            {"encoder": FakeHandle(corner), "classifier": FakeHandle(x_of)},
+            {"encoder": FakeHandle(corner_summary), "classifier": FakeHandle(x_of)},
         )
     )
     pixels = score_grid.read(
@@ -226,7 +231,7 @@ def test_the_map_is_scored_exactly_where_the_mask_and_a_region_both_reach(
 # ---- two stages: a thresholded map decides the tiles of the next -----------
 
 GRADER = model_file(
-    128, 0.25, output="type: embedding, summaries: [corner], shape: [2]"
+    128, 0.25, output="type: embedding, summaries: [corner], shape: [1, 2]"
 )
 # Mask pixels 20..50 across and 10..30 down, 32 level-0 pixels each.
 BLOCK = np.zeros((71, 95), bool)
@@ -252,7 +257,7 @@ def test_a_mask_input_then_a_thresholded_segmentation_limit_the_second_models_ti
             resolved,
             {"slide": positional, "tissue_mask": mask},
             tmp_path / "corners.h5",
-            {"segmenter": FakeHandle(stripes), "grader": FakeHandle(corner)},
+            {"segmenter": FakeHandle(stripes), "grader": FakeHandle(corner_summary)},
         )
     )
 
@@ -265,7 +270,9 @@ def test_a_mask_input_then_a_thresholded_segmentation_limit_the_second_models_ti
     # to 896 (the tile at 256 ends at row 9).
     wanted = [(x, y) for y in range(384, 960, 128) for x in (640, 896, 1152, 1408)]
     assert [tuple(c) for c in table.coordinates] == wanted
-    np.testing.assert_array_equal(table.features, np.array(wanted, np.float32))
+    np.testing.assert_array_equal(
+        table.features, np.array(wanted, np.float32)[:, np.newaxis]
+    )
     assert table.header.model_id == "grader"
 
 

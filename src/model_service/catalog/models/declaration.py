@@ -116,8 +116,8 @@ def declared(model_id: str, output: Output) -> Value:
         output: The block.
 
     Returns:
-        Scores as their shape; an embedding as `[?]` for one summary, else
-        `[summaries,?]`, unless it declares its length.
+        Scores as their shape; an embedding as `[summaries,?]`, unless it
+        declares its length.
     """
     return Value(
         type=output.type,

@@ -80,7 +80,7 @@ def cut_and_stack(
 ) -> embedding_table.EmbeddingTable:
     """Cut a slide with `tiles`, stack random features over the cut, read the file back."""
     cut = run_split(Tiles.from_options(tile_options), {"slide": slide})
-    row = (5,) if len(summaries) == 1 else (len(summaries), 5)
+    row = (len(summaries), 5)
     return stacked(
         tmp_path,
         cut.grid,
@@ -181,11 +181,11 @@ def test_the_result_is_one_table_file_placed_over_the_level_holding_its_rows(
     options = {"tile_size": 256, "mpp": 0.475, "stride_fraction": 0.5}
     cut = run_split(Tiles.from_options(options), {"slide": pyramid})
     stack = a_stack()
-    features = features_for(len(cut.items), (4,))
+    features = features_for(len(cut.items), (1, 4))
 
     stack.open(
         cut.grid,
-        Value(type="embedding", dtype="float32", shape=(4,)),
+        Value(type="embedding", dtype="float32", shape=(1, 4)),
         Producer("m", ("s",)),
     )
     stack.add(
@@ -215,13 +215,13 @@ def test_release_removes_the_table_file(tissue_slide: Path) -> None:
 
     stack.open(
         cut.grid,
-        Value(type="embedding", dtype="float32", shape=(4,)),
+        Value(type="embedding", dtype="float32", shape=(1, 4)),
         Producer("m", ("s",)),
     )
     stack.add(
         Items(
             cut.items.keys,
-            features_for(len(cut.items), (4,)),
+            features_for(len(cut.items), (1, 4)),
             cut.items.placements,
         )
     )
@@ -244,7 +244,7 @@ def test_a_header_the_file_cannot_hold_leaves_no_file(tissue_slide: Path) -> Non
 
     with pytest.raises(ValueError, match="NULL"):
         a_stack().open(
-            cut.grid, Value(type="embedding", dtype="float32", shape=(4,)), unstorable
+            cut.grid, Value(type="embedding", dtype="float32", shape=(1, 4)), unstorable
         )
 
     assert tables_in_the_temp_folder() <= before
@@ -258,7 +258,7 @@ def an_open_stack(
     stack = a_stack()
     stack.open(
         cut.grid,
-        Value(type="embedding", dtype="float32", shape=(4,)),
+        Value(type="embedding", dtype="float32", shape=(1, 4)),
         Producer("m", summaries),
     )
     return stack, cut.items
@@ -266,10 +266,12 @@ def an_open_stack(
 
 def test_tiles_must_arrive_in_key_order(tissue_slide: Path) -> None:
     stack, items = an_open_stack(tissue_slide)
-    stack.add(Items(items.keys[3:6], features_for(3, (4,)), items.placements[3:6]))
+    stack.add(Items(items.keys[3:6], features_for(3, (1, 4)), items.placements[3:6]))
 
     with pytest.raises(ValueError, match="key order"):
-        stack.add(Items(items.keys[0:3], features_for(3, (4,)), items.placements[0:3]))
+        stack.add(
+            Items(items.keys[0:3], features_for(3, (1, 4)), items.placements[0:3])
+        )
     stack.release()
 
 
@@ -277,10 +279,12 @@ def test_features_that_change_shape_between_tiles_are_refused(
     tissue_slide: Path,
 ) -> None:
     stack, items = an_open_stack(tissue_slide)
-    stack.add(Items(items.keys[:2], features_for(2, (4,)), items.placements[:2]))
+    stack.add(Items(items.keys[:2], features_for(2, (1, 4)), items.placements[:2]))
 
     with pytest.raises(embedding_table.RowShapeError):
-        stack.add(Items(items.keys[2:4], features_for(2, (6,)), items.placements[2:4]))
+        stack.add(
+            Items(items.keys[2:4], features_for(2, (1, 6)), items.placements[2:4])
+        )
     stack.release()
 
 
@@ -290,7 +294,7 @@ def test_features_that_are_not_one_vector_per_summary_are_refused(
     stack, items = an_open_stack(tissue_slide, ("a", "b"))
 
     with pytest.raises(embedding_table.RowShapeError):
-        stack.add(Items(items.keys[:2], features_for(2, (4,)), items.placements[:2]))
+        stack.add(Items(items.keys[:2], features_for(2, (1, 4)), items.placements[:2]))
     stack.release()
 
 
@@ -303,7 +307,7 @@ def test_a_stack_whose_embeddings_no_model_made_cannot_open(
 
     with pytest.raises(ValueError, match="model that makes the embeddings"):
         a_stack().open(
-            cut.grid, Value(type="embedding", dtype="float32", shape=(4,)), None
+            cut.grid, Value(type="embedding", dtype="float32", shape=(1, 4)), None
         )
 
 

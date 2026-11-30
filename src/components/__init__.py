@@ -73,9 +73,7 @@ from components._kinds import (
     ValidFraction,
     Validity,
     Value,
-    fits_summaries,
     slots,
-    summary_shape,
 )
 
 
@@ -122,7 +120,5 @@ __all__ = [
     "ValidFraction",
     "Validity",
     "Value",
-    "fits_summaries",
     "slots",
-    "summary_shape",
 ]

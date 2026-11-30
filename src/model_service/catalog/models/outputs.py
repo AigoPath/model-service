@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from components import fits_summaries, summary_shape
 from model_service.catalog.models.block import Block
 
 
@@ -171,24 +170,26 @@ class EmbeddingOutput(Block):
     Attributes:
         type: `embedding`.
         summaries: The summary names; one vector each, in this order.
-        shape: One tile's shape, `[dim]` for one summary, else
-            `[summaries, dim]`; the vector length may be `null`.
+        shape: One tile's shape, `[summaries, dim]`; the vector length may
+            be `null`.
     """
 
     type: Literal["embedding"] = Field(description="`scores` or `embedding`.")
     summaries: tuple[Annotated[str, Field(min_length=1)], ...] = Field(
         min_length=1,
-        description=(
-            "Summary names, one vector each, e.g. `[global, local_mean]`; with "
-            "one summary a tile's output is one vector."
-        ),
+        description=("Summary names, one vector each, e.g. `[global, local_mean]`."),
     )
-    shape: tuple[Annotated[int, Field(gt=0, strict=True)] | None, ...] | None = Field(
+    shape: (
+        tuple[
+            Annotated[int, Field(gt=0, strict=True)],
+            Annotated[int, Field(gt=0, strict=True)] | None,
+        ]
+        | None
+    ) = Field(
         None,
         description=(
-            "A tile's shape: `[dim]` for one summary, else `[summaries, dim]`; "
-            "`null` for the vector length if unknown. Left out, the length is "
-            "unknown."
+            "A tile's shape, `[summaries, dim]`; `null` for the vector length "
+            "if unknown. Left out, the length is unknown."
         ),
     )
 
@@ -200,17 +201,13 @@ class EmbeddingOutput(Block):
             The output.
 
         Raises:
-            ValueError: If `shape` is not `[dim]` for one summary, or
-                `[summaries, dim]` for several.
+            ValueError: If `shape` is not `[summaries, dim]`.
         """
-        if self.shape is None:
-            return self
         count = len(self.summaries)
-        if not fits_summaries(count, self.shape):
-            wanted = "[dim]" if count == 1 else f"[{count}, dim]"
+        if self.shape is not None and self.shape[0] != count:
             raise ValueError(
-                f"`shape` is {list(self.shape)}, but {count} "
-                f"summaries give a tile {wanted}"
+                f"`shape` is {list(self.shape)}, but {count} summaries give a "
+                f"tile [{count}, dim]"
             )
         return self
 
@@ -223,11 +220,11 @@ class EmbeddingOutput(Block):
         """The shape of one tile's embedding.
 
         Returns:
-            The declared shape; else `(?,)` for one summary, `(summaries, ?)`.
+            The declared shape; else `(summaries, ?)`.
         """
         if self.shape is not None:
             return self.shape
-        return summary_shape(len(self.summaries))
+        return (len(self.summaries), None)
 
     def resolution(self, mpp: float | None, taken: tuple[object, ...]) -> None:
         """An embedding has no place on the slide.

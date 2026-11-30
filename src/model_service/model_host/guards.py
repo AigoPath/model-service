@@ -95,8 +95,7 @@ def check_output(model: Model, output: np.ndarray) -> np.ndarray:
     """Check one tile's output against `output:` and give it the declared shape.
 
     Scores may come in any shape holding as many values as the declared
-    `shape`; they are returned in it. An embedding is one vector for one
-    summary, else one row per summary.
+    `shape`; they are returned in it. An embedding is one row per summary.
 
     Args:
         model: The model.

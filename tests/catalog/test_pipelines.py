@@ -285,7 +285,7 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
         pytest.param(
             {"pipelines/a1.yaml": HEATMAP.replace("{use: stitch}", "{use: stack}")},
             [
-                f"{PATH}:steps[2]: `stack` takes embedding float32[...], "
+                f"{PATH}:steps[2]: `stack` takes embedding float32[?,?], "
                 "but model `m1` at steps[1] gives scores"
             ],
             id="a gather takes another value type",

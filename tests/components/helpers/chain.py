@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 FAKE_LEVEL = Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5))
 FAKE_GRID = Grid(source=FAKE_LEVEL, tile_extent=(64, 64), stride=(32, 32), mpp=0.5)
-FAKE_PRODUCER = Producer("fake", ("tile",))
+FAKE_PRODUCER = Producer("fake", ("global", "local_mean"))
 
 
 def declared_reads(component: Chained) -> list[str]:

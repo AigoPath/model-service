@@ -225,6 +225,10 @@ def compare_score_grids(actual: Path, expected: Path) -> list[str]:
 def compare_embedding_tables(actual: Path, expected: Path) -> list[str]:
     """Compare two embedding tables (HDF5) with the live tolerances.
 
+    A reference recorded as schema_version 2 holds the same values as
+    version 3: only a one-summary row lacked its summaries axis, (tiles, dim)
+    for (tiles, 1, dim). It is compared as version 3.
+
     Args:
         actual: The table a deployment wrote now.
         expected: The reference table.
@@ -235,23 +239,29 @@ def compare_embedding_tables(actual: Path, expected: Path) -> list[str]:
     import h5py
 
     with h5py.File(actual, "r") as a, h5py.File(expected, "r") as e:
+        attrs = dict(e.attrs)
+        if attrs.get("schema_version") == 2:
+            attrs["schema_version"] = 3
         problems = [
             f"attribute {key} differs"
-            for key in sorted(set(a.attrs) | set(e.attrs))
+            for key in sorted(set(a.attrs) | set(attrs))
             if not np.array_equal(
-                np.asarray(a.attrs.get(key)), np.asarray(e.attrs.get(key))
+                np.asarray(a.attrs.get(key)), np.asarray(attrs.get(key))
             )
         ]
         if not np.array_equal(a["coordinates"][()], e["coordinates"][()]):
             problems.append("coordinates differ")
             return problems
         if "features" in a or "features" in e:
-            if a["features"].shape != e["features"].shape:
+            features = e["features"][()]
+            if features.ndim == 2 and len(attrs["summary_names"]) == 1:
+                features = features[:, np.newaxis]
+            if a["features"].shape != features.shape:
                 problems.append(
-                    f"features shape {a['features'].shape} != {e['features'].shape}"
+                    f"features shape {a['features'].shape} != {features.shape}"
                 )
             elif len(a["features"]):
-                cosines = cosine_rows(a["features"][()], e["features"][()])
+                cosines = cosine_rows(a["features"][()], features)
                 worst = float(cosines.min())
                 noisy = int((cosines < MIN_COSINE).sum())
                 if worst < COSINE_FLOOR:
