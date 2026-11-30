@@ -147,11 +147,14 @@ CASES = (
 def tile() -> np.ndarray:
     """The tile every case sends: seeded noise, channels first.
 
+    The noise is drawn channels last and transposed, so the pixels are the
+    ones the fixtures held when the raw route took channels-last images.
+
     Returns:
         uint8 `(3, TILE, TILE)`.
     """
     rng = np.random.default_rng(20261128)
-    return rng.integers(0, 256, (3, TILE, TILE), dtype=np.uint8)
+    return rng.integers(0, 256, (TILE, TILE, 3), dtype=np.uint8).transpose(2, 0, 1)
 
 
 def request(pixels: np.ndarray) -> tuple[bytes, dict[str, str]]:
