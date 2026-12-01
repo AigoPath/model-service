@@ -6,11 +6,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from components import DirectAccess
-from components.providers.empaia.converters.wsi import link_direct_input
+from components.providers.empaia.converters.wsi import link_slide
 
 
-class LinkDirectInputTests(unittest.TestCase):
+class LinkSlideTests(unittest.TestCase):
     def test_mirax_slide_is_linked_with_its_data_directory(self) -> None:
         with TemporaryDirectory() as directory:
             shared = Path(directory) / "shared"
@@ -20,9 +19,7 @@ class LinkDirectInputTests(unittest.TestCase):
             workspace = Path(directory) / "workspace" / "inputs" / "slide"
             workspace.mkdir(parents=True)
 
-            link = link_direct_input(
-                DirectAccess(shared / "slide.mrxs", True), workspace
-            )
+            link = link_slide(shared / "slide.mrxs", workspace)
 
             self.assertEqual(link, workspace / "slide.mrxs")
             self.assertEqual(link.read_text(), "index")
@@ -35,7 +32,7 @@ class LinkDirectInputTests(unittest.TestCase):
             workspace = Path(directory) / "in"
             workspace.mkdir()
 
-            link = link_direct_input(DirectAccess(source, True), workspace)
+            link = link_slide(source, workspace)
 
             self.assertEqual(link.name, "scan.svs")
             self.assertEqual(

@@ -17,7 +17,6 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from components import DirectAccess
 from model_service.catalog.pipelines import resolve_run
 from model_service.composition.catalog import load_catalog
 from model_service.contracts.scheduling import Priority
@@ -126,9 +125,9 @@ class Gateway(StrictGateway):
             return slide_info(256, 256, 4).model_dump(mode="json")
         return self.service.inputs[name]
 
-    async def direct_access(self, name: str) -> DirectAccess | None:
-        self.service.reads.append(f"{name} (direct access)")
-        return DirectAccess(self.service.slide, supported=True)
+    async def slide_path(self, name: str) -> Path | None:
+        self.service.reads.append(f"{name} (path)")
+        return self.service.slide
 
     async def slide_info(self, name: str) -> SlideInfo:
         self.service.reads.append(f"{name} (info)")
@@ -274,7 +273,7 @@ async def test_a_standalone_job_runs_the_pipeline_and_publishes_its_heatmap(
     # The slide's info is read to publish.
     assert service.reads == [
         "stride_fraction",
-        "slide (direct access)",
+        "slide (path)",
         "region_of_interest",
         "slide (info)",
     ]

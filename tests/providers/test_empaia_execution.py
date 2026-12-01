@@ -22,7 +22,7 @@ import httpx
 import jwt
 from fastapi import FastAPI
 
-from components import DirectAccess, EmpaiaGatewayError
+from components import EmpaiaGatewayError
 from model_service.catalog.pipelines import resolve_run
 from model_service.composition.catalog import load_catalog
 from model_service.contracts.pipeline_http import PipelineRunRequest
@@ -278,10 +278,10 @@ class FakeGateway(StrictGateway):
     def job_id(self) -> str:
         return self._job_id
 
-    async def direct_access(self, name: str) -> DirectAccess | None:
+    async def slide_path(self, name: str) -> Path | None:
         """Record the slide read and point at its fixture file on the slide volume."""
         self._service.materialized.append(name)
-        return DirectAccess(self._service.slide_file, supported=True)
+        return self._service.slide_file
 
     async def get_input_data(self, name: str) -> JsonValue:
         """Answer the region of interest (recording it) and the slide's metadata."""

@@ -28,7 +28,6 @@ from components._kinds.chained import Chained, Contract
 from components._kinds.component import NAME, Component
 from components._kinds.converter import EmpaiaInput, InputConverter
 from components._kinds.empaia import (
-    DirectAccess,
     EmpaiaGatewayError,
     EmpaiaJobGateway,
     PrimitiveType,
@@ -86,7 +85,6 @@ __all__ = [
     "Contract",
     "Cut",
     "Dim",
-    "DirectAccess",
     "EmpaiaGatewayError",
     "EmpaiaInput",
     "EmpaiaJobGateway",

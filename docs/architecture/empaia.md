@@ -45,7 +45,7 @@ sequenceDiagram
 | `providers/empaia/ead/` | `apps.py` merges the components' fragments into each app's EAD v3; `vocabulary.py` holds modes, triggers and viewer settings; `viewer.py` builds the case browser's config (syntax version 2, checked against its vendored `aigopath-viewer.schema.json`) |
 | `providers/empaia/registration.py`, `triggers.py` | At startup, retried: register the apps, align the preprocessing triggers, delete owned apps no pipeline has (namespace `org.empaia.rationai.…` and image on this JES target) |
 | `providers/empaia/jobs/` | The JES-facing routes, payload parsing, the scheduler adapter (`adapter.py`, which also runs the publication loop), input access |
-| `providers/empaia/app_service/` | The App Service gateway, one method per SDK call family, over the `rationai.empaia` SDK client; the RationAI direct-access route goes over model-service's own session (`direct_access.py`), so a failed request is retryable and only a 404 means the slide has no path |
+| `providers/empaia/app_service/` | The App Service gateway, one method per SDK call family, over the `rationai.empaia` SDK client |
 
 ## Modes and data types
 
@@ -91,6 +91,15 @@ when a reused connection drops before any answer, so a finalize or failure
 report that landed can come back 409 and be recorded as rejected with a known
 outcome. Marketplace registration in
 `registration.py` uses its own `httpx` calls rather than the SDK.
+
+The SDK locates the slide: `get_wsi_path` returns the path where the slide
+service stores it. The deployment mounts the slide volume at the slide
+service's path (`empaia.slideVolume` in the chart), so the `wsi` converter can
+link that file into the job's workspace. A slide without a path is refused,
+and a failed lookup is retried. The SDK's own region reader (`get_region`) is
+deliberately not used: the pipeline runner tiles the linked file itself, and
+`get_region` silently falls back to slower HTTP tiles when a direct read fails
+or the format has no direct plugin, as for MIRAX.
 
 ## Evidence
 

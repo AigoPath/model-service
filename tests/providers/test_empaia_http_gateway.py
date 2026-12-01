@@ -147,8 +147,8 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             await gateway.close()
         return raised.exception
 
-    async def test_a_failed_direct_access_request_is_retryable(self) -> None:
-        """Verify an outage of the direct-access route does not fail the job for good."""
+    async def test_a_failed_slide_lookup_is_retryable(self) -> None:
+        """Verify an outage of the slide lookup does not fail the job for good."""
 
         async def dropped(request: web.Request) -> web.Response:
             """Drop the connection."""
@@ -162,26 +162,8 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertTrue(error.retryable)
 
-    async def test_a_404_of_the_direct_access_route_means_no_path(self) -> None:
-        """Verify the route's 404, asked with the job's credential, gives no path."""
-
-        async def handle(request: web.Request) -> web.Response:
-            self.assertEqual(request.headers["Authorization"], "Bearer credential")
-            self.assertEqual(
-                request.path, "/v3/rationai/job-1/slides/slide/direct-access"
-            )
-            return web.Response(status=404)
-
-        gateway = HttpEmpaiaGateway(
-            await self.appservice(handle), "job-1", "credential"
-        )
-        try:
-            self.assertIsNone(await gateway.direct_access("slide"))
-        finally:
-            await gateway.close()
-
-    async def test_a_slide_without_a_direct_access_path_is_refused(self) -> None:
-        """Verify a 404, a rejection and a malformed answer of the route are final."""
+    async def test_a_slide_without_a_path_is_refused(self) -> None:
+        """Verify a 404, a rejection and a malformed answer of the lookup are final."""
         answers = [
             lambda: web.Response(status=404),
             lambda: web.Response(status=400),

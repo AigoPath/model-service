@@ -1,23 +1,18 @@
 """The App Service over HTTP through the EMPAIA SDK, with safe failure classes.
 
-One method per SDK call family (`EmpaiaGateway`), and the direct-access route
-on model-service's own session (`DirectAccessRoute`); converters and publishers
+One method per SDK call family (`EmpaiaGateway`); converters and publishers
 turn inputs and outputs into these calls. Writes run a durable guard first and
 mark outcomes that may have applied as unknown.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aiohttp import ClientError, ClientResponseError, ContentTypeError
 from rationai.empaia import Client
 
-from components import DirectAccess, EmpaiaGatewayError
-from model_service.providers.empaia.app_service.direct_access import (
-    DirectAccessRoute,
-)
+from components import EmpaiaGatewayError
 from model_service.providers.empaia.app_service.gateway import (
     EmpaiaGateway,
     EmpaiaJobContext,
@@ -31,6 +26,7 @@ from model_service.providers.empaia.app_service.responses import (
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
+    from pathlib import Path
 
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
@@ -73,7 +69,6 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             )
         self._job_id = job_id
         self._client = Client(api_url, job_id, credential, timeout=timeout)
-        self._direct_access = DirectAccessRoute(api_url, job_id, credential, timeout)
         self._before_mutation: MutationGuard | None = None
 
     @property
@@ -155,30 +150,20 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         """
         return await self._call(self._client.get_input_data(name))
 
-    async def direct_access(self, name: str) -> DirectAccess | None:
-        """Query the RationAI direct-access route for the input's path on the slide volume.
+    async def slide_path(self, name: str) -> Path | None:
+        """Ask the SDK where the slide service stores the named slide.
 
         Args:
             name: The EMPAIA input key.
 
         Returns:
-            The path and whether direct access is supported, or None if the
-            input has no direct-access path.
+            The file's path, or None if the slide service offers no direct
+            access to it.
 
         Raises:
-            EmpaiaGatewayError: As `_call` classifies a failed request; not
-                retryable if the answer is malformed.
+            EmpaiaGatewayError: As `_call` classifies a failed request.
         """
-        info = await self._call(self._direct_access.get(name))
-        # CDS answers the path under its own data directory (physical_path)
-        # and relative to it (storage_path); model-service mounts the slide
-        # volume where CDS does, so the absolute path resolves here too.
-        if info is None or not info.path:
-            return None
-        return DirectAccess(
-            storage_path=Path(info.path),
-            supported=info.direct_access_supported,
-        )
+        return await self._call(self._client.get_wsi_path(name))
 
     async def post_output(self, name: str, body: Any) -> None:
         """POST the guarded output body.
@@ -223,11 +208,8 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         await self._mutate(lambda: self._client.put_failure(message[:255]))
 
     async def close(self) -> None:
-        """Close the gateway's HTTP clients and release their network resources."""
-        try:
-            await self._client.close()
-        finally:
-            await self._direct_access.close()
+        """Close the gateway's HTTP client and release its network resources."""
+        await self._client.close()
 
     async def slide_info(self, name: str) -> SlideInfo:
         """Fetch the slide with every level's downsample factor, as pixelmap tiles need.

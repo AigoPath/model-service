@@ -18,10 +18,10 @@ from model_service.providers.empaia.ead.vocabulary import AppMode
 
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
-
-    from components import DirectAccess
 
 
 type MutationGuard = Callable[[], Awaitable[None]]
@@ -186,15 +186,15 @@ class EmpaiaGateway(ABC):
         ...
 
     @abstractmethod
-    async def direct_access(self, name: str) -> DirectAccess | None:
-        """Fetch where the named input lies on the slide volume.
+    async def slide_path(self, name: str) -> Path | None:
+        """Locate the named slide's file on the slide volume.
 
         Args:
             name: The EMPAIA input key.
 
         Returns:
-            The path and whether direct access is supported, or None if the
-            input has no path there.
+            The file's path, or None if the slide service offers no direct
+            access to it.
         """
         ...
 

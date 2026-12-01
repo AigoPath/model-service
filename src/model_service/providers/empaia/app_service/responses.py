@@ -76,22 +76,3 @@ class ModeResponse(EmpaiaResponse):
     """
 
     mode: Annotated[JobMode, Field(strict=False)]
-
-
-class DirectAccessResponse(EmpaiaResponse):
-    """The RationAI direct-access route's answer: where the slide's file is stored.
-
-    Attributes:
-        physical_path: The file's absolute path under the CDS data directory.
-        storage_path: Its path relative to that directory.
-        direct_access_supported: Whether the file may be read in place.
-    """
-
-    physical_path: str | None = None
-    storage_path: str | None = None
-    direct_access_supported: bool = False
-
-    @property
-    def path(self) -> str | None:
-        """The absolute path if CDS gave one, else the relative one."""
-        return self.physical_path or self.storage_path

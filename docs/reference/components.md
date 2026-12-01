@@ -538,10 +538,10 @@ annotation's ID.
 
 A slide input: the file it is stored as, linked under its own name.
 
-The RationAI direct-access route names the file on the slide volume,
-which model-service mounts where the installation's CDS does. A MIRAX
-`.mrxs` comes with its data directory. A slide the route has no path for
-is refused: model-service does not download slides.
+The SDK names the file on the slide volume, which model-service mounts
+where the installation's slide service does. A MIRAX `.mrxs` comes with
+its data directory. A slide without a path is refused: model-service does
+not download slides.
 
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: wsi}}}`

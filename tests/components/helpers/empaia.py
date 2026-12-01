@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
-    from components import DirectAccess
     from components.value_types import Format
     from model_service.contracts.json_values import JsonValue
 
@@ -99,18 +98,16 @@ class FakeGateway(StrictGateway):
         """
         return EXAMPLE_INPUTS[self.input_types.get(name, name)]
 
-    async def direct_access(self, name: str) -> DirectAccess | None:
+    async def slide_path(self, name: str) -> Path | None:
         """Point every slide input at the fake slide file.
 
         Args:
             name: The input key.
 
         Returns:
-            The fake slide, with direct access supported.
+            The fake slide.
         """
-        from components import DirectAccess
-
-        return DirectAccess(self._slide_file, supported=True)
+        return self._slide_file
 
     async def slide_info(self, name: str) -> SlideInfo:
         """Answer a square slide of `SLIDE_SIZE` px with `SLIDE_LEVELS` levels.

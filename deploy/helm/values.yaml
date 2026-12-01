@@ -149,8 +149,8 @@ empaia:
   # Shared by the control plane and the pipeline runner: the runner writes job outputs
   # there and the control plane publishes them. Required by the control plane with apiUrls.
   workspaceClaim: ""
-  # Slide inputs are linked from the file named by the RationAI direct-access
-  # route. The claim holding the installation's slides, mounted
+  # Slide inputs are linked from the file the SDK locates (get_wsi_path).
+  # The claim holding the installation's slides, mounted
   # read-only where its CDS mounts it, since model-service links the absolute
   # path CDS answers. The control plane mounts it; worker files include it too.
   slideVolume:

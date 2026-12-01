@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import httpx
 from fastapi import FastAPI
 
-from components import DirectAccess, EmpaiaGatewayError, InvalidInvocation
+from components import EmpaiaGatewayError, InvalidInvocation
 from model_service.catalog.pipelines import resolve_run
 from model_service.composition.catalog import load_catalog
 from model_service.contracts.failures import FailureCode, RunFailure
@@ -108,7 +108,7 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
         closed = asyncio.Event()
 
         class Gateway(StrictGateway):
-            async def direct_access(self, name: str) -> DirectAccess | None:
+            async def slide_path(self, name: str) -> Path | None:
                 started.set()
                 await asyncio.Event().wait()
                 raise AssertionError("the event is never set")
@@ -142,7 +142,7 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
             class Gateway(StrictGateway):
                 error = failure
 
-                async def direct_access(self, name: str) -> DirectAccess | None:
+                async def slide_path(self, name: str) -> Path | None:
                     raise self.error
 
                 async def close(self) -> None:
@@ -213,8 +213,8 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
         seen_requests: list[PipelineRunRequest] = []
 
         class Gateway(StrictGateway):
-            async def direct_access(self, name: str) -> DirectAccess | None:
-                return DirectAccess(SLIDE, supported=True)
+            async def slide_path(self, name: str) -> Path | None:
+                return SLIDE
 
             async def close(self) -> None:
                 closed.append(True)
@@ -279,8 +279,8 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
         modes: dict[str, int] = {}
 
         class Gateway(StrictGateway):
-            async def direct_access(self, name: str) -> DirectAccess | None:
-                return DirectAccess(SLIDE, supported=True)
+            async def slide_path(self, name: str) -> Path | None:
+                return SLIDE
 
             async def close(self) -> None:
                 return None

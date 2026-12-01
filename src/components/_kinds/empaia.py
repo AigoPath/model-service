@@ -80,14 +80,6 @@ class PrimitiveType(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class DirectAccess:
-    """Describe a shared input file and the provider's direct-access support flag."""
-
-    storage_path: Path
-    supported: bool
-
-
-@dataclass(frozen=True, slots=True)
 class SlideLevel:
     """Describe the index and pixel dimensions of one slide pyramid level."""
 
@@ -120,15 +112,15 @@ class EmpaiaJobGateway(Protocol):
         """
         ...
 
-    async def direct_access(self, name: str) -> DirectAccess | None:
-        """Fetch where the named input lies on the slide volume.
+    async def slide_path(self, name: str) -> Path | None:
+        """Locate the named slide's file on the slide volume.
 
         Args:
             name: The EMPAIA input key.
 
         Returns:
-            The path and whether direct access is supported, or None if the
-            input has no path there.
+            The file's path, or None if the slide service offers no direct
+            access to it.
         """
         ...
 

@@ -2204,8 +2204,8 @@ requires-dist = [
     { name = "pyvips", extras = ["binary"], marker = "extra == 'pipeline-runner'", specifier = ">=3.0.0,<4" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "rasterio", marker = "extra == 'pipeline-runner'", specifier = ">=1.4" },
-    { name = "rationai-empaia", marker = "extra == 'control-plane'", git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git?rev=e412e03f775059df9631781ce26f4ec7b1e1a02b" },
-    { name = "rationai-empaia", marker = "extra == 'pipeline-runner'", git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git?rev=e412e03f775059df9631781ce26f4ec7b1e1a02b" },
+    { name = "rationai-empaia", marker = "extra == 'control-plane'", git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git?rev=3a4f15b755f7259de8cc06e205fd505adca791cb" },
+    { name = "rationai-empaia", marker = "extra == 'pipeline-runner'", git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git?rev=3a4f15b755f7259de8cc06e205fd505adca791cb" },
     { name = "ratiopath", marker = "extra == 'pipeline-runner'", specifier = ">=1.4.0" },
     { name = "ray", extras = ["serve"], marker = "extra == 'models'", specifier = ">=2.58.0" },
     { name = "ray", extras = ["serve"], marker = "extra == 'pipeline-runner'", specifier = ">=2.58.0" },
@@ -3798,7 +3798,7 @@ wheels = [
 [[package]]
 name = "rationai-empaia"
 version = "0.1.2"
-source = { git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git?rev=e412e03f775059df9631781ce26f4ec7b1e1a02b#e412e03f775059df9631781ce26f4ec7b1e1a02b" }
+source = { git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git?rev=3a4f15b755f7259de8cc06e205fd505adca791cb#3a4f15b755f7259de8cc06e205fd505adca791cb" }
 dependencies = [
     { name = "aiohttp" },
     { name = "h5py" },

@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
 
-    from components import DirectAccess
     from model_service.contracts.json_values import JsonValue
     from model_service.providers.empaia.app_service.gateway import (
         JobMode,
@@ -103,8 +102,8 @@ class StrictGateway(EmpaiaGateway):
     async def get_input_data(self, name: str) -> JsonValue:
         raise AssertionError(f"unexpected get_input_data({name!r})")
 
-    async def direct_access(self, name: str) -> DirectAccess | None:
-        raise AssertionError(f"unexpected direct_access({name!r})")
+    async def slide_path(self, name: str) -> Path | None:
+        raise AssertionError(f"unexpected slide_path({name!r})")
 
     async def slide_info(self, name: str) -> SlideInfo:
         raise AssertionError(f"unexpected slide_info({name!r})")
