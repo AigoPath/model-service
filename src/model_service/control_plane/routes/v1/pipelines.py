@@ -6,13 +6,14 @@ models. The control plane resolves the pipeline with the
 parameters and sends the resolved document to the pipeline runner.
 
 `POST /v1/pipelines/{id}/schedule` takes the same request with a timeout
-instead of a deadline, and the `Idempotency-Key` header. Admission resolves
+instead of a deadline, and an `Idempotency-Key` header holding a UUID. Admission resolves
 the pipeline and stores the document on the execution; every attempt sends
 that document. `/v1/executions` reads and cancels it.
 """
 
 from __future__ import annotations
 
+import uuid
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
@@ -229,7 +230,7 @@ def create_router(
         pipeline_id: str,
         body: ScheduledPipelineRequest,
         response: Response,
-        idempotency_key: Annotated[str, Header(min_length=1)],
+        idempotency_key: Annotated[uuid.UUID, Header()],
     ) -> ScheduleResult:
         """Schedule a pipeline run as a durable execution.
 
@@ -239,7 +240,7 @@ def create_router(
                 requested timeout.
             response: The response, 202 for a new execution or 200 for a
                 repeat.
-            idempotency_key: The caller's key; repeating it returns the same
+            idempotency_key: The caller's UUID; repeating it returns the same
                 execution.
 
         Returns:
@@ -256,7 +257,7 @@ def create_router(
                 provider=provider,
                 body=body.stored_body(),
                 requested_timeout_seconds=body.requested_timeout_seconds,
-                idempotency_key=idempotency_key,
+                idempotency_key=str(idempotency_key),
             )
         )
         response.status_code = 202 if result.created else 200

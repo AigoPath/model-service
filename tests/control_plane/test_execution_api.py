@@ -192,7 +192,7 @@ class ApiTestCase(unittest.IsolatedAsyncioTestCase):
         client: AsyncClient,
         body: dict[str, object] | None = None,
         *,
-        key: str | None = "request-1",
+        key: str | None = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
     ) -> Response:
         return await client.post(
             SCHEDULE,
@@ -283,7 +283,7 @@ class ScheduleRouteTests(ApiTestCase):
     async def test_a_schedule_without_a_usable_key_or_body_is_invalid(self) -> None:
         body = self.schedule_request()
         async with self.client(self.app()) as client:
-            empty_key = await self.schedule(client, key="")
+            not_a_uuid = await self.schedule(client, key="request-1")
             no_key = await self.schedule(client, key=None)
             key_in_body = await self.schedule(
                 client, {**body, "idempotency_key": "request-1"}, key=None
@@ -294,7 +294,7 @@ class ScheduleRouteTests(ApiTestCase):
             provider = await self.schedule(client, {**body, "provider": "standalone"})
 
         for response in (
-            empty_key,
+            not_a_uuid,
             no_key,
             key_in_body,
             bad_timeout,

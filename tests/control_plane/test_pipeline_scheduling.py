@@ -36,6 +36,7 @@ pytestmark = pytest.mark.anyio
 
 CATALOG = load_catalog(CATALOG_DIR, RATIONAI_TEST)
 SCHEDULE = "/v1/pipelines/prostate-heatmap/schedule"
+KEY = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
 PARAMETERS = {
     "min_valid_fraction": 0.0,
     "stride_fraction": 1.0,
@@ -133,7 +134,7 @@ async def test_every_attempt_sends_the_document_admitted(root: Path) -> None:
     deployment = Deployment(root, FakeRunner(root, failures=1))
     async for client in deployment.client():
         created = await client.post(
-            SCHEDULE, json=body(root), headers={"Idempotency-Key": "run-1"}
+            SCHEDULE, json=body(root), headers={"Idempotency-Key": KEY}
         )
         # The pipeline leaves the catalog after admission; the run doesn't care.
         deployment.replace_catalog(Catalog())
@@ -190,11 +191,11 @@ async def test_a_run_the_pipeline_cannot_take_is_not_admitted(
     deployment = Deployment(root, FakeRunner(root))
     async for client in deployment.client():
         refused = await client.post(
-            path, json=body(root, **changes), headers={"Idempotency-Key": "run-1"}
+            path, json=body(root, **changes), headers={"Idempotency-Key": KEY}
         )
         # Nothing was admitted under the key: a valid request creates.
         corrected = await client.post(
-            SCHEDULE, json=body(root), headers={"Idempotency-Key": "run-1"}
+            SCHEDULE, json=body(root), headers={"Idempotency-Key": KEY}
         )
 
     assert (refused.status_code, refused.json()["detail"]["code"]) == (status, code)

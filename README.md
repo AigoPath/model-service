@@ -56,6 +56,8 @@ design, and the [documentation map](docs/README.md) lists the rest.
 ## Use it
 
 ```python
+import uuid
+
 from rationai import Client, formats
 from rationai.types import PipelineRequest, InputAccess, SharedPathInput
 
@@ -69,7 +71,8 @@ with Client(base_url="http://<model-service>:8080") as client:
             input_access=InputAccess("shared_storage", {"root": "/mnt/data"}),
             output_path="outputs/heatmap.npz",
         ),
-        idempotency_key="heatmap-slide-001",
+        # A UUID; the same key returns the same execution.
+        idempotency_key=uuid.uuid5(uuid.NAMESPACE_URL, "slides/slide.mrxs"),
     )
     (execution,) = client.executions.wait([scheduled.execution.id])
     print(execution.status, execution.pipeline_digest)

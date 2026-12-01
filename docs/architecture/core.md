@@ -119,7 +119,7 @@ bytes:
 
 A scheduled pipeline (`POST /v1/pipelines/{a}/schedule`, the synchronous
 run's body with `requested_timeout_seconds` instead of a deadline and an
-`Idempotency-Key` header) is resolved once, at admission: the scheduler
+`Idempotency-Key` header holding a UUID) is resolved once, at admission: the scheduler
 resolves the pipeline with the caller's parameters, checks the inputs and
 stores the resolved document and its digest on the execution. Every attempt,
 retries included, sends that stored document to the pipeline runner, so a

@@ -191,7 +191,7 @@ _Avoid_: Batch request, job submission
 
 **Submission identity**:
 The provider-scoped identity used to recognize repeated schedule requests.
-Standalone schedule requests name it with the `Idempotency-Key` header;
+Standalone schedule requests name it with the `Idempotency-Key` header, a UUID;
 EMPAIA schedule requests use the EMPAIA job identity.
 
 **Scheduled execution**:

@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 LOG_CONFIG = Path(model_service.control_plane.__file__).with_name("log-config.json")
 # Scheduling a pipeline the catalog lacks is refused, and the refusal is logged.
 UNKNOWN_PIPELINE = "/v1/pipelines/missing/schedule"
+KEY = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
 BODY = {
     "inputs": {"slide": {"kind": "shared_path", "path": "slide.tiff"}},
     "input_access": {"kind": "shared_storage", "state": {"root": "/data"}},
@@ -95,7 +96,7 @@ class RequestIdTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post(
             UNKNOWN_PIPELINE,
             json=BODY,
-            headers={"X-Request-ID": "jes-1234", "Idempotency-Key": "k"},
+            headers={"X-Request-ID": "jes-1234", "Idempotency-Key": KEY},
         )
 
         self.assertEqual(response.status_code, 404, response.text)
@@ -156,7 +157,7 @@ class ExecutionIdTests(unittest.IsolatedAsyncioTestCase):
                             "state": {"root": str(root)},
                         },
                     },
-                    headers={"Idempotency-Key": "k"},
+                    headers={"Idempotency-Key": KEY},
                 )
             self.assertEqual(response.status_code, 202, response.text)
             stream = capture_logs(
