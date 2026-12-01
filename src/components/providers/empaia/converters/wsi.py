@@ -18,8 +18,8 @@ class Wsi(InputConverter):
 
     The SDK names the file on the slide volume, which model-service mounts
     where the installation's slide service does. A MIRAX `.mrxs` comes with
-    its data directory. A slide without a path is refused: model-service does
-    not download slides.
+    its data directory. A slide without a path, or with one outside the slide
+    volume, is refused: model-service does not download slides.
     """
 
     name = "wsi"
@@ -75,8 +75,16 @@ def link_slide(source: Path, directory: Path) -> Path:
         The link to the file.
 
     Raises:
-        EmpaiaGatewayError: Retryable if the file is missing or linking fails.
+        EmpaiaGatewayError: Not retryable if a MIRAX data directory is a link,
+            which could lead off the slide volume; retryable if the file is
+            missing or linking fails.
     """
+    companion = source.with_suffix("")
+    is_mirax = source.suffix.lower() == ".mrxs"
+    if is_mirax and companion.is_symlink():
+        raise EmpaiaGatewayError.invalid(
+            "EMPAIA slide's MIRAX data directory is a link"
+        )
     try:
         if not source.is_file():
             raise EmpaiaGatewayError(
@@ -84,8 +92,7 @@ def link_slide(source: Path, directory: Path) -> Path:
             )
         link = directory / source.name
         link.symlink_to(source)
-        companion = source.with_suffix("")
-        if source.suffix.lower() == ".mrxs" and companion.is_dir():
+        if is_mirax and companion.is_dir():
             (directory / companion.name).symlink_to(companion, target_is_directory=True)
         return link
     except OSError as error:

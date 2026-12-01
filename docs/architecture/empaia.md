@@ -96,7 +96,10 @@ The SDK locates the slide: `get_wsi_path` returns the path where the slide
 service stores it. The deployment mounts the slide volume at the slide
 service's path (`empaia.slideVolume` in the chart), so the `wsi` converter can
 link that file into the job's workspace. A slide without a path is refused,
-and a failed lookup is retried. The SDK's own region reader (`get_region`) is
+and a failed lookup is retried. Also refused: a slide whose real path, links resolved,
+lies outside the mount (`EMPAIA_SLIDE_ROOT`, set from the chart's mount path),
+or a MIRAX whose data directory is a link: the job reads its own slide, not
+any file the App Service names. The SDK's own region reader (`get_region`) is
 deliberately not used: the pipeline runner tiles the linked file itself, and
 `get_region` silently falls back to slower HTTP tiles when a direct read fails
 or the format has no direct plugin, as for MIRAX.

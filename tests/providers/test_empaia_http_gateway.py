@@ -128,12 +128,15 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 finally:
                     await gateway.close()
 
-    async def slide_error(self, handle: Handler) -> EmpaiaGatewayError:
+    async def slide_error(
+        self, handle: Handler, slide_root: Path | None = None
+    ) -> EmpaiaGatewayError:
         """Materialize a slide against the App Service and return the failure."""
         gateway = HttpEmpaiaGateway(
             await self.appservice(handle),
             "job-1",
             "credential",
+            slide_root=slide_root,
         )
         try:
             with (
@@ -176,6 +179,34 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 error = await self.slide_error(replying(answer))
 
                 self.assertFalse(error.retryable)
+
+    async def test_a_slide_off_the_slide_volume_is_refused(self) -> None:
+        """A path elsewhere, a link leading out, or a linked MIRAX data directory."""
+        with TemporaryDirectory() as directory:
+            volume = Path(directory) / "volume"
+            elsewhere = Path(directory) / "elsewhere"
+            (elsewhere / "slide").mkdir(parents=True)
+            (elsewhere / "slide.svs").write_bytes(b"not this job's")
+            volume.mkdir()
+            (volume / "link.svs").symlink_to(elsewhere / "slide.svs")
+            (volume / "slide.mrxs").write_bytes(b"index")
+            (volume / "slide").symlink_to(elsewhere / "slide")
+            for path in (
+                elsewhere / "slide.svs",
+                volume / "link.svs",
+                volume / "slide.mrxs",
+            ):
+                with self.subTest(path=path.name):
+                    answer = {
+                        "physical_path": str(path),
+                        "direct_access_supported": True,
+                    }
+                    error = await self.slide_error(
+                        replying(lambda answer=answer: web.json_response(answer)),
+                        slide_root=volume,
+                    )
+
+                    self.assertFalse(error.retryable)
 
     async def test_configuration_rejects_nested_nonfinite_values(self) -> None:
         """Verify configuration rejects nested nonfinite values."""
@@ -279,6 +310,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 await self.appservice(handle),
                 "job-1",
                 "credential",
+                slide_root=Path(directory),
             )
             workspace = Path(directory) / "workspace"
             workspace.mkdir()

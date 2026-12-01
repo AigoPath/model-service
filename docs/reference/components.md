@@ -540,8 +540,8 @@ A slide input: the file it is stored as, linked under its own name.
 
 The SDK names the file on the slide volume, which model-service mounts
 where the installation's slide service does. A MIRAX `.mrxs` comes with
-its data directory. A slide without a path is refused: model-service does
-not download slides.
+its data directory. A slide without a path, or with one outside the slide
+volume, is refused: model-service does not download slides.
 
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: wsi}}}`

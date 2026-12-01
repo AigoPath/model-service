@@ -18,6 +18,12 @@ The EMPAIA helpers render nothing while empaia.apiUrls is empty.
   value: {{ .Values.empaia.apiUrls | toJson | quote }}
 - name: EMPAIA_WORKSPACE_ROOT
   value: {{ .Values.empaia.workspaceRoot | quote }}
+{{- with .Values.empaia.slideVolume }}
+{{- if .existingClaim }}
+- name: EMPAIA_SLIDE_ROOT
+  value: {{ .mountPath | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 

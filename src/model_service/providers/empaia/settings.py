@@ -43,6 +43,8 @@ class EmpaiaSettings(BaseSettings):
         api_urls: App Service URLs that may receive job credentials; empty
             refuses all.
         workspace_root: Where EMPAIA jobs' inputs and outputs are kept.
+        slide_root: Where the installation's slide volume is mounted; slides
+            are linked only from inside it. None offers no direct access.
         app_service_timeout_seconds: Timeout of App Service calls.
         marketplace_url: Marketplace to register apps in at startup; None
             for no registration.
@@ -60,6 +62,7 @@ class EmpaiaSettings(BaseSettings):
     # AppService URLs that may receive EMPAIA job credentials; empty refuses all.
     api_urls: tuple[str, ...] = ()
     workspace_root: Path = Path("/mnt/model-service-executions")
+    slide_root: Path | None = None
     # Creating a pixelmap took 10 s on the EMPAIA test instance; the SDK's 5 s
     # default turned that into a failed job with an orphaned pixelmap.
     app_service_timeout_seconds: float = Field(default=60, gt=0, allow_inf_nan=False)

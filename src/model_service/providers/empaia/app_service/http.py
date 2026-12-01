@@ -7,6 +7,7 @@ mark outcomes that may have applied as unknown.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aiohttp import ClientError, ClientResponseError, ContentTypeError
@@ -26,7 +27,6 @@ from model_service.providers.empaia.app_service.responses import (
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-    from pathlib import Path
 
     from rationai.empaia.typing import SlideInfo
     from rationai.empaia.utils.scalar_output import PixelmapTileSet
@@ -49,6 +49,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         credential: str,
         *,
         timeout: float | None = None,
+        slide_root: Path | None = None,
     ) -> None:
         """Require complete connection settings and build the job's clients.
 
@@ -57,6 +58,8 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             job_id: The EMPAIA job ID.
             credential: The job's token.
             timeout: Total seconds per request; None keeps aiohttp's default.
+            slide_root: Where the slide volume is mounted; None offers no
+                direct access.
 
         Raises:
             EmpaiaGatewayError: If `api_url`, `job_id` or `credential` is empty; not
@@ -68,6 +71,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
                 retryable=False,
             )
         self._job_id = job_id
+        self._slide_root = slide_root
         self._client = Client(api_url, job_id, credential, timeout=timeout)
         self._before_mutation: MutationGuard | None = None
 
@@ -157,13 +161,19 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             name: The EMPAIA input key.
 
         Returns:
-            The file's path, or None if the slide service offers no direct
-            access to it.
+            The file's real path, or None if the slide service offers no
+            direct access to it or names a file outside the slide volume.
 
         Raises:
             EmpaiaGatewayError: As `_call` classifies a failed request.
         """
-        return await self._call(self._client.get_wsi_path(name))
+        path = await self._call(self._client.get_wsi_path(name))
+        if path is None or self._slide_root is None or not path.is_absolute():
+            return None
+        # Links resolved first: the job may read its slide, not any file the
+        # App Service names.
+        real = path.resolve()
+        return real if real.is_relative_to(self._slide_root.resolve()) else None
 
     async def post_output(self, name: str, body: Any) -> None:
         """POST the guarded output body.
@@ -361,6 +371,7 @@ def http_gateway_factory(settings: EmpaiaSettings) -> EmpaiaGatewayFactory:
             context.job_id,
             context.credential,
             timeout=settings.app_service_timeout_seconds,
+            slide_root=settings.slide_root,
         )
 
     return create

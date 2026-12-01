@@ -119,8 +119,8 @@ class EmpaiaJobGateway(Protocol):
             name: The EMPAIA input key.
 
         Returns:
-            The file's path, or None if the slide service offers no direct
-            access to it.
+            The file's real path inside the slide volume, or None if the slide
+            service offers no direct access to it or names a file elsewhere.
         """
         ...
 

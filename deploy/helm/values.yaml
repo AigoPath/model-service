@@ -153,6 +153,7 @@ empaia:
   # The claim holding the installation's slides, mounted
   # read-only where its CDS mounts it, since model-service links the absolute
   # path CDS answers. The control plane mounts it; worker files include it too.
+  # Its mountPath is EMPAIA_SLIDE_ROOT: a slide path outside it is refused.
   slideVolume:
     existingClaim: ""
     mountPath: ""
