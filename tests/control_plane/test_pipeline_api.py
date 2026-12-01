@@ -111,7 +111,6 @@ async def test_pipelines_list_inputs_outputs_parameters_and_models() -> None:
         },
         "outputs": {
             "heatmap": {
-                "kind": "shared_artifact",
                 "format": "score_grid",
                 "media_type": "application/vnd.rationai.score-grid+npz; version=1",
             }
@@ -142,7 +141,6 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     assert body == {
         "outputs": {
             "heatmap": {
-                "kind": "shared_artifact",
                 "path": "/mnt/shared/out.npz",
                 "media_type": score_grid.FORMAT.media_type,
             }

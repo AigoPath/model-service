@@ -23,7 +23,7 @@ from pydantic import Field
 from model_service.contracts.caller_request import RunRequest
 from model_service.contracts.invocation import Deadline
 from model_service.contracts.json_values import JsonValue
-from model_service.contracts.result import OutputKind, RunResult
+from model_service.contracts.result import RunResult
 from model_service.contracts.scheduling import (
     PipelineScheduleRequest,
     ScheduleResult,
@@ -82,15 +82,13 @@ class PipelineInputView:
 
 @dataclass(frozen=True, slots=True)
 class PipelineOutputView:
-    """A pipeline output, as the catalog lists it.
+    """A pipeline output, as the catalog lists it; a run writes it as a file on shared storage.
 
     Attributes:
-        kind: How it is returned: always a file on shared storage.
         format: The data format's name, e.g. `score_grid`.
         media_type: The format's versioned media type.
     """
 
-    kind: OutputKind
     format: str
     media_type: str
 
@@ -142,9 +140,7 @@ def pipeline_view(pipeline: Pipeline) -> PipelineView:
     """
     output = pipeline.output
     outputs = {
-        output.name: PipelineOutputView(
-            OutputKind.SHARED_ARTIFACT, output.format.name, output.format.media_type
-        )
+        output.name: PipelineOutputView(output.format.name, output.format.media_type)
     }
     return PipelineView(
         id=pipeline.id,

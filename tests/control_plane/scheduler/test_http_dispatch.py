@@ -16,7 +16,7 @@ from model_service.contracts.invocation import (
     SharedPathInput,
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.contracts.result import InlineOutput, RunResult
+from model_service.contracts.result import RunResult, SharedArtifact
 from model_service.control_plane.scheduler.dispatch import (
     ConfirmedRejectionError,
     HTTPPipelineDispatch,
@@ -65,7 +65,7 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
         def handler(request: httpx.Request) -> httpx.Response:
             requests.append(request)
             return httpx.Response(
-                200, json={"outputs": {"score": {"kind": "inline", "value": 0.9}}}
+                200, json={"outputs": {"score": {"path": "/shared/score.json"}}}
             )
 
         result = await self.dispatch(
@@ -77,7 +77,9 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
-        self.assertEqual(result, RunResult(outputs={"score": InlineOutput(0.9)}))
+        self.assertEqual(
+            result, RunResult(outputs={"score": SharedArtifact("/shared/score.json")})
+        )
         [request] = requests
         self.assertEqual(request.url, "http://ray:8000/pipelines/")
         body = json.loads(request.content)

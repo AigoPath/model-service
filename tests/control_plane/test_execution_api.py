@@ -21,7 +21,7 @@ from httpx import (
 
 from model_service.catalog.pipelines import resolve_run
 from model_service.composition.catalog import load_catalog
-from model_service.contracts.result import InlineOutput, RunResult
+from model_service.contracts.result import RunResult, SharedArtifact
 from model_service.contracts.scheduling import (
     ExecutionStatus,
     ExecutionView,
@@ -83,7 +83,7 @@ class FakeDispatch:
     async def run_pipeline(self, request: PipelineRunRequest) -> RunResult:
         self.calls.append(request)
         if self._handler is None:
-            return RunResult(outputs={"score": InlineOutput(value=0.9)})
+            return RunResult(outputs={"score": SharedArtifact("/shared/score.json")})
         return await self._handler(request)
 
 

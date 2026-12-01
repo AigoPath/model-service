@@ -52,7 +52,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from model_service.contracts.json_values import JsonValue
-    from model_service.contracts.result import RunOutput
     from model_service.contracts.scheduling import (
         BeforeMutation,
         ProviderFinishOutcome,
@@ -204,8 +203,8 @@ class StandaloneProviderAdapter(ProviderAdapter):
 
 
 def _move_outputs(
-    root: Path, attempts: Path, outputs: Mapping[str, RunOutput]
-) -> dict[str, RunOutput]:
+    root: Path, attempts: Path, outputs: Mapping[str, SharedArtifact]
+) -> dict[str, SharedArtifact]:
     """Move an attempt's artifacts to their requested paths under the root.
 
     Blocking file work, so the caller runs it in a thread.
@@ -225,8 +224,6 @@ def _move_outputs(
     moved = dict(outputs)
     storage = SharedStorageAccess(root, {})
     for name, output in outputs.items():
-        if not isinstance(output, SharedArtifact):
-            continue
         source = Path(output.path)
         if not source.is_relative_to(attempts):
             continue

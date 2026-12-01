@@ -12,7 +12,7 @@ from model_service.contracts.failures import FailureCode
 from model_service.contracts.invocation import INVOCATION, ExecutionContext, InputKind
 from model_service.contracts.pipeline_http import PIPELINE_RUN_REQUEST
 from model_service.contracts.pipeline_http import ErrorCode as RunnerErrorCode
-from model_service.contracts.result import RESULT, OutputKind
+from model_service.contracts.result import RESULT
 from model_service.control_plane.scheduler.status import ExecutionErrorCode
 from model_service.http.errors import ApiErrorCode
 
@@ -46,12 +46,10 @@ class ContractTests(unittest.TestCase):
                     {**INVOCATION_BODY, "inputs": {"slide": value}}
                 )
 
-    def test_result_round_trips_with_tagged_outputs(self) -> None:
+    def test_result_round_trips(self) -> None:
         body = {
             "outputs": {
-                "score": {"kind": "inline", "value": 0.75},
                 "heatmap": {
-                    "kind": "shared_artifact",
                     "path": "/mnt/data/heatmap.tiff",
                     "media_type": "image/tiff",
                 },
@@ -66,8 +64,6 @@ class ContractTests(unittest.TestCase):
         }
         result = RESULT.validate_python(body)
 
-        self.assertIs(result.outputs["score"].kind, OutputKind.INLINE)
-        self.assertIs(result.outputs["heatmap"].kind, OutputKind.SHARED_ARTIFACT)
         self.assertEqual(RESULT.dump_python(result, mode="json"), body)
 
     def test_run_request_nests_invocation_pipeline_and_context(self) -> None:

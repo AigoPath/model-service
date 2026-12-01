@@ -16,7 +16,7 @@ from httpx import ASGITransport, AsyncClient
 
 import model_service.control_plane
 from model_service.catalog import Catalog
-from model_service.contracts.result import InlineOutput, RunResult
+from model_service.contracts.result import RunResult, SharedArtifact
 from model_service.control_plane.app_factory import create_app
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
@@ -114,7 +114,7 @@ class ExecutionIdTests(unittest.IsolatedAsyncioTestCase):
         class LoggingDispatch:
             async def run_pipeline(self, request: PipelineRunRequest) -> RunResult:
                 logging.getLogger("model_service.tests").warning("dispatching")
-                return RunResult({"heatmap": InlineOutput(1)})
+                return RunResult({"heatmap": SharedArtifact("/shared/heatmap.npz")})
 
         with TemporaryDirectory() as directory:
             root = Path(directory)
