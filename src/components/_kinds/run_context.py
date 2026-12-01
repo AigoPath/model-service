@@ -67,13 +67,14 @@ class RunContext:
             The open slide.
 
         Raises:
-            InvalidInvocation: The input is not a readable slide.
+            InvalidInvocation: The input is not a readable slide or states no
+                usable resolution.
         """
         if self._slide is None:
-            from components.slides.tile_reader import open_slide
+            from components.slides.tile_reader import open_scan
 
             self._slide = self._stack.enter_context(
-                open_slide(self.inputs[SLIDE], SLIDE)
+                open_scan(self.inputs[SLIDE], SLIDE)
             )
         return self._slide
 

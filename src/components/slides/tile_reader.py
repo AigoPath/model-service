@@ -7,11 +7,12 @@ pipeline runner's read threads; x/y are coordinates at the selected slide level.
 
 from __future__ import annotations
 
+import math
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 import numpy as np
-from openslide import OpenSlideError
+from openslide import PROPERTY_NAME_MPP_X, PROPERTY_NAME_MPP_Y, OpenSlideError
 from ratiopath.openslide import OpenSlide
 
 from components import InvalidInvocation
@@ -46,6 +47,39 @@ def open_slide(path: Path, name: str) -> Iterator[OpenSlide]:
     except OpenSlideError as error:
         raise InvalidInvocation(f"input {name!r} is not a readable slide") from error
     with slide:
+        yield slide
+
+
+@contextmanager
+def open_scan(path: Path, name: str) -> Iterator[OpenSlide]:
+    """Open the run's slide, which must state a finite positive resolution.
+
+    Every level choice divides by it; a mask file needs none.
+
+    Args:
+        path: Slide file.
+        name: Input name used in the error message.
+
+    Yields:
+        The open slide, closed on exit.
+
+    Raises:
+        InvalidInvocation: OpenSlide cannot read the file, or its mpp-x or
+            mpp-y is missing, not positive or not finite.
+    """
+    with open_slide(path, name) as slide:
+        for key in (PROPERTY_NAME_MPP_X, PROPERTY_NAME_MPP_Y):
+            value = slide.properties.get(key)
+            try:
+                usable = math.isfinite(float(value)) and float(value) > 0
+            except (TypeError, ValueError):
+                usable = False
+            if not usable:
+                problem = "missing" if value is None else f"{value!r}"
+                raise InvalidInvocation(
+                    f"input {name!r} ({path.name}) has no usable resolution: "
+                    f"{key} is {problem}"
+                )
         yield slide
 
 

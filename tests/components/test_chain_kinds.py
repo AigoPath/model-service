@@ -179,6 +179,25 @@ def test_the_run_opens_its_slide_only_when_asked(tmp_path: Path) -> None:
         run.slide()
 
 
+@pytest.mark.parametrize("mpp", [None, "0", "-0.5", "inf"])
+def test_a_slide_without_a_usable_mpp_is_refused(
+    tmp_path: Path, mpp: str | None
+) -> None:
+    import pyvips
+
+    image = pyvips.Image.new_from_array(np.full((256, 256, 3), 200, np.uint8))
+    description = "Aperio Image Library v12.0.0\n256x256 |AppMag = 20"
+    if mpp is not None:
+        description += f"|MPP = {mpp}"
+    image.set_type(pyvips.GValue.gstr_type, "image-description", description)
+    image.tiffsave(str(tmp_path / "s.tiff"), tile=True, tile_width=128)
+    with (
+        RunContext({"slide": tmp_path / "s.tiff"}) as run,
+        pytest.raises(InvalidInvocation, match=r"'slide' \(s\.tiff\).*mpp-x"),
+    ):
+        run.slide()
+
+
 def test_the_run_hands_out_one_slide(tmp_path: Path) -> None:
     with RunContext({"slide": fake_slide(tmp_path / "s.tiff")}) as run:
         assert run.slide() is run.slide()
