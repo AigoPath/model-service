@@ -534,3 +534,19 @@ class ExecutionRepositoryTests(unittest.IsolatedAsyncioTestCase):
         assert (await self.repository.get(bad)).status == "failed"
         # The bytes stay, in case the key was the problem.
         assert self.storage.contexts[bad] == b"sealed with another key"
+
+    async def test_an_undecodable_execution_fails_without_stalling_the_queue(
+        self,
+    ) -> None:
+        bad = await self._admit_execution("old-shape", "model-a")
+        good = await self._admit_execution("current", "model-b")
+        self.storage.undecodable.add(bad)
+
+        claim = await self.repository.claim_due("worker", timedelta(seconds=30))
+
+        assert claim is not None
+        assert claim.execution_id == good
+        failed = self.storage.executions[bad]
+        assert failed.status == "failed"
+        assert failed.error is not None
+        assert failed.error.code == "stored_execution_undecodable"

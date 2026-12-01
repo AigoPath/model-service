@@ -12,9 +12,10 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from model_service.contracts.scheduling import ScheduleConflictError
+from model_service.contracts.scheduling import ExecutionError, ScheduleConflictError
 from model_service.control_plane.scheduler.internal_state import AdmissionResult
 from model_service.control_plane.scheduler.queue import WorkQueue
+from model_service.control_plane.scheduler.status import ExecutionErrorCode
 from model_service.control_plane.scheduler.transitions.execution_transitions import (
     ExecutionTransitions,
 )
@@ -22,7 +23,7 @@ from model_service.control_plane.scheduler.transitions.execution_transitions imp
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from datetime import timedelta
+    from datetime import datetime, timedelta
 
     from model_service.contracts.scheduling import SubmissionIdentity
     from model_service.control_plane.scheduler.internal_state import (
@@ -99,7 +100,7 @@ class ExecutionRepository:
             now = await unit.now()
             stale = [
                 execution.id
-                for execution in await unit.with_work()
+                for execution in await self._work(unit, now)
                 if self._queue.maintenance_change(execution, now) is not None
             ]
         for execution_id in stale:
@@ -221,7 +222,8 @@ class ExecutionRepository:
 
         Claims take the storage's claim lock, so two never count the same free
         slot. An execution whose context cannot be decrypted fails in place and
-        this call claims nothing.
+        this call claims nothing. One whose stored state cannot be decoded fails
+        in place and the claim goes on.
 
         Args:
             owner: ID of the claiming worker.
@@ -236,7 +238,7 @@ class ExecutionRepository:
         async with self._storage.unit() as unit:
             await unit.lock_claims()
             now = await unit.now()
-            chosen = self._queue.pick_claim(await unit.with_work(), now)
+            chosen = self._queue.pick_claim(await self._work(unit, now), now)
             if chosen is None:
                 return None
             execution = await unit.get(chosen.id, lock=True)
@@ -349,6 +351,24 @@ class ExecutionRepository:
                 await unit.now(),
             )
             await self._save(unit, marked)
+
+    async def _work(self, unit: StorageUnit, now: datetime) -> list[ExecutionRecord]:
+        """Read executions with work, failing in place those this version cannot decode."""
+        work = await unit.with_work()
+        for execution_id in work.undecodable:
+            logger.error(
+                "execution %s has a stored state that cannot be decoded", execution_id
+            )
+            await unit.fail_undecodable(
+                execution_id,
+                ExecutionError(
+                    code=ExecutionErrorCode.STORED_EXECUTION_UNDECODABLE,
+                    message="the execution's stored state cannot be decoded by this version",
+                ),
+                now,
+                self._cipher.encrypt({}),
+            )
+        return work.records
 
     async def _save(self, unit: StorageUnit, execution: ExecutionRecord) -> None:
         """Write a record, dropping its context once no work will use the credential again."""

@@ -150,6 +150,9 @@ many executions at once.
   no work is left. A context that cannot be decrypted ends only its execution
   (`protected_context_unreadable`, or its outcome if it already had one, with
   no report) and its stored bytes are kept.
+- A stored execution this version cannot decode (an older invocation or
+  result shape) fails in place as `stored_execution_undecodable`, with no
+  report; claims and maintenance go on with the rest.
 - An EMPAIA 429 on a write is a refusal, so it may be retried; a 5xx may have
   applied, so its outcome is unknown. The deadline applies to publication too:
   one that ends past it is recorded as outcome unknown.

@@ -14,3 +14,4 @@ class ExecutionErrorCode(StrEnum):
     PROVIDER_FINISH_ATTEMPTS_EXHAUSTED = "provider_finish_attempts_exhausted"
     DEADLINE_EXCEEDED = "execution_deadline_exceeded"
     PROTECTED_CONTEXT_UNREADABLE = "protected_context_unreadable"
+    STORED_EXECUTION_UNDECODABLE = "stored_execution_undecodable"

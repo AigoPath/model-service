@@ -7,9 +7,7 @@ inside persistence; the scheduler and worker receive domain records.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
 
-from pydantic import TypeAdapter
 from sqlalchemy import (
     DateTime,
     Enum,
@@ -23,94 +21,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.types import TypeDecorator
 
-from model_service.contracts.invocation import Invocation
 from model_service.contracts.json_values import JsonValue
-from model_service.contracts.result import RunResult
 from model_service.contracts.scheduling import ExecutionStatus
 from model_service.control_plane.scheduler.internal_state import WorkKind
 
 
-if TYPE_CHECKING:
-    from sqlalchemy.engine import Dialect
-
-
 DEFAULT_SCHEMA = "model_service"
-_INVOCATION: TypeAdapter[Invocation] = TypeAdapter(Invocation)
-_RESULT: TypeAdapter[RunResult] = TypeAdapter(RunResult)
-
-
-class InvocationType(TypeDecorator[Invocation]):
-    """Stores an invocation as JSONB."""
-
-    impl = JSONB(none_as_null=True)
-    cache_ok = True
-
-    def process_bind_param(self, value: Invocation | None, dialect: Dialect) -> object:
-        """Serialize a invocation to JSON for the JSONB column.
-
-        Args:
-            value: The invocation, or None.
-            dialect: Database dialect in use.
-
-        Returns:
-            The JSON-compatible value, or None.
-        """
-        if value is None:
-            return None
-        return _INVOCATION.dump_python(value, mode="json")
-
-    def process_result_value(
-        self, value: object, dialect: Dialect
-    ) -> Invocation | None:
-        """Validate the column's JSON back into a invocation.
-
-        Args:
-            value: JSON from the JSONB column, or None.
-            dialect: Database dialect in use.
-
-        Returns:
-            The invocation, or None.
-
-        Raises:
-            pydantic.ValidationError: The JSON does not match the invocation schema.
-        """
-        return _INVOCATION.validate_python(value) if value is not None else None
-
-
-class ResultType(TypeDecorator[RunResult]):
-    """Stores a run result as JSONB."""
-
-    impl = JSONB(none_as_null=True)
-    cache_ok = True
-
-    def process_bind_param(self, value: RunResult | None, dialect: Dialect) -> object:
-        """Serialize a run result to JSON for the JSONB column.
-
-        Args:
-            value: The result, or None.
-            dialect: Database dialect in use.
-
-        Returns:
-            The JSON-compatible value, or None.
-        """
-        return _RESULT.dump_python(value, mode="json") if value is not None else None
-
-    def process_result_value(self, value: object, dialect: Dialect) -> RunResult | None:
-        """Validate the column's JSON back into a run result.
-
-        Args:
-            value: JSON from the JSONB column, or None.
-            dialect: Database dialect in use.
-
-        Returns:
-            The run result, or None.
-
-        Raises:
-            pydantic.ValidationError: The JSON does not match the run result schema.
-        """
-        return _RESULT.validate_python(value) if value is not None else None
 
 
 class Base(DeclarativeBase):
@@ -143,7 +60,9 @@ class ExecutionRow(Base):
             values_callable=lambda enum: [status.value for status in enum],
         )
     )
-    invocation: Mapped[Invocation] = mapped_column(InvocationType())
+    # Invocations and results are decoded per row, so one that this version
+    # cannot read fails only its own execution.
+    invocation: Mapped[dict[str, JsonValue]] = mapped_column(JSONB)
     protected_context: Mapped[bytes] = mapped_column(LargeBinary)
     deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     terminal_report_deadline_at: Mapped[datetime | None] = mapped_column(
@@ -166,7 +85,9 @@ class ExecutionRow(Base):
     lease_owner: Mapped[str | None] = mapped_column(Text)
     fencing_token: Mapped[str | None] = mapped_column(UUID(as_uuid=False))
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    result: Mapped[RunResult | None] = mapped_column(ResultType())
+    result: Mapped[dict[str, JsonValue] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     error_code: Mapped[str | None] = mapped_column(Text)
     error_message: Mapped[str | None] = mapped_column(Text)
     priority: Mapped[int] = mapped_column(Integer, server_default=literal(1))

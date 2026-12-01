@@ -15,7 +15,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from model_service.contracts.scheduling import UnknownExecutionError
+from model_service.contracts.scheduling import ExecutionStatus, UnknownExecutionError
 from model_service.control_plane.scheduler.internal_state import RetryPolicy
 from model_service.control_plane.scheduler.store.protected_context import (
     ProtectedContextCipher,
@@ -24,6 +24,7 @@ from model_service.control_plane.scheduler.store.repository import ExecutionRepo
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionStorage,
     StorageUnit,
+    StoredWork,
 )
 
 
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
     from model_service.contracts.invocation import ExecutionContext, Invocation
     from model_service.contracts.pipeline_http import PipelineRunRequest
     from model_service.contracts.result import RunResult
-    from model_service.contracts.scheduling import SubmissionIdentity
+    from model_service.contracts.scheduling import ExecutionError, SubmissionIdentity
     from model_service.control_plane.scheduler.internal_state import ExecutionRecord
 
 
@@ -53,6 +54,7 @@ class MemoryStorage(ExecutionStorage):
     Attributes:
         executions: Records by ID, without their contexts.
         contexts: Sealed provider contexts by execution ID.
+        undecodable: IDs whose stored state reads as if this version cannot decode it.
     """
 
     def __init__(self, clock: Callable[[], datetime] = utc_now) -> None:
@@ -65,6 +67,7 @@ class MemoryStorage(ExecutionStorage):
         self._lock = asyncio.Lock()
         self.executions: dict[str, ExecutionRecord] = {}
         self.contexts: dict[str, bytes] = {}
+        self.undecodable: set[str] = set()
 
     @asynccontextmanager
     async def unit(self) -> AsyncIterator[StorageUnit]:
@@ -143,13 +146,38 @@ class _MemoryUnit(StorageUnit):
         found = self._all()
         return [found[i] for i in execution_ids if i in found]
 
-    async def with_work(self) -> list[ExecutionRecord]:
+    async def with_work(self) -> StoredWork:
         """Return every execution with pending work or a lease."""
-        return [
-            e
-            for e in self._all().values()
-            if e.work_kind is not None or e.fencing_token is not None
-        ]
+        work = StoredWork(records=[], undecodable=[])
+        for e in self._all().values():
+            if e.work_kind is None and e.fencing_token is None:
+                continue
+            if e.id in self._storage.undecodable:
+                work.undecodable.append(e.id)
+            else:
+                work.records.append(e)
+        return work
+
+    async def fail_undecodable(
+        self,
+        execution_id: str,
+        error: ExecutionError,
+        now: datetime,
+        sealed_context: bytes,
+    ) -> None:
+        """Record the failure with no work or lease."""
+        failed = replace(
+            self._all()[execution_id],
+            status=ExecutionStatus.FAILED,
+            work_kind=None,
+            next_attempt_at=None,
+            lease_owner=None,
+            fencing_token=None,
+            lease_expires_at=None,
+            error=error,
+            updated_at=now,
+        )
+        await self.save(failed, sealed_context=sealed_context)
 
     async def sealed_context(self, execution_id: str) -> bytes:
         """Return the execution's sealed context."""

@@ -7,6 +7,7 @@ carry no provider context: that stays sealed in storage until a claim opens it.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 
@@ -15,8 +16,21 @@ if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
     from datetime import datetime
 
-    from model_service.contracts.scheduling import SubmissionIdentity
+    from model_service.contracts.scheduling import ExecutionError, SubmissionIdentity
     from model_service.control_plane.scheduler.internal_state import ExecutionRecord
+
+
+@dataclass(frozen=True, slots=True)
+class StoredWork:
+    """Executions with pending work or a lease.
+
+    Attributes:
+        records: The executions read.
+        undecodable: IDs of those whose stored state this version cannot decode.
+    """
+
+    records: list[ExecutionRecord]
+    undecodable: list[str]
 
 
 class StorageUnit(ABC):
@@ -80,8 +94,25 @@ class StorageUnit(ABC):
         """
 
     @abstractmethod
-    async def with_work(self) -> list[ExecutionRecord]:
+    async def with_work(self) -> StoredWork:
         """Return every execution with pending work or a lease, without locking them."""
+
+    @abstractmethod
+    async def fail_undecodable(
+        self,
+        execution_id: str,
+        error: ExecutionError,
+        now: datetime,
+        sealed_context: bytes,
+    ) -> None:
+        """End an execution that cannot be decoded: failed, with no work or lease.
+
+        Args:
+            execution_id: ID of the execution.
+            error: The failure to record.
+            now: Current storage time.
+            sealed_context: Encrypted context to keep in place of the stored one.
+        """
 
     @abstractmethod
     async def sealed_context(self, execution_id: str) -> bytes:
