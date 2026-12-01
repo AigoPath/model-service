@@ -20,8 +20,8 @@ for local tests. PostgreSQL URLs and libpq DSNs are both supported. Credentials
 are read from the environment, not passed as command-line arguments.
 
 The initializer creates the target schema and serializes startup with a
-PostgreSQL advisory lock. Yoyo also locks migration execution and tracks applied
-versions in that schema, independently of other test or application schemas.
+PostgreSQL advisory lock, the only lock it takes. Yoyo tracks applied versions in
+that schema, independently of other test or application schemas.
 Each migration is transactional; the entire sequence is not one transaction.
 An initialization failure prevents scheduler startup.
 
@@ -60,11 +60,11 @@ makes initialization fail; nothing automatically deletes records or marks the
 baseline as applied. A database migrated by the earlier files has a different
 `0001` in its Yoyo history and must be recreated, not upgraded.
 
-If a migration process is killed, Yoyo can retain its lock row. Confirm that no
-migration process is still active before using Yoyo's `break-lock` command.
-Do not automatically break locks or mark failed migrations as applied. After an
-interruption, inspect both schema and history before retrying; migration DDL and
-its history marker are separate commits in Yoyo.
+The initializer serializes migrations with a session advisory lock and takes no
+Yoyo lock row, so a killed migration process leaves no lock behind: Postgres
+releases the advisory lock when the session ends. Do not mark failed migrations
+as applied. After an interruption, inspect both schema and history before
+retrying; migration DDL and its history marker are separate commits in Yoyo.
 
 See the [Yoyo documentation](https://ollycope.com/software/yoyo/latest/) for SQL
 dependencies, authoring commands, and operator recovery commands. Use the

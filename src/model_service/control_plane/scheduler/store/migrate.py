@@ -41,9 +41,11 @@ async def initialize_execution_schema(dsn: str, *, schema: str) -> None:
 
 
 def _apply_migrations(dsn: str, schema: str) -> None:
-    """Bootstrap the target schema and apply migrations under initialization locks.
+    """Bootstrap the target schema and apply migrations under one session advisory lock.
 
-    A session advisory lock serializes schema creation and Yoyo's own bootstrap, not just the migration steps.
+    The advisory lock serializes schema creation, Yoyo's bootstrap and the migration steps. Postgres releases it
+    when the session ends, so a process killed mid-startup leaves no lock behind; Yoyo's lock row would stay
+    committed and block every later start.
 
     Args:
         dsn: libpq DSN or PostgreSQL URL.
@@ -57,7 +59,7 @@ def _apply_migrations(dsn: str, schema: str) -> None:
     if not migrations:
         raise BadMigration("execution migration directory is empty")
     with Connection.connect(dsn, autocommit=True) as connection:
-        # Serialize schema creation and Yoyo's own bootstrap, not just migration steps.
+        # The only lock: Postgres drops it on disconnect, unlike Yoyo's committed lock row.
         connection.execute(
             "SELECT pg_advisory_lock(hashtextextended(%s, 0))",
             (f"model-service-schema:{schema}",),
@@ -68,7 +70,7 @@ def _apply_migrations(dsn: str, schema: str) -> None:
         parameters = conninfo_to_dict(dsn)
         parameters["schema"] = sql.Identifier(schema).as_string(connection)
         uri = "postgresql+psycopg:///?" + urlencode(parameters)
-        with get_backend(uri) as backend, backend.lock():
+        with get_backend(uri) as backend:
             backend.apply_migrations(backend.to_apply(migrations))
             if backend.to_apply(migrations):
                 raise BadMigration("execution migrations remain unapplied")
