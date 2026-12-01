@@ -16,9 +16,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, Request, Response
 from ray import serve
 
+from model_service.http.errors import ApiErrorCode, http_error
 from model_service.model_host.deployment import DEPLOYMENT_NAME, host_config
 from model_service.model_host.host import ModelHost
 from model_service.model_host.replies import RawRequestError
@@ -82,12 +83,15 @@ class ModelDeployment:
             The LZ4-compressed float32 output, its shape in `x-output-shape`.
 
         Raises:
-            HTTPException: 400 or 422 for a request the route refuses.
+            HTTPException: 400 or 422 `invalid_request`, in the control
+                plane's error envelope, for a request the route refuses.
         """
         try:
             reply = await self.host.raw(await request.body(), request.headers)
         except RawRequestError as error:
-            raise HTTPException(error.status, str(error)) from error
+            raise http_error(
+                error.status, ApiErrorCode.INVALID_REQUEST, str(error)
+            ) from error
         return Response(
             content=reply.content, media_type=reply.media_type, headers=reply.headers
         )

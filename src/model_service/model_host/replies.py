@@ -7,7 +7,8 @@ One contract for every model:
   width)`), with that shape in `x-input-shape`, e.g. `3,512,512`. A missing
   or unreadable header is a 400; a header that differs from the declared
   shape, or a body that is not a whole frame of exactly that many bytes, is
-  a 422. Decompression stops past the declared size;
+  a 422, both `invalid_request` in the control plane's error envelope.
+  Decompression stops past the declared size;
 - reply: `application/octet-stream`, one LZ4 frame of the output's float32
   bytes, C order, with its shape in `x-output-shape`, e.g. `1,1,1`.
 """

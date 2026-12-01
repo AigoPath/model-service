@@ -1,4 +1,4 @@
-"""The control plane's error envelope, `{"detail": {code, message, retryable}}`, for every route."""
+"""The `{"detail": {code, message, retryable}}` error envelope of every control plane route and of the raw-inference route."""
 
 from __future__ import annotations
 

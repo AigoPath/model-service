@@ -18,8 +18,11 @@ under `declaration.input` and `declaration.output`.
 
 A missing or malformed `x-input-shape` is a 400. A shape that differs from the
 declared one, or a body that is not one frame of exactly that input, is a 422.
+Both answer the control plane's error body,
+`{"detail": {"code": "invalid_request", "message": "...", "retryable": false}}`.
 An output that breaks the declaration (wrong shape, NaN, a score outside the
-declared `range`) fails the request.
+declared `range`) fails the request with a plain 500. An unknown model ID is
+Ray Serve's own plain-text 404.
 
 ## What a replica runs
 
