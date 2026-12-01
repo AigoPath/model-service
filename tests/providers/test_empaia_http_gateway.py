@@ -6,8 +6,8 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 
-import httpx
 import numpy as np
 from aiohttp import web
 from aiohttp.test_utils import TestServer
@@ -25,6 +25,12 @@ from components.value_types.scores import write as write_score_grid
 from model_service.providers.empaia.app_service.gateway import JobMode
 from model_service.providers.empaia.app_service.http import HttpEmpaiaGateway
 from tests.support.empaia_fixtures import PIXELMAP_ID, SLIDE_ID, created, slide_data
+
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    type Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
 
 RECTANGLE = Rectangle(Rectangle.Options())
@@ -50,38 +56,35 @@ SLIDE = {
 }
 
 
+def replying(make: Callable[[], web.Response]) -> Handler:
+    """A handler that answers every request with a fresh `make()`."""
+
+    async def handle(_request: web.Request) -> web.Response:
+        return make()
+
+    return handle
+
+
 class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     """Exercise AppService HTTP shapes, input materialization, and uncertain publication outcomes."""
 
-    async def appservice(self, transport: httpx.MockTransport) -> str:
-        """Serve HTTP response fixtures over loopback and return the server's URL."""
-        errors = []
+    async def appservice(self, handle: Handler) -> str:
+        """Serve `handle` on every route over loopback and return the server's URL.
 
-        async def handle(request: web.Request) -> web.Response:
-            external_request = httpx.Request(
-                request.method,
-                str(request.url),
-                headers=request.headers,
-                content=await request.read(),
-            )
+        An exception in `handle`, such as a failed assertion, fails the test.
+        """
+        errors: list[Exception] = []
+
+        async def route(request: web.Request) -> web.StreamResponse:
             try:
-                response = await transport.handle_async_request(external_request)
-            except httpx.TransportError:
-                assert request.transport is not None
-                request.transport.close()
-                return web.Response()
+                return await handle(request)
             except Exception as error:
                 errors.append(error)
                 return web.Response(status=500)
-            return web.Response(
-                status=response.status_code,
-                headers=response.headers,
-                body=response.content,
-            )
 
         self.addCleanup(self.assertEqual, errors, [])
         app = web.Application()
-        app.router.add_route("*", "/{path:.*}", handle)
+        app.router.add_route("*", "/{path:.*}", route)
         server = TestServer(app)
         await server.start_server()
         self.addAsyncCleanup(server.close)
@@ -92,20 +95,16 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         for coordinate in [float("nan"), float("inf"), True, "10"]:
             with self.subTest(coordinate=coordinate), TemporaryDirectory() as directory:
 
-                def handle(
-                    request: httpx.Request, coordinate: object = coordinate
-                ) -> httpx.Response:
+                async def handle(
+                    request: web.Request, coordinate: object = coordinate
+                ) -> web.Response:
                     """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
-                    if request.url.path.endswith("/direct-access"):
-                        return httpx.Response(404)
-                    if request.url.path.endswith("/inputs/slide"):
-                        return httpx.Response(
-                            200,
-                            json=slide_data(1200, 600),
-                        )
-                    return httpx.Response(
-                        200,
-                        content=json.dumps(
+                    if request.path.endswith("/direct-access"):
+                        return web.Response(status=404)
+                    if request.path.endswith("/inputs/slide"):
+                        return web.json_response(slide_data(1200, 600))
+                    return web.Response(
+                        text=json.dumps(
                             {
                                 "upper_left": [coordinate, 20],
                                 "width": 100,
@@ -115,7 +114,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                     )
 
                 gateway = HttpEmpaiaGateway(
-                    await self.appservice(httpx.MockTransport(handle)),
+                    await self.appservice(handle),
                     "job-1",
                     "credential",
                 )
@@ -129,8 +128,8 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 finally:
                     await gateway.close()
 
-    async def slide_error(self, handle: httpx.MockTransport) -> EmpaiaGatewayError:
-        """Materialize a slide against the transport and return the failure."""
+    async def slide_error(self, handle: Handler) -> EmpaiaGatewayError:
+        """Materialize a slide against the App Service and return the failure."""
         gateway = HttpEmpaiaGateway(
             await self.appservice(handle),
             "job-1",
@@ -151,28 +150,30 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_failed_direct_access_request_is_retryable(self) -> None:
         """Verify an outage of the direct-access route does not fail the job for good."""
 
-        def dropped(request: httpx.Request) -> httpx.Response:
+        async def dropped(request: web.Request) -> web.Response:
             """Drop the connection."""
-            raise httpx.ConnectError("dropped", request=request)
+            assert request.transport is not None
+            request.transport.close()
+            return web.Response()
 
-        for handle in (lambda _request: httpx.Response(503), dropped):
+        for handle in (replying(lambda: web.Response(status=503)), dropped):
             with self.subTest(handle=handle.__name__):
-                error = await self.slide_error(httpx.MockTransport(handle))
+                error = await self.slide_error(handle)
 
                 self.assertTrue(error.retryable)
 
     async def test_a_404_of_the_direct_access_route_means_no_path(self) -> None:
         """Verify the route's 404, asked with the job's credential, gives no path."""
 
-        def handle(request: httpx.Request) -> httpx.Response:
+        async def handle(request: web.Request) -> web.Response:
             self.assertEqual(request.headers["Authorization"], "Bearer credential")
             self.assertEqual(
-                request.url.path, "/v3/rationai/job-1/slides/slide/direct-access"
+                request.path, "/v3/rationai/job-1/slides/slide/direct-access"
             )
-            return httpx.Response(404)
+            return web.Response(status=404)
 
         gateway = HttpEmpaiaGateway(
-            await self.appservice(httpx.MockTransport(handle)), "job-1", "credential"
+            await self.appservice(handle), "job-1", "credential"
         )
         try:
             self.assertIsNone(await gateway.direct_access("slide"))
@@ -182,17 +183,15 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_slide_without_a_direct_access_path_is_refused(self) -> None:
         """Verify a 404, a rejection and a malformed answer of the route are final."""
         answers = [
-            httpx.Response(404),
-            httpx.Response(400),
-            httpx.Response(200, json={"storage_path": None}),
-            httpx.Response(200, json={"physical_path": 7}),
-            httpx.Response(200, json=["slide.tiff"]),
+            lambda: web.Response(status=404),
+            lambda: web.Response(status=400),
+            lambda: web.json_response({"storage_path": None}),
+            lambda: web.json_response({"physical_path": 7}),
+            lambda: web.json_response(["slide.tiff"]),
         ]
-        for answer in answers:
-            with self.subTest(answer=answer.status_code, body=answer.content):
-                error = await self.slide_error(
-                    httpx.MockTransport(lambda _request, answer=answer: answer)
-                )
+        for index, answer in enumerate(answers):
+            with self.subTest(answer=index):
+                error = await self.slide_error(replying(answer))
 
                 self.assertFalse(error.retryable)
 
@@ -200,10 +199,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         """Verify configuration rejects nested nonfinite values."""
         gateway = HttpEmpaiaGateway(
             await self.appservice(
-                httpx.MockTransport(
-                    lambda _request: httpx.Response(
-                        200,
-                        content='{"global": {"nested": [NaN]}, "customer": {}}',
+                replying(
+                    lambda: web.Response(
+                        text='{"global": {"nested": [NaN]}, "customer": {}}'
                     )
                 )
             ),
@@ -220,11 +218,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         """Verify a mode reply without a known mode is a nonretryable gateway error."""
         replies = iter([{"mode": "PREPROCESSING"}, {}, {"mode": "UNKNOWN"}])
         gateway = HttpEmpaiaGateway(
-            await self.appservice(
-                httpx.MockTransport(
-                    lambda _request: httpx.Response(200, json=next(replies))
-                )
-            ),
+            await self.appservice(replying(lambda: web.json_response(next(replies)))),
             "job-1",
             "credential",
         )
@@ -248,14 +242,14 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             if refusal is not None:
                 raise refusal
 
-        def handle(request: httpx.Request) -> httpx.Response:
+        async def handle(request: web.Request) -> web.Response:
             """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
             self.assertEqual(request.headers["Authorization"], "Bearer credential")
             events.append("request")
-            return httpx.Response(503)
+            return web.Response(status=503)
 
         gateway = HttpEmpaiaGateway(
-            await self.appservice(httpx.MockTransport(handle)),
+            await self.appservice(handle),
             "job-1",
             "credential",
         )
@@ -280,29 +274,27 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             source = Path(directory) / "slide.tiff"
             source.write_bytes(b"slide")
 
-            def handle(request: httpx.Request) -> httpx.Response:
+            async def handle(request: web.Request) -> web.Response:
                 """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
-                if request.url.path.endswith("/configuration"):
-                    return httpx.Response(
-                        200,
-                        json={"global": {"stride": 0.5}, "customer": {"tiles": 8}},
+                if request.path.endswith("/configuration"):
+                    return web.json_response(
+                        {"global": {"stride": 0.5}, "customer": {"tiles": 8}}
                     )
-                if request.url.path.endswith("/direct-access"):
-                    return httpx.Response(
-                        200,
+                if request.path.endswith("/direct-access"):
+                    return web.json_response(
                         # As CDS answers: absolute under its data directory,
                         # and relative to it.
-                        json={
+                        {
                             "slide_id": "slide-1",
                             "physical_path": str(source),
                             "storage_path": "slide.tiff",
                             "direct_access_supported": True,
                         },
                     )
-                raise AssertionError(request.url.path)
+                raise AssertionError(request.path)
 
             gateway = HttpEmpaiaGateway(
-                await self.appservice(httpx.MockTransport(handle)),
+                await self.appservice(handle),
                 "job-1",
                 "credential",
             )
@@ -324,17 +316,18 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         """Verify inline outputs and lifecycle use AppService contract."""
         requests: list[tuple[str, str, object | None]] = []
 
-        def handle(request: httpx.Request) -> httpx.Response:
+        async def handle(request: web.Request) -> web.Response:
             """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
-            body = json.loads(request.content) if request.content else None
-            requests.append((request.method, request.url.path, body))
+            content = await request.read()
+            body = json.loads(content) if content else None
+            requests.append((request.method, request.path, body))
             if request.method == "POST":
                 assert body is not None
-                return httpx.Response(200, json={**body, "id": PIXELMAP_ID})
-            return httpx.Response(200, json={})
+                return web.json_response({**body, "id": PIXELMAP_ID})
+            return web.json_response({})
 
         gateway = HttpEmpaiaGateway(
-            await self.appservice(httpx.MockTransport(handle)),
+            await self.appservice(handle),
             "job-1",
             "credential",
         )
@@ -374,15 +367,15 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_input_presence_comes_from_appservice_404(self) -> None:
         """Verify a 404 means the job lacks the input, while other failures stay errors."""
 
-        def handle(request: httpx.Request) -> httpx.Response:
-            if request.url.path.endswith("/inputs/slide"):
-                return httpx.Response(200, json={"id": "slide-1"})
-            if request.url.path.endswith("/inputs/region_of_interest"):
-                return httpx.Response(404, json={"detail": "No such input"})
-            return httpx.Response(503)
+        async def handle(request: web.Request) -> web.Response:
+            if request.path.endswith("/inputs/slide"):
+                return web.json_response({"id": "slide-1"})
+            if request.path.endswith("/inputs/region_of_interest"):
+                return web.json_response({"detail": "No such input"}, status=404)
+            return web.Response(status=503)
 
         gateway = HttpEmpaiaGateway(
-            await self.appservice(httpx.MockTransport(handle)),
+            await self.appservice(handle),
             "job-1",
             "credential",
         )
@@ -400,25 +393,21 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         """A rectangle is a region in level-0 pixels; a slide is never downloaded."""
 
-        def handle(request: httpx.Request) -> httpx.Response:
+        async def handle(request: web.Request) -> web.Response:
             """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
-            if request.url.path.endswith("/direct-access"):
-                return httpx.Response(404)
-            if request.url.path.endswith("/inputs/slide"):
-                return httpx.Response(
-                    200,
-                    json=slide_data(1200, 600),
+            if request.path.endswith("/direct-access"):
+                return web.Response(status=404)
+            if request.path.endswith("/inputs/slide"):
+                return web.json_response(slide_data(1200, 600))
+            if request.path.endswith("/inputs/region_of_interest"):
+                return web.json_response(
+                    {"upper_left": [10.2, 20.8], "width": 100, "height": 50}
                 )
-            if request.url.path.endswith("/inputs/region_of_interest"):
-                return httpx.Response(
-                    200,
-                    json={"upper_left": [10.2, 20.8], "width": 100, "height": 50},
-                )
-            raise AssertionError(request.url.path)
+            raise AssertionError(request.path)
 
         with TemporaryDirectory() as directory:
             gateway = HttpEmpaiaGateway(
-                await self.appservice(httpx.MockTransport(handle)),
+                await self.appservice(handle),
                 "job-1",
                 "credential",
             )
@@ -446,19 +435,19 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
     ) -> None:
         uploaded: list[str] = []
 
-        def handle(request: httpx.Request) -> httpx.Response:
-            if request.url.path.endswith("/inputs/slide"):
-                return httpx.Response(200, json=SLIDE)
+        async def handle(request: web.Request) -> web.Response:
+            if request.path.endswith("/inputs/slide"):
+                return web.json_response(SLIDE)
             if request.method == "POST":
-                body = json.loads(request.content)
+                body = await request.json()
                 self.assertEqual(
                     [level["slide_level"] for level in body["levels"]], [4, 5]
                 )
-                return httpx.Response(200, json=created(body))
-            if request.method == "PUT" and "/pixelmaps/" in request.url.path:
-                uploaded.append(request.url.path)
-                return httpx.Response(204)
-            raise AssertionError((request.method, request.url.path))
+                return web.json_response(created(body))
+            if request.method == "PUT" and "/pixelmaps/" in request.path:
+                uploaded.append(request.path)
+                return web.Response(status=204)
+            raise AssertionError((request.method, request.path))
 
         values = np.zeros((1, 4, 6), dtype=np.float32)
         scored = np.zeros((4, 6), dtype=bool)
@@ -470,7 +459,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 ScoreGrid(values, scored, 0, (384, 256), 64.0, (0.25, 0.25)),
             )
             gateway = HttpEmpaiaGateway(
-                await self.appservice(httpx.MockTransport(handle)),
+                await self.appservice(handle),
                 "job-1",
                 "credential",
             )
@@ -489,10 +478,9 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         """Verify configuration rejects ambiguous sections."""
         gateway = HttpEmpaiaGateway(
             await self.appservice(
-                httpx.MockTransport(
-                    lambda _request: httpx.Response(
-                        200,
-                        json={"global": {"tiles": 8}, "customer": {"tiles": 16}},
+                replying(
+                    lambda: web.json_response(
+                        {"global": {"tiles": 8}, "customer": {"tiles": 16}}
                     )
                 )
             ),

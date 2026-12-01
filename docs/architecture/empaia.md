@@ -86,7 +86,10 @@ sequenceDiagram
 The App Service calls (configuration, mode, inputs, outputs, finalize, failure,
 pixelmap upload) go through `rationai.empaia.Client`. The SDK is a git dependency
 (`pyproject.toml`) on a branch on top of its merge request !10 until that is
-released. Marketplace registration in
+released. An accepted risk of using it plainly: aiohttp resends a PUT once
+when a reused connection drops before any answer, so a finalize or failure
+report that landed can come back 409 and be recorded as rejected with a known
+outcome. Marketplace registration in
 `registration.py` uses its own `httpx` calls rather than the SDK.
 
 ## Evidence

@@ -1,15 +1,15 @@
 """The RationAI direct-access route of the App Service, requested by model-service.
 
-The SDK's `get_direct_access_info` answers None for a failed request as for a
-404, which would fail a job for good over an outage. This route makes the
-request on model-service's own session, so a failure is raised for the
-gateway to classify, and only a 404 means the input has no path.
+The SDK's private `_fetch_direct_access_info` answers None for a failed
+request as for a 404, which would fail a job for good over an outage. This
+route makes the request on model-service's own session, so a failure is
+raised for the gateway to classify, and only a 404 means the input has no
+path.
 """
 
 from __future__ import annotations
 
 from aiohttp import ClientSession, ClientTimeout
-from aiohttp.client import DEFAULT_TIMEOUT
 
 from model_service.providers.empaia.app_service.responses import DirectAccessResponse
 
@@ -67,7 +67,8 @@ class DirectAccessRoute:
             self._session = ClientSession(
                 self._api_url,
                 headers={"Authorization": f"Bearer {self._credential}"},
-                timeout=DEFAULT_TIMEOUT
+                # aiohttp takes None as its default timeout.
+                timeout=None
                 if self._timeout is None
                 else ClientTimeout(total=self._timeout),
             )

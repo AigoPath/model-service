@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import unittest
 
+import numpy as np
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from rationai.empaia.utils.scalar_output import PixelmapTile, PixelmapTileSet
 
 from components import EmpaiaGatewayError, PrimitiveType
 from components.providers.empaia.publishers.primitive import primitive_body
@@ -104,3 +106,42 @@ class SdkGatewayContractTests(unittest.IsolatedAsyncioTestCase):
                         self.assertNotIn("private", str(raised.exception))
                     await gateway.close()
                 self.assertEqual(received, ["GET", "PUT"])
+
+    async def test_a_pixelmap_keeps_the_class_of_a_throttle_and_a_guard_refusal(
+        self,
+    ) -> None:
+        tiles = (
+            PixelmapTileSet(
+                0,
+                256,
+                256,
+                0,
+                0,
+                0,
+                0,
+                (PixelmapTile(0, 0, np.zeros((256, 256), np.float32)),),
+            ),
+        )
+
+        async def throttle(_request: web.Request) -> web.Response:
+            return web.Response(status=429)
+
+        app = web.Application()
+        app.router.add_route("*", "/{path:.*}", throttle)
+        async with TestServer(app) as server:
+            gateway = HttpEmpaiaGateway(str(server.make_url("/")), "job", "token")
+            self.addAsyncCleanup(gateway.close)
+            with self.assertRaises(EmpaiaGatewayError) as raised:
+                await gateway.publish_pixelmap("heatmap", "slide", tiles)
+            self.assertTrue(raised.exception.retryable)
+            self.assertFalse(raised.exception.outcome_unknown)
+
+            refusal = RuntimeError("claim lost")
+
+            async def refuse() -> None:
+                raise refusal
+
+            gateway.set_before_mutation(refuse)
+            with self.assertRaises(RuntimeError) as refused:
+                await gateway.publish_pixelmap("heatmap", "slide", tiles)
+            self.assertIs(refused.exception, refusal)

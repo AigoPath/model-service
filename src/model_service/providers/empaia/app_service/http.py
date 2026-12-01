@@ -129,14 +129,17 @@ class HttpEmpaiaGateway(EmpaiaGateway):
         Raises:
             EmpaiaGatewayError: For any failure other than a 404, as `_call` classifies a failed request.
         """
-        try:
-            await self._call(self._client.get_input_data(name))
-        except EmpaiaGatewayError as error:
-            cause = error.__cause__
-            if isinstance(cause, ClientResponseError) and cause.status == 404:
-                return False
-            raise
-        return True
+
+        async def present() -> bool:
+            try:
+                await self._client.get_input_data(name)
+            except ClientResponseError as error:
+                if error.status == 404:
+                    return False
+                raise
+            return True
+
+        return await self._call(present())
 
     async def get_input_data(self, name: str) -> JsonValue:
         """GET the job's named input as the App Service gives it.
@@ -221,8 +224,10 @@ class HttpEmpaiaGateway(EmpaiaGateway):
 
     async def close(self) -> None:
         """Close the gateway's HTTP clients and release their network resources."""
-        await self._client.close()
-        await self._direct_access.close()
+        try:
+            await self._client.close()
+        finally:
+            await self._direct_access.close()
 
     async def slide_info(self, name: str) -> SlideInfo:
         """Fetch the slide with every level's downsample factor, as pixelmap tiles need.
@@ -241,7 +246,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
     async def publish_pixelmap(
         self, name: str, slide_id: str, tile_sets: tuple[PixelmapTileSet, ...]
     ) -> None:
-        """Create the pixelmap and upload its levels; failures leave an unknown outcome.
+        """Create the pixelmap and upload its levels.
 
         Args:
             name: The EMPAIA output key, also the pixelmap's name.
@@ -249,22 +254,28 @@ class HttpEmpaiaGateway(EmpaiaGateway):
             tile_sets: The pyramid levels to upload.
 
         Raises:
-            EmpaiaGatewayError: Not retryable with an unknown outcome if the SDK gives
-                up on a tile or cannot write its storage directly; otherwise as `_call` classifies a failed request
-                as a mutation.
+            EmpaiaGatewayError: Not retryable with an unknown outcome if the SDK
+                gives up on a tile or cannot write its storage directly; otherwise
+                as `_call` classifies a failed request as a mutation.
         """
-        try:
-            await self._mutate(
-                lambda: self._client.upload_pixelmap_pyramid(
+
+        async def upload() -> str:
+            try:
+                return await self._client.upload_pixelmap_pyramid(
                     key=name, name=name, wsi_id=slide_id, tile_sets=tile_sets
                 )
-            )
-        except (RuntimeError, OSError) as error:
-            # The SDK gave up on a tile after its own retries, or could not write
-            # its storage directly; the pixelmap exists.
-            raise EmpaiaGatewayError(
-                "EMPAIA pixelmap upload failed", retryable=False, outcome_unknown=True
-            ) from error
+            except (ClientError, TimeoutError):
+                raise  # for _call to classify
+            except (RuntimeError, OSError) as error:
+                # The SDK gave up on a tile after its own retries, or could not
+                # write its storage directly; the pixelmap exists.
+                raise EmpaiaGatewayError(
+                    "EMPAIA pixelmap upload failed",
+                    retryable=False,
+                    outcome_unknown=True,
+                ) from error
+
+        await self._mutate(upload)
 
     async def _mutate[T](self, write: Callable[[], Awaitable[T]]) -> T:
         """Await the guard, then start and await the SDK write as a mutation.
@@ -288,9 +299,7 @@ class HttpEmpaiaGateway(EmpaiaGateway):
     async def _call[T](self, operation: Awaitable[T], *, mutation: bool = False) -> T:
         """Await an SDK call, translating failures without exposing upstream details.
 
-        aiohttp resends a PUT once when a reused connection drops before any
-        answer, so a finalize or failure report that landed can come back as a
-        409 and be classed as rejected with a known outcome.
+        A resent PUT can misclass a landed write; see docs/architecture/empaia.md.
 
         Args:
             operation: The SDK call.
