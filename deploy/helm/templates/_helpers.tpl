@@ -24,7 +24,8 @@ The EMPAIA helpers render nothing while empaia.apiUrls is empty.
 {{/*
 The installation's slide volume, where direct access links slides from. It is
 read-only at the volume, not only the mount, so kubelet never re-owns the
-EMPAIA files to this pod's fsGroup.
+EMPAIA files to this pod's fsGroup. With empaia.pixelmapDirectWrite the control
+plane mounts the claim read-write instead and has no fsGroup.
 */}}
 {{- define "model-service.slideVolumeMount" -}}
 {{- with .Values.empaia.slideVolume }}

@@ -156,6 +156,12 @@ empaia:
   slideVolume:
     existingClaim: ""
     mountPath: ""
+  # The SDK's direct pixelmap write: the control plane writes pixelmap tiles
+  # into pixelmapd's HDF5 store (subPath of slideVolume's claim, mounted
+  # read-write) instead of uploading them. The pod then runs as UID 1000 with no fsGroup.
+  pixelmapDirectWrite:
+    enabled: false
+    subPath: ""
   # Extra DNS search domains for pods that call AppService, when the
   # installation hands out short host names from another namespace.
   dnsSearches: []

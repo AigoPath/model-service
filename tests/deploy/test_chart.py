@@ -413,3 +413,32 @@ def test_a_pipeline_naming_an_undeployed_model_fails_the_render() -> None:
         "pipeline prostate-heatmap calls model prostate-classifier-1, which this"
         in (failed.value.stderr)
     )
+
+
+def test_the_control_plane_writes_pixelmaps_without_re_owning_the_claim() -> None:
+    objects = render(TEST_VALUES)
+    pod = objects[("Deployment", "model-service-control-plane")]["spec"]["template"][
+        "spec"
+    ]
+    container = pod["containers"][0]
+    env = {e["name"]: e.get("value") for e in container["env"]}
+    slides = [m for m in container["volumeMounts"] if m["name"] == "empaia-slides"]
+
+    assert "fsGroup" not in pod["securityContext"]
+    assert container["securityContext"]["runAsUser"] == 1000
+    assert {
+        "name": "empaia-slides",
+        "persistentVolumeClaim": {"claimName": "test-data-storage-pvc"},
+    } in pod["volumes"]
+    assert {
+        "name": "empaia-slides",
+        "mountPath": "/data/Projects",
+        "readOnly": True,
+    } in slides
+    assert {
+        "name": "empaia-slides",
+        "mountPath": "/mnt/empaia-pixelmaps",
+        "subPath": "empaia/pixelmaps",
+    } in slides
+    assert env["PIXELMAP_DIRECT_WRITE_ENABLED"] == "true"
+    assert env["PIXELMAP_DIRECT_WRITE_DATA_PATH"] == "/mnt/empaia-pixelmaps"

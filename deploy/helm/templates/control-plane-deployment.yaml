@@ -6,6 +6,8 @@
 {{- if $empaia }}
 {{- $workspaceClaim = required "empaia.workspaceClaim is required with apiUrls: the control plane publishes EMPAIA results the pipeline runner wrote there" .Values.empaia.workspaceClaim }}
 {{- end }}
+{{- $pixelmaps := .Values.empaia.pixelmapDirectWrite }}
+{{- $directWrite := and $empaia .Values.empaia.slideVolume.existingClaim $pixelmaps.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,8 +40,11 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
+        {{- if not $directWrite }}
+        # Not with direct write: kubelet would re-own the whole read-write claim; subPath doesn't limit it.
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -112,6 +117,12 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- if $directWrite }}
+            - name: PIXELMAP_DIRECT_WRITE_ENABLED
+              value: "true"
+            - name: PIXELMAP_DIRECT_WRITE_DATA_PATH
+              value: /mnt/empaia-pixelmaps
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /readyz
@@ -131,7 +142,12 @@ spec:
             capabilities:
               drop: ["ALL"]
             readOnlyRootFilesystem: true
+            {{- if $directWrite }}
+            # pixelmapd's UID, so our pixelmap files match EMPAIA's.
+            runAsUser: 1000
+            {{- else }}
             runAsUser: 10001
+            {{- end }}
             runAsGroup: 10001
           volumeMounts:
             - name: tmp
@@ -148,6 +164,11 @@ spec:
               mountPath: {{ .Values.empaia.workspaceRoot | quote }}
             {{- end }}
 {{- include "model-service.slideVolumeMount" . | nindent 12 }}
+            {{- if $directWrite }}
+            - name: empaia-slides
+              mountPath: /mnt/empaia-pixelmaps
+              subPath: {{ required "empaia.pixelmapDirectWrite.subPath is required: pixelmapd's data directory in the claim" $pixelmaps.subPath | quote }}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -162,4 +183,11 @@ spec:
           persistentVolumeClaim:
             claimName: {{ $workspaceClaim | quote }}
         {{- end }}
+        {{- if $directWrite }}
+        # Read-write at the volume for the pixelmap mount; the slides mount stays read-only.
+        - name: empaia-slides
+          persistentVolumeClaim:
+            claimName: {{ .Values.empaia.slideVolume.existingClaim | quote }}
+        {{- else }}
 {{- include "model-service.slideVolume" . | nindent 8 }}
+        {{- end }}

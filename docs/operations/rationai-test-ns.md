@@ -20,9 +20,18 @@ Release `model-service`, values `deploy/helm/environments/rationai-test/values.y
 - Slides: located by the SDK (`get_wsi_path`) and linked. The control plane and both worker groups mount
   the instance's `test-data-storage-pvc` read-only at `/data/Projects`, where
   its CDS plugins mount it, because model-service links the absolute path CDS
-  answers. The claim is read-only on the volume itself, not only the mount,
-  so kubelet never re-owns the EMPAIA files to model-service's fsGroup (the
-  instance uses 1002, model-service 1000).
+  answers. On the workers the claim is read-only on the volume itself, not
+  only the mount, so kubelet never re-owns the EMPAIA files to model-service's
+  fsGroup (the instance uses 1002, model-service 1000).
+- Pixelmaps (`empaia.pixelmapDirectWrite`): the control plane writes EMPAIA
+  pixelmaps straight into pixelmapd's HDF5 store instead of uploading them. It
+  mounts the same claim read-write on the volume, with the slides mount still
+  `readOnly`, and a second mount of subPath `empaia/pixelmaps`
+  (pixelmapd's `PMD_DATA_PATH`) at `/mnt/empaia-pixelmaps`. Its pod has no
+  fsGroup, since kubelet would re-own the whole read-write claim (subPath
+  doesn't limit that), and runs as UID 1000, pixelmapd's, so its files match
+  EMPAIA's (`1000:1002` through the directories' setgid bit). Re-adding an
+  fsGroup to this pod would chgrp the shared claim.
 - Outputs volume `model-service-full-wsi-outputs` at `/mnt/shared` (the allowed
   shared-storage root) and scratch `model-service-full-wsi-scratch` at
   `/mnt/scratch`, which is also the EMPAIA workspace.
