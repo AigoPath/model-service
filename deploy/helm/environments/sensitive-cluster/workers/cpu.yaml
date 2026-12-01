@@ -27,6 +27,7 @@ template:
           {{- include "model-service.rayLogEnv" . | nindent 10 }}
           - name: HTTPS_PROXY
             value: http://proxy.ics.muni.cz:3128
+{{- include "model-service.tmpDirEnv" . | nindent 10 }}
 {{- include "model-service.empaiaEnv" . | nindent 10 }}
         securityContext:
           allowPrivilegeEscalation: false
@@ -50,6 +51,7 @@ template:
             mountPath: /mnt/cache
           - name: huggingface-cache
             mountPath: /mnt/huggingface_cache
+{{- include "model-service.tmpDirVolumeMount" . | nindent 10 }}
 {{- if and .Values.empaia.apiUrls .Values.empaia.workspaceClaim }}
           - name: empaia-workspace
             mountPath: {{ .Values.empaia.workspaceRoot | quote }}
@@ -74,6 +76,7 @@ template:
       - name: huggingface-cache
         persistentVolumeClaim:
           claimName: {{ .Release.Name }}-hf-cache
+{{- include "model-service.tmpDirVolume" . | nindent 6 }}
 {{- if and .Values.empaia.apiUrls .Values.empaia.workspaceClaim }}
       - name: empaia-workspace
         persistentVolumeClaim:

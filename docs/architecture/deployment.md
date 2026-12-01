@@ -17,6 +17,7 @@ pipelines: it globs the catalog folders and the values pick from them.
 | `cpuWorkerResource` | A Ray custom resource only CPU worker groups advertise. The pipeline runner requests it, so Ray never places it on a GPU worker's free CPUs. |
 | `sharedStorageRoots` | The roots callers may name in shared-storage requests. |
 | `workers`, `rayImage`, `rayGpuImage` | The worker groups, from `deploy/helm/environments/<environment>/workers/<name>.yaml`, and their images. |
+| `tmpDir` | `size`: the `emptyDir` every CPU worker gets as `TMPDIR` ([local disk for stitched maps](#local-disk-for-stitched-maps)). |
 | `storage` | The storage class of the claims the chart creates, the cache sizes, and with `outputSize` the shared outputs and scratch claims. |
 | `postgres` | The scheduler's database, one per release: image, size, resources. |
 | `secrets` | Secret values: the Hugging Face token, MLflow credentials, optionally the database password and provider-context key (generated otherwise). Never in a committed file. |
@@ -120,11 +121,11 @@ map pixel for one channel, times the runs that may stitch at once. A pipeline
 whose model gives one score per tile (`prostate-classifier-1`) stitches a map
 of one pixel per tile; one whose model gives a score per pixel (`episeg-1`)
 stitches at the resolution of the level it tiled, which for a large slide is
-tens of gigabytes. The chart sets no volume for this. The CPU worker groups of
-`deploy/helm/environments/<environment>/workers/cpu.yaml` set `TMPDIR` to an
-`emptyDir` with a `sizeLimit` (32 GiB on `rationai-test`) and the pod's
-`ephemeral-storage` limit; both must cover the largest map of a pipeline the
-release deploys. Kubernetes evicts a pod whose `emptyDir` passes its limit.
+tens of gigabytes. Every CPU worker file includes the chart's `tmpDir` helpers,
+which set `TMPDIR` to an `emptyDir` whose `sizeLimit` is `tmpDir.size` (32 GiB
+by default, set per environment). It and the pod's `ephemeral-storage` limit
+must cover the largest map of a pipeline the release deploys. Kubernetes evicts
+a pod whose `emptyDir` passes its limit.
 
 ## Deploying a change of the pipeline document format
 

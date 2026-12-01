@@ -299,6 +299,26 @@ def test_cpu_only_apps_can_only_be_placed_on_cpu_workers(environment: str) -> No
     assert not any(name in d["ray_actor_options"].get("resources", {}) for d in on_gpus)
 
 
+@pytest.mark.parametrize("environment", ["rationai-test", "sensitive-cluster"])
+def test_every_cpu_worker_group_keeps_tmpdir_on_an_empty_dir(environment: str) -> None:
+    # Stitched maps live in TMPDIR; on the container's own layer they'd fill the node.
+    name = cpu_worker_resource()["name"]
+    objects = render(TEST_VALUES) if environment == "rationai-test" else sensitive()
+    groups = objects[("RayService", "model-service")]["spec"]["rayClusterConfig"][
+        "workerGroupSpecs"
+    ]
+    cpu_groups = [g for g in groups if name in g["rayStartParams"].get("resources", "")]
+
+    assert cpu_groups
+    for group in cpu_groups:
+        spec = group["template"]["spec"]
+        [container] = spec["containers"]
+        [tmpdir] = [e["value"] for e in container["env"] if e["name"] == "TMPDIR"]
+        [mount] = [m for m in container["volumeMounts"] if m["mountPath"] == tmpdir]
+        [volume] = [v for v in spec["volumes"] if v["name"] == mount["name"]]
+        assert "emptyDir" in volume, group["groupName"]
+
+
 def test_a_model_without_a_gpu_is_placed_on_cpu_workers(tmp_path: Path) -> None:
     chart = tmp_path / "helm"
     shutil.copytree(CHART, chart)

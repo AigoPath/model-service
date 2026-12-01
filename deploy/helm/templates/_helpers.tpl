@@ -65,6 +65,27 @@ dnsConfig:
 {{- end }}
 
 {{/*
+Every CPU worker group's temp folder: TMPDIR on an emptyDir of tmpDir.size, on
+the node's disk. A stitch gather keeps its map there; libvips spills there.
+Each CPU worker file includes all three.
+*/}}
+{{- define "model-service.tmpDirEnv" -}}
+- name: TMPDIR
+  value: /mnt/tmp
+{{- end }}
+
+{{- define "model-service.tmpDirVolumeMount" -}}
+- name: tmp
+  mountPath: /mnt/tmp
+{{- end }}
+
+{{- define "model-service.tmpDirVolume" -}}
+- name: tmp
+  emptyDir:
+    sizeLimit: {{ required "tmpDir.size is required" .Values.tmpDir.size }}
+{{- end }}
+
+{{/*
 Ray logs go to the container's stdout/stderr, where the cluster's log collector
 picks them up, instead of files under /tmp/ray. Serve still writes its own
 rotating JSON files; the rotation settings bound those. The event-stats and

@@ -70,6 +70,12 @@ sharedStorageRoots: []
 # Worker groups: file names in environments/<environment>/workers/.
 workers: []
 
+# Every CPU worker's TMPDIR, an emptyDir of this size: it must hold the largest
+# stitched maps of the runs one worker stitches at once. Kubernetes evicts a pod
+# whose emptyDir passes it.
+tmpDir:
+  size: 32Gi
+
 # The Ray head's image (Dockerfile.ray-cpu), also run by CPU workers that take
 # it; GPU workers that take an image setting run `rayGpuImage`
 # (Dockerfile.ray-gpu). Both carry the same code.
