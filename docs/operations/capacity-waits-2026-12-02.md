@@ -36,8 +36,16 @@ No GPU slice was free, so revision 30 applied a temporary patch moving prostate 
 - **Job `1e850f33-7225-4444-8a87-ff2795a26879`**, started after the patch, ran at once and succeeded at 15:58 with 1 attempt and 0 rejections. The control plane logged `Pixelmap storage completed: … id=88935f7e-3dde-467b-a06a-faf608cf171b levels=6:12,7:4,8:2 total_tiles=18 mode=direct_hdf5`.
 - **The waiting job `61477ab7`** was admitted with the GPU declaration. The patch changed the model's digest (`batching.max_size`, `runtime`), so when a replica answered, the run failed `model_contract_mismatch` three times and the job ended `failed` at 15:52, reported to EMPAIA (`finish_attempts` 1). That is the intended outcome when the catalog changes under a waiting job.
 
+**One job that waited and then ran: `848ccd30`**
+
+The EMPAIA test instance started prostate job `848ccd30…` at 16:53 on its own (not from this session). It ran against the committed GPU declaration (revision 31):
+
+- It was requeued 102 times over five hours while the GPU worker stayed `Pending`, with `processing_attempts` back at 0 after each check.
+- A GPU slice came free before its 22:53 deadline; the job succeeded at 21:53 with 1 attempt.
+- Its result records `execution_providers: [TensorrtExecutionProvider, CUDAExecutionProvider, CPUExecutionProvider]`, so the GPU path with TensorRT ran on the new `(N, 1)` contract.
+
+Revision 32 (images `unit-e4c80c35`, the last review's fixes) deployed after it finished; the diff was the image tags only, and all four applications came back `RUNNING`.
+
 ## Not checked live
 
-- One job that waits and then runs on the same declaration. The two halves were shown by two jobs, because the stand-in that supplied capacity changed the digest.
 - A replica lost mid-run, and models that can't share the GPU slice.
-- The GPU path with TensorRT on the new contract.
