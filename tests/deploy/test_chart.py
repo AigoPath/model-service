@@ -445,6 +445,8 @@ def test_the_control_plane_writes_pixelmaps_without_re_owning_the_claim() -> Non
     slides = [m for m in container["volumeMounts"] if m["name"] == "empaia-slides"]
 
     assert "fsGroup" not in pod["securityContext"]
+    # Still group 1000, so the shared outputs stay writable.
+    assert pod["securityContext"]["supplementalGroups"] == [1000]
     assert container["securityContext"]["runAsUser"] == 1000
     assert {
         "name": "empaia-slides",

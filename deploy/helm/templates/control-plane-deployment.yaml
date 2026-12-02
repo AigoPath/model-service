@@ -40,8 +40,12 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        {{- if not $directWrite }}
-        # Not with direct write: kubelet would re-own the whole read-write claim; subPath doesn't limit it.
+        {{- if $directWrite }}
+        # Group 1000 as fsGroup would give it, so the shared outputs stay writable,
+        # but without fsGroup: kubelet would re-own the whole read-write claim
+        # (subPath doesn't limit it).
+        supplementalGroups: [1000]
+        {{- else }}
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
         {{- end }}
