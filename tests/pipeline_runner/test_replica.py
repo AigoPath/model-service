@@ -33,7 +33,7 @@ from model_service.contracts.invocation import (
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
-from model_service.pipeline_runner.replica import PipelineReplica
+from model_service.pipeline_runner.replica import ModelNotReady, PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.standalone.runner import input_access
 from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
@@ -153,6 +153,28 @@ def test_a_model_running_another_declaration_is_a_retryable_contract_mismatch(
     )
     assert "m1" in raised.value.safe_message
     assert other.calls == 0
+    assert not (storage / "out").exists()
+
+
+def test_a_model_without_a_replica_hands_the_run_back_before_any_work(
+    resolved: ResolvedPipeline, storage: Path
+) -> None:
+    class Unplaced(FakeHandle):
+        async def describe(self) -> dict[str, Any]:
+            await asyncio.Event().wait()
+            raise AssertionError
+
+    model = Unplaced()
+    replica = PipelineReplica(
+        ReplicaSettings(shared_storage_roots=(storage,), model_wait_seconds=0.01),
+        access=input_access((storage,)),
+        models=lambda model_id: model,
+    )
+
+    with pytest.raises(ModelNotReady):
+        asyncio.run(replica.run(request(resolved, storage)))
+
+    assert model.calls == 0
     assert not (storage / "out").exists()
 
 

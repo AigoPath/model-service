@@ -45,6 +45,9 @@ class SchedulerSettings(BaseSettings):
         validation_alias="PROVIDER_CONTEXT_KEY", repr=False
     )
     ray_serve_origin: _RequiredString = Field(validation_alias="RAY_SERVE_ORIGIN")
+    runner_ready_seconds: FiniteFloat = Field(
+        default=60, gt=0, validation_alias="RUNNER_READY_SECONDS"
+    )
     # The mounted catalog ConfigMap (see control_plane/catalog_files.py), looked
     # at for changes every catalog_reload_seconds.
     model_catalog_dir: Path = Field(

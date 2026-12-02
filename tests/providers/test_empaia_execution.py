@@ -185,6 +185,10 @@ def over_http(core: PipelineReplica) -> HTTPPipelineDispatch:
     """Dispatch to the runner through its HTTP error envelope, as in production."""
     runner = FastAPI()
 
+    @runner.get("/pipelines/ready")
+    async def ready() -> dict[str, bool]:
+        return {"ready": True}
+
     @runner.post("/pipelines/", response_model=None)
     async def run(body: PipelineRunRequest):  # type: ignore[no-untyped-def]
         return await answer_http(core.run(body))

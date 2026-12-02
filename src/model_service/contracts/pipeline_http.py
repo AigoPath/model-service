@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
 
     INVALID_INVOCATION = "invalid_run_request"
     UNAVAILABLE = "pipeline_runner_unavailable"
+    MODEL_NOT_READY = "model_not_ready"
 
 
 @dataclass(frozen=True, slots=True)

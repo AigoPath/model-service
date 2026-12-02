@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from components import InvalidInvocation
 from model_service.contracts.failures import RunFailure, failure_status
 from model_service.contracts.pipeline_http import ErrorCode
+from model_service.pipeline_runner.replica import ModelNotReady
 
 
 if TYPE_CHECKING:
@@ -54,7 +55,8 @@ async def answer_http(run: Awaitable[RunResult]) -> RunResult:
 
     Raises:
         HTTPException: 422 for an invalid invocation or a non-retryable failure,
-            503 for a retryable failure.
+            429 for a model with no replica ready (the job goes back to the
+            queue at no cost), 503 for a retryable failure.
     """
     try:
         return await run
@@ -64,6 +66,13 @@ async def answer_http(run: Awaitable[RunResult]) -> RunResult:
             ErrorCode.INVALID_INVOCATION,
             str(exc),
             retryable=False,
+        ) from exc
+    except ModelNotReady as exc:
+        raise error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            ErrorCode.MODEL_NOT_READY,
+            str(exc),
+            retryable=True,
         ) from exc
     except RunFailure as exc:
         raise error(

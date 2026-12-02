@@ -3,7 +3,10 @@
 Per request, in order, before the deadline:
 
 1. the resolved document is read back and its digest checked;
-2. each model it names is asked for `describe()`, and a digest that
+2. each model it names is asked for `describe()`; one that doesn't answer
+   within `model_wait_seconds` (no replica yet, e.g. no GPU free) is
+   `ModelNotReady`, so the job goes back to the queue before any work; a
+   digest that
    differs from the document's, or weights other than the ones its file pins
    (a Hugging Face commit, an MLflow `sha256`), is `model_contract_mismatch`,
    retryable since Ray may not have caught up with a catalog change yet;
@@ -62,6 +65,19 @@ _MODEL_RUN: TypeAdapter[ModelRun] = TypeAdapter(ModelRun)
 _DESCRIBED = ("digest", "weights_revision", "execution_providers")
 
 
+class ModelNotReady(RuntimeError):
+    """A model had no replica answering in time; nothing of the run has started."""
+
+    def __init__(self, model_id: str) -> None:
+        """Name the model that did not answer.
+
+        Args:
+            model_id: The model.
+        """
+        super().__init__(f"model {model_id!r} has no replica ready yet")
+        self.model_id = model_id
+
+
 class PipelineReplica:
     """Runs resolved pipelines for one runner replica."""
 
@@ -89,6 +105,7 @@ class PipelineReplica:
         )
         self._access = access
         self._models = models
+        self._model_wait_seconds = settings.model_wait_seconds
         self._progress_interval_seconds = progress_interval_seconds
         self._cleanup_timeout_seconds = cleanup_timeout_seconds
 
@@ -104,6 +121,7 @@ class PipelineReplica:
         Raises:
             InvalidInvocation: The document was changed or doesn't resolve,
                 or the inputs, root or output path are invalid.
+            ModelNotReady: A model had no replica answering in time.
             RunFailure: `model_contract_mismatch` (a model runs
                 another declaration), `run_deadline_exceeded`, or what
                 the run raised (`model_failed`, `invalid_model_output`,
@@ -198,6 +216,7 @@ class PipelineReplica:
             The handle, and what it runs for the run's result.
 
         Raises:
+            ModelNotReady: `describe()` didn't answer in `model_wait_seconds`.
             RunFailure: `model_failed` (retryable) if `describe()` fails;
                 `model_contract_mismatch` (retryable: Ray may still be rolling out
                 the catalog the pipeline was admitted with) if the digest or pinned
@@ -205,7 +224,10 @@ class PipelineReplica:
         """
         handle = self._models(model_id)
         try:
-            running = await handle.describe()
+            async with asyncio.timeout(self._model_wait_seconds):
+                running = await handle.describe()
+        except TimeoutError as error:
+            raise ModelNotReady(model_id) from error
         except Exception as error:
             raise RunFailure(
                 code=FailureCode.MODEL_FAILED,

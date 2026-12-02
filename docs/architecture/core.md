@@ -143,9 +143,21 @@ many executions at once.
   (default 1) when left out. A pipeline calling no model has its own pool,
   keyed by its ID, with `PER_MODEL_LIMIT` slots. Claims take turns under one
   PostgreSQL advisory lock, so two replicas never count the same free slot.
+- A job waits for capacity in the queue, not in a running attempt. Before
+  dispatch the scheduler asks the runner `GET /pipelines/ready`, and the runner
+  asks each model `describe()` before opening any input. A runner or model
+  with no replica answering within `RUNNER_READY_SECONDS` or
+  `model_wait_seconds` (60 s each; e.g. its worker pod waits for a GPU) is a
+  rejection: the job goes back to the queue with backoff, without spending an
+  attempt, and holds no slot meanwhile. Ray keeps starting the replica. Keep
+  `MAXIMUM_BACKOFF_SECONDS` under half of every deployment's
+  `downscale_delay_s`, so a replica that came up is still there when the job
+  returns. The wait ends at the job's deadline.
 - The pipeline runner returns 429 when full; the scheduler requeues without
   spending an attempt. Ray Serve's own non-JSON 503 (replica queue full, none
   running) counts the same. Synchronous callers get 429 with `Retry-After`.
+- A replica lost mid-run is waited for in place, bounded only by the deadline;
+  the run keeps its slots meanwhile.
 - Only a claim decrypts an execution's provider context, and it is erased once
   no work is left. A context that cannot be decrypted ends only its execution
   (`protected_context_unreadable`, or its outcome if it already had one, with

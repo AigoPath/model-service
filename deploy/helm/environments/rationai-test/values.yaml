@@ -29,7 +29,8 @@ pipelineRunner:
       min_replicas: 0
       max_replicas: 1
       target_ongoing_requests: 1
-      downscale_delay_s: 120
+      # At least twice maximumBackoffSeconds below.
+      downscale_delay_s: 300
     ray_actor_options:
       num_cpus: 2
       memory: 4294967296
@@ -67,7 +68,9 @@ controlPlane:
     mountPath: /mnt/shared
   defaultDeadlineSeconds: 21600
   maximumDeadlineSeconds: 86400
-  processingAttempts: 2
+  # Under half of the 300 s downscale delay of the runner and the embedding
+  # models, so a replica that came up waits for its requeued job.
+  maximumBackoffSeconds: 120
   perModelLimit: 2
   maxConcurrentExecutions: 4
 

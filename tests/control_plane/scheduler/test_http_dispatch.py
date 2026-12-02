@@ -33,13 +33,29 @@ def respond(response: httpx.Response) -> Callable[[httpx.Request], httpx.Respons
     return lambda _request: response
 
 
+def ready_then(
+    handler: Callable[[httpx.Request], httpx.Response],
+) -> Callable[[httpx.Request], httpx.Response]:
+    """Answer the readiness check with 200 and pass the run to `handler`."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/pipelines/ready":
+            return httpx.Response(200, json={"ready": True})
+        return handler(request)
+
+    return answer
+
+
 class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
     async def dispatch(
         self,
         handler: Callable[[httpx.Request], httpx.Response],
         context: ExecutionContext | None = None,
+        *,
+        ready: bool = True,
     ) -> RunResult:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        transport = httpx.MockTransport(ready_then(handler) if ready else handler)
+        async with httpx.AsyncClient(transport=transport) as client:
             return await HTTPPipelineDispatch(
                 client, origin="http://ray:8000/"
             ).run_pipeline(
@@ -94,6 +110,28 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
             },
         )
         self.assertLessEqual(request.extensions["timeout"]["read"], 60)
+
+    async def test_a_runner_that_is_not_ready_rejects_the_run_unsent(self) -> None:
+        def down(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectTimeout("no replica", request=request)
+
+        for name, handler in (
+            ("no answer", down),
+            ("not configured", respond(httpx.Response(503, json={}))),
+        ):
+            sent: list[httpx.Request] = []
+
+            def record(
+                request: httpx.Request,
+                handler: Callable[[httpx.Request], httpx.Response] = handler,
+                sent: list[httpx.Request] = sent,
+            ) -> httpx.Response:
+                sent.append(request)
+                return handler(request)
+
+            with self.subTest(name), self.assertRaises(ConfirmedRejectionError):
+                await self.dispatch(record, ready=False)
+            self.assertEqual([r.method for r in sent], ["GET"])
 
     async def test_ray_serves_own_503_is_a_confirmed_rejection(self) -> None:
         response = httpx.Response(503, text="queue full", headers={"retry-after": "7"})

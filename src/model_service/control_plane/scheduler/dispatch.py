@@ -1,7 +1,9 @@
 """Send a pipeline run to the runner over HTTP, and how a send can end.
 
-A 429 is a confirmed rejection before work started. Transport failures and
-malformed responses leave the outcome unknown, because the pipeline may have run.
+Each run first asks the runner `GET /pipelines/ready`; a runner that isn't up
+in time (its CPU worker still starting, Ray down) is a confirmed rejection, as
+is a 429. Transport failures and malformed responses after the run was sent
+leave the outcome unknown, because the pipeline may have run.
 """
 
 from __future__ import annotations
@@ -61,15 +63,19 @@ class RemoteFailureError(RuntimeError):
 class HTTPPipelineDispatch:
     """Sends pipeline runs to the pipeline runner over Ray Serve's HTTP proxy."""
 
-    def __init__(self, client: httpx.AsyncClient, *, origin: str) -> None:
+    def __init__(
+        self, client: httpx.AsyncClient, *, origin: str, ready_timeout: float = 60
+    ) -> None:
         """Dispatch pipeline runs to a Ray Serve origin.
 
         Args:
             client: HTTP client used for the requests.
             origin: Base URL of the Ray Serve HTTP proxy; a trailing slash is dropped.
+            ready_timeout: Seconds to wait for the runner to answer as ready.
         """
         self._client = client
         self._origin = origin.rstrip("/")
+        self._ready_timeout = ready_timeout
 
     async def run_pipeline(self, request: PipelineRunRequest) -> RunResult:
         """Post one resolved pipeline to the pipeline runner and classify the outcome.
@@ -81,17 +87,41 @@ class HTTPPipelineDispatch:
             The runner's result from a 200 response.
 
         Raises:
-            ConfirmedRejectionError: The runner answered 429, or Ray Serve
-                answered a non-JSON 503, so the work never started.
+            ConfirmedRejectionError: The runner wasn't ready in time, answered
+                429, or Ray Serve answered a non-JSON 503, so the work never
+                started.
             UnknownOutcomeError: The transport failed or the response was
                 malformed, so the pipeline may have run.
             RemoteFailureError: The runner returned a well-formed error envelope.
         """
+        await self._await_ready(request.invocation.deadline_at)
         return await self._post(
             "/pipelines/",
             PIPELINE_RUN_REQUEST.dump_python(request, mode="json"),
             request.invocation.deadline_at,
         )
+
+    async def _await_ready(self, deadline_at: datetime) -> None:
+        """Wait until the runner answers as ready, or reject the run.
+
+        The request also makes Ray start a runner replica when none runs.
+
+        Args:
+            deadline_at: When the run must finish; the wait never outlasts it.
+
+        Raises:
+            ConfirmedRejectionError: The runner didn't answer 200 in time.
+        """
+        remaining = (deadline_at - datetime.now(UTC)).total_seconds()
+        timeout = max(min(self._ready_timeout, remaining), 0.001)
+        try:
+            response = await self._client.get(
+                f"{self._origin}/pipelines/ready", timeout=timeout
+            )
+        except httpx.TransportError as error:
+            raise ConfirmedRejectionError() from error
+        if response.status_code != 200:
+            raise ConfirmedRejectionError()
 
     async def _post(
         self, path: str, payload: object, deadline_at: datetime

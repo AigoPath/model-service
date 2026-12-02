@@ -326,7 +326,11 @@ def build_control_plane(
             maximum_backoff=settings.maximum_backoff,
         ),
     )
-    dispatch = HTTPPipelineDispatch(client, origin=settings.ray_serve_origin)
+    dispatch = HTTPPipelineDispatch(
+        client,
+        origin=settings.ray_serve_origin,
+        ready_timeout=settings.runner_ready_seconds,
+    )
     scheduler = ExecutionScheduler(
         repository=repository,
         dispatch=dispatch,

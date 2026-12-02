@@ -9,6 +9,8 @@ pipeline. The wrapper only adapts Serve to `PipelineReplica`:
 
 - `reconfigure(user_config)` builds a new replica core, with the input
   access built from the same settings;
+- `GET /ready`: 200 once configured, so the control plane dispatches only
+  to a runner that is up;
 - `POST /`: one `PipelineRunRequest`, answered with the result or the error
   envelope of `contracts/pipeline_http.py`.
 
@@ -80,6 +82,19 @@ class PipelineRunnerDeployment:
         settings = ReplicaSettings.model_validate(user_config)
         self._replica = PipelineReplica(settings, access=self._access(settings))
 
+    @fastapi.get("/ready")
+    async def ready(self) -> dict[str, bool]:
+        """Answer once the replica is configured.
+
+        Returns:
+            `{"ready": true}`.
+
+        Raises:
+            HTTPException: 503 before the first reconfigure.
+        """
+        self._configured()
+        return {"ready": True}
+
     @fastapi.post(
         "/",
         response_model=RunResult,
@@ -98,6 +113,17 @@ class PipelineRunnerDeployment:
             HTTPException: 503 before the first reconfigure, or the error
                 envelope `answer_http` maps the failure to.
         """
+        return await answer_http(self._configured().run(body))
+
+    def _configured(self) -> PipelineReplica:
+        """The replica core, once `reconfigure` has built it.
+
+        Returns:
+            The replica core.
+
+        Raises:
+            HTTPException: 503 before the first reconfigure.
+        """
         if self._replica is None:
             raise error(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -105,7 +131,7 @@ class PipelineRunnerDeployment:
                 "pipeline runner is not configured yet",
                 retryable=True,
             )
-        return await answer_http(self._replica.run(body))
+        return self._replica
 
 
 def runner_app(access: InputAccess) -> Any:

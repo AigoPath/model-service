@@ -12,6 +12,7 @@ from components import InvalidInvocation
 from model_service.contracts.failures import RunFailure
 from model_service.contracts.pipeline_http import ErrorCode
 from model_service.pipeline_runner.http_errors import answer_http
+from model_service.pipeline_runner.replica import ModelNotReady
 
 
 def answer(failure: Exception) -> tuple[dict[str, object], int]:
@@ -52,3 +53,10 @@ def test_a_failure_keeps_its_safe_classification(
         "message": "model is unavailable",
         "retryable": retryable,
     }
+
+
+def test_a_model_without_a_replica_is_backpressure_so_the_job_is_requeued() -> None:
+    detail, status_code = answer(ModelNotReady("m1"))
+
+    assert status_code == 429
+    assert detail["code"] == ErrorCode.MODEL_NOT_READY

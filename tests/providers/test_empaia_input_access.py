@@ -237,6 +237,10 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
             )
             runner = FastAPI()
 
+            @runner.get("/pipelines/ready")
+            async def ready() -> dict[str, bool]:
+                return {"ready": True}
+
             @runner.post("/pipelines/", response_model=None)
             async def endpoint(body: PipelineRunRequest):  # type: ignore[no-untyped-def]
                 seen_requests.append(body)
