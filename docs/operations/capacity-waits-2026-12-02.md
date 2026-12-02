@@ -49,3 +49,13 @@ Revision 32 (images `unit-e4c80c35`, the last review's fixes) deployed after it 
 ## Not checked live
 
 - A replica lost mid-run, and models that can't share the GPU slice.
+
+## Revisions 33 and 34, 2026-12-02 at 23:28 UTC
+
+Images `unit-cc1df08c` (run failures answer 5xx). A GPU slice was free this time.
+
+- **Refusal:** a scheduled `prostate-heatmap` whose `output_path` was its input slide answered 422 `invalid_request` at admission.
+- **EMPAIA job `6c0475bd`** (MDS preprocessing on slide `7a072fd9…`): one requeue while the prostate replica started, then it succeeded at 23:30 with 1 attempt.
+- **Standalone job `c0f3f880`** (`prostate-heatmap` on golden slide `67df0411…`): the run succeeded on the GPU with TensorRT, but the execution failed `output_unavailable` because the control plane couldn't create `runs/2026-12-03/` on the shared claim. Since `a13afe3e` the direct-write control plane runs as UID 1000 without `fsGroup`, so it had lost group 1000, and the shared output folders are group-1000 writable (`runs/` is `10001:1000 rwxrwsr-x`).
+- **Fix, revision 34 (`8b0e7ba0`):** `supplementalGroups: [1000]` on the direct-write control plane. The pod now has `groups=10001,1000`. The EMPAIA claim's ownership snapshot (2708 paths outside `.services/`) was identical before and after the upgrade.
+- **Standalone job `6c58897b`**, same request: one requeue, then it succeeded at 23:41. Its output `runs/2026-12-03/prostate-heatmap/67df0411.npz` equals the golden reference `refs/runs/prostate-heatmap/67df0411….npz` exactly (same grid, cell size 256, same scored cells, max difference 0.0), and the attempts folder was left empty.
