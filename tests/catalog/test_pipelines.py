@@ -75,7 +75,7 @@ def test_heatmap_pipelines_tile_at_their_models_geometry(
     heatmap = catalog.pipelines[pipeline_id]
     (model_id,) = heatmap.models
     served = catalog.models[model_id]
-    tiles = heatmap.steps[2]
+    (tiles,) = heatmap.steps[2].components()
 
     assert tiles.name == "tiles"
     assert tiles.spelled_out()["tile_size"] == served.input.shape[-1]

@@ -56,6 +56,7 @@ def errors(root: Path) -> list[str]:
 def test_the_prostate_heatmap_is_the_prostate_app(environment: Path | None) -> None:
     pipeline = load_catalog(CATALOG, environment).pipelines
     app = pipeline["prostate-heatmap"].offer(EMPAIA)
+    assert app is not None
 
     # EMPAIA knows the app by these; changing them registers a new app.
     assert (app.name, app.name_short) == ("Prostate cancer heatmap", "ProstHM")
@@ -72,6 +73,7 @@ def test_standalone_parameters_name_pipeline_parameters(root: Path) -> None:
     )
 
     app = load_catalog(root, registry=REGISTRY).pipelines["a1"].offer(EMPAIA)
+    assert app is not None
 
     assert app.parameters == ("stride_fraction",)
 

@@ -27,7 +27,7 @@ from model_service.contracts.scheduling import (
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.section.lookup import publisher
 from model_service.registry import default_registry
-from tests.support.empaia_fixtures import SLIDE_ID, slide_info
+from tests.support.empaia_fixtures import SLIDE_ID, StrictGateway, slide_info
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -35,10 +35,8 @@ HEATMAP = EmpaiaOutput("heatmap", "slide")
 CONTEXT = {"api_url": "https://empaia.invalid", "job_id": "j", "credential": "c"}
 
 
-class PyramidGateway:
+class PyramidGateway(StrictGateway):
     """Serves one slide and records each pixelmap and each posted body."""
-
-    job_id = "job-1"
 
     def __init__(self, slide: SlideInfo | None = None) -> None:
         self.slide = slide or slide_info()

@@ -41,7 +41,7 @@ def view(status: ExecutionStatus, **fields: object) -> ExecutionView:
         id="execution-1",
         pipeline_id="prostate-heatmap",
         models=["prostate-classifier-1"],
-        pipeline_digest=None,
+        pipeline_digest="digest",
         status=status,
         **fields,  # type: ignore[arg-type]
     )

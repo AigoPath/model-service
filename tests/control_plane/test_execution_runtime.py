@@ -6,9 +6,10 @@ import asyncio
 import base64
 import json
 import unittest
+from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from httpx import ASGITransport, AsyncClient, MockTransport, Request, Response
 
@@ -23,8 +24,7 @@ from tests.support.model_documents import model_document
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-    from contextlib import AbstractAsyncContextManager
+    from collections.abc import AsyncIterator, Callable, Mapping
 
     from fastapi import FastAPI
 
@@ -50,10 +50,12 @@ class LifecycleStorage(MemoryStorage):
         if self.failure is not None:
             raise self.failure
 
-    def unit(self) -> AbstractAsyncContextManager[StorageUnit]:
+    @asynccontextmanager
+    async def unit(self) -> AsyncIterator[StorageUnit]:
         """Record that something used the storage, then open a unit."""
         self.used.set()
-        return super().unit()
+        async with super().unit() as unit:
+            yield unit
 
     async def aclose(self) -> None:
         """Record the close."""
@@ -75,20 +77,22 @@ class RuntimeTestCase(unittest.IsolatedAsyncioTestCase):
         self.catalog_path = self.catalog_dir / "catalog.json"
         self.write_model(DEPLOYED)
 
-    def write_model(self, documents: dict[str, object]) -> None:
+    def write_model(self, documents: Mapping[str, object]) -> None:
         (self.catalog_dir / "catalog.json").write_text(
             json.dumps({"models": documents}), encoding="utf-8"
         )
 
     def settings(self, **environment: str) -> SchedulerSettings:
-        return SchedulerSettings(
-            DATABASE_URL="postgresql://unused",
-            PROVIDER_CONTEXT_KEY=base64.urlsafe_b64encode(b"x" * 32).decode(),
-            RAY_SERVE_ORIGIN="http://ray-serve",
-            MODEL_CATALOG_DIR=str(self.catalog_dir),
-            SHARED_STORAGE_ROOTS=[str(self.directory)],
+        # Environment names are aliases, which the pydantic plugin's __init__ omits.
+        values: dict[str, Any] = {
+            "DATABASE_URL": "postgresql://unused",
+            "PROVIDER_CONTEXT_KEY": base64.urlsafe_b64encode(b"x" * 32).decode(),
+            "RAY_SERVE_ORIGIN": "http://ray-serve",
+            "MODEL_CATALOG_DIR": str(self.catalog_dir),
+            "SHARED_STORAGE_ROOTS": [str(self.directory)],
             **environment,
-        )
+        }
+        return SchedulerSettings(**values)
 
     def control_plane(
         self,

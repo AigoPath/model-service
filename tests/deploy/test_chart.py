@@ -97,14 +97,14 @@ def test_an_environment_deploys_its_models_and_one_runner() -> None:
 
 def sensitive(**settings: object) -> dict[tuple[str, str], Any]:
     """Render sensitive-cluster with its placeholders filled in."""
-    return render(SENSITIVE_VALUES, **SENSITIVE_PLACEHOLDERS, **settings)
+    return render(SENSITIVE_VALUES, chart=CHART, **SENSITIVE_PLACEHOLDERS, **settings)
 
 
 def test_sensitive_cluster_names_each_placeholder_it_needs() -> None:
     for key in SENSITIVE_PLACEHOLDERS:
         filled = {k: v for k, v in SENSITIVE_PLACEHOLDERS.items() if k != key}
         with pytest.raises(subprocess.CalledProcessError) as failed:
-            render(SENSITIVE_VALUES, **filled)
+            render(SENSITIVE_VALUES, chart=CHART, **filled)
         assert f"{key} is required" in failed.value.stderr
 
 

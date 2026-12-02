@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
@@ -202,7 +203,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                         "direct_access_supported": True,
                     }
                     error = await self.slide_error(
-                        replying(lambda answer=answer: web.json_response(answer)),
+                        replying(partial(web.json_response, answer)),
                         slide_root=volume,
                     )
 
@@ -481,7 +482,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
                 {"type": "continuous_pixelmap"}
             ).prepare(
                 gateway, EmpaiaOutput("heatmap", "slide"), path, FORMAT.media_type
-            )  # type: ignore[attr-defined]
+            )
             await commit()
             await gateway.close()
 

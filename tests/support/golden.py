@@ -209,7 +209,7 @@ def store(case: Case, outputs: Mapping[str, Mapping[str, np.ndarray]]) -> None:
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     for name, arrays in outputs.items():
-        np.savez_compressed(folder / f"{name}.npz", **arrays)
+        np.savez_compressed(folder / f"{name}.npz", allow_pickle=False, **arrays)
 
 
 def load(case: Case) -> dict[str, dict[str, np.ndarray]]:

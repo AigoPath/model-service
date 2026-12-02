@@ -27,7 +27,7 @@ from tests.components.helpers import fake_slide
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components import Cut
+    from components import Cut, Producer
 
 
 # Level 0 of a 256 x 256 slide at 0.5 µm/px.
@@ -59,7 +59,7 @@ def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
     sigmoid = Sigmoid.from_options({})
     assert isinstance(sigmoid, Sigmoid)
     for count in ("one", "many"):
-        incoming = Value(type="scores", dtype="float32", shape=(1, 4, 4), count=count)  # type: ignore[arg-type]
+        incoming = Value(type="scores", dtype="float32", shape=(1, 4, 4), count=count)
 
         contract = sigmoid.link(incoming)
 
@@ -135,7 +135,7 @@ def test_a_gather_must_take_many_items_and_give_one() -> None:
                 type="scores", dtype="float32", shape=(1, 1, 1), count="many"
             )
 
-            def open(self, grid: Grid, value: Value, run: RunContext) -> None:
+            def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
                 raise NotImplementedError
 
             def add(self, items: Items) -> None:

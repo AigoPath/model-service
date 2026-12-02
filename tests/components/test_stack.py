@@ -303,7 +303,7 @@ def test_a_stack_whose_embeddings_no_model_made_cannot_open(
 ) -> None:
     cut = run_split(
         Tiles.from_options({"tile_size": 64, "mpp": 0.5}), {"slide": tissue_slide}
-    )  # type: ignore[arg-type]
+    )
 
     with pytest.raises(ValueError, match="model that makes the embeddings"):
         a_stack().open(

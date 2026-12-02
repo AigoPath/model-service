@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -121,7 +121,7 @@ def body(root: Path, **changes: object) -> dict[str, object]:
     }
 
 
-async def wait_for(client: AsyncClient, execution_id: str) -> dict[str, object]:
+async def wait_for(client: AsyncClient, execution_id: str) -> dict[str, Any]:
     async with asyncio.timeout(5):
         while True:
             view = (await client.get(f"/v1/executions/{execution_id}")).json()

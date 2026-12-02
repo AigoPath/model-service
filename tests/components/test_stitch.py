@@ -44,9 +44,9 @@ def cut_and_stitch(
     skipped. The result is released once the file is written.
     """
     cut = run_split(
-        Tiles.from_options(tile_options),  # type: ignore[arg-type]
+        Tiles.from_options(tile_options),
         {"slide": slide},
-        narrowing=[TissueOtsu.from_options({})] if tissue else [],  # type: ignore[list-item]
+        narrowing=[TissueOtsu.from_options({})] if tissue else [],
     )
     scores = np.stack([score(tile) for tile in cut.items.values]).astype(np.float32)
     stitch = Stitch.from_options({})
@@ -255,7 +255,7 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
 ) -> None:
     cut = run_split(
         Tiles.from_options({"tile_size": 64, "mpp": 0.5}), {"slide": tissue_slide}
-    )  # type: ignore[arg-type]
+    )
     stitch = Stitch.from_options({})
     path = tmp_path / "heatmap.npz"
 

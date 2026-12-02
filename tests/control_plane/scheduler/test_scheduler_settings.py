@@ -5,18 +5,20 @@ from __future__ import annotations
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from model_service.control_plane.scheduler.settings import SchedulerSettings
 
 
-REQUIRED = {
+# Environment names are aliases, which the pydantic plugin's __init__ omits.
+REQUIRED: dict[str, Any] = {
     "DATABASE_URL": "postgresql://unused",
     "PROVIDER_CONTEXT_KEY": "synthetic-key",
     "RAY_SERVE_ORIGIN": "http://ray-serve",
 }
 
 
-def load(**values: object) -> SchedulerSettings:
+def load(**values: Any) -> SchedulerSettings:
     return SchedulerSettings(**{**REQUIRED, **values})
 
 

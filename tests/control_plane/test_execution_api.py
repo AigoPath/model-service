@@ -105,7 +105,7 @@ class RecordingScheduler:
                 id="execution-1",
                 pipeline_id=request.pipeline_id,
                 models=[],
-                pipeline_digest=None,
+                pipeline_digest="digest",
                 status=ExecutionStatus.QUEUED,
             ),
             created=True,

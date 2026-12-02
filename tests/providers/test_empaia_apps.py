@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 
 import httpx
 import jsonschema
@@ -336,7 +337,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
             EmpaiaSettings(mds_url="http://mds.example")
 
 
-def listed_app(portal_app_id: str, namespace: str, image: str) -> dict[str, object]:
+def listed_app(portal_app_id: str, namespace: str, image: str) -> dict[str, Any]:
     """A portal app as the marketplace mock lists it, trimmed to what owning reads."""
     return {
         "id": portal_app_id,
@@ -382,7 +383,7 @@ FOREIGN_APPS = [
 class FakeMarketplace:
     """The marketplace mock's portal-app routes, in memory, shared by every client."""
 
-    def __init__(self, *apps: dict[str, object]) -> None:
+    def __init__(self, *apps: dict[str, Any]) -> None:
         self.apps = {str(app["id"]): app for app in apps}
         self.deleted: list[str] = []
 

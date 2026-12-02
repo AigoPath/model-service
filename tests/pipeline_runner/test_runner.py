@@ -259,8 +259,10 @@ def test_a_run_that_stops_in_its_second_stage_releases_every_gather_it_opened(
         },
     )
     first = FakeHandle(lambda tile: tile[:1].astype(np.float32))
-    stopping = {"fail_at": 3} if ending == "failure" else {"held_from": 3}
-    second = FakeHandle(lambda tile: tile[:1].astype(np.float32), **stopping)
+    fail_at, held_from = (3, 0) if ending == "failure" else (0, 3)
+    second = FakeHandle(
+        lambda tile: tile[:1].astype(np.float32), fail_at=fail_at, held_from=held_from
+    )
 
     async def stopped() -> None:
         task = asyncio.create_task(

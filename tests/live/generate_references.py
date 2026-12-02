@@ -150,7 +150,7 @@ def record_raw(args: argparse.Namespace) -> None:
         for i, tile in enumerate(tiles):
             replies[f"tile_{i:03d}"] = call_raw(client, case, tile)
     np.save(out / "tiles.npy", np.stack(tiles))
-    np.savez(out / "replies.npz", **replies)
+    np.savez(out / "replies.npz", allow_pickle=False, **replies)
     (out / "case.json").write_text(
         json.dumps({"model": case.model, "kind": case.kind, "tiles": sources}, indent=2)
         + "\n"

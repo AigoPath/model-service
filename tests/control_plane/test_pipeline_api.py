@@ -21,6 +21,7 @@ from model_service.control_plane.scheduler.dispatch import (
 from model_service.control_plane.synchronous_runs import SynchronousPipelineService
 from tests.support.paths import CATALOG as CATALOG_DIR
 from tests.support.paths import RATIONAI_TEST
+from tests.support.pipeline_catalog import step_option
 
 
 if TYPE_CHECKING:
@@ -156,7 +157,7 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
     (sent,) = runner.requests
     expected = resolve_run(CATALOG, "prostate-heatmap", {"stride_fraction": 1.0})
     assert sent.pipeline == expected.document
-    assert sent.pipeline["steps"][2]["stride_fraction"] == 1.0
+    assert step_option(sent.pipeline, 2, "stride_fraction") == 1.0
     assert sent.invocation.output_path == "out.npz"
     assert sent.invocation.parameters == {
         "min_valid_fraction": 0.0,

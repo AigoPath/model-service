@@ -46,7 +46,7 @@ class Scheduler:
             id=execution_id,
             pipeline_id="a1",
             models=["m1"],
-            pipeline_digest=None,
+            pipeline_digest="digest",
             status=ExecutionStatus.QUEUED,
         )
 

@@ -15,19 +15,21 @@ from components.value_types import scores as score_grid
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from numpy.typing import ArrayLike
 
-def write_layout(path: Path, **changes: object) -> Path:
+
+def write_layout(path: Path) -> Path:
     """An npz with the keys and dtypes of score_grid v1."""
-    arrays = {
+    arrays: dict[str, ArrayLike] = {
         "values": np.array([[[0.25, 1.0], [0.0, 0.5]]], np.float32),
         "scored": np.array([[True, True], [False, True]]),
         "level": np.int64(1),
         "level_size": np.array([300, 200], np.int64),
         "cell_size": np.float64(128.0),
         "mpp": np.array([0.5, 0.52], np.float64),
-    } | changes
+    }
     with path.open("wb") as file:
-        np.savez_compressed(file, **{k: v for k, v in arrays.items() if v is not None})
+        np.savez_compressed(file, allow_pickle=False, **arrays)
     return path
 
 

@@ -149,7 +149,7 @@ def check_hashes(root: Path, manifest: dict[str, object]) -> list[str]:
 
 
 def cosine_rows(
-    actual: NDArray[np.floating], expected: NDArray[np.floating]
+    actual: NDArray[np.generic], expected: NDArray[np.generic]
 ) -> NDArray[np.float64]:
     """Cosine similarity of matching rows.
 

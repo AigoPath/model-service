@@ -136,7 +136,7 @@ def test_without_an_output_path_the_output_is_named_after_itself(
         request(resolved, storage, output_path=None), handle(resolved), storage
     )
 
-    assert result.outputs["heatmap"].path == str(storage / "heatmap.npz")  # type: ignore[union-attr]
+    assert result.outputs["heatmap"].path == str(storage / "heatmap.npz")
 
 
 def test_a_model_running_another_declaration_is_a_retryable_contract_mismatch(

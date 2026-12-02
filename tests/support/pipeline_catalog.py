@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from model_service.catalog.pipelines import ResolvedPipeline
+    from model_service.contracts.json_values import JsonValue
     from model_service.pipeline_runner import ModelHandle
 
 
@@ -108,3 +109,23 @@ def run(
     return asyncio.run(
         run_pipeline(resolved.pipeline, inputs, output, handles or {}, **options)
     )
+
+
+def step_option(
+    document: Mapping[str, JsonValue], index: int, option: str
+) -> JsonValue:
+    """One option of a step in a resolved pipeline's document.
+
+    Args:
+        document: The document `resolve_run` made.
+        index: The step's position in `steps`.
+        option: The option's key.
+
+    Returns:
+        The option's value.
+    """
+    steps = document["steps"]
+    assert isinstance(steps, list)
+    step = steps[index]
+    assert isinstance(step, dict)
+    return step[option]

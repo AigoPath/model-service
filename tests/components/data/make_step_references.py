@@ -39,7 +39,7 @@ def main() -> None:
     for size in (4, 9, 12):
         cropped = transforms.CenterCrop(size)(torch.from_numpy(tile))
         arrays[f"center_crop_{size}"] = cropped.numpy()
-    np.savez_compressed(OUT, **arrays)
+    np.savez_compressed(OUT, allow_pickle=False, **arrays)
 
 
 if __name__ == "__main__":
