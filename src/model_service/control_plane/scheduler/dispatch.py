@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import httpx
 from pydantic import TypeAdapter, ValidationError
 
+from model_service.contracts.failures import FailureCode
 from model_service.contracts.pipeline_http import PIPELINE_RUN_REQUEST, ErrorResponse
 from model_service.contracts.result import RESULT
 
@@ -155,6 +156,15 @@ class HTTPPipelineDispatch:
             response = await self._client.post(
                 f"{self._origin}{path}", json=payload, timeout=timeout
             )
+        except httpx.TimeoutException as error:
+            # The timeout is the deadline, so past it the run ran out of time.
+            if datetime.now(UTC) >= deadline_at:
+                raise RemoteFailureError(
+                    code=FailureCode.DEADLINE_EXCEEDED,
+                    safe_message="pipeline deadline was exceeded",
+                    retryable=False,
+                ) from error
+            raise UnknownOutcomeError("pipeline dispatch timed out") from error
         except httpx.TransportError as error:
             raise UnknownOutcomeError("pipeline dispatch transport failed") from error
         if response.status_code == 429:

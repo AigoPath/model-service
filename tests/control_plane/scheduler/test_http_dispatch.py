@@ -53,6 +53,7 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
         context: ExecutionContext | None = None,
         *,
         ready: bool = True,
+        deadline: timedelta = timedelta(minutes=1),
     ) -> RunResult:
         transport = httpx.MockTransport(ready_then(handler) if ready else handler)
         async with httpx.AsyncClient(transport=transport) as client:
@@ -66,7 +67,7 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
                         input_access=InputAccessContext(
                             kind="shared_storage", state={"root": "/mnt/data"}
                         ),
-                        deadline_at=datetime.now(UTC) + timedelta(minutes=1),
+                        deadline_at=datetime.now(UTC) + deadline,
                     ),
                     pipeline={"id": "prostate-heatmap", "digest": "abc"},
                     execution_context=context or ExecutionContext(),
@@ -189,6 +190,18 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
         for index, handler in enumerate(handlers):
             with self.subTest(index), self.assertRaises(UnknownOutcomeError):
                 await self.dispatch(handler)
+
+    async def test_a_timeout_past_the_deadline_is_the_deadline_not_unknown(
+        self,
+    ) -> None:
+        def slow(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("deadline", request=request)
+
+        with self.assertRaises(RemoteFailureError) as raised:
+            await self.dispatch(slow, deadline=timedelta(0))
+
+        self.assertEqual(raised.exception.code, "run_deadline_exceeded")
+        self.assertFalse(raised.exception.retryable)
 
 
 if __name__ == "__main__":
