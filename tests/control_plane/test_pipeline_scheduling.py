@@ -183,6 +183,8 @@ async def test_every_attempt_sends_the_document_admitted(root: Path) -> None:
             422,
             "invalid_request",
         ),
+        # The output would replace the input slide once the run finishes.
+        (SCHEDULE, {"output_path": "slide.mrxs"}, 422, "invalid_request"),
     ],
 )
 async def test_a_run_the_pipeline_cannot_take_is_not_admitted(

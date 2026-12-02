@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from components import InvalidInvocation
 from model_service.contracts.failures import failure_status
+from model_service.contracts.pipeline_http import ErrorCode
 from model_service.control_plane.scheduler.dispatch import (
     ConfirmedRejectionError,
     RemoteFailureError,
@@ -77,9 +78,15 @@ async def run_synchronously(
             headers=headers,
         ) from error
     except RemoteFailureError as error:
+        # The runner's refusal of the request is the API's own invalid_request.
+        code = (
+            ApiErrorCode.INVALID_REQUEST
+            if error.code == ErrorCode.INVALID_INVOCATION
+            else error.code
+        )
         raise http_error(
             failure_status(error.retryable),
-            error.code,
+            code,
             error.safe_message,
             retryable=error.retryable,
         ) from error

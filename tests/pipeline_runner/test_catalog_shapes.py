@@ -143,6 +143,8 @@ def test_a_read_level_then_a_whole_slide_model_gets_the_level_in_one_piece(
     np.testing.assert_array_equal(seen[0], level)
     score = score_grid.read(written)
     assert score.values[0, 0, 0] == np.float32(level[0].mean(dtype=np.float64) / 255)
+    # One cell spanning the whole 760 px level.
+    assert score.cell_size == 760
 
 
 def test_a_level_of_another_size_than_the_model_takes_is_the_callers_error(

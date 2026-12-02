@@ -222,9 +222,9 @@ class PipelineReplica:
                 the catalog the pipeline was admitted with) if the digest or pinned
                 weights differ.
         """
-        handle = self._models(model_id)
         wait = asyncio.timeout(self._model_wait_seconds)
         try:
+            handle = self._models(model_id)
             async with wait:
                 running = await handle.describe()
         except TimeoutError as error:

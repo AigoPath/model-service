@@ -86,7 +86,9 @@ class Model:
         It covers the weights (whose options pin the revision), the runtime,
         `pre`, `post`, `input`, `output` and `batching.max_size`, which shapes
         a TensorRT profile. `resources`, `serving` and `batching.wait_s` only
-        change how the model is scheduled, so they leave it alone. Defaults
+        change how the model is scheduled, so they leave it alone; a replica
+        without a GPU may still compute in another precision, which its
+        `execution_providers` show. Defaults
         count as written, so spelling one out keeps the digest.
 
         The pipeline runner compares it with the running model's

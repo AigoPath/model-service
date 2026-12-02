@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from components import Gather, InvalidInvocation, Items, Producer, Split, Step
@@ -141,7 +141,17 @@ class ModelMapper(Mapper):
             raise InvalidInvocation(
                 f"{self.label} takes {list(self._takes)}, got {list(given)}"
             )
-        return items.with_values(await self._call(items.values))
+        values = await self._call(items.values)
+        outputs = items.with_values(values)
+        # A map at another resolution than its image (e.g. a whole-level score
+        # grid) covers the same pixels with fewer cells.
+        if items.values.ndim == values.ndim == 4 and values.shape[-1] != given[-1]:
+            factor = values.shape[-1] / given[-1]
+            placements = tuple(
+                replace(p, scale=p.scale * factor) for p in outputs.placements
+            )
+            outputs = replace(outputs, placements=placements)
+        return outputs
 
 
 @dataclass(frozen=True)

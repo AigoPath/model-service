@@ -135,7 +135,7 @@ controlPlane:
   providerFinishAttempts: 8
   initialBackoffSeconds: 5
   # A job waiting for a runner or model replica is requeued with this backoff.
-  # Keep it under half of every Serve deployment's downscale_delay_s (Ray's
+  # Keep it at most half of every Serve deployment's downscale_delay_s (Ray's
   # default is 600 s), so a replica that came up is still there when the job
   # returns.
   maximumBackoffSeconds: 300

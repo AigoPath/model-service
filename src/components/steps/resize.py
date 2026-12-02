@@ -40,6 +40,10 @@ class Resize(Step):
     unchanged, as Virchow2's 224 px resize of 224 px tiles does. Pillow does the
     resampling, with its antialiasing, so the pixels match torchvision's bit
     for bit; Pillow must be installed where the step runs.
+
+    The value keeps its declared mpp: in a model's `pre:` that is the model's
+    own recipe, but as a pipeline step it changes the magnification without
+    the chain's mpp check seeing it.
     """
 
     name = "resize"

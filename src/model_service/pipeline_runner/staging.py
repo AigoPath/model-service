@@ -89,16 +89,7 @@ class Staging:
         destination = self._destination
         if destination.is_dir():
             raise IsADirectoryError(f"{destination} is a directory")
-        previous = None
-        if destination.exists():
-            previous = self._dir / f".previous.{uuid4().hex}"
-            os.replace(destination, previous)
-        try:
-            os.replace(artifact, destination)
-        except BaseException:
-            if previous is not None:
-                os.replace(previous, destination)
-            raise
+        os.replace(artifact, destination)
         return destination
 
 

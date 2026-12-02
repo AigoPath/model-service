@@ -159,7 +159,8 @@ class HTTPPipelineDispatch:
             raise UnknownOutcomeError("pipeline dispatch transport failed") from error
         if response.status_code == 429:
             raise ConfirmedRejectionError(
-                _retry_after(response.headers.get("retry-after"))
+                _retry_after(response.headers.get("retry-after")),
+                reason=_rejection_reason(response),
             )
         try:
             body = response.json()
@@ -187,6 +188,22 @@ class HTTPPipelineDispatch:
         raise RemoteFailureError(
             code=detail.code, safe_message=detail.message, retryable=detail.retryable
         )
+
+
+def _rejection_reason(response: httpx.Response) -> str:
+    """The runner's message for a 429, e.g. which model has no replica.
+
+    Args:
+        response: The 429 response.
+
+    Returns:
+        The envelope's message, or a generic reason when the body has none
+        (Ray Serve's own backpressure).
+    """
+    try:
+        return _ERROR_RESPONSE.validate_python(response.json()).detail.message
+    except (ValueError, ValidationError):
+        return "runner rejected the request before starting it"
 
 
 def _retry_after(value: str | None) -> timedelta | None:

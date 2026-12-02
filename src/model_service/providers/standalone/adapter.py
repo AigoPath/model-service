@@ -132,8 +132,8 @@ class StandaloneProviderAdapter(ProviderAdapter):
 
         Raises:
             InvalidScheduleRequestError: If the body is invalid, input access is
-                not shared storage, or a shared input is not a regular file below
-                an allowed root.
+                not shared storage, a shared input is not a regular file below
+                an allowed root, or the output path is an input or a directory.
         """
         try:
             body = RunRequest.model_validate(request.body)
@@ -146,9 +146,19 @@ class StandaloneProviderAdapter(ProviderAdapter):
             if invocation.input_access.kind != SHARED_STORAGE:
                 raise InvalidInvocation("standalone scheduling requires shared storage")
             access = await self._shared_storage.create(invocation, ExecutionContext())
-            for name, value in invocation.inputs.items():
-                if isinstance(value, SharedPathInput):
-                    access.input_path(name)
+            inputs = {
+                access.input_path(name)
+                for name, value in invocation.inputs.items()
+                if isinstance(value, SharedPathInput)
+            }
+            # The run writes below the attempt's prefix; `finish` then moves the
+            # output here, so the runner's own check never sees this path.
+            if invocation.output_path is not None:
+                output = access.output_path(invocation.output_path)
+                if output in inputs or output.is_dir():
+                    raise InvalidInvocation(
+                        "output_path must not be an input or a directory"
+                    )
             root = self._shared_storage.root(invocation.input_access.state)
         except InvalidInvocation as error:
             raise InvalidScheduleRequestError(str(error)) from error

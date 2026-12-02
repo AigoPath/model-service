@@ -285,6 +285,10 @@ unchanged, as Virchow2's 224 px resize of 224 px tiles does. Pillow does the
 resampling, with its antialiasing, so the pixels match torchvision's bit
 for bit; Pillow must be installed where the step runs.
 
+The value keeps its declared mpp: in a model's `pre:` that is the model's
+own recipe, but as a pipeline step it changes the magnification without
+the chain's mpp check seeing it.
+
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: resize, size: 256, interpolation: bicubic}`
 - **Takes:** `image uint8[3,?,?]`
@@ -566,7 +570,9 @@ in every slide level from the one it was computed at to the coarsest that
 keeps `MIN_PIXELS_PER_SCORE` pixels per score. Tiles are dense, so an
 unscored cell inside an uploaded tile reads 0, but a tile without a
 scored cell is not uploaded. EMPAIA pixelmaps carry one channel here, so
-a multi-channel grid is refused when the pipeline loads.
+a multi-channel grid is refused when the pipeline loads. The SDK declares
+the pixelmap's range as [0, 1] and clips scores to it, so the grid must
+hold probabilities, not logits.
 
 - **Usable in:** EMPAIA provider settings `outputs:`
 - **Example:** `{outputs: {<output>: {type: continuous_pixelmap}}}`
