@@ -237,9 +237,14 @@ class _PostgresUnit(StorageUnit):
             The record.
 
         Raises:
-            UnknownExecutionError: The ID is not a UUID or no row has it.
+            UnknownExecutionError: The ID is not a UUID, no row has it, or its
+                row is one this version cannot decode.
         """
-        return _record(await self._row(execution_id, lock=lock))
+        row = await self._row(execution_id, lock=lock)
+        try:
+            return _record(row)
+        except ValueError as error:  # Includes pydantic's ValidationError.
+            raise UnknownExecutionError(execution_id) from error
 
     async def get_many(self, execution_ids: Collection[str]) -> list[ExecutionRecord]:
         """Read the rows that exist, in the order requested.
@@ -248,7 +253,7 @@ class _PostgresUnit(StorageUnit):
             execution_ids: IDs to read; ones that are not UUIDs are skipped.
 
         Returns:
-            The records found.
+            The records found; rows this version cannot decode are skipped.
         """
         valid = [value for value in execution_ids if _is_uuid(value)]
         if not valid:
@@ -256,7 +261,12 @@ class _PostgresUnit(StorageUnit):
         rows = await self._session.scalars(
             select(ExecutionRow).where(ExecutionRow.id.in_(valid))
         )
-        found = {row.id: _record(row) for row in rows}
+        found: dict[str, ExecutionRecord] = {}
+        for row in rows:
+            try:
+                found[row.id] = _record(row)
+            except ValueError:
+                continue
         return [found[value] for value in valid if value in found]
 
     async def with_work(self) -> StoredWork:
