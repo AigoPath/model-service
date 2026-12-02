@@ -149,15 +149,21 @@ many executions at once.
   with no replica answering within `RUNNER_READY_SECONDS` or
   `model_wait_seconds` (60 s each; e.g. its worker pod waits for a GPU) is a
   rejection: the job goes back to the queue with backoff, without spending an
-  attempt, and holds no slot meanwhile. Ray keeps starting the replica. Keep
-  `MAXIMUM_BACKOFF_SECONDS` under half of every deployment's
-  `downscale_delay_s`, so a replica that came up is still there when the job
-  returns. The wait ends at the job's deadline.
+  attempt, and holds no slot while it backs off. Each rejection is logged as
+  a warning. Ray keeps starting the replica. Keep `MAXIMUM_BACKOFF_SECONDS`
+  well under every deployment's `downscale_delay_s`, so a replica that came up
+  is still there when the job returns. The wait ends at the job's deadline,
+  so a runner that never becomes ready (a wrong `RAY_SERVE_ORIGIN`, a broken
+  image) ends jobs as `deadline_exceeded`.
 - The pipeline runner returns 429 when full; the scheduler requeues without
   spending an attempt. Ray Serve's own non-JSON 503 (replica queue full, none
-  running) counts the same. Synchronous callers get 429 with `Retry-After`.
-- A replica lost mid-run is waited for in place, bounded only by the deadline;
-  the run keeps its slots meanwhile.
+  running) counts the same. Synchronous callers get 429, with `Retry-After`
+  when the runner or Ray sent one; a cold runner or model answers so after
+  60 s.
+- A replica lost mid-run is expected to be waited for in place (read from
+  Ray's source, not seen live), bounded only by the deadline; the run keeps
+  its slots, and its lease, meanwhile, so a control-plane restart then costs
+  an attempt.
 - Only a claim decrypts an execution's provider context, and it is erased once
   no work is left. A context that cannot be decrypted ends only its execution
   (`protected_context_unreadable`, or its outcome if it already had one, with

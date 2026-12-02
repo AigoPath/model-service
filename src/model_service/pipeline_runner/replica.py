@@ -223,10 +223,18 @@ class PipelineReplica:
                 weights differ.
         """
         handle = self._models(model_id)
+        wait = asyncio.timeout(self._model_wait_seconds)
         try:
-            async with asyncio.timeout(self._model_wait_seconds):
+            async with wait:
                 running = await handle.describe()
         except TimeoutError as error:
+            if not wait.expired():
+                raise RunFailure(
+                    code=FailureCode.MODEL_FAILED,
+                    safe_message=f"model {model_id!r} could not be reached",
+                    retryable=True,
+                ) from error
+            logger.warning("model %s has no replica ready; requeueing", model_id)
             raise ModelNotReady(model_id) from error
         except Exception as error:
             raise RunFailure(

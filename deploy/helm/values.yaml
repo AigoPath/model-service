@@ -130,7 +130,7 @@ controlPlane:
   leaseSeconds: 300
   workerPollSeconds: 0.5
   processingAttempts: 3
-  # Publication retries span about ten minutes, so a short App Service outage
+  # Publication retries span several minutes, so a short App Service outage
   # doesn't lose a finished run.
   providerFinishAttempts: 8
   initialBackoffSeconds: 5

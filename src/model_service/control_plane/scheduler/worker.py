@@ -394,6 +394,8 @@ class ExecutionWorker:
             )
             return ProcessingSucceeded(result)
         except ConfirmedRejectionError as error:
+            # Visible, since a runner that never becomes ready requeues to the deadline.
+            logger.warning("execution requeued: %s", error)
             return ProcessingRejected(error.retry_after)
         except UnknownOutcomeError:
             return ProcessingFailed(

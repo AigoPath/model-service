@@ -29,13 +29,18 @@ _ERROR_RESPONSE = TypeAdapter(ErrorResponse)
 class ConfirmedRejectionError(RuntimeError):
     """The runner rejected the request before starting work, so a retry is safe."""
 
-    def __init__(self, retry_after: timedelta | None = None) -> None:
+    def __init__(
+        self,
+        retry_after: timedelta | None = None,
+        reason: str = "runner rejected the request before starting it",
+    ) -> None:
         """Record a rejection that happened before the runner started work.
 
         Args:
             retry_after: Delay the runner asked for, if it sent one.
+            reason: What the logs say about the rejection.
         """
-        super().__init__("runner rejected the request before starting it")
+        super().__init__(reason)
         self.retry_after = retry_after
 
 
@@ -119,9 +124,13 @@ class HTTPPipelineDispatch:
                 f"{self._origin}/pipelines/ready", timeout=timeout
             )
         except httpx.TransportError as error:
-            raise ConfirmedRejectionError() from error
+            raise ConfirmedRejectionError(
+                reason=f"pipeline runner not ready: {error!r}"
+            ) from error
         if response.status_code != 200:
-            raise ConfirmedRejectionError()
+            raise ConfirmedRejectionError(
+                reason=f"pipeline runner not ready: HTTP {response.status_code}"
+            )
 
     async def _post(
         self, path: str, payload: object, deadline_at: datetime

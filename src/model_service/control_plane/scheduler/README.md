@@ -43,7 +43,9 @@ cancel ────────────────────────�
 - A processing attempt is claimed only when each of its capacity keys has a
   free slot: every model it calls (`serving.max_concurrent_runs`,
   default `PER_MODEL_LIMIT`), or its pipeline ID when it calls none.
-- A runner that rejects with 429 is retried without spending an attempt.
+- A runner that isn't ready (`GET /pipelines/ready` within
+  `RUNNER_READY_SECONDS`) or rejects with 429, e.g. a model without a replica
+  yet, is retried without spending an attempt.
 - A publication that fails or whose outcome is unknown is not retried; the
   execution fails and the provider gets a failure report.
 - Leases are renewed every third of their duration. Renewal errors are retried
