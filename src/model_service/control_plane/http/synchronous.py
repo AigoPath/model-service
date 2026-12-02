@@ -11,7 +11,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from components import InvalidInvocation
-from model_service.contracts.failures import FailureCode, failure_status
+from model_service.contracts.failures import failure_status
 from model_service.contracts.pipeline_http import ErrorCode
 from model_service.control_plane.scheduler.dispatch import (
     ConfirmedRejectionError,
@@ -84,14 +84,8 @@ async def run_synchronously(
             if error.code == ErrorCode.INVALID_INVOCATION
             else error.code
         )
-        # Running out of time is the service's failure, not the request's.
-        status = (
-            504
-            if error.code == FailureCode.DEADLINE_EXCEEDED
-            else failure_status(error.retryable)
-        )
         raise http_error(
-            status,
+            failure_status(error.code, error.retryable),
             code,
             error.safe_message,
             retryable=error.retryable,

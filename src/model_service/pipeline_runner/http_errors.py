@@ -76,7 +76,7 @@ async def answer_http(run: Awaitable[RunResult]) -> RunResult:
         ) from exc
     except RunFailure as exc:
         raise error(
-            failure_status(exc.retryable),
+            failure_status(exc.code, exc.retryable),
             exc.code,
             exc.safe_message,
             retryable=exc.retryable,

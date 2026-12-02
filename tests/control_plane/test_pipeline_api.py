@@ -242,7 +242,7 @@ async def test_a_run_the_pipeline_cannot_take_is_refused_before_dispatch(
                 safe_message="model returned an invalid output",
                 retryable=False,
             ),
-            422,
+            502,
             "invalid_model_output",
             False,
         ),

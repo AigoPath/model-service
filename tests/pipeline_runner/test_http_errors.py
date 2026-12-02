@@ -35,7 +35,7 @@ def test_an_invalid_invocation_is_a_permanent_client_error() -> None:
     }
 
 
-@pytest.mark.parametrize(("retryable", "status_code"), [(True, 503), (False, 422)])
+@pytest.mark.parametrize(("retryable", "status_code"), [(True, 503), (False, 500)])
 def test_a_failure_keeps_its_safe_classification(
     retryable: bool, status_code: int
 ) -> None:

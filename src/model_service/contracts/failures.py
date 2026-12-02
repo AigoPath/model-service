@@ -19,16 +19,29 @@ class FailureCode(StrEnum):
     INVALID_MODEL_OUTPUT = "invalid_model_output"
 
 
-def failure_status(retryable: bool) -> int:
+_FINAL_STATUS: dict[str, int] = {
+    FailureCode.DEADLINE_EXCEEDED: 504,
+    FailureCode.INVALID_MODEL_OUTPUT: 502,
+}
+
+
+def failure_status(code: str, retryable: bool) -> int:
     """The HTTP status a caller-safe run failure is answered with.
 
+    A run failure is the service's, never the request's: a request the run
+    can't take is `InvalidInvocation`, answered 422 on its own.
+
     Args:
+        code: The failure's code.
         retryable: Whether a retry may succeed.
 
     Returns:
-        503 for a retryable failure, 422 for one that will fail again.
+        503 for a retryable failure, 504 for the deadline, 502 for a model's
+        invalid output, 500 for any other failure that will fail again.
     """
-    return 503 if retryable else 422
+    if retryable:
+        return 503
+    return _FINAL_STATUS.get(code, 500)
 
 
 class UnknownModelError(KeyError):
