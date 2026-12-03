@@ -2,7 +2,37 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from components.providers.empaia.converters._drawn import DrawnShape
+from components.providers.empaia.converters._regions import (
+    Annotation,
+    Point,
+    PositiveNumber,
+)
+
+
+if TYPE_CHECKING:
+    from shapely.geometry.base import BaseGeometry
+
+
+class RectangleAnnotation(Annotation):
+    """A rectangle from its upper-left corner and size."""
+
+    upper_left: Point
+    width: PositiveNumber
+    height: PositiveNumber
+
+    def geometry(self) -> BaseGeometry:
+        """The rectangle as a polygon.
+
+        Returns:
+            A polygon in level-0 pixels.
+        """
+        from shapely import box
+
+        x, y = self.upper_left
+        return box(x, y, x + self.width, y + self.height)
 
 
 class Rectangle(DrawnShape):
@@ -14,3 +44,4 @@ class Rectangle(DrawnShape):
 
     name = "rectangle"
     ead_type = "rectangle"
+    annotation = RectangleAnnotation

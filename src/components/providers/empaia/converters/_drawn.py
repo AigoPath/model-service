@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from components import EmpaiaInput, InputConverter
-from components.providers.empaia.converters._regions import materialize_shape
+from components.providers.empaia.converters._regions import write
 
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from components import EmpaiaJobGateway
+    from components.providers.empaia.converters._regions import Annotation
 
 
 ROI_CLASS = "org.empaia.global.v1.classes.roi"
@@ -22,8 +23,11 @@ class DrawnShape(InputConverter):
     """A shape drawn on the app's slide, given to the pipeline as one region.
 
     It becomes a `regions` file with the shape in level-0 pixels, keeping the
-    annotation's ID. A subclass names the EAD type.
+    annotation's ID. A subclass names the EAD type and the `Annotation` model
+    that reads it.
     """
+
+    annotation: ClassVar[type[Annotation]]
 
     def io_fragment(self, item: EmpaiaInput) -> dict[str, Any]:
         """Declare a region-of-interest shape on the app's slide.
@@ -57,4 +61,5 @@ class DrawnShape(InputConverter):
             EmpaiaGatewayError: Not retryable if the shape is invalid;
                 retryable if writing fails.
         """
-        return await materialize_shape(gateway, item.name, self.ead_type, directory)
+        data = await gateway.get_input_data(item.name)
+        return await write(directory, (self.annotation.parse(data).region(item.name),))

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from enum import Enum
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import Field
 
 from components import EmpaiaInput, InputConverter, Options
-from components.providers.empaia.converters._drawn import ROI_CLASS
-from components.providers.empaia.converters._regions import materialize_collection
+from components.providers.empaia.converters._drawn import ROI_CLASS, DrawnShape
+from components.providers.empaia.converters._regions import collection_regions, write
+from components.providers.empaia.converters.circle import Circle
+from components.providers.empaia.converters.polygon import Polygon
+from components.providers.empaia.converters.rectangle import Rectangle
 
 
 if TYPE_CHECKING:
@@ -17,12 +21,34 @@ if TYPE_CHECKING:
     from components import EmpaiaJobGateway
 
 
+class Item(Enum):
+    """The shapes a collection may hold, by EAD type."""
+
+    RECTANGLE = Rectangle
+    POLYGON = Polygon
+    CIRCLE = Circle
+
+    shape: type[DrawnShape]
+
+    def __new__(cls, shape: type[DrawnShape]) -> Item:
+        """Make the member's value the shape's EAD type, keeping the class beside it.
+
+        Args:
+            shape: The shape's converter class.
+
+        Returns:
+            The member.
+        """
+        member = object.__new__(cls)
+        member._value_ = shape.ead_type
+        member.shape = shape
+        return member
+
+
 class CollectionOptions(Options):
     """Options of `collection`."""
 
-    items: Literal["rectangle", "polygon", "circle"] = Field(
-        description="The shape users draw, as many times as they like."
-    )
+    items: Item = Field(description="The shape users draw, as many times as they like.")
 
 
 class Collection(InputConverter):
@@ -51,7 +77,7 @@ class Collection(InputConverter):
         return {
             "type": self.ead_type,
             "items": {
-                "type": self.options.items,
+                "type": self.options.items.value,
                 "reference": f"io.{item.slide}",
                 "classes": [ROI_CLASS],
             },
@@ -74,6 +100,6 @@ class Collection(InputConverter):
             EmpaiaGatewayError: Not retryable if an item is invalid; retryable
                 if writing fails.
         """
-        return await materialize_collection(
-            gateway, item.name, self.options.items, directory
-        )
+        data = await gateway.get_input_data(item.name)
+        annotation = self.options.items.shape.annotation
+        return await write(directory, collection_regions(data, annotation, item.name))

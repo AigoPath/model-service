@@ -2,7 +2,32 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Annotated
+
+from pydantic import Field
+
 from components.providers.empaia.converters._drawn import DrawnShape
+from components.providers.empaia.converters._regions import Annotation, Point
+
+
+if TYPE_CHECKING:
+    from shapely.geometry.base import BaseGeometry
+
+
+class PolygonAnnotation(Annotation):
+    """A polygon from its corners."""
+
+    coordinates: Annotated[list[Point], Field(min_length=3)]
+
+    def geometry(self) -> BaseGeometry:
+        """The polygon, made valid if it crosses itself.
+
+        Returns:
+            A polygon or multipolygon in level-0 pixels.
+        """
+        import shapely
+
+        return shapely.make_valid(shapely.Polygon(self.coordinates))
 
 
 class Polygon(DrawnShape):
@@ -14,3 +39,4 @@ class Polygon(DrawnShape):
 
     name = "polygon"
     ead_type = "polygon"
+    annotation = PolygonAnnotation

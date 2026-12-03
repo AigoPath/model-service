@@ -280,6 +280,10 @@ A converter for a new EAD type adds example input data to
 `EXAMPLE_INPUTS`, and a publisher of a new format adds a sample writer to
 `SAMPLES`, both in `tests/components/helpers/empaia.py`.
 
+A drawn shape (`circle.py` is the example) keeps its `Annotation` model in
+its own module and names it as `annotation`. A `collection` holds only the
+shapes listed in its `Item` enum; add a line there to allow a new one.
+
 Add a test of what your component computes. `tests.components.helpers` runs
 a component the way the runner would, without Ray or a cluster:
 
