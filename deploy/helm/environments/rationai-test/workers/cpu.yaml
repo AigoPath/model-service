@@ -53,6 +53,10 @@ template:
           capabilities:
             drop: ["ALL"]
           runAsUser: 1000
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", "ray stop"]
         volumeMounts:
           - name: shared
             mountPath: /mnt/shared

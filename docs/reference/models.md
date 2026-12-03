@@ -21,7 +21,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 ## `episeg-1`
 
 - **Weights:** `{use: mlflow, uri: 'mlflow-artifacts:/10/39f821ed5b964c71a603cc6db196f9fd/artifacts/checkpoints/epoch=19-step=32020/model.onnx/model.onnx'}`
-- **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 6, optimization_level: 3}`
+- **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 6, optimization_level: 3, threads: 4}`
 - **Pre:** none
 - **Post:** none
 - **Input:** `{type: image, shape: [3, 1024, 1024], mpp: 0.468}`
@@ -47,7 +47,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Batching:** up to 256 tiles, waiting 0.05 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 12}`
 - **Called by:** [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap)
-- **Patched in:** rationai-test (`loader`)
+- **Patched in:** rationai-test (`loader`, `serving`)
 - **File:** [`catalog/models/prostate-classifier-1.yaml`](../../catalog/models/prostate-classifier-1.yaml)
 
 ## `prov-gigapath`

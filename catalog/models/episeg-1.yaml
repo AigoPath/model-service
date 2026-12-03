@@ -3,12 +3,14 @@
 # The ONNX graph takes uint8 RGB tiles (N, 3, 1024, 1024) and normalises inside.
 loader: {use: mlflow, uri: "mlflow-artifacts:/10/39f821ed5b964c71a603cc6db196f9fd/artifacts/checkpoints/epoch=19-step=32020/model.onnx/model.onnx"}
 # The original class ran its session on ONNX Runtime's defaults by passing its
-# options under a keyword ONNX Runtime ignores; this file applies them.
+# options under a keyword ONNX Runtime ignores; this file applies them,
+# including the four threads it declared.
 runtime:
   use: onnx
   tensorrt: true
   workspace_gib: 6
   optimization_level: 3
+  threads: 4
 input: {type: image, shape: [3, 1024, 1024], mpp: 0.468}
 output: {type: scores, shape: [1, 1024, 1024], range: [0, 1]}
 batching: {max_size: 8, wait_s: 0.1}

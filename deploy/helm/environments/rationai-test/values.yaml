@@ -14,10 +14,9 @@ modelSettings:
 
 # EPISeg's weights are out of reach here, so its heatmap isn't deployed.
 pipelines: [prostate-heatmap, virchow2-embeddings, prov-gigapath-embeddings]
-# One replica (2 CPUs, 4 GiB of a 4-CPU worker) running two runs at once, so
-# both of a model's scheduled runs (perModelLimit) fit, and two waiting; it
-# scales to zero when idle. The models share one MIG slice, so more runs would
-# only queue on it.
+# One replica on the whole 4-CPU worker, running two runs at once, so both of a
+# model's scheduled runs (perModelLimit) fit, and two waiting; it scales to zero
+# when idle. The models share one MIG slice, so more runs would only queue on it.
 pipelineRunner:
   deployment:
     max_ongoing_requests: 2
@@ -32,11 +31,10 @@ pipelineRunner:
       # At least twice maximumBackoffSeconds below.
       downscale_delay_s: 300
     ray_actor_options:
-      num_cpus: 2
-      memory: 4294967296
+      num_cpus: 4
+      memory: 6442450944
   userConfig:
-    num_threads: 2
-    max_concurrent_tasks: 32
+    num_threads: 4
 
 sharedStorageRoots: [/mnt/shared]
 

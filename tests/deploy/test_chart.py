@@ -202,6 +202,9 @@ def test_catalog_changes_reach_the_control_plane_without_rolling_it() -> None:
 def test_one_pipeline_runner_serves_the_deployed_pipelines() -> None:
     values = yaml.safe_load(TEST_VALUES.read_text(encoding="utf-8"))
     sizing = values["pipelineRunner"]
+    # The environment's userConfig merges over the chart's.
+    base = yaml.safe_load(BASE_VALUES.read_text(encoding="utf-8"))
+    user_config = {**base["pipelineRunner"]["userConfig"], **sizing["userConfig"]}
     marker = cpu_worker_resource()
     actor = {
         **sizing["deployment"]["ray_actor_options"],
@@ -221,7 +224,7 @@ def test_one_pipeline_runner_serves_the_deployed_pipelines() -> None:
                 "ray_actor_options": actor,
                 "user_config": {
                     "shared_storage_roots": ["/mnt/shared"],
-                    **sizing["userConfig"],
+                    **user_config,
                 },
             }
         ],
