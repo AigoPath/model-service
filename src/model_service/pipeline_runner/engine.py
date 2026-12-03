@@ -161,7 +161,7 @@ async def run_plan(
         finally:
             _release(held)
             logger.info(
-                "pipeline %s: %d stages in %.1f s; per call: %s",
+                "pipeline %s: %d stages in %.1f s; per stage: %s",
                 plan.name,
                 len(plan.stages),
                 time.monotonic() - started,
@@ -285,7 +285,7 @@ async def _stream(
         if time.monotonic() - last_log >= PROGRESS_LOG_SECONDS:
             last_log = time.monotonic()
             logger.info(
-                "pipeline %s: %d of %d keys; per call: %s",
+                "pipeline %s: %d of %d keys; per stage: %s",
                 run.name,
                 done,
                 total,

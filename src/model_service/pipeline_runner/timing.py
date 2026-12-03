@@ -53,10 +53,10 @@ class Timings:
             self.add(stage, time.perf_counter() - began)
 
     def __str__(self) -> str:
-        """Mean milliseconds per call of each stage, in the order first timed."""
+        """Calls, mean milliseconds and total seconds of each stage, in the order first timed."""
         with self._lock:
             parts = [
-                f"{stage} {seconds / count * 1000:.1f} ms"
+                f"{stage} {count}x {seconds / count * 1000:.1f} ms = {seconds:.1f} s"
                 for stage, (count, seconds) in self._calls.items()
                 if count
             ]
