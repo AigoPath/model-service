@@ -20,7 +20,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, assert_never
 
 from pydantic import ValidationError
 
@@ -314,6 +314,8 @@ class EmpaiaProviderAdapter(ProviderAdapter):
                 await self._report(context, message, before_mutation)
             case ProviderCancellation():
                 await self._report(context, "execution was cancelled", before_mutation)
+            case _:
+                assert_never(outcome)
 
     async def _publish(
         self,

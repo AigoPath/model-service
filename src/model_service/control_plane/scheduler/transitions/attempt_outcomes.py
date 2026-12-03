@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, assert_never
 
 from model_service.contracts.scheduling import ExecutionError, ExecutionStatus
 from model_service.control_plane.scheduler.internal_state import (
@@ -155,95 +155,99 @@ class AttemptOutcomeTransitions:
 
         Raises:
             StaleWorkClaimError: The outcome does not fit the work kind.
-            TypeError: The settlement type is unknown.
         """
-        if isinstance(settlement, ProcessingSucceeded):
-            require_kind(execution, WorkKind.PROCESSING)
-            return replace(
-                execution,
-                status=ExecutionStatus.RUNNING,
-                result=settlement.result,
-                work_kind=WorkKind.PROVIDER_FINISH,
-                next_attempt_at=now,
-                lease_owner=None,
-                fencing_token=None,
-                lease_expires_at=None,
-                updated_at=now,
-            )
-        if isinstance(settlement, ProcessingRejected):
-            require_kind(execution, WorkKind.PROCESSING)
-            rejection_count = execution.processing_rejections + 1
-            backoff = self._processing_policy.backoff(rejection_count)
-            if settlement.retry_after is not None:
-                backoff = max(backoff, settlement.retry_after)
-            return replace(
-                execution,
-                status=ExecutionStatus.QUEUED,
-                processing_attempts=execution.processing_attempts - 1,
-                processing_rejections=rejection_count,
-                next_attempt_at=min(now + backoff, execution.deadline_at),
-                lease_owner=None,
-                fencing_token=None,
-                lease_expires_at=None,
-                updated_at=now,
-            )
-        if isinstance(settlement, ProcessingFailed):
-            require_kind(execution, WorkKind.PROCESSING)
-            if (
-                settlement.retryable
-                and execution.processing_attempts < self._processing_policy.max_attempts
-            ):
-                return retry(
-                    execution,
-                    now,
-                    self._processing_policy.backoff(execution.processing_attempts),
-                    status=ExecutionStatus.QUEUED,
-                )
-            return terminal_failure(
-                execution,
-                settlement.error,
-                now,
-                report=True,
-            )
-        if isinstance(settlement, ProviderFinishSucceeded):
-            require_provider_kind(execution)
-            return replace(
-                execution,
-                status=(
-                    ExecutionStatus.SUCCEEDED
-                    if execution.work_kind is WorkKind.PROVIDER_FINISH
-                    else execution.status
-                ),
-                result=_published(execution.result, settlement.result),
-                work_kind=None,
-                next_attempt_at=None,
-                lease_owner=None,
-                fencing_token=None,
-                lease_expires_at=None,
-                updated_at=now,
-            )
-        if isinstance(settlement, ProviderFinishFailed):
-            require_provider_kind(execution)
-            if (
-                settlement.retryable
-                and not settlement.outcome_unknown
-                and execution.finish_attempts < self._finish_policy.max_attempts
-            ):
+        match settlement:
+            case ProcessingSucceeded():
+                require_kind(execution, WorkKind.PROCESSING)
                 return replace(
-                    retry(
+                    execution,
+                    status=ExecutionStatus.RUNNING,
+                    result=settlement.result,
+                    work_kind=WorkKind.PROVIDER_FINISH,
+                    next_attempt_at=now,
+                    lease_owner=None,
+                    fencing_token=None,
+                    lease_expires_at=None,
+                    updated_at=now,
+                )
+            case ProcessingRejected():
+                require_kind(execution, WorkKind.PROCESSING)
+                rejection_count = execution.processing_rejections + 1
+                backoff = self._processing_policy.backoff(rejection_count)
+                if settlement.retry_after is not None:
+                    backoff = max(backoff, settlement.retry_after)
+                return replace(
+                    execution,
+                    status=ExecutionStatus.QUEUED,
+                    processing_attempts=execution.processing_attempts - 1,
+                    processing_rejections=rejection_count,
+                    next_attempt_at=min(now + backoff, execution.deadline_at),
+                    lease_owner=None,
+                    fencing_token=None,
+                    lease_expires_at=None,
+                    updated_at=now,
+                )
+            case ProcessingFailed():
+                require_kind(execution, WorkKind.PROCESSING)
+                if (
+                    settlement.retryable
+                    and execution.processing_attempts
+                    < self._processing_policy.max_attempts
+                ):
+                    return retry(
                         execution,
                         now,
-                        self._finish_policy.backoff(execution.finish_attempts),
-                        status=execution.status,
-                    ),
-                    finish_mutation_started=False,
+                        self._processing_policy.backoff(execution.processing_attempts),
+                        status=ExecutionStatus.QUEUED,
+                    )
+                return terminal_failure(
+                    execution,
+                    settlement.error,
+                    now,
+                    report=True,
                 )
-            if execution.work_kind is WorkKind.PROVIDER_FINISH:
-                # Tell the provider: an external job must not stay open after a
-                # publication that failed or whose outcome is unknown.
-                return terminal_failure(execution, settlement.error, now, report=True)
-            return clear_work(execution, now)
-        raise TypeError("unknown work settlement")
+            case ProviderFinishSucceeded():
+                require_provider_kind(execution)
+                return replace(
+                    execution,
+                    status=(
+                        ExecutionStatus.SUCCEEDED
+                        if execution.work_kind is WorkKind.PROVIDER_FINISH
+                        else execution.status
+                    ),
+                    result=_published(execution.result, settlement.result),
+                    work_kind=None,
+                    next_attempt_at=None,
+                    lease_owner=None,
+                    fencing_token=None,
+                    lease_expires_at=None,
+                    updated_at=now,
+                )
+            case ProviderFinishFailed():
+                require_provider_kind(execution)
+                if (
+                    settlement.retryable
+                    and not settlement.outcome_unknown
+                    and execution.finish_attempts < self._finish_policy.max_attempts
+                ):
+                    return replace(
+                        retry(
+                            execution,
+                            now,
+                            self._finish_policy.backoff(execution.finish_attempts),
+                            status=execution.status,
+                        ),
+                        finish_mutation_started=False,
+                    )
+                if execution.work_kind is WorkKind.PROVIDER_FINISH:
+                    # Tell the provider: an external job must not stay open after a
+                    # publication that failed or whose outcome is unknown.
+                    return terminal_failure(
+                        execution, settlement.error, now, report=True
+                    )
+                return clear_work(execution, now)
+            case _:
+                assert_never(settlement)
 
     def unreadable(self, execution: ExecutionRecord, now: datetime) -> ExecutionRecord:
         """End an execution whose provider context cannot be decrypted; nothing can report it.
