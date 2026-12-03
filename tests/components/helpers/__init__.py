@@ -7,7 +7,7 @@
 - `FakeHandle(compute, …)`: a model handle that can fail, stall or answer
   out of order; `handles_for(resolved)` gives one per model of a resolved
   pipeline, shaped like the catalog's models;
-- `run_component(component, data)`: run a step once;
+- `run_component(component, data)`: run a transform once;
 - `splitting.run_split(split, inputs)`: cut an item with a split and
   load every position;
 - `conformance.check(component, work_dir)`: the suite of the component's kind;

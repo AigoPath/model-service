@@ -2,13 +2,13 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class Second(Step):
-    """Test step whose name another module already uses."""
+class SelectClass(Transform):
+    """Test transform copied from the template without a name of its own."""
 
-    name = "twin"
+    name = "my_component"
     takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
     gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
 

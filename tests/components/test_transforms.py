@@ -12,13 +12,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from components.steps.center_crop import CenterCrop
-from components.steps.class_scores import ClassScores
-from components.steps.normalize import Normalize
-from components.steps.one_summary import OneSummary
-from components.steps.resize import Resize
-from components.steps.sigmoid import Sigmoid
-from components.steps.softmax import Softmax
+from components.transforms.center_crop import CenterCrop
+from components.transforms.class_scores import ClassScores
+from components.transforms.normalize import Normalize
+from components.transforms.one_summary import OneSummary
+from components.transforms.resize import Resize
+from components.transforms.sigmoid import Sigmoid
+from components.transforms.softmax import Softmax
 from tests.components.helpers import run_component
 
 

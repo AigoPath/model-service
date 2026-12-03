@@ -1,7 +1,7 @@
 """Pipeline files (`catalog/pipelines/<id>.yaml`) and what they resolve to.
 
 A pipeline is one slide-in, results-out job: steps (`{model: <id>}` calls a
-model, `{use: <component>}` a step, split or gather) and the name of the
+model, `{use: <component>}` a transform, split or gather) and the name of the
 `output:`, through which one value flows from the slide. Loading checks that
 each step takes what the one before it gives, checks the final value can be written as a
 file and binds options to the file's `parameters`. `resolve_run` turns one into the document a run executes,

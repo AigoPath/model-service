@@ -583,7 +583,7 @@
       "title": "timm (runtime)",
       "type": "object"
     },
-    "step_center_crop": {
+    "transform_center_crop": {
       "additionalProperties": false,
       "description": "Keeps the centre square of each uint8 tile, as torchvision's `CenterCrop`.",
       "properties": {
@@ -595,29 +595,29 @@
         },
         "use": {
           "const": "center_crop",
-          "description": "The step `center_crop`.",
+          "description": "The transform `center_crop`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "center_crop (step)",
+      "title": "center_crop (transform)",
       "type": "object"
     },
-    "step_class_scores": {
+    "transform_class_scores": {
       "additionalProperties": false,
       "description": "Gives a classifier's per-tile scores the axes of a score map.",
       "properties": {
         "use": {
           "const": "class_scores",
-          "description": "The step `class_scores`.",
+          "description": "The transform `class_scores`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "class_scores (step)",
+      "title": "class_scores (transform)",
       "type": "object"
     },
-    "step_cls_mean_pool": {
+    "transform_cls_mean_pool": {
       "additionalProperties": false,
       "description": "Pools a ViT's tokens into two vectors: the class token and the patch mean.",
       "properties": {
@@ -630,15 +630,15 @@
         },
         "use": {
           "const": "cls_mean_pool",
-          "description": "The step `cls_mean_pool`.",
+          "description": "The transform `cls_mean_pool`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "cls_mean_pool (step)",
+      "title": "cls_mean_pool (transform)",
       "type": "object"
     },
-    "step_normalize": {
+    "transform_normalize": {
       "additionalProperties": false,
       "description": "Turns uint8 RGB tiles into the float32 input most PyTorch models expect.",
       "properties": {
@@ -682,29 +682,29 @@
         },
         "use": {
           "const": "normalize",
-          "description": "The step `normalize`.",
+          "description": "The transform `normalize`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "normalize (step)",
+      "title": "normalize (transform)",
       "type": "object"
     },
-    "step_one_summary": {
+    "transform_one_summary": {
       "additionalProperties": false,
       "description": "Gives a model's vector the summaries axis an embedding has.",
       "properties": {
         "use": {
           "const": "one_summary",
-          "description": "The step `one_summary`.",
+          "description": "The transform `one_summary`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "one_summary (step)",
+      "title": "one_summary (transform)",
       "type": "object"
     },
-    "step_resize": {
+    "transform_resize": {
       "additionalProperties": false,
       "description": "Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.",
       "properties": {
@@ -727,45 +727,45 @@
         },
         "use": {
           "const": "resize",
-          "description": "The step `resize`.",
+          "description": "The transform `resize`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "resize (step)",
+      "title": "resize (transform)",
       "type": "object"
     },
-    "step_sigmoid": {
+    "transform_sigmoid": {
       "additionalProperties": false,
       "description": "Maps each logit to a probability on its own.",
       "properties": {
         "use": {
           "const": "sigmoid",
-          "description": "The step `sigmoid`.",
+          "description": "The transform `sigmoid`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "sigmoid (step)",
+      "title": "sigmoid (transform)",
       "type": "object"
     },
-    "step_softmax": {
+    "transform_softmax": {
       "additionalProperties": false,
       "description": "Turns each item's logits into probabilities that sum to 1.",
       "properties": {
         "use": {
           "const": "softmax",
-          "description": "The step `softmax`.",
+          "description": "The transform `softmax`.",
           "title": "Use",
           "type": "string"
         }
       },
-      "title": "softmax (step)",
+      "title": "softmax (transform)",
       "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "Model files: a loader, a runtime, steps, and what goes in and out.",
+  "description": "Model files: a loader, a runtime, transforms, and what goes in and out.",
   "properties": {
     "loader": {
       "description": "A loader: `{use: mlflow, uri: …}`.",
@@ -796,32 +796,32 @@
     },
     "pre": {
       "default": null,
-      "description": "Steps run on each tile before the runtime.",
+      "description": "Transforms run on each tile before the runtime.",
       "items": {
         "anyOf": [
           {
-            "$ref": "#/$defs/step_center_crop"
+            "$ref": "#/$defs/transform_center_crop"
           },
           {
-            "$ref": "#/$defs/step_class_scores"
+            "$ref": "#/$defs/transform_class_scores"
           },
           {
-            "$ref": "#/$defs/step_cls_mean_pool"
+            "$ref": "#/$defs/transform_cls_mean_pool"
           },
           {
-            "$ref": "#/$defs/step_normalize"
+            "$ref": "#/$defs/transform_normalize"
           },
           {
-            "$ref": "#/$defs/step_one_summary"
+            "$ref": "#/$defs/transform_one_summary"
           },
           {
-            "$ref": "#/$defs/step_resize"
+            "$ref": "#/$defs/transform_resize"
           },
           {
-            "$ref": "#/$defs/step_sigmoid"
+            "$ref": "#/$defs/transform_sigmoid"
           },
           {
-            "$ref": "#/$defs/step_softmax"
+            "$ref": "#/$defs/transform_softmax"
           }
         ]
       },
@@ -830,32 +830,32 @@
     },
     "post": {
       "default": null,
-      "description": "Steps run on each output after the runtime.",
+      "description": "Transforms run on each output after the runtime.",
       "items": {
         "anyOf": [
           {
-            "$ref": "#/$defs/step_center_crop"
+            "$ref": "#/$defs/transform_center_crop"
           },
           {
-            "$ref": "#/$defs/step_class_scores"
+            "$ref": "#/$defs/transform_class_scores"
           },
           {
-            "$ref": "#/$defs/step_cls_mean_pool"
+            "$ref": "#/$defs/transform_cls_mean_pool"
           },
           {
-            "$ref": "#/$defs/step_normalize"
+            "$ref": "#/$defs/transform_normalize"
           },
           {
-            "$ref": "#/$defs/step_one_summary"
+            "$ref": "#/$defs/transform_one_summary"
           },
           {
-            "$ref": "#/$defs/step_resize"
+            "$ref": "#/$defs/transform_resize"
           },
           {
-            "$ref": "#/$defs/step_sigmoid"
+            "$ref": "#/$defs/transform_sigmoid"
           },
           {
-            "$ref": "#/$defs/step_softmax"
+            "$ref": "#/$defs/transform_softmax"
           }
         ]
       },

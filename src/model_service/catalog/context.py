@@ -358,7 +358,7 @@ class ResolveContext:
             keys = list(dict.fromkeys(f"`{s.key}:`" for s in other.slots))
             what = (
                 f"a {other.kind} usable only under {_or(keys)}"
-                if issubclass(other, slot.kind)
+                if other.kind == slot.kind.kind
                 else f"a {other.kind}"
             )
             self.error(

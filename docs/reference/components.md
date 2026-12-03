@@ -8,7 +8,7 @@ A catalog file names a component with `{use: <name>, …options}`; EMPAIA conver
 | --- | --- | --- |
 | [loader](#loaders) | model `loader:` | `src/components/loaders/` |
 | [runtime](#runtimes) | model `runtime:` | `src/components/runtimes/` |
-| [step](#steps) | model `pre:`, model `post:`, pipeline `steps:` | `src/components/steps/` |
+| [transform](#transforms) | model `pre:`, model `post:`, pipeline `steps:` | `src/components/transforms/` |
 | [split](#splits) | pipeline `steps:` | `src/components/splits/` |
 | [gather](#gathers) | pipeline `steps:` | `src/components/gathers/` |
 | [converter](#converters) | EMPAIA provider settings `inputs:` | `src/components/providers/empaia/converters/` |
@@ -110,12 +110,12 @@ Runs a timm model on PyTorch, on the GPU when there is one.
 
 `runtime: {use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer:
 silu, autocast: fp16}` with `resize`, `center_crop` and `normalize` as
-`pre:` steps reproduces Virchow2. The weights are a folder laid out like a
+`pre:` transforms reproduces Virchow2. The weights are a folder laid out like a
 Hugging Face repository (`config.json` and the weights file), as the
 `huggingface` loader fetches it; timm reads the architecture and its
 arguments from `config.json`.
 
-The runtime takes the float batch the `pre:` steps produce, as the model
+The runtime takes the float batch the `pre:` transforms produce, as the model
 file declares them; it applies no transform of its own. The output is the
 model's, as float32.
 
@@ -131,17 +131,17 @@ model's, as float32.
 | `act_layer` | `silu` | not set | The activation, passed to timm's constructor: `silu` (torch's SiLU). Left out, timm's default. |
 | `autocast` | `fp16` or `none` | `none` | `fp16` runs the forward pass under autocast: float16 on a GPU, bfloat16 on CPU, which has no float16 autocast. `none` runs float32. |
 
-## Steps
+## Transforms
 
-Transforms each item's value.
+Maps a pipeline's items: one item in, one item out.
 
-The same step can be a model's `pre:` or `post:` or a pipeline
-step; the catalog file decides where it runs. In a pipeline a step is a
-map: it keeps the number of items, so it works on one item as on many.
-A step that needs its items' placements or the run is a `MapStep`, which
-only a pipeline's `steps:` can name.
+It sees the items (keys, placements, band) and the run, so it can move
+data on the slide, read the run's inputs or change the band; only a
+pipeline's `steps:` can name it. Its `takes` and `gives` state their item
+counts. A transform that needs only the values is a `Transform`, which a
+model's `pre:` and `post:` can name too.
 
-### `center_crop` (step)
+### `center_crop` (transform)
 
 Keeps the centre square of each uint8 tile, as torchvision's `CenterCrop`.
 
@@ -155,13 +155,13 @@ torchvision does.
 - **Takes:** `image uint8[3,?,?]`
 - **Gives:** `image uint8[3,size,size]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
-- **Code:** [`src/components/steps/center_crop.py`](../../src/components/steps/center_crop.py)
+- **Code:** [`src/components/transforms/center_crop.py`](../../src/components/transforms/center_crop.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `size` | integer > 0 | required | The edge of the centre square kept, in pixels. |
 
-### `class_scores` (step)
+### `class_scores` (transform)
 
 Gives a classifier's per-tile scores the axes of a score map.
 
@@ -173,9 +173,9 @@ Gives a classifier's per-tile scores the axes of a score map.
 - **Takes:** `float32[c]`
 - **Gives:** `scores float32[c,1,1]`
 - **Used in:** [`prostate-classifier-1`](models.md#prostate-classifier-1)
-- **Code:** [`src/components/steps/class_scores.py`](../../src/components/steps/class_scores.py)
+- **Code:** [`src/components/transforms/class_scores.py`](../../src/components/transforms/class_scores.py)
 
-### `cls_mean_pool` (step)
+### `cls_mean_pool` (transform)
 
 Pools a ViT's tokens into two vectors: the class token and the patch mean.
 
@@ -186,20 +186,20 @@ vectors leave the replica.
 
 The mean is computed with PyTorch, the way the encoder's own code pools,
 so the features match it bit for bit; PyTorch must be installed where
-the step runs.
+the transform runs.
 
 - **Usable in:** model `pre:`, model `post:`, pipeline `steps:`
 - **Example:** `{use: cls_mean_pool, registers: 4}`
 - **Takes:** `float32[tokens,dim]`
 - **Gives:** `embedding float32[2,dim]`
 - **Used in:** [`virchow2`](models.md#virchow2)
-- **Code:** [`src/components/steps/cls_mean_pool.py`](../../src/components/steps/cls_mean_pool.py)
+- **Code:** [`src/components/transforms/cls_mean_pool.py`](../../src/components/transforms/cls_mean_pool.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `registers` | integer ≥ 0 | `0` | Register tokens after the class token, left out of the mean (Virchow2 has 4). |
 
-### `mask_input` (step)
+### `mask_input` (transform)
 
 Narrows the band to a mask given as the run input `tissue_mask`.
 
@@ -216,9 +216,9 @@ resolution can be used. The run must give the input.
 - **Gives:** `slide object (one item)`
 - **Inputs (example options):** `tissue_mask` (required)
 - **Used in:** [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask)
-- **Code:** [`src/components/steps/mask_input.py`](../../src/components/steps/mask_input.py)
+- **Code:** [`src/components/transforms/mask_input.py`](../../src/components/transforms/mask_input.py)
 
-### `normalize` (step)
+### `normalize` (transform)
 
 Turns uint8 RGB tiles into the float32 input most PyTorch models expect.
 
@@ -232,7 +232,7 @@ the result matches it bit for bit.
 - **Takes:** `image uint8[3,height,width]`
 - **Gives:** `float32[3,height,width]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
-- **Code:** [`src/components/steps/normalize.py`](../../src/components/steps/normalize.py)
+- **Code:** [`src/components/transforms/normalize.py`](../../src/components/transforms/normalize.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -240,7 +240,7 @@ the result matches it bit for bit.
 | `mean` | [number, number, number] | not set | Per-channel (RGB) mean, on the [0, 1] scale. |
 | `std` | [number, number, number] | not set | Per-channel (RGB) standard deviation, on the [0, 1] scale. |
 
-### `one_summary` (step)
+### `one_summary` (transform)
 
 Gives a model's vector the summaries axis an embedding has.
 
@@ -253,9 +253,9 @@ Prov-GigaPath's class token.
 - **Takes:** `float32[dim]`
 - **Gives:** `embedding float32[1,dim]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
-- **Code:** [`src/components/steps/one_summary.py`](../../src/components/steps/one_summary.py)
+- **Code:** [`src/components/transforms/one_summary.py`](../../src/components/transforms/one_summary.py)
 
-### `read_level` (step)
+### `read_level` (transform)
 
 Reads the slide level closest to `mpp` as one RGB image.
 
@@ -269,13 +269,13 @@ placed over that level at scale 1.
 - **Takes:** `slide object (one item)`
 - **Gives:** `image uint8[3,?,?] (one item)`
 - **Used in:** no catalog file yet
-- **Code:** [`src/components/steps/read_level.py`](../../src/components/steps/read_level.py)
+- **Code:** [`src/components/transforms/read_level.py`](../../src/components/transforms/read_level.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `mpp` | number > 0 | required | Microns per pixel to read the slide at: the closest slide level is read whole, so choose a coarse one for a whole-slide model. |
 
-### `resize` (step)
+### `resize` (transform)
 
 Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.
 
@@ -283,7 +283,7 @@ Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.
 shorter side of each tile to 256 px; a tile already that size passes
 unchanged, as Virchow2's 224 px resize of 224 px tiles does. Pillow does the
 resampling, with its antialiasing, so the pixels match torchvision's bit
-for bit; Pillow must be installed where the step runs.
+for bit; Pillow must be installed where the transform runs.
 
 The value keeps its declared mpp: in a model's `pre:` that is the model's
 own recipe, but as a pipeline step it changes the magnification without
@@ -294,14 +294,14 @@ the chain's mpp check seeing it.
 - **Takes:** `image uint8[3,?,?]`
 - **Gives:** `image uint8[3,?,?]`
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath), [`virchow2`](models.md#virchow2)
-- **Code:** [`src/components/steps/resize.py`](../../src/components/steps/resize.py)
+- **Code:** [`src/components/transforms/resize.py`](../../src/components/transforms/resize.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `size` | integer > 0 | required | The shorter edge after resizing, in pixels; the longer edge keeps the aspect ratio, so a square tile becomes `size` x `size`. |
 | `interpolation` | `bilinear` or `bicubic` or `nearest` | `bilinear` | The resampling filter: `bilinear`, `bicubic` or `nearest`. |
 
-### `roi` (step)
+### `roi` (transform)
 
 Narrows the band to the regions of interest the run was given.
 
@@ -316,19 +316,19 @@ nothing valid.
 - **Gives:** `slide object (one item)`
 - **Inputs (example options):** `region_of_interest` (optional)
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap-mask`](pipelines.md#prostate-heatmap-mask), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
-- **Code:** [`src/components/steps/roi.py`](../../src/components/steps/roi.py)
+- **Code:** [`src/components/transforms/roi.py`](../../src/components/transforms/roi.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `required` | boolean | `false` | Whether a run must give regions of interest, as a `regions` file. Without them, an optional `roi` narrows nothing. |
 
-### `score_threshold` (step)
+### `score_threshold` (transform)
 
-Turns a stitched score map into a limit on where later steps work.
+Turns a stitched score map into a limit on where the steps after it work.
 
 `steps: [tissue_otsu, tiles, <segmenter>, stitch, score_threshold, tiles,
 <grader>]` cuts the slide again only where the first model found
-something. The step gives back the run's slide; its band is the map's own
+something. It gives back the run's slide; its band is the map's own
 band, which holds every earlier narrowing, with a layer added that is
 valid where the map reaches the threshold and some tile scored it. A map
 with no such cell leaves nothing valid, so the `tiles` after it cut
@@ -339,13 +339,13 @@ nothing.
 - **Takes:** `scores float32[1,?,?] (one item)`
 - **Gives:** `slide object (one item)`
 - **Used in:** no catalog file yet
-- **Code:** [`src/components/steps/score_threshold.py`](../../src/components/steps/score_threshold.py)
+- **Code:** [`src/components/transforms/score_threshold.py`](../../src/components/transforms/score_threshold.py)
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `threshold` | number ≥ 0, ≤ 1 | `0.5` | The score at or above which a cell stays valid, from 0 to 1. Cells no tile scored are never valid. |
 
-### `sigmoid` (step)
+### `sigmoid` (transform)
 
 Maps each logit to a probability on its own.
 
@@ -357,9 +357,9 @@ its sigmoid.
 - **Takes:** `float32[...]`
 - **Gives:** `float32[...]`
 - **Used in:** no catalog file yet
-- **Code:** [`src/components/steps/sigmoid.py`](../../src/components/steps/sigmoid.py)
+- **Code:** [`src/components/transforms/sigmoid.py`](../../src/components/transforms/sigmoid.py)
 
-### `softmax` (step)
+### `softmax` (transform)
 
 Turns each item's logits into probabilities that sum to 1.
 
@@ -372,9 +372,9 @@ item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 - **Takes:** `float32[...]`
 - **Gives:** `float32[...]`
 - **Used in:** no catalog file yet
-- **Code:** [`src/components/steps/softmax.py`](../../src/components/steps/softmax.py)
+- **Code:** [`src/components/transforms/softmax.py`](../../src/components/transforms/softmax.py)
 
-### `tissue_otsu` (step)
+### `tissue_otsu` (transform)
 
 Finds tissue on the slide's coarse level and narrows the band to it.
 
@@ -385,14 +385,14 @@ transparent regions counted as white. Multi-Otsu treats only the
 brightest class as glass, so on a slide with little tissue and a large
 white fill real glass can come out as tissue: filtering then skips less,
 it never drops tissue. A slide with no level coarse enough, or too
-uniform to threshold, is refused; use a pipeline without this step.
+uniform to threshold, is refused; use a pipeline without this transform.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: tissue_otsu}`
 - **Takes:** `slide object (one item)`
 - **Gives:** `slide object (one item)`
 - **Used in:** [`episeg-heatmap`](pipelines.md#episeg-heatmap), [`prostate-heatmap`](pipelines.md#prostate-heatmap), [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
-- **Code:** [`src/components/steps/tissue_otsu.py`](../../src/components/steps/tissue_otsu.py)
+- **Code:** [`src/components/transforms/tissue_otsu.py`](../../src/components/transforms/tissue_otsu.py)
 
 ## Splits
 
@@ -407,7 +407,7 @@ Grid tiles of a slide level, where the validity band lets them through.
 
 Every grid position is a key, so skipped tiles still count toward
 progress. A pipeline that wants no background, or only drawn regions,
-puts the steps that narrow the band (`tissue_otsu`, `roi`) before it. A
+puts the item transforms that narrow the band (`tissue_otsu`, `roi`) before it. A
 tile is read when every raster of the band says more than
 `min_valid_fraction` of it is valid, and the regions, if any, share some
 area with it. The grid covers at least one tile, even over a level

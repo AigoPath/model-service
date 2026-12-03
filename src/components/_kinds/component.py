@@ -26,7 +26,7 @@ NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 class Component(ABC):
     """A reusable piece of code that catalog files name by `use: <name>`.
 
-    Subclasses are kind bases (`Loader`, `Step`, ...) and, below them, concrete
+    Subclasses are kind bases (`Loader`, `Transform`, ...) and, below them, concrete
     components that set `name`. A concrete component's declaration is checked
     when its class is created, so a bad one fails at import.
 
@@ -41,7 +41,7 @@ class Component(ABC):
         example_options: Valid options used by the conformance suite and as the
             example in generated docs.
         declares: The `Value` attributes a concrete component of the kind
-            must set, e.g. a step's `takes` and `gives`; set by each kind base.
+            must set, e.g. a transform's `takes` and `gives`; set by each kind base.
         options: The validated options of this instance.
     """
 

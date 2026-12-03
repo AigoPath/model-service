@@ -12,7 +12,7 @@ from components import Contract, Value
 
 
 if TYPE_CHECKING:
-    from components import Loader, Runtime, Step
+    from components import Loader, Runtime, Transform
     from model_service.catalog.models.fields import Batching, Resources, Serving
     from model_service.catalog.models.inputs import Input
     from model_service.catalog.models.outputs import Output
@@ -26,8 +26,8 @@ class Model:
         id: The model ID, the file name; also the Serve application's name.
         loader: The loader that fetches the weights.
         runtime: The runtime.
-        pre: Steps run on each tile before the runtime.
-        post: Steps run on each output after the runtime.
+        pre: Transforms run on each tile before the runtime.
+        post: Transforms run on each output after the runtime.
         input: What the model takes.
         takes: The value it takes, resolved from `input`.
         output: What the model returns.
@@ -41,8 +41,8 @@ class Model:
     id: str
     loader: Loader
     runtime: Runtime
-    pre: tuple[Step, ...]
-    post: tuple[Step, ...]
+    pre: tuple[Transform, ...]
+    post: tuple[Transform, ...]
     input: Input
     takes: Value
     output: Output
@@ -100,8 +100,8 @@ class Model:
         canonical = {
             "loader": self.loader.spelled_out(),
             "runtime": self.runtime.spelled_out(),
-            "pre": [step.spelled_out() for step in self.pre],
-            "post": [step.spelled_out() for step in self.post],
+            "pre": [t.spelled_out() for t in self.pre],
+            "post": [t.spelled_out() for t in self.post],
             "input": self.input.model_dump(mode="json"),
             "output": self.output.model_dump(mode="json"),
             "batching": {"max_size": self.batching.max_size},

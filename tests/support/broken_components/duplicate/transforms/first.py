@@ -2,13 +2,13 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class LooseStep(Step):
-    """Test step placed beside the kind folders instead of in `steps/`."""
+class First(Transform):
+    """Test transform registered under a name another module also uses."""
 
-    name = "loose_step"
+    name = "twin"
     takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
     gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
 

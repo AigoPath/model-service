@@ -114,7 +114,7 @@ class ScoresOutput(Block):
         """
         return OutputMismatch(
             f"{shape} scores per tile, declared {self.shape}",
-            "fix `output.shape` or the `post:` steps, e.g. `class_scores` "
+            "fix `output.shape` or the `post:` transforms, e.g. `class_scores` "
             "for a classifier's `(classes,)`",
         )
 
@@ -215,7 +215,7 @@ class EmbeddingOutput(Block):
         return OutputMismatch(
             f"{shape} features per tile, declared {self.shape} for "
             f"summaries {list(self.summaries)}",
-            "fix `output.summaries`, `output.shape` or the `post:` steps",
+            "fix `output.summaries`, `output.shape` or the `post:` transforms",
         )
 
     def check_values(self, output: np.ndarray) -> None:

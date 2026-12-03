@@ -16,11 +16,11 @@ from components import (
     Placement,
     RunContext,
     Split,
-    Step,
+    Transform,
     Value,
 )
 from components.splits.tiles import Tiles
-from components.steps.sigmoid import Sigmoid
+from components.transforms.sigmoid import Sigmoid
 from tests.components.helpers import fake_slide
 
 
@@ -55,7 +55,7 @@ def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolu
     assert contract.gives.origin == "tile_size: 64"
 
 
-def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
+def test_a_transform_takes_whatever_count_it_follows_and_gives_it_back() -> None:
     sigmoid = Sigmoid.from_options({})
     assert isinstance(sigmoid, Sigmoid)
     for count in ("one", "many"):
@@ -67,7 +67,9 @@ def test_a_step_takes_whatever_count_it_follows_and_gives_it_back() -> None:
         assert contract.gives.count == count
 
 
-def test_a_step_maps_items_keeping_their_keys_and_placements(tmp_path: Path) -> None:
+def test_a_transform_maps_items_keeping_their_keys_and_placements(
+    tmp_path: Path,
+) -> None:
     sigmoid = Sigmoid.from_options({})
     assert isinstance(sigmoid, Sigmoid)
     placements = tuple(replace(LEVEL, x=i, width=4, height=4) for i in range(3))
@@ -145,24 +147,11 @@ def test_a_gather_must_take_many_items_and_give_one() -> None:
                 raise NotImplementedError
 
 
-def test_a_step_on_arrays_must_define_call() -> None:
-    with pytest.raises(TypeError, match=r"define `__call__\(values\)`.*`MapStep`"):
-
-        class NoCall(Step):
-            name = "no_call"
-            takes: ClassVar[Value] = Value(
-                type="scores", dtype="float32", shape=(1, 1, 1)
-            )
-            gives: ClassVar[Value] = Value(
-                type="scores", dtype="float32", shape=(1, 1, 1)
-            )
-
-
-def test_a_step_must_declare_what_it_takes_and_gives() -> None:
+def test_a_transform_must_declare_what_it_takes_and_gives() -> None:
     with pytest.raises(TypeError, match=r"Silent.gives must be a Value"):
 
-        class Silent(Step):
-            """Broken step: declares what it takes but not what it gives."""
+        class Silent(Transform):
+            """Broken transform: declares what it takes but not what it gives."""
 
             name = "silent"
             takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)

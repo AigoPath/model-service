@@ -1,4 +1,4 @@
-"""The `read_level` step: the slide as one image at a chosen resolution."""
+"""The `read_level` item transform: the slide as one image at a chosen resolution."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, InvalidInvocation, Items, MapStep, Options, Value
+from components import Contract, InvalidInvocation, Items, ItemTransform, Options, Value
 
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ class ReadLevelOptions(Options):
     ]
 
 
-class ReadLevel(MapStep):
+class ReadLevel(ItemTransform):
     """Reads the slide level closest to `mpp` as one RGB image.
 
     `steps: [read_level, <whole-slide model>]` gives a model the whole level

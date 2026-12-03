@@ -213,10 +213,10 @@ class Items:
         return cls((key,), values, (placement,), validity or Validity(), scored)
 
     def with_values(self, values: np.ndarray) -> Items:
-        """The same items with new data, as a step gives them.
+        """The same items with new data, as a transform gives them.
 
         A `scored` mask that no longer fits the map's cells is dropped: the
-        cells are new, and the step knows nothing of which were scored.
+        cells are new, and the transform knows nothing of which were scored.
 
         Args:
             values: One value per item.
@@ -233,7 +233,7 @@ class Items:
         return replace(self, values=values, scored=scored)
 
     def with_validity(self, validity: Validity) -> Items:
-        """The same items with another band, as a step that narrows it gives them.
+        """The same items with another band, as an item transform that narrows it gives them.
 
         Args:
             validity: The band the items now have.

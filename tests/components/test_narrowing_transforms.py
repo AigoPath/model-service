@@ -1,4 +1,4 @@
-"""The steps that narrow the validity band: `tissue_otsu`, `mask_input`, `roi` and `score_threshold`.
+"""The item transforms that narrow the validity band: `tissue_otsu`, `mask_input`, `roi` and `score_threshold`.
 
 Masks have known yes/no blocks over `positional_slide` (3040 x 2280 px at level
 0), whose tissue level is 95 x 71 px, 32 level-0 pixels a pixel. With tiles of
@@ -18,10 +18,10 @@ from shapely import box
 from components import InvalidInvocation, Items, Placement, Validity
 from components.slides.tissue import find_tissue
 from components.splits.tiles import Tiles
-from components.steps.mask_input import MaskInput
-from components.steps.roi import Roi
-from components.steps.score_threshold import ScoreThreshold
-from components.steps.tissue_otsu import TissueOtsu
+from components.transforms.mask_input import MaskInput
+from components.transforms.roi import Roi
+from components.transforms.score_threshold import ScoreThreshold
+from components.transforms.tissue_otsu import TissueOtsu
 from components.value_types import regions
 from components.value_types.regions import Region
 from tests.components.helpers import fake_slide, mask_file
@@ -31,7 +31,7 @@ from tests.components.helpers.splitting import run_split
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components import Step
+    from components import ItemTransform
 
 
 TILES = {"tile_size": 256, "mpp": 0.25, "stride_fraction": 1.0}
@@ -51,7 +51,9 @@ YES = block(slice(10, 30), slice(20, 50))
 YES_CORNERS = {(x, y) for x in range(512, 1537, 256) for y in (256, 512, 768)}
 
 
-def corners(narrowing: list[Step], slide: Path, tmp_path: Path, **inputs: Path) -> Any:
+def corners(
+    narrowing: list[ItemTransform], slide: Path, tmp_path: Path, **inputs: Path
+) -> Any:
     cut = run_split(
         Tiles.from_options(TILES),
         {"slide": slide, **inputs},
@@ -216,7 +218,7 @@ def test_a_malformed_region_of_interest_is_the_callers_error(
         corners([Roi.from_options({})], positional, tmp_path, region_of_interest=path)
 
 
-def test_narrowing_steps_combine_by_intersection(
+def test_narrowing_transforms_combine_by_intersection(
     tmp_path: Path, positional: Path
 ) -> None:
     mask = mask_file(tmp_path / "mask.tiff", YES)
@@ -266,7 +268,7 @@ def threshold(
 ) -> Items:
     from components import RunContext
 
-    step = ScoreThreshold.from_options(options)
+    threshold = ScoreThreshold.from_options(options)
     item = Items.one(
         scores,
         CELLS,
@@ -274,7 +276,7 @@ def threshold(
         validity=band or Validity(),
     )
     with RunContext({"slide": slide}) as run:
-        out = step.map(item, run)
+        out = threshold.map(item, run)
         assert out.values[0] is run.slide()
     return out
 

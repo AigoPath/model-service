@@ -2,7 +2,7 @@
 
 A pipeline is one chain through which a value flows: each component takes the
 value before it and gives the next. The kinds that sit in the chain are the
-step (a map: one item in, one out), the split (one item to many) and the
+transform (a map: one item in, one out), the split (one item to many) and the
 gather (many to one). Each answers for its own item count in `link`, so the
 catalog checks a chain without asking which kind is which; the runner is the
 one place that sorts them, to build its stages. A chained component is itself
@@ -125,7 +125,9 @@ class Chained(Component):
         return rows
 
 
-STEPS: Slot[Chained] = Slot("pipeline", "steps", Chained, what="step, split or gather")
+STEPS: Slot[Chained] = Slot(
+    "pipeline", "steps", Chained, what="transform, split or gather"
+)
 
 
 def _items(count: Count) -> str:

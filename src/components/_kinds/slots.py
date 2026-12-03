@@ -9,7 +9,7 @@ from components._kinds.loader import LOADER
 from components._kinds.publisher import EMPAIA_OUTPUTS
 from components._kinds.runtime import RUNTIME
 from components._kinds.slot import Slot
-from components._kinds.step import POST, PRE
+from components._kinds.transform import POST, PRE
 
 
 __all__ = [

@@ -39,7 +39,7 @@ class ComponentRef(BaseModel):
     model_config = ConfigDict(extra="allow", title="component step")
     owner: ClassVar[str] = "a component step"
 
-    use: str = Field(description="A step, split or gather of `components/`.")
+    use: str = Field(description="A transform, split or gather of `components/`.")
 
     def resolve(self, ctx: ResolveContext, path: YamlPath) -> PipelineStep | None:
         """Build the component, binding options to parameters.

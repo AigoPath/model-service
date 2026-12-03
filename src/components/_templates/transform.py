@@ -1,7 +1,9 @@
-"""The `my_component` step: <what it does to each item>.
+"""The `my_component` transform: <what it does to each item's value>.
 
-Copy to `src/components/steps/<name>.py` and replace
+Copy to `src/components/transforms/<name>.py` and replace
 `my_component`, `MyComponent` and the placeholders in <angle brackets>.
+A transform that needs its items' placements, band or the run starts from
+`item_transform.py` instead.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 if TYPE_CHECKING:
@@ -18,7 +20,7 @@ if TYPE_CHECKING:
 
 
 class MyComponentOptions(Options):
-    """Options of the `my_component` step.
+    """Options of the `my_component` transform.
 
     Attributes:
         factor: <What the option changes>.
@@ -27,7 +29,7 @@ class MyComponentOptions(Options):
     factor: float = Field(1.0, gt=0, description="<What the option changes>.")
 
 
-class MyComponent(Step):
+class MyComponent(Transform):
     """<One sentence: what it does and where to use it>.
 
     `post: [{use: my_component}]` in a model, or a step of a pipeline.

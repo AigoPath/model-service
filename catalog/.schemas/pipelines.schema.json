@@ -647,7 +647,7 @@
       "title": "tiles (split)",
       "type": "object"
     },
-    "step_center_crop": {
+    "transform_center_crop": {
       "additionalProperties": false,
       "description": "Keeps the centre square of each uint8 tile, as torchvision's `CenterCrop`.",
       "properties": {
@@ -666,7 +666,7 @@
         },
         "use": {
           "const": "center_crop",
-          "description": "The step `center_crop`.",
+          "description": "The transform `center_crop`.",
           "title": "Use",
           "type": "string"
         }
@@ -675,16 +675,16 @@
         "size",
         "use"
       ],
-      "title": "center_crop (step)",
+      "title": "center_crop (transform)",
       "type": "object"
     },
-    "step_class_scores": {
+    "transform_class_scores": {
       "additionalProperties": false,
       "description": "Gives a classifier's per-tile scores the axes of a score map.",
       "properties": {
         "use": {
           "const": "class_scores",
-          "description": "The step `class_scores`.",
+          "description": "The transform `class_scores`.",
           "title": "Use",
           "type": "string"
         }
@@ -692,10 +692,10 @@
       "required": [
         "use"
       ],
-      "title": "class_scores (step)",
+      "title": "class_scores (transform)",
       "type": "object"
     },
-    "step_cls_mean_pool": {
+    "transform_cls_mean_pool": {
       "additionalProperties": false,
       "description": "Pools a ViT's tokens into two vectors: the class token and the patch mean.",
       "properties": {
@@ -715,7 +715,7 @@
         },
         "use": {
           "const": "cls_mean_pool",
-          "description": "The step `cls_mean_pool`.",
+          "description": "The transform `cls_mean_pool`.",
           "title": "Use",
           "type": "string"
         }
@@ -723,16 +723,16 @@
       "required": [
         "use"
       ],
-      "title": "cls_mean_pool (step)",
+      "title": "cls_mean_pool (transform)",
       "type": "object"
     },
-    "step_mask_input": {
+    "transform_mask_input": {
       "additionalProperties": false,
       "description": "Narrows the band to a mask given as the run input `tissue_mask`.",
       "properties": {
         "use": {
           "const": "mask_input",
-          "description": "The step `mask_input`.",
+          "description": "The transform `mask_input`.",
           "title": "Use",
           "type": "string"
         }
@@ -740,10 +740,10 @@
       "required": [
         "use"
       ],
-      "title": "mask_input (step)",
+      "title": "mask_input (transform)",
       "type": "object"
     },
-    "step_normalize": {
+    "transform_normalize": {
       "additionalProperties": false,
       "description": "Turns uint8 RGB tiles into the float32 input most PyTorch models expect.",
       "properties": {
@@ -790,7 +790,7 @@
         },
         "use": {
           "const": "normalize",
-          "description": "The step `normalize`.",
+          "description": "The transform `normalize`.",
           "title": "Use",
           "type": "string"
         }
@@ -798,16 +798,16 @@
       "required": [
         "use"
       ],
-      "title": "normalize (step)",
+      "title": "normalize (transform)",
       "type": "object"
     },
-    "step_one_summary": {
+    "transform_one_summary": {
       "additionalProperties": false,
       "description": "Gives a model's vector the summaries axis an embedding has.",
       "properties": {
         "use": {
           "const": "one_summary",
-          "description": "The step `one_summary`.",
+          "description": "The transform `one_summary`.",
           "title": "Use",
           "type": "string"
         }
@@ -815,10 +815,10 @@
       "required": [
         "use"
       ],
-      "title": "one_summary (step)",
+      "title": "one_summary (transform)",
       "type": "object"
     },
-    "step_read_level": {
+    "transform_read_level": {
       "additionalProperties": false,
       "description": "Reads the slide level closest to `mpp` as one RGB image.",
       "properties": {
@@ -837,7 +837,7 @@
         },
         "use": {
           "const": "read_level",
-          "description": "The step `read_level`.",
+          "description": "The transform `read_level`.",
           "title": "Use",
           "type": "string"
         }
@@ -846,10 +846,10 @@
         "mpp",
         "use"
       ],
-      "title": "read_level (step)",
+      "title": "read_level (transform)",
       "type": "object"
     },
-    "step_resize": {
+    "transform_resize": {
       "additionalProperties": false,
       "description": "Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.",
       "properties": {
@@ -886,7 +886,7 @@
         },
         "use": {
           "const": "resize",
-          "description": "The step `resize`.",
+          "description": "The transform `resize`.",
           "title": "Use",
           "type": "string"
         }
@@ -895,10 +895,10 @@
         "size",
         "use"
       ],
-      "title": "resize (step)",
+      "title": "resize (transform)",
       "type": "object"
     },
-    "step_roi": {
+    "transform_roi": {
       "additionalProperties": false,
       "description": "Narrows the band to the regions of interest the run was given.",
       "properties": {
@@ -917,7 +917,7 @@
         },
         "use": {
           "const": "roi",
-          "description": "The step `roi`.",
+          "description": "The transform `roi`.",
           "title": "Use",
           "type": "string"
         }
@@ -925,12 +925,12 @@
       "required": [
         "use"
       ],
-      "title": "roi (step)",
+      "title": "roi (transform)",
       "type": "object"
     },
-    "step_score_threshold": {
+    "transform_score_threshold": {
       "additionalProperties": false,
-      "description": "Turns a stitched score map into a limit on where later steps work.",
+      "description": "Turns a stitched score map into a limit on where the steps after it work.",
       "properties": {
         "threshold": {
           "anyOf": [
@@ -949,7 +949,7 @@
         },
         "use": {
           "const": "score_threshold",
-          "description": "The step `score_threshold`.",
+          "description": "The transform `score_threshold`.",
           "title": "Use",
           "type": "string"
         }
@@ -957,16 +957,16 @@
       "required": [
         "use"
       ],
-      "title": "score_threshold (step)",
+      "title": "score_threshold (transform)",
       "type": "object"
     },
-    "step_sigmoid": {
+    "transform_sigmoid": {
       "additionalProperties": false,
       "description": "Maps each logit to a probability on its own.",
       "properties": {
         "use": {
           "const": "sigmoid",
-          "description": "The step `sigmoid`.",
+          "description": "The transform `sigmoid`.",
           "title": "Use",
           "type": "string"
         }
@@ -974,16 +974,16 @@
       "required": [
         "use"
       ],
-      "title": "sigmoid (step)",
+      "title": "sigmoid (transform)",
       "type": "object"
     },
-    "step_softmax": {
+    "transform_softmax": {
       "additionalProperties": false,
       "description": "Turns each item's logits into probabilities that sum to 1.",
       "properties": {
         "use": {
           "const": "softmax",
-          "description": "The step `softmax`.",
+          "description": "The transform `softmax`.",
           "title": "Use",
           "type": "string"
         }
@@ -991,16 +991,16 @@
       "required": [
         "use"
       ],
-      "title": "softmax (step)",
+      "title": "softmax (transform)",
       "type": "object"
     },
-    "step_tissue_otsu": {
+    "transform_tissue_otsu": {
       "additionalProperties": false,
       "description": "Finds tissue on the slide's coarse level and narrows the band to it.",
       "properties": {
         "use": {
           "const": "tissue_otsu",
-          "description": "The step `tissue_otsu`.",
+          "description": "The transform `tissue_otsu`.",
           "title": "Use",
           "type": "string"
         }
@@ -1008,7 +1008,7 @@
       "required": [
         "use"
       ],
-      "title": "tissue_otsu (step)",
+      "title": "tissue_otsu (transform)",
       "type": "object"
     }
   },
@@ -1039,61 +1039,61 @@
           {
             "discriminator": {
               "mapping": {
-                "center_crop": "#/$defs/step_center_crop",
-                "class_scores": "#/$defs/step_class_scores",
-                "cls_mean_pool": "#/$defs/step_cls_mean_pool",
-                "mask_input": "#/$defs/step_mask_input",
-                "normalize": "#/$defs/step_normalize",
-                "one_summary": "#/$defs/step_one_summary",
-                "read_level": "#/$defs/step_read_level",
-                "resize": "#/$defs/step_resize",
-                "roi": "#/$defs/step_roi",
-                "score_threshold": "#/$defs/step_score_threshold",
-                "sigmoid": "#/$defs/step_sigmoid",
-                "softmax": "#/$defs/step_softmax",
+                "center_crop": "#/$defs/transform_center_crop",
+                "class_scores": "#/$defs/transform_class_scores",
+                "cls_mean_pool": "#/$defs/transform_cls_mean_pool",
+                "mask_input": "#/$defs/transform_mask_input",
+                "normalize": "#/$defs/transform_normalize",
+                "one_summary": "#/$defs/transform_one_summary",
+                "read_level": "#/$defs/transform_read_level",
+                "resize": "#/$defs/transform_resize",
+                "roi": "#/$defs/transform_roi",
+                "score_threshold": "#/$defs/transform_score_threshold",
+                "sigmoid": "#/$defs/transform_sigmoid",
+                "softmax": "#/$defs/transform_softmax",
                 "stack": "#/$defs/gather_stack",
                 "stitch": "#/$defs/gather_stitch",
                 "tiles": "#/$defs/split_tiles",
-                "tissue_otsu": "#/$defs/step_tissue_otsu"
+                "tissue_otsu": "#/$defs/transform_tissue_otsu"
               },
               "propertyName": "use"
             },
             "oneOf": [
               {
-                "$ref": "#/$defs/step_center_crop"
+                "$ref": "#/$defs/transform_center_crop"
               },
               {
-                "$ref": "#/$defs/step_class_scores"
+                "$ref": "#/$defs/transform_class_scores"
               },
               {
-                "$ref": "#/$defs/step_cls_mean_pool"
+                "$ref": "#/$defs/transform_cls_mean_pool"
               },
               {
-                "$ref": "#/$defs/step_mask_input"
+                "$ref": "#/$defs/transform_mask_input"
               },
               {
-                "$ref": "#/$defs/step_normalize"
+                "$ref": "#/$defs/transform_normalize"
               },
               {
-                "$ref": "#/$defs/step_one_summary"
+                "$ref": "#/$defs/transform_one_summary"
               },
               {
-                "$ref": "#/$defs/step_read_level"
+                "$ref": "#/$defs/transform_read_level"
               },
               {
-                "$ref": "#/$defs/step_resize"
+                "$ref": "#/$defs/transform_resize"
               },
               {
-                "$ref": "#/$defs/step_roi"
+                "$ref": "#/$defs/transform_roi"
               },
               {
-                "$ref": "#/$defs/step_score_threshold"
+                "$ref": "#/$defs/transform_score_threshold"
               },
               {
-                "$ref": "#/$defs/step_sigmoid"
+                "$ref": "#/$defs/transform_sigmoid"
               },
               {
-                "$ref": "#/$defs/step_softmax"
+                "$ref": "#/$defs/transform_softmax"
               },
               {
                 "$ref": "#/$defs/gather_stack"
@@ -1105,7 +1105,7 @@
                 "$ref": "#/$defs/split_tiles"
               },
               {
-                "$ref": "#/$defs/step_tissue_otsu"
+                "$ref": "#/$defs/transform_tissue_otsu"
               }
             ]
           },

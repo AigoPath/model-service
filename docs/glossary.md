@@ -23,7 +23,7 @@ _Avoid_: Execution plane, workers
 **Component**:
 A small reusable piece of code that catalog files name by its name. Its kind
 decides where it may be used: a **loader** fetches weights, a **runtime** runs
-them, a **step** turns each item into one, a **split** turns one item into
+them, a **transform** turns each item into one, a **split** turns one item into
 many, a **gather** turns many into one, an **input converter** turns an EMPAIA
 input into a run input, and a **publisher** carries the output into EMPAIA.
 _Avoid_: Unit, plug-in, module
@@ -46,12 +46,25 @@ _Avoid_: Position, coordinates (as a stored pair)
 
 **Split, map, gather**:
 The three things a pipeline's chain does to a value. A **split** (`tiles`) turns
-one item into many, a **map** (a step, or a model) turns each item into one and
+one item into many, a **map** (a transform, or a model) turns each item into one and
 keeps the count, a **gather** (`stitch`, `stack`) turns many into one. Each
 answers for its own count in `link()`, so the chain check asks no one which
 kind is which; only the runner's `compile_plan` sorts them, to build its stages.
-A step that works on items and the run rather than bare arrays (a `MapStep`,
-such as `read_level` or `score_threshold`) is a map only a pipeline can use.
+
+**Step**:
+One entry of a pipeline's `steps:` list, and only that: a split, a gather, a
+transform (`{use: <name>}`) or a model step (`{model: <id>}`). A model's
+`pre:` and `post:` hold transforms, not steps.
+
+**Transform, item transform**:
+The component kind that maps items. An **item transform** (`ItemTransform`)
+sees the items, their placements and band, and the run, such as `read_level`,
+`tissue_otsu` or `score_threshold`; only a pipeline's `steps:` can name it,
+and its `takes` and `gives` state their counts. A **transform** (`Transform`)
+is an item transform that sees only the values as bare arrays, such as
+`resize` or `sigmoid`; it follows whatever count comes before it, and a model's
+`pre:` and `post:` can name it too.
+_Avoid_: Step (for the kind), map step
 
 **Item metadata**:
 What items carry beside their data, as typed fields of `Items`: a stitched
@@ -95,7 +108,7 @@ _Avoid_: Override file, copy
 
 **Model**:
 One trained model deployed behind the generic host, assembled from a loader,
-a runtime and optional steps, and declaring what it takes and returns (value
+a runtime and optional transforms, and declaring what it takes and returns (value
 type, dtype, shape and resolution): a file in `catalog/models/`, whose name is
 its model ID. It names no other model, so it fits after any step that gives
 the value it takes. Its trained parameters are its weights.
@@ -135,15 +148,15 @@ _Avoid_: Column, field (for the value itself)
 The kind of data a value is, named in `Value.type`: `slide`, `image`,
 `scores`, `embedding`, `table` or `value`. A
 module in `src/model_service/value_types/` declares each, with the data
-format and raw-route encoding that go with it. A step that names no type takes any and gives the type it
+format and raw-route encoding that go with it. A transform that names no type takes any and gives the type it
 took.
 _Avoid_: Kind (a component's kind is another thing), data type
 
 **Count**:
 Whether a value is one item (`one`) or a set of them (`many`). A split takes
-one and gives many, a gather takes many and gives one, and a step takes
-whichever count it follows and gives it back; a value of the wrong count is an
-ordinary mismatch in the chain check.
+one and gives many, a gather takes many and gives one, a transform takes
+whichever count it follows and gives it back, and an item transform states its
+own; a value of the wrong count is an ordinary mismatch in the chain check.
 
 **Parameter**:
 A value a pipeline file declares that callers may change for one run, with
@@ -301,14 +314,14 @@ Pipelines read the slide level closest to it.
 **Region of interest**:
 One or more named areas limiting a pipeline to part of a slide, sent as a
 [`regions`](reference/formats.md#regions) file: GeoJSON polygons in level-0
-pixels, each with an ID. A pipeline's `roi` step requires or accepts it, and
+pixels, each with an ID. A pipeline's `roi` item transform requires or accepts it, and
 narrows the validity band to it. Measuring one number per ID is future work
 ([Future work](architecture/future-work.md)).
 _Avoid_: ROI mask
 
 **Tissue mask**:
 A mask separating tissue from background, so a pipeline can skip empty
-glass. The `tissue_otsu` step computes one with multi-Otsu on the slide's
+glass. The `tissue_otsu` item transform computes one with multi-Otsu on the slide's
 coarse level until QC publishes one; `mask_input` takes one the caller gives.
 It narrows the validity band like any other gate.
 _Avoid_: Coverage mask
@@ -328,7 +341,7 @@ stitched map is the same idea at tile coverage.
 
 **Gate**:
 Anything that limits where later work runs: a tissue mask, a drawn region of
-interest, a segmentation model's thresholded map. A gate is an ordinary step
+interest, a segmentation model's thresholded map. A gate is an ordinary item transform
 that narrows the validity band (`tissue_otsu`, `mask_input`, `roi`,
 `score_threshold`), written in the pipeline file before the `tiles` it limits.
 

@@ -264,7 +264,7 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
                 "(model m2), but model `m1` at steps[1] gives scores "
                 "float32[1,1,1] at 32 mpp (model m1). A value image "
                 "uint8[3,64,64] at 1 mpp. Hint: pick a component that takes "
-                "scores float32[1,1,1] at 32 mpp, or put a step before it that "
+                "scores float32[1,1,1] at 32 mpp, or put a transform before it that "
                 "gives image uint8[3,64,64] at 1 mpp"
             ],
             id="a model after a model takes what it gives",

@@ -119,8 +119,8 @@ class Fields(Block):
     Attributes:
         loader: The loader that fetches the weights.
         runtime: The runtime.
-        pre: Steps before the runtime, per tile.
-        post: Steps after the runtime, per tile.
+        pre: Transforms before the runtime, per tile.
+        post: Transforms after the runtime, per tile.
         input: What the model takes: a value type, dtype, shape and resolution.
         output: What the model returns.
         batching: How requests are batched.
@@ -130,8 +130,12 @@ class Fields(Block):
 
     loader: Any = Field(description="A loader: `{use: mlflow, uri: …}`.")
     runtime: Any = Field(description="A runtime: `{use: onnx, …}`.")
-    pre: Any = Field(None, description="Steps run on each tile before the runtime.")
-    post: Any = Field(None, description="Steps run on each output after the runtime.")
+    pre: Any = Field(
+        None, description="Transforms run on each tile before the runtime."
+    )
+    post: Any = Field(
+        None, description="Transforms run on each output after the runtime."
+    )
     input: Input = Field(
         description=(
             "`{type: image, shape: [3, 512, 512], mpp: 0.468}`: the value type, "

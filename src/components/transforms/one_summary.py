@@ -1,4 +1,4 @@
-"""The `one_summary` step: a model's one vector as its one summary."""
+"""The `one_summary` transform: a model's one vector as its one summary."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class OneSummary(Step):
+class OneSummary(Transform):
     """Gives a model's vector the summaries axis an embedding has.
 
     `post: [{use: one_summary}]` turns an encoder's `(dim,)` per item into

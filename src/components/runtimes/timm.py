@@ -67,12 +67,12 @@ class Timm(Runtime):
 
     `runtime: {use: timm, num_classes: 0, mlp_layer: swiglu_packed, act_layer:
     silu, autocast: fp16}` with `resize`, `center_crop` and `normalize` as
-    `pre:` steps reproduces Virchow2. The weights are a folder laid out like a
+    `pre:` transforms reproduces Virchow2. The weights are a folder laid out like a
     Hugging Face repository (`config.json` and the weights file), as the
     `huggingface` loader fetches it; timm reads the architecture and its
     arguments from `config.json`.
 
-    The runtime takes the float batch the `pre:` steps produce, as the model
+    The runtime takes the float batch the `pre:` transforms produce, as the model
     file declares them; it applies no transform of its own. The output is the
     model's, as float32.
     """
@@ -109,7 +109,7 @@ class Timm(Runtime):
             """Run the model on a batch.
 
             Args:
-                batch: The model's input, as the `pre:` steps left it.
+                batch: The model's input, as the `pre:` transforms left it.
 
             Returns:
                 The model's output, float32.

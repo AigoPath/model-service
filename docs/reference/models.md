@@ -10,8 +10,8 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 | --- | --- |
 | `loader` | A loader: `{use: mlflow, uri: …}`. |
 | `runtime` | A runtime: `{use: onnx, …}`. |
-| `pre` | Steps run on each tile before the runtime. |
-| `post` | Steps run on each output after the runtime. |
+| `pre` | Transforms run on each tile before the runtime. |
+| `post` | Transforms run on each output after the runtime. |
 | `input` | `{type: image, shape: [3, 512, 512], mpp: 0.468}`: the value type, dtype, shape and resolution the model takes. |
 | `output` | `{type: scores, shape: [1, 1, 1], …}` or `{type: embedding, summaries: […]}`. |
 | `batching` | `{max_size: …, wait_s: …}`. |

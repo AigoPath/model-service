@@ -6,7 +6,7 @@ opening) on the level ratiopath's `read_tile` reads, with transparent regions
 brightest class as glass, so on a slide with little tissue and a large white
 fill, real glass can come out as tissue: filtering then skips less, it never
 drops tissue. This is a stopgap until QC publishes tissue masks; the
-`tissue_otsu` step runs it.
+`tissue_otsu` item transform runs it.
 """
 
 from __future__ import annotations

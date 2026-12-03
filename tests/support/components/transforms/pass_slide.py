@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import Field
 
-from components import MapStep, Options, Value
+from components import ItemTransform, Options, Value
 
 
 if TYPE_CHECKING:
@@ -18,8 +18,8 @@ class PassSlideOptions(Options):
     )
 
 
-class PassSlide(MapStep):
-    """Test step: gives the slide back; its options are there to be bound to parameters."""
+class PassSlide(ItemTransform):
+    """Test item transform: gives the slide back; its options are there to be bound to parameters."""
 
     name = "pass_slide"
     Options = PassSlideOptions

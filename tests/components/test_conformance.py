@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, ClassVar
 import numpy as np
 import pytest
 
-from components import Step, Value
+from components import Transform, Value
 from model_service.registry import Registry, default_registry
 from tests.components.helpers import conformance
 
@@ -38,10 +38,10 @@ def test_the_component_conforms(component: type[Component], tmp_path: Path) -> N
         )
 
 
-def test_a_step_that_keeps_a_size_it_declares_reduced_does_not_conform(
+def test_a_transform_that_keeps_a_size_it_declares_reduced_does_not_conform(
     tmp_path: Path,
 ) -> None:
-    class KeepsEveryClass(Step):
+    class KeepsEveryClass(Transform):
         """Says it gives one class and gives them all."""
 
         name = "keeps_every_class"

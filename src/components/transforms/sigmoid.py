@@ -1,4 +1,4 @@
-"""The `sigmoid` step: logits into independent probabilities."""
+"""The `sigmoid` transform: logits into independent probabilities."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class Sigmoid(Step):
+class Sigmoid(Transform):
     """Maps each logit to a probability on its own.
 
     `post: [{use: sigmoid}]` for a binary or multi-label classifier exported without

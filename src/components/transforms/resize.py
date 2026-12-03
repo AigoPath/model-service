@@ -1,4 +1,4 @@
-"""The `resize` step: scale each uint8 RGB tile so its shorter edge has a size."""
+"""The `resize` transform: scale each uint8 RGB tile so its shorter edge has a size."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ from typing import Any, ClassVar, Literal
 import numpy as np
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 class ResizeOptions(Options):
-    """Options of the `resize` step.
+    """Options of the `resize` transform.
 
     Attributes:
         size: The shorter edge after resizing, in pixels.
@@ -32,14 +32,14 @@ class ResizeOptions(Options):
     )
 
 
-class Resize(Step):
+class Resize(Transform):
     """Resizes uint8 RGB tiles, as torchvision's `Resize` does to a PIL image.
 
     `pre: [{use: resize, size: 256, interpolation: bicubic}]` scales the
     shorter side of each tile to 256 px; a tile already that size passes
     unchanged, as Virchow2's 224 px resize of 224 px tiles does. Pillow does the
     resampling, with its antialiasing, so the pixels match torchvision's bit
-    for bit; Pillow must be installed where the step runs.
+    for bit; Pillow must be installed where the transform runs.
 
     The value keeps its declared mpp: in a model's `pre:` that is the model's
     own recipe, but as a pipeline step it changes the magnification without

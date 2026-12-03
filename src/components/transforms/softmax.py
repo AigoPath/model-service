@@ -1,4 +1,4 @@
-"""The `softmax` step: logits into class probabilities."""
+"""The `softmax` transform: logits into class probabilities."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class Softmax(Step):
+class Softmax(Transform):
     """Turns each item's logits into probabilities that sum to 1.
 
     `post: [{use: softmax}]` for a classifier exported without its softmax,

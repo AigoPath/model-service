@@ -14,7 +14,7 @@ import lz4.frame
 import numpy as np
 import pytest
 
-from components import Loader, Runtime, Step, Value
+from components import Loader, Runtime, Transform, Value
 from model_service.catalog.models import resolve_model
 from model_service.model_host.guards import ModelInputError, ModelOutputError
 from model_service.model_host.host import ModelHost
@@ -82,8 +82,8 @@ class Wide(Runtime):
         return lambda tiles: np.full((len(tiles), 1, 1, 1), 0.5, np.float64)
 
 
-class FirstClass(Step):
-    """Test step: the first class of a `(classes, 1, 1)` score map."""
+class FirstClass(Transform):
+    """Test transform: the first class of a `(classes, 1, 1)` score map."""
 
     name = "first_class"
     takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=("c", 1, 1))
@@ -329,7 +329,7 @@ def test_an_output_that_is_not_float32_fails_the_request(tmp_path: Path) -> None
         run(host(document, tmp_path), lambda s: s.infer(tiles(1)[0]))
 
 
-def test_weights_output_the_first_post_step_does_not_take_fails_the_request(
+def test_weights_output_the_first_post_transform_does_not_take_fails_the_request(
     tmp_path: Path,
 ) -> None:
     document = declaration(

@@ -146,7 +146,7 @@ class Tiles(Split):
 
     Every grid position is a key, so skipped tiles still count toward
     progress. A pipeline that wants no background, or only drawn regions,
-    puts the steps that narrow the band (`tissue_otsu`, `roi`) before it. A
+    puts the item transforms that narrow the band (`tissue_otsu`, `roi`) before it. A
     tile is read when every raster of the band says more than
     `min_valid_fraction` of it is valid, and the regions, if any, share some
     area with it. The grid covers at least one tile, even over a level

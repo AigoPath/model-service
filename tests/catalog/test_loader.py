@@ -133,13 +133,13 @@ def test_a_component_in_the_wrong_slot_is_refused_with_a_hint(root: Path) -> Non
     )
 
     assert errors(root) == [
-        "catalog/models/m1.yaml:runtime.use: `mean_intensity` is a step, "
+        "catalog/models/m1.yaml:runtime.use: `mean_intensity` is a transform, "
         "not usable under `runtime:`. Usable under `runtime:`: constant. "
         "Hint: use `mean_intensity` under `pre:`, `post:` or `steps:`",
     ]
 
 
-def test_a_pipeline_only_step_in_a_model_says_where_it_belongs(root: Path) -> None:
+def test_an_item_transform_in_a_model_says_where_it_belongs(root: Path) -> None:
     write(
         root,
         "models/m1.yaml",
@@ -147,7 +147,7 @@ def test_a_pipeline_only_step_in_a_model_says_where_it_belongs(root: Path) -> No
     )
 
     assert errors(root) == [
-        "catalog/models/m1.yaml:post[0].use: `pass_slide` is a step usable only "
+        "catalog/models/m1.yaml:post[0].use: `pass_slide` is a transform usable only "
         "under `steps:`, not usable under `post:`. Usable under `post:`: "
         "mean_intensity. Hint: use `pass_slide` under `steps:`",
     ]

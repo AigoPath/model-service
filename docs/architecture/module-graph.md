@@ -51,7 +51,7 @@ flowchart LR
 
   subgraph sg_components["components (top-level package: what an author writes)"]
     base["components (from components._kinds)<br/>kinds · Options · Value · Items · RunContext · Problem · slots"]
-    pieces["steps · splits · gathers<br/>loaders · runtimes · empaia"]
+    pieces["transforms · splits · gathers<br/>loaders · runtimes · empaia"]
   end
 
   reference["reference<br/>tools/generate.py"]
@@ -100,7 +100,7 @@ A few arrows cross into packages of another process at module level only:
 - `pipeline_runner` imports `model.guards` to check each model's
   output against its declaration;
 - `model_host.replies` holds the raw route's one contract for every model,
-  so it imports no step and no value type.
+  so it imports no transform and no value type.
 
 Between the two top-level packages, `components._kinds` imports nothing from
 `model_service` at run time (`tests/test_process_boundaries.py` checks it).

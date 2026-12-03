@@ -1,4 +1,4 @@
-"""The `normalize` step: uint8 tiles to float32, scaled to [0, 1] and standardised."""
+"""The `normalize` transform: uint8 tiles to float32, scaled to [0, 1] and standardised."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any, ClassVar, Literal, Self
 import numpy as np
 from pydantic import Field, model_validator
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 PRESETS = {"imagenet": ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))}
@@ -16,7 +16,7 @@ type Triple = tuple[float, float, float]
 
 
 class NormalizeOptions(Options):
-    """Options of the `normalize` step: a preset, or mean and std.
+    """Options of the `normalize` transform: a preset, or mean and std.
 
     Attributes:
         preset: Named mean and std.
@@ -61,7 +61,7 @@ class NormalizeOptions(Options):
         return self.mean, self.std
 
 
-class Normalize(Step):
+class Normalize(Transform):
     """Turns uint8 RGB tiles into the float32 input most PyTorch models expect.
 
     `pre: [{use: normalize, preset: imagenet}]` divides by 255, subtracts the

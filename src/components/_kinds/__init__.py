@@ -1,10 +1,11 @@
 """What a component author subclasses and uses: the kinds and their parts.
 
 - One base class per kind, one module each: `Loader` (loader.py), `Runtime`
-  (runtime.py), `Step` and `MapStep` (step.py), `Split` (split.py), `Gather` (gather.py),
-  `InputConverter` (converter.py), `Publisher` (publisher.py). They share
-  `Component` (component.py); the three that sit in a pipeline's chain also
-  share `Chained` (chained.py), which says what each takes and gives.
+  (runtime.py), `ItemTransform` with its `Transform` (transform.py), `Split`
+  (split.py), `Gather` (gather.py), `InputConverter` (converter.py),
+  `Publisher` (publisher.py). They share `Component` (component.py); the three
+  that sit in a pipeline's chain also share `Chained` (chained.py), which
+  says what each takes and gives.
 - items.py: `Items`, `Placement` and `Grid`, what flows through a chain and
   where it sits on the slide, and `Producer`, the model whose outputs a
   gather collects.
@@ -58,7 +59,7 @@ from components._kinds.runtime import (
 )
 from components._kinds.slots import Slot
 from components._kinds.split import Cut, Split
-from components._kinds.step import MapStep, Step
+from components._kinds.transform import ItemTransform, Transform
 from components._kinds.validity import Validity
 from components._kinds.values import Dim, Value
 
@@ -66,7 +67,7 @@ from components._kinds.values import Dim, Value
 KINDS = (
     Loader,
     Runtime,
-    Step,
+    ItemTransform,
     Split,
     Gather,
     InputConverter,
@@ -93,10 +94,10 @@ __all__ = [
     "Grid",
     "InputConverter",
     "InvalidInvocation",
+    "ItemTransform",
     "Items",
     "Key",
     "Loader",
-    "MapStep",
     "Options",
     "Placement",
     "PrimitiveType",
@@ -110,7 +111,7 @@ __all__ = [
     "SlideLevel",
     "Slot",
     "Split",
-    "Step",
+    "Transform",
     "Validity",
     "Value",
 ]

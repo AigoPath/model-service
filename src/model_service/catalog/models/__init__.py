@@ -1,7 +1,7 @@
 """Model files (`catalog/models/<id>.yaml`) and what they resolve to.
 
 A model is a trained model behind one generic Serve host: a loader
-(`loader:`), a runtime, optional per-item `pre:`/`post:` steps, and the
+(`loader:`), a runtime, optional per-item `pre:`/`post:` transforms, and the
 `input`, `output`, `batching`, `resources` and `serving` blocks. `input` and
 `output` declare the value type, dtype, shape and resolution it takes and
 gives, so it fits any pipeline giving that data and names no other model. Its

@@ -141,7 +141,7 @@ def _components_in(package: str) -> Iterator[type[Component]]:
     """Import the modules of `package` and yield the components they define.
 
     Args:
-        package: A dotted package, e.g. `components.steps`.
+        package: A dotted package, e.g. `components.transforms`.
 
     Yields:
         Each concrete component defined in its modules, not imported ones.

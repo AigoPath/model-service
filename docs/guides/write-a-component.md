@@ -15,7 +15,8 @@ catalog file may name the component, and its folder there must match it:
 | --- | --- | --- |
 | Weights from somewhere new | loader | `loaders/` |
 | A new way to run weights | runtime | `runtimes/` |
-| A per-tile transform, in a model's `pre:`/`post:` or as a pipeline step | step | `steps/` |
+| A transform of each item's value, in a model's `pre:`/`post:` or as a pipeline step | transform | `transforms/` |
+| A transform that needs where items sit, their band or the run (pipeline steps only) | transform (an item transform) | `transforms/` |
 | A new way to cut one item into many (tiles of a slide, of regions, of a map) | split | `splits/` |
 | A new way to collect many items into one (stitch, stack) | gather | `gathers/` |
 | A new file format for a pipeline's final value | value type | a module in `src/model_service/value_types/` and one in `src/model_service/formats/` (see [How a final value becomes a file](#how-a-final-value-becomes-a-file)) |
@@ -29,7 +30,8 @@ Start from your kind's template in
 [src/components/_templates/](../../src/components/_templates/):
 [loader](../../src/components/_templates/loader.py),
 [runtime](../../src/components/_templates/runtime.py),
-[step](../../src/components/_templates/step.py),
+[transform](../../src/components/_templates/transform.py),
+[item transform](../../src/components/_templates/item_transform.py),
 [split](../../src/components/_templates/split.py),
 [gather](../../src/components/_templates/gather.py),
 [converter](../../src/components/_templates/converter.py) or
@@ -40,7 +42,7 @@ Each template passes its kind's conformance suite as copied
 failure points at your change. The scan skips `_templates/`, so the
 templates never show up as components.
 
-Each kind's base class in `src/components/_kinds/` (`step.py`, `gather.py`, ...)
+Each kind's base class in `src/components/_kinds/` (`transform.py`, `gather.py`, ...)
 documents the methods to write, and [Components](../reference/components.md) links
 the code of every existing component, often the closest example.
 The EMPAIA types a converter or publisher works with (the job gateway, its
@@ -49,11 +51,11 @@ errors, primitive types) are in `src/components/_kinds/empaia.py`.
 ## Write it
 
 Say you want a mask, not a score map: every score at or above a cutoff
-becomes 1, the rest 0. A step in the model's `post:` does that.
-`src/components/steps/threshold.py`:
+becomes 1, the rest 0. A transform in the model's `post:` does that.
+`src/components/transforms/threshold.py`:
 
 ```python
-"""The `threshold` step: scores at or above a cutoff become 1, the rest 0."""
+"""The `threshold` transform: scores at or above a cutoff become 1, the rest 0."""
 
 from __future__ import annotations
 
@@ -62,16 +64,16 @@ from typing import Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 class ThresholdOptions(Options):
-    """Options of the `threshold` step."""
+    """Options of the `threshold` transform."""
 
     at: float = Field(0.5, description="The cutoff; scores at or above it become 1.")
 
 
-class Threshold(Step):
+class Threshold(Transform):
     """Turns scores into a 0/1 mask at a cutoff.
 
     `post: [{use: threshold, at: 0.65}]` after a model that returns
@@ -97,7 +99,7 @@ class Threshold(Step):
         return (values >= self.options.at).astype(np.float32)
 ```
 
-The shared steps in `src/components/steps/` are real examples of the same
+The shared transforms in `src/components/transforms/` are real examples of the same
 shape: `normalize.py`, `resize.py` and `center_crop.py` prepare tiles, and
 `cls_mean_pool.py` reduces a transformer's tokens to embeddings.
 
@@ -120,17 +122,19 @@ What each part is for:
   options, or a name that `takes` binds and `gives` reuses (`normalize`
   takes `image uint8[3,height,width]` and gives `float32[3,height,width]`). A
   shape of `None` is any rank; in `gives` it keeps the shape taken. The
-  catalog check uses them to tell a file author that your step doesn't fit
-  before anything runs. A step sees only the values, never the tile
+  catalog check uses them to tell a file author that your transform doesn't fit
+  before anything runs. A transform sees only the values, never the tile
   positions; those ride beside each item as its placement, which splits and
   gathers set and read.
-- A step that needs more than the values (where its items sit, the run's
-  slide, or the band) derives from `MapStep` and writes `map(items, run)`
-  instead of `__call__`. It can only be a pipeline step: the loader refuses
-  it in a model's `pre:` or `post:`, whose steps see bare arrays. `read_level`
-  and `score_threshold` are examples. A step that changes the band sets
-  `narrows = True` (see [Narrowing the band](#narrowing-the-band)); any other
-  step gives on the band it was given, and the conformance suite checks it.
+- A transform that needs more than the values (where its items sit, the run's
+  slide, or the band) is an item transform: it derives from `ItemTransform`
+  and writes `map(items, run)` instead of `__call__`. It can only be a
+  pipeline step: the loader refuses it in a model's `pre:` or `post:`, whose
+  transforms see bare arrays. Its `takes` and `gives` state their item counts,
+  where a `Transform` follows whatever count comes before it. `read_level` and
+  `score_threshold` are examples. Only one that gives the slide may change the
+  band (see [Narrowing the band](#narrowing-the-band)); any other gives on the
+  band it was given, and the conformance suite checks it.
 - The class docstring is the component's reference page.
 - Import heavy libraries (torch, ONNX Runtime, OpenSlide) inside methods,
   never at the top of the module. The control plane imports every component to check
@@ -142,10 +146,11 @@ What each part is for:
 
 A pipeline is one chain through which a value flows, and three kinds change
 how many items there are: a split takes one item and gives many, a gather takes
-many and gives one, a step (a map) keeps the count. They share what a step
-declares (`takes`, `gives`, `link()`), and each fixes its own count (`counts`
-on the kind): a class that declares a split taking many fails when it is
-created, and a step takes whatever count it follows. A split whose input decides what it does, as `tiles`
+many and gives one, a transform (a map) keeps the count. They share what a
+step declares (`takes`, `gives`, `link()`), and each fixes its own count
+(`counts` on the kind): a class that declares a split taking many fails when
+it is created, a transform takes whatever count it follows, and an item
+transform takes and gives the counts it declares. A split whose input decides what it does, as `tiles`
 does for a slide or a map, overrides `link(incoming)`, which returns
 the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
 the value) for the value before it.
@@ -156,7 +161,7 @@ some values carry beside their data (`scored`, `producer`, `rows`, below). A
 level's downsample, its whole size (`level_size`) and its microns per pixel
 (`level_mpp`), and the data's `scale` (data pixels per level pixel).
 `run.level_placement(level)` gives the placement of a whole level, so a split
-or a narrowing step never reads those numbers off the slide itself.
+or a narrowing transform never reads those numbers off the slide itself.
 
 A split describes how it cut as a `Grid`: the `source` placement of what it
 cut (the whole level for a slide, the map's own placement for a map), the
@@ -172,8 +177,8 @@ the data means anything, everywhere by default. `passes(placement,
 min_fraction)` says whether a tile window is valid enough, and
 `pixels(placement, shape)` which pixels of a map are valid; a component never
 re-implements that geometry. A band only narrows (`narrow_raster`,
-`narrow_regions`). A split gives each tile `item.validity`, a step that builds
-new `Items` passes its input's band on (the default `map` does), the runner
+`narrow_regions`). A split gives each tile `item.validity`, a transform that
+builds new `Items` passes its input's band on (a `Transform`'s `map` does), the runner
 puts a model's band back (a replica never sees it) and a gather's result gets
 the band of the item that was cut.
 
@@ -218,19 +223,19 @@ The shared components and what they take:
 | `tiles` | split | the slide or a map to tiles, where the validity band lets them through; `min_valid_fraction` is the share of each mask a tile needs |
 | `stitch` | gather | score maps to one map; optional `mpp` pools each tile's map to a coarser resolution |
 | `stack` | gather | embeddings to a table, in key order |
-| `read_level` | step | the slide to one image at an `mpp` |
-| `tissue_otsu` | step | the slide, with its band narrowed to the tissue multi-Otsu finds |
-| `mask_input` | step | the slide, with its band narrowed to the run input `tissue_mask` |
-| `roi` | step | the slide, with its band narrowed to the run's `region_of_interest`; `required` says whether the run must give it |
-| `score_threshold` | step | one stitched map to the slide, narrowed to where the map reaches a threshold (and the map's own band) |
+| `read_level` | item transform | the slide to one image at an `mpp` |
+| `tissue_otsu` | item transform | the slide, with its band narrowed to the tissue multi-Otsu finds |
+| `mask_input` | item transform | the slide, with its band narrowed to the run input `tissue_mask` |
+| `roi` | item transform | the slide, with its band narrowed to the run's `region_of_interest`; `required` says whether the run must give it |
+| `score_threshold` | item transform | one stitched map to the slide, narrowed to where the map reaches a threshold (and the map's own band) |
 
 ### Narrowing the band
 
-A component that limits where later work runs is an ordinary map step from the
-slide to the slide that returns its input with a narrower band, so adding a
-way to make masks changes neither the runner nor the loader. Derive from
-`SlideNarrowing` (`components/steps/_narrowing.py`, a `MapStep` with
-`narrows = True`) and write `narrowed(band, run)`, which returns
+A component that limits where later work runs is an ordinary item transform
+from the slide to the slide that returns its input with a narrower band, so
+adding a way to make masks changes neither the runner nor the loader. Derive
+from `SlideNarrowing` (`components/transforms/_narrowing.py`, an
+`ItemTransform`) and write `narrowed(band, run)`, which returns
 `band.narrow_raster(pixels, placement)` or `band.narrow_regions(polygons)`.
 Place a raster over the level it was made on with
 `run.level_placement(level)`: a window on another level maps through the two
@@ -246,8 +251,8 @@ every registered component, so yours is covered as soon as the file exists.
 It checks the docstring, the option descriptions, `example_options` and the
 declared dimensions, then runs the component the way its kind is used:
 
-- a step keeps every item, gives the value it declares, and gives on the band
-  it was given unless it sets `narrows`;
+- a transform keeps every item, gives the value it declares, and gives on the
+  band it was given unless it gives the slide;
 - a split cuts an item into distinct keys in order under the item's key, and
   loads items that fit what it gives; a gather collects an empty batch and
   some batches into one item that fits what it gives, and aborts cleanly;
@@ -278,7 +283,7 @@ a component the way the runner would, without Ray or a cluster:
 ```python
 import numpy as np
 
-from components.steps.threshold import Threshold
+from components.transforms.threshold import Threshold
 from tests.components.helpers import run_component
 
 

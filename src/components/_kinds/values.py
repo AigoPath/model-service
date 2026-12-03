@@ -35,13 +35,13 @@ class Value:
 
     Attributes:
         type: The name of the value type, e.g. `image`. `None` means any
-            type; in what a step gives, it means the type the step took.
+            type; in what a component gives, it means the type it took.
         dtype: The NumPy dtype name, e.g. `uint8` or `float32`.
         shape: The dimensions without the batch axis; `None` means any rank.
-            In what a step gives, `None` means the shape it took.
+            In what a component gives, `None` means the shape it took.
         count: `one` if the value is a single item, `many` for a set of them.
         resolution: Microns per pixel of the data, where it sits on a slide;
-            `None` means not known or none. In what a step gives, `None`
+            `None` means not known or none. In what a component gives, `None`
             means the resolution it took, if it gives the type it took.
         origin: Where resolved dimensions came from, for error messages.
     """
@@ -128,7 +128,7 @@ class Value:
         )
 
     def given(self, takes: Value, value: Value) -> Value:
-        """What a step declaring `takes` and this `gives` gives for `value`.
+        """What a component declaring `takes` and this `gives` gives for `value`.
 
         Named dimensions take the size `value` has where `takes` names them;
         a `gives` of any rank keeps `value`'s shape, one without a type its
@@ -137,11 +137,11 @@ class Value:
         gives for a tile, has no pixels at the tile's resolution.
 
         Args:
-            takes: The step's resolved `takes`, which `value` fits.
-            value: The value the step takes.
+            takes: The component's resolved `takes`, which `value` fits.
+            value: The value the component takes.
 
         Returns:
-            The value the step gives, with every size it can know.
+            The value the component gives, with every size it can know.
         """
         kind = self.type if self.type is not None else value.type
         carried = replace(

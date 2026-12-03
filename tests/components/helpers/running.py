@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
 if TYPE_CHECKING:
@@ -67,25 +67,26 @@ def run_component(
     *,
     options: dict[str, Any] | None = None,
 ) -> Any:
-    """Run a step once, as the pipeline runner would.
+    """Run a transform once on arrays, as the pipeline runner would.
 
     Args:
-        component: A step class (built from `options` or its example
+        component: A transform class (built from `options` or its example
             options) or instance.
-        data: The step's values; random values as it takes them by default.
+        data: The transform's values; random values as it takes them by default.
         options: Options when `component` is a class.
 
     Returns:
-        The step's output values.
+        The transform's output values.
 
     Raises:
-        TypeError: For kinds that are not steps; split and gather have their
+        TypeError: For anything but a `Transform`; split and gather have their
             own helpers in `chain.py`.
     """
     built = instance(component, options)
-    if not isinstance(built, Step):
+    if not isinstance(built, Transform):
         raise TypeError(
-            f"run_component runs steps, not a {built.kind}; call its methods directly"
+            f"run_component runs a `Transform` on arrays; call {built.label}'s "
+            "methods directly"
         )
     if data is None:
         data = fake_values(built.takes.resolve(built.options), 2)

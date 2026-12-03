@@ -1,4 +1,4 @@
-"""The `center_crop` step: the centre square of each tile."""
+"""The `center_crop` transform: the centre square of each tile."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ from typing import Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 class CenterCropOptions(Options):
-    """Options of the `center_crop` step.
+    """Options of the `center_crop` transform.
 
     Attributes:
         size: The edge of the square kept, in pixels.
@@ -22,7 +22,7 @@ class CenterCropOptions(Options):
     )
 
 
-class CenterCrop(Step):
+class CenterCrop(Transform):
     """Keeps the centre square of each uint8 tile, as torchvision's `CenterCrop`.
 
     `pre: [{use: center_crop, size: 224}]` keeps the centre 224 px. An odd

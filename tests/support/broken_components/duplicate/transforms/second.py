@@ -2,11 +2,11 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class First(Step):
-    """Test step registered under a name another module also uses."""
+class Second(Transform):
+    """Test transform whose name another module already uses."""
 
     name = "twin"
     takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)

@@ -1,4 +1,4 @@
-"""The `class_scores` step: a classifier's scores as a score map of one cell."""
+"""The `class_scores` transform: a classifier's scores as a score map of one cell."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class ClassScores(Step):
+class ClassScores(Transform):
     """Gives a classifier's per-tile scores the axes of a score map.
 
     `post: [{use: class_scores}]` turns `(classes,)` per item into `(classes,

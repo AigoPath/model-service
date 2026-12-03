@@ -1,10 +1,10 @@
-"""The `tissue_otsu` step: narrows the slide's band to the tissue multi-Otsu finds."""
+"""The `tissue_otsu` item transform: narrows the slide's band to the tissue multi-Otsu finds."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from components.steps._narrowing import SlideNarrowing
+from components.transforms._narrowing import SlideNarrowing
 
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ class TissueOtsu(SlideNarrowing):
     brightest class as glass, so on a slide with little tissue and a large
     white fill real glass can come out as tissue: filtering then skips less,
     it never drops tissue. A slide with no level coarse enough, or too
-    uniform to threshold, is refused; use a pipeline without this step.
+    uniform to threshold, is refused; use a pipeline without this transform.
     """
 
     name = "tissue_otsu"

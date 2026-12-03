@@ -1,4 +1,4 @@
-"""Each kind's template in `src/components/_templates/`, copied and named, conforms."""
+"""Each kind's templates in `src/components/_templates/`, copied and named, conform."""
 
 from __future__ import annotations
 
@@ -42,8 +42,8 @@ def copied(template: Path, directory: Path) -> type[Component]:
     )
 
 
-def test_every_kind_has_one_template() -> None:
-    assert {t.stem for t in TEMPLATES.glob("[!_]*.py")} == {k.kind for k in KINDS}
+def test_every_kind_has_a_template() -> None:
+    assert {k.kind for k in KINDS} <= {t.stem for t in TEMPLATES.glob("[!_]*.py")}
 
 
 @pytest.mark.parametrize(
@@ -54,7 +54,7 @@ def test_a_copied_template_conforms(template: Path, tmp_path: Path) -> None:
     work_dir = tmp_path / "work"
     work_dir.mkdir()
 
-    assert component.kind == template.stem
+    assert template.stem.endswith(component.kind)
     assert component.name == f"copied_{template.stem}"
     assert conformance.check(component, work_dir) == []
 

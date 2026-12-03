@@ -2,10 +2,11 @@
 
 This package is what you write; `model_service` is the plumbing that runs it.
 A component is a class deriving from its kind, imported from here
-(`from components import Step, Options, Value`), with a `name`, in the folder
-that says where it may be used:
+(`from components import Transform, Options, Value`), with a `name`, in the
+folder that says where it may be used:
 
-- `steps/`: a model's `pre:`/`post:` and a pipeline's `steps:`;
+- `transforms/`: a pipeline's `steps:`, and for a `Transform` a model's
+  `pre:`/`post:` too;
 - `splits/`, `gathers/`: a pipeline's `steps:`;
 - `loaders/`: a model's `loader:`;
 - `runtimes/`: inside a model only;
@@ -18,8 +19,8 @@ reads slides, tissue and mask files for the components that need them; it
 holds no components either.
 
 Also here: `_kinds/`, the kind base classes and the types they use (import
-them from this package, not from there); `_templates/`, one file per kind to
-copy into its folder. The helpers for testing a component without a cluster
+them from this package, not from there); `_templates/`, one file per kind (two for
+transforms) to copy into its folder. The helpers for testing a component without a cluster
 are test code, in `tests/components/helpers/`.
 
 `model_service.registry` scans the folders above and nothing else lists
@@ -51,9 +52,9 @@ from components._kinds import (
     InputConverter,
     InvalidInvocation,
     Items,
+    ItemTransform,
     Key,
     Loader,
-    MapStep,
     Options,
     Placement,
     PrimitiveType,
@@ -67,7 +68,7 @@ from components._kinds import (
     SlideLevel,
     Slot,
     Split,
-    Step,
+    Transform,
     Validity,
     Value,
     slots,
@@ -94,10 +95,10 @@ __all__ = [
     "Grid",
     "InputConverter",
     "InvalidInvocation",
+    "ItemTransform",
     "Items",
     "Key",
     "Loader",
-    "MapStep",
     "Options",
     "Placement",
     "PrimitiveType",
@@ -111,7 +112,7 @@ __all__ = [
     "SlideLevel",
     "Slot",
     "Split",
-    "Step",
+    "Transform",
     "Validity",
     "Value",
     "slots",

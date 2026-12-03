@@ -166,7 +166,7 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
             f"{link.label} takes {wanted}{_origin(wanted)}, but {end.giver} "
             f"gives {end.value}{_origin(end.value)}",
             f"A value {wanted}",
-            f"pick a component that takes {end.value}, or put a step before it "
+            f"pick a component that takes {end.value}, or put a transform before it "
             f"that gives {wanted}",
         )
         return False

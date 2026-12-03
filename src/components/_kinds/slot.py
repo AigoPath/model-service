@@ -15,7 +15,7 @@ class Slot[K: Component]:
     """One key of a catalog document that takes components of one kind.
 
     Each kind's module defines its slots beside the kind, so a slot holds the
-    kind itself: a registry lookup in `PRE` checks it and gives a `Step`.
+    kind itself: a registry lookup in `PRE` checks it and gives a `Transform`.
 
     Attributes:
         document: The kind of document, e.g. `model` or `pipeline`.
@@ -23,7 +23,7 @@ class Slot[K: Component]:
         kind: The kind base class whose components it takes; for a slot
             that takes several kinds, their common base.
         what: How errors name what it takes when `kind` alone does not, e.g.
-            `step, split or gather`.
+            `transform, split or gather`.
     """
 
     document: str

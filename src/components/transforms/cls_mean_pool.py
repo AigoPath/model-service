@@ -1,4 +1,4 @@
-"""The `cls_mean_pool` step: a ViT's class token and the mean of its patch tokens."""
+"""The `cls_mean_pool` transform: a ViT's class token and the mean of its patch tokens."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ from typing import Any, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 class ClsMeanPoolOptions(Options):
-    """Options of the `cls_mean_pool` step.
+    """Options of the `cls_mean_pool` transform.
 
     Attributes:
         registers: Register tokens between the class token and the patch tokens.
@@ -28,7 +28,7 @@ class ClsMeanPoolOptions(Options):
     )
 
 
-class ClsMeanPool(Step):
+class ClsMeanPool(Transform):
     """Pools a ViT's tokens into two vectors: the class token and the patch mean.
 
     `post: [{use: cls_mean_pool, registers: 4}]` turns Virchow2's tokens
@@ -38,7 +38,7 @@ class ClsMeanPool(Step):
 
     The mean is computed with PyTorch, the way the encoder's own code pools,
     so the features match it bit for bit; PyTorch must be installed where
-    the step runs.
+    the transform runs.
     """
 
     name = "cls_mean_pool"

@@ -16,7 +16,7 @@ place that asks which kind a link is. A plan holds component instances, which
 keep state while they run, so a plan is built for one run.
 
 The maps of a stage are mappers, each turning a batch of items into one. A
-component step runs in the read pool; a model step awaits its handle. Both
+transform step runs in the read pool; a model step awaits its handle. Both
 take items and give items, so a stage applies them in order without asking
 which is which. A model's replica sees bare arrays: the mapper puts back the
 placements. The gather of a stage learns the last model before it, the
@@ -30,7 +30,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from components import Gather, InvalidInvocation, Items, Producer, Split, Step
+from components import Gather, InvalidInvocation, Items, ItemTransform, Producer, Split
 from model_service.catalog.pipelines import ModelStep
 from model_service.pipeline_runner.models import model_call
 
@@ -71,20 +71,20 @@ class Mapper(ABC):
         """
 
 
-class ComponentMapper(Mapper):
-    """A component step, run in the read pool."""
+class TransformMapper(Mapper):
+    """A transform step, run in the read pool."""
 
-    def __init__(self, step: Step) -> None:
-        """Hold the step.
+    def __init__(self, transform: ItemTransform) -> None:
+        """Hold the transform.
 
         Args:
-            step: The component.
+            transform: The transform.
         """
-        self._step = step
-        self.label = step.name
+        self._transform = transform
+        self.label = transform.name
 
     async def apply(self, items: Items, run: RunContext, pool: Executor) -> Items:
-        """Run the step's `map` in the pool.
+        """Run the transform's `map` in the pool.
 
         Args:
             items: The items.
@@ -92,10 +92,10 @@ class ComponentMapper(Mapper):
             pool: The read pool.
 
         Returns:
-            What the step gives.
+            What the transform gives.
         """
         return await asyncio.get_running_loop().run_in_executor(
-            pool, self._step.map, items, run
+            pool, self._transform.map, items, run
         )
 
 
@@ -247,8 +247,8 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
                 stages.append(Stage(tuple(before), fan))
                 before, after, cut = [], [], None
                 continue
-            case Step():
-                mapper = ComponentMapper(step.fresh())
+            case ItemTransform():
+                mapper = TransformMapper(step.fresh())
             case _:
                 raise TypeError(f"{step.label} cannot sit in a chain here")
         (before if cut is None else after).append(mapper)

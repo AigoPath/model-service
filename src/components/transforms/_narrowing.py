@@ -1,19 +1,19 @@
-"""The base of the steps that take the slide and give it back with a narrower band."""
+"""The base of the item transforms that take the slide and give it back with a narrower band."""
 
 from __future__ import annotations
 
 from abc import abstractmethod
 from typing import TYPE_CHECKING, ClassVar
 
-from components import MapStep, Value
+from components import ItemTransform, Value
 
 
 if TYPE_CHECKING:
     from components import Items, RunContext, Validity
 
 
-class SlideNarrowing(MapStep):
-    """A step from the slide to the slide whose only work is to narrow the band.
+class SlideNarrowing(ItemTransform):
+    """An item transform from the slide to the slide whose only work is to narrow the band.
 
     A subclass says where the value stays valid by implementing `narrowed`;
     the slide itself and everything else about the item carry on unchanged.
@@ -24,7 +24,7 @@ class SlideNarrowing(MapStep):
 
     @abstractmethod
     def narrowed(self, band: Validity, run: RunContext) -> Validity:
-        """The band after this step.
+        """The band after this transform.
 
         Args:
             band: Where the slide is valid so far.

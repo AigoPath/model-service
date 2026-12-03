@@ -5,7 +5,7 @@ from typing import ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Options, Step, Value
+from components import Options, Transform, Value
 
 
 class MeanIntensityOptions(Options):
@@ -13,8 +13,8 @@ class MeanIntensityOptions(Options):
     scale: float = Field(1.0, gt=0, description="Multiplies every score.")
 
 
-class MeanIntensity(Step):
-    """Test step: the mean of each colour channel of a tile, scaled."""
+class MeanIntensity(Transform):
+    """Test transform: the mean of each colour channel of a tile, scaled."""
 
     name = "mean_intensity"
     Options = MeanIntensityOptions

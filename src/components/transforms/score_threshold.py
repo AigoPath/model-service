@@ -1,4 +1,4 @@
-"""The `score_threshold` step: narrows the slide's band to where a stitched score map is high."""
+"""The `score_threshold` item transform: narrows the slide's band to where a stitched score map is high."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 import numpy as np
 from pydantic import Field
 
-from components import Contract, Items, MapStep, Options, Value
+from components import Items, ItemTransform, Options, Value
 
 
 if TYPE_CHECKING:
@@ -41,12 +41,12 @@ class ScoreThresholdOptions(Options):
     ] = 0.5
 
 
-class ScoreThreshold(MapStep):
-    """Turns a stitched score map into a limit on where later steps work.
+class ScoreThreshold(ItemTransform):
+    """Turns a stitched score map into a limit on where the steps after it work.
 
     `steps: [tissue_otsu, tiles, <segmenter>, stitch, score_threshold, tiles,
     <grader>]` cuts the slide again only where the first model found
-    something. The step gives back the run's slide; its band is the map's own
+    something. It gives back the run's slide; its band is the map's own
     band, which holds every earlier narrowing, with a layer added that is
     valid where the map reaches the threshold and some tile scored it. A map
     with no such cell leaves nothing valid, so the `tiles` after it cut
@@ -60,22 +60,6 @@ class ScoreThreshold(MapStep):
     )
     gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
     options: ScoreThresholdOptions
-
-    def link(self, incoming: Value) -> Contract:
-        """The declared values: one map taken, the slide given.
-
-        Unlike other steps it does not take the count it follows: many maps
-        have no shared `scored` mask, so a gather (`stitch`) must come first.
-
-        Args:
-            incoming: The value at the end of the chain so far.
-
-        Returns:
-            The contract.
-        """
-        return Contract(
-            self.takes.resolve(self.options), self.gives.resolve(self.options)
-        )
 
     def map(self, items: Items, run: RunContext) -> Items:
         """Give the slide, limited to the cells of the map at the threshold.

@@ -2,13 +2,13 @@ from typing import ClassVar
 
 import numpy as np
 
-from components import Step, Value
+from components import Transform, Value
 
 
-class SelectClass(Step):
-    """Test step copied from the template without a name of its own."""
+class LooseTransform(Transform):
+    """Test transform placed beside the kind folders instead of in `transforms/`."""
 
-    name = "my_component"
+    name = "loose_transform"
     takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
     gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
 

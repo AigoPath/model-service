@@ -3,7 +3,7 @@
 `resolve()` writes models and one pipeline into a test's directory and
 resolves it as the control plane does; `run()` runs the result through
 `run_pipeline` with fake handles. `REGISTRY` holds this repo's components plus
-the test-only ones, so pipelines can mix `tiles` with test steps and gathers.
+the test-only ones, so pipelines can mix `tiles` with test transforms and gathers.
 """
 
 from __future__ import annotations

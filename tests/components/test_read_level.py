@@ -14,7 +14,7 @@ from components import (
     RunContext,
     Value,
 )
-from components.steps.read_level import ReadLevel
+from components.transforms.read_level import ReadLevel
 from tests.components.helpers import positional_pixels
 
 
@@ -63,7 +63,9 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
     assert placement.level_mpp == pytest.approx((0.25 * downsample,) * 2, rel=2e-3)
 
 
-def test_the_step_takes_the_slide_and_gives_an_image_at_the_resolution_asked() -> None:
+def test_read_level_takes_the_slide_and_gives_an_image_at_the_resolution_asked() -> (
+    None
+):
     slide = Value(type="slide", dtype="object", count="one")
 
     contract = a_read_level(2.0).link(slide)

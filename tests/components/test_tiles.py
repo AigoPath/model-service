@@ -19,8 +19,8 @@ from shapely import box
 
 from components import Items, Placement, Validity
 from components.splits.tiles import Tiles
-from components.steps.roi import Roi
-from components.steps.tissue_otsu import TissueOtsu
+from components.transforms.roi import Roi
+from components.transforms.tissue_otsu import TissueOtsu
 from components.value_types import regions
 from components.value_types.regions import Region
 from tests.components.helpers import position_of
@@ -30,7 +30,7 @@ from tests.components.helpers.splitting import run_split
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from components import Step
+    from components import ItemTransform
 
 
 def write_regions(path: Path, *shapes: Any) -> Path:
@@ -50,7 +50,7 @@ def cut_slide(
 ) -> Any:
     """Cut a slide with `tiles` and the options, after the narrowing steps asked for."""
     inputs = {"slide": slide} | ({"region_of_interest": roi} if roi else {})
-    narrowing: list[Step] = [TissueOtsu.from_options({})] if tissue else []
+    narrowing: list[ItemTransform] = [TissueOtsu.from_options({})] if tissue else []
     if roi:
         narrowing.append(Roi.from_options({"required": True}))
     return run_split(

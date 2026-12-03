@@ -4,15 +4,15 @@ Per request, in order:
 
 1. the value is checked against what the model takes (`input:`, e.g. a uint8
    `(3, 512, 512)` tile);
-2. `pre:` steps run on the value alone, as a batch of one;
+2. `pre:` transforms run on the value alone, as a batch of one;
 3. values are batched (`batching.max_size`, `batching.wait_s`) and the runtime
    runs on the stacked batch;
-4. the tile's output is checked against what the first `post:` step takes,
-   and the `post:` steps run on it alone, as a batch of one, so only reduced
+4. the tile's output is checked against what the first `post:` transform takes,
+   and the `post:` transforms run on it alone, as a batch of one, so only reduced
    data leaves the replica;
 5. the output is checked against `output:` (shape, dtype, finite, range).
 
-Steps run one tile at a time, so a tile's result never depends on the batch
+Transforms run one tile at a time, so a tile's result never depends on the batch
 it arrived in.
 """
 
@@ -39,7 +39,7 @@ from model_service.model_host.replies import raw_reply
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from components import Step
+    from components import Transform
     from model_service.catalog.models import Model
     from model_service.model_host.replies import RawReply
 
@@ -103,7 +103,7 @@ class ModelHost:
         Raises:
             ModelInputError: For a value that is not what the model takes.
             ModelOutputError: For an output of the weights the first `post:`
-                step does not take, or one that breaks `output:`.
+                transform does not take, or one that breaks `output:`.
         """
         check_input(self.model, value)
         output = await self._batcher.submit(_apply(self.model.pre, value))
@@ -146,7 +146,7 @@ class ModelHost:
         """Run the runtime on one batch and split it back into tiles.
 
         Args:
-            tiles: The batch's values, after the pre steps.
+            tiles: The batch's values, after the `pre:` transforms.
 
         Returns:
             One output per value.
@@ -156,16 +156,16 @@ class ModelHost:
         return list(output)
 
 
-def _apply(steps: Sequence[Step], value: np.ndarray) -> np.ndarray:
-    """Run steps on one value as a batch of one.
+def _apply(transforms: Sequence[Transform], value: np.ndarray) -> np.ndarray:
+    """Run transforms on one value as a batch of one.
 
     Args:
-        steps: The steps, in order.
+        transforms: The transforms, in order.
         value: The value.
 
     Returns:
-        The value after the steps.
+        The value after the transforms.
     """
-    for step in steps:
-        value = step(value[None])[0]
+    for transform in transforms:
+        value = transform(value[None])[0]
     return value

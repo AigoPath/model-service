@@ -42,8 +42,8 @@ change what differs:
   steps (`{model: <id>}`); an entry that is neither gets an error naming both
   forms. One value flows down the list: the first step takes the run's slide,
   every step takes what the step before it gives, and the last value is the
-  output. A step is a split (one item to many, like `tiles`), a map (each
-  item to one, like a model) or a gather (many to one, like `stitch`).
+  output. A step is a split (one item to many, like `tiles`), a transform or
+  model step (each item to one), or a gather (many to one, like `stitch`).
 - `tiles` needs `tile_size` and `mpp`. A model right after it takes what
   its `input.shape` and `input.mpp` say, and the chain check refuses tiles of
   another size or resolution. A model after another needs only that the value before it fits what it
@@ -101,7 +101,7 @@ change what differs:
   classifies it: write two pipelines. What was left out for now is in
   [Future work](../architecture/future-work.md).
 
-[Components](../reference/components.md) lists every step, split and gather
+[Components](../reference/components.md) lists every transform, split and gather
 with its options and the value it takes and gives.
 
 ## 2. Check it

@@ -18,7 +18,7 @@ With one output per pipeline that is two pipelines, and the app publishes one.
 
 ## How it could come back
 
-- A step that gives `region_values`: a value type with one number, or none, per
+- An item transform that gives `region_values`: a value type with one number, or none, per
   region, written in its own data format (`region_values` v1: a JSON object
   `{"regions": [{"id", "value"}, ...]}`, with `value` null where a region had
   nothing to measure). It would take the stitched score map and read the

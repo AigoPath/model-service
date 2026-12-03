@@ -8,7 +8,7 @@ it is in its folder.
 Every kind: a docstring, a description on every option, valid
 `example_options`, named sizes in what it gives that name an option or a
 size it takes, and a `hint()` that answers.
-Steps: keep every item, give the declared value and pass on the band they
+Transforms: keep every item, give the declared value and pass on the band they
 were given unless they give the slide.
 Splits: cut an item into ordered, distinct keys under its key, and load items
 that fit what they give.
@@ -44,14 +44,14 @@ from components import (
     Gather,
     InputConverter,
     Items,
+    ItemTransform,
     Loader,
-    MapStep,
     Publisher,
     RunContext,
     Runtime,
     RuntimeContext,
     Split,
-    Step,
+    Transform,
     Validity,
     Value,
 )
@@ -65,7 +65,7 @@ if TYPE_CHECKING:
     from components import Component
 
 
-# A band no step gives by chance, to tell whether a step passed its own on.
+# A band no transform gives by chance, to tell whether a transform passed its own on.
 FAKE_BAND = Validity().narrow_regions([box(0, 0, 64, 64)])
 
 
@@ -85,8 +85,8 @@ def check(component: type[Component], work_dir: Path) -> list[str]:
         try:
             if isinstance(built, Chained):
                 failures += chain.declared_reads(built)
-            if isinstance(built, Step):
-                failures += _step(built, work_dir)
+            if isinstance(built, ItemTransform):
+                failures += _transform(built, work_dir)
             elif isinstance(built, Split):
                 failures += chain.split(built, work_dir)
             elif isinstance(built, Gather):
@@ -178,69 +178,73 @@ def _unknown_types(component: type[Component], declared: dict[str, Value]) -> li
     ]
 
 
-def _step(step: Step, work_dir: Path) -> list[str]:
-    """Check a step keeps every item, gives its value as declared and keeps the band.
+def _transform(transform: ItemTransform, work_dir: Path) -> list[str]:
+    """Check a transform keeps every item, gives its value as declared and keeps the band.
 
     Args:
-        step: The step, built from its example options.
+        transform: The transform, built from its example options.
         work_dir: An empty directory for a fake slide.
 
     Returns:
         What failed.
     """
-    takes = step.takes.resolve(step.options)
-    if takes.type == "slide" or step.gives.type == "slide":
-        return _slide_step(step, takes, work_dir)
+    takes = transform.takes.resolve(transform.options)
+    if takes.type == "slide" or transform.gives.type == "slide":
+        return _slide_transform(transform, takes, work_dir)
     failures = []
-    with RunContext(chain.fake_inputs(step, work_dir)) as run:
+    with RunContext(chain.fake_inputs(transform, work_dir)) as run:
         for n in (1, 3):
             values = fake_values(takes, n)
-            if isinstance(step, MapStep):
-                items = chain.fake_items(takes, n)
-                out = np.asarray(step.map(items, run).values)
+            if isinstance(transform, Transform):
+                out = np.asarray(run_component(transform, values))
             else:
-                out = np.asarray(run_component(step, values))
+                items = chain.fake_items(takes, n)
+                out = np.asarray(transform.map(items, run).values)
             if out.ndim == 0 or len(out) != n:
                 got = 0 if out.ndim == 0 else len(out)
-                failures.append(f"gave {got} values for {n}; a step keeps every item")
+                failures.append(
+                    f"gave {got} values for {n}; a transform keeps every item"
+                )
                 continue
             taken = Value(
                 type=None, dtype=str(values.dtype), shape=tuple(values.shape[1:])
             )
-            want = step.gives.resolve(step.options).given(takes, taken)
+            want = transform.gives.resolve(transform.options).given(takes, taken)
             failures += _value_matches(want, out, "gives")
         if not failures:
             item = chain.fake_items(takes, 1).with_validity(FAKE_BAND)
-            failures += _band_kept(step, item, step.map(item, run))
+            failures += _band_kept(transform, item, transform.map(item, run))
     return failures
 
 
-def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
-    """Check a step on the run's slide maps one item to one that fits what it gives.
+def _slide_transform(
+    transform: ItemTransform, takes: Value, work_dir: Path
+) -> list[str]:
+    """Check a transform on the run's slide maps one item to one that fits what it gives.
 
-    A step that takes or gives the slide needs the run; it is given the slide
+    A transform that takes or gives the slide needs the run; it is given the slide
     (or a fake item of what it takes) and the inputs it requires.
 
     Args:
-        step: The step, built from its example options.
+        transform: The transform, built from its example options.
         takes: What it takes, resolved.
         work_dir: An empty directory for a fake slide and inputs.
 
     Returns:
         What failed.
     """
-    with RunContext(chain.fake_inputs(step, work_dir)) as run:
-        contract = step.link(takes)
+    with RunContext(chain.fake_inputs(transform, work_dir)) as run:
+        contract = transform.link(takes)
         item = (
             run.slide_item()
             if takes.type == "slide"
             else chain.fake_items(replace(chain.known(takes), count="one"), 1)
         ).with_validity(FAKE_BAND)
-        out = step.map(item, run)
-    failures = _band_kept(step, item, out)
+        out = transform.map(item, run)
+    failures = _band_kept(transform, item, out)
     if len(out) != 1 or out.keys != item.keys:
         failures.append(
-            f"gave {len(out)} items with keys {out.keys}; a step keeps them"
+            f"gave {len(out)} items with keys {out.keys}; a transform keeps them"
         )
     taken = Value(
         type=takes.type,
@@ -252,21 +256,21 @@ def _slide_step(step: Step, takes: Value, work_dir: Path) -> list[str]:
     return failures + _value_matches(want, np.asarray(out.values), "gives")
 
 
-def _band_kept(step: Step, item: Items, out: Items) -> list[str]:
-    """Check a step that does not give the slide gives on the band it was given.
+def _band_kept(transform: ItemTransform, item: Items, out: Items) -> list[str]:
+    """Check a transform that does not give the slide gives on the band it was given.
 
     Args:
-        step: The step.
+        transform: The transform.
         item: What it was given, with a band that is not the default.
         out: What its `map` gave.
 
     Returns:
         What failed.
     """
-    if step.gives.type == "slide" or out.validity is item.validity:
+    if transform.gives.type == "slide" or out.validity is item.validity:
         return []
     return [
-        "gave another band than it was given; only a step that gives the slide "
+        "gave another band than it was given; only a transform that gives the slide "
         "may change it"
     ]
 

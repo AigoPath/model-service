@@ -2,9 +2,9 @@
 
 A band is a list of yes/no rasters, each with its placement on a slide level,
 and optionally regions (polygons in level-0 pixels). A spot is valid only
-where every raster and the regions say yes. A band only narrows: a step adds a
-raster or regions, none removes one. The default band, with neither, has
-everything valid.
+where every raster and the regions say yes. A band only narrows: an item
+transform adds a raster or regions, none removes one. The default band, with
+neither, has everything valid.
 
 A window is asked layer by layer at each layer's own scale; layers are never
 resampled into each other.

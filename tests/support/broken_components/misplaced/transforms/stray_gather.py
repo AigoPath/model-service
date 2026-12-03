@@ -4,7 +4,7 @@ from components import Gather, Items, Value
 
 
 class StrayGather(Gather):
-    """Test gather placed in the steps folder."""
+    """Test gather placed in the transforms folder."""
 
     name = "stray_gather"
     takes: ClassVar[Value] = Value(type="scores", dtype="float32", shape=None)

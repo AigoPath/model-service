@@ -1,6 +1,6 @@
 """Model files: resolving one, alone or in a catalog, and their schema.
 
-A model file names a loader, a runtime and steps, and says what goes
+A model file names a loader, a runtime and transforms, and says what goes
 in and out. It is a chain too: `input:` gives the value `pre:` takes, and
 `post:` must end in the value `output:` declares. A model names no other
 model: a head is a model whose `input:` happens to be an embedding.
@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field, create_model
 
-from components import Step, slots
+from components import Transform, slots
 from model_service.catalog import chain
 from model_service.catalog.context import ResolveContext
 from model_service.catalog.errors import CatalogInvalid
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 
 
 FOLDER = "models"
-SUMMARY = "Model files: a loader, a runtime, steps, and what goes in and out."
+SUMMARY = "Model files: a loader, a runtime, transforms, and what goes in and out."
 
 
 def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
@@ -84,20 +84,20 @@ def build_model(document: dict[str, Any], ctx: ResolveContext) -> Model | None:
 def _chain(
     ctx: ResolveContext,
     takes: Value,
-    pre: Sequence[Step],
-    post: Sequence[Step],
+    pre: Sequence[Transform],
+    post: Sequence[Transform],
     output: Output,
 ) -> bool:
     """Check `pre:` takes the input, and `post:` ends in the declared output.
 
-    The weights' output is not declared, so the first `post:` step is taken
+    The weights' output is not declared, so the first `post:` transform is taken
     to get what it takes.
 
     Args:
         ctx: Collects errors.
         takes: The value the model takes.
-        pre: The steps before the weights.
-        post: The steps after them.
+        pre: The transforms before the weights.
+        post: The transforms after them.
         output: The `output:` block.
 
     Returns:
@@ -118,14 +118,14 @@ def _chain(
     ctx.error(
         ("output",),
         f"`output:` declares {want}, but {end.giver} gives {end.value}",
-        f"The value the last `post:` step gives, {end.value}",
-        "fix `output:` or the `post:` steps",
+        f"The value the last `post:` transform gives, {end.value}",
+        "fix `output:` or the `post:` transforms",
     )
     return False
 
 
 def model_schema(registry: Registry) -> type[BaseModel]:
-    """A model file, with the loaders, runtimes and steps there are.
+    """A model file, with the loaders, runtimes and transforms there are.
 
     Args:
         registry: The components files may name.

@@ -4,7 +4,7 @@ A trained model that an existing runtime can run is one YAML file in
 `catalog/models/`. You write no Python and rebuild no image. The
 runtimes today are `onnx` for an ONNX graph and `timm` for a timm or
 Hugging Face encoder; [Components](../reference/components.md) lists them with
-every option. If your model needs a runtime, loader or step that doesn't exist
+every option. If your model needs a runtime, loader or transform that doesn't exist
 yet, write it first: [Write a component](write-a-component.md).
 
 ## 1. Copy the closest file
@@ -61,12 +61,12 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   output size. Declare `range` whenever you know it. A model that returns
   logits instead of probabilities then fails on its first tile, instead of
   drawing a heatmap that looks fine and means nothing.
-- `pre` and `post` are steps run on each tile before and after the runtime,
+- `pre` and `post` are transforms run on each tile before and after the runtime,
   such as `resize`, `center_crop`, `normalize` or `cls_mean_pool`. Each takes
   the value the one before it gives, starting from the tile, and the last
-  `post` step must give what `output` declares; the catalog check says which
-  step doesn't fit. Declare the model's whole published preprocessing as
-  `pre` steps, even a step that changes nothing at the configured tile size,
+  `post` transform must give what `output` declares; the catalog check says which
+  transform doesn't fit. Declare the model's whole published preprocessing as
+  `pre` transforms, even one that changes nothing at the configured tile size,
   such as Prov-GigaPath's resize to 256 of a 256 px tile: the file then
   states the full recipe, and a later change of tile size stays correct.
 - `batching`, `resources` and the optional `serving` block size the Ray Serve

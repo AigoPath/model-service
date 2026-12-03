@@ -1,4 +1,4 @@
-"""The `roi` step: narrows the slide's band to the regions the user drew."""
+"""The `roi` item transform: narrows the slide's band to the regions the user drew."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 from pydantic import Field
 
 from components import REGION_OF_INTEREST, Options
-from components.steps._narrowing import SlideNarrowing
+from components.transforms._narrowing import SlideNarrowing
 
 
 if TYPE_CHECKING:

@@ -1,11 +1,11 @@
-"""The `mask_input` step: narrows the slide's band to a mask the run was given."""
+"""The `mask_input` item transform: narrows the slide's band to a mask the run was given."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from components import TISSUE_MASK
-from components.steps._narrowing import SlideNarrowing
+from components.transforms._narrowing import SlideNarrowing
 
 
 if TYPE_CHECKING:
