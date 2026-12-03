@@ -230,19 +230,16 @@ def compile_plan(pipeline: Pipeline, handles: Mapping[str, ModelHandle]) -> Plan
     before: list[Mapper] = []
     after: list[Mapper] = []
     cut: Split | None = None
-    producer: Producer | None = None
     for step, link in zip(pipeline.steps, pipeline.links, strict=True):
         mapper: Mapper
         match step:
             case ModelStep(model=model):
                 mapper = ModelMapper(model, handles[model.id])
-                producer = Producer(model.id, model.output.summary_names)
             case Split():
                 cut = step.fresh()
-                producer = None
                 continue
             case Gather() if cut is not None:
-                fan = Fan(cut, tuple(after), step.fresh(), link.incoming, producer)
+                fan = Fan(cut, tuple(after), step.fresh(), link.incoming, link.producer)
                 stages.append(Stage(tuple(before), fan))
                 before, after, cut = [], [], None
                 continue

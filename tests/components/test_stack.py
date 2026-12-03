@@ -298,19 +298,6 @@ def test_features_that_are_not_one_vector_per_summary_are_refused(
     stack.release()
 
 
-def test_a_stack_whose_embeddings_no_model_made_cannot_open(
-    tissue_slide: Path,
-) -> None:
-    cut = run_split(
-        Tiles.from_options({"tile_size": 64, "mpp": 0.5}), {"slide": tissue_slide}
-    )
-
-    with pytest.raises(ValueError, match="model that makes the embeddings"):
-        a_stack().open(
-            cut.grid, Value(type="embedding", dtype="float32", shape=(1, 4)), None
-        )
-
-
 def test_stack_gives_a_table_with_a_row_axis_and_no_resolution() -> None:
     taken = Value(type="embedding", dtype="float32", shape=(2, 8), resolution=0.5)
 

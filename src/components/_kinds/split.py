@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from contextlib import AbstractContextManager
 
-    from components._kinds.items import Grid, Items, Key
+    from components._kinds.items import Grid, Items, Key, Producer
     from components._kinds.run_context import RunContext
     from components._kinds.values import Count
 
@@ -62,6 +62,17 @@ class Split(Chained):
         Returns:
             A context manager giving the open split and closing it after.
         """
+
+    def producer_after(self, producer: Producer | None) -> Producer | None:
+        """No model made the pieces a split cuts.
+
+        Args:
+            producer: The model before it; unused.
+
+        Returns:
+            None.
+        """
+        return None
 
 
 Split.slots = (STEPS,)

@@ -418,3 +418,37 @@ def test_the_resolved_output_is_the_final_value_in_its_format(root: Path) -> Non
         resolution=32.0,
     )
     assert output.format.name == "score_grid"
+
+
+def test_stack_refuses_embeddings_no_model_made(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        f"""
+        steps: [{TILES}, {{use: colour_histogram}}, {{use: stack}}]
+        output: embedding_table
+        """,
+    )
+
+    (error,) = errors(root)
+    assert error.startswith(
+        f"{PATH}:steps[2]: `stack` cannot take what `colour_histogram` at steps[1] "
+        "gives: stack records the model"
+    )
+
+
+def test_stitch_refuses_scores_of_unknown_size(root: Path) -> None:
+    write(
+        root,
+        "pipelines/a1.yaml",
+        f"""
+        steps: [{TILES}, {{use: ragged_scores}}, {{use: stitch}}]
+        output: heatmap
+        """,
+    )
+
+    (error,) = errors(root)
+    assert error.startswith(
+        f"{PATH}:steps[2]: `stitch` cannot take what `ragged_scores` at steps[1] "
+        "gives: stitch sizes its map"
+    )

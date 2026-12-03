@@ -152,8 +152,11 @@ their counts (`counts` on the kind), so a class that declares a split taking
 many fails when it is created; a transform on arrays takes whatever count it
 follows, and an item transform must take and give the same count. A split whose input decides what it does, as `tiles`
 does for a slide or a map, overrides `link(incoming)`, which returns
-the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
-the value) for the value before it.
+the `Contract` (what it takes and gives) for the value before it. A component
+that needs more than its `takes` states overrides `check(incoming, producer)`
+and returns a `Problem` for a value it cannot use, e.g. `stitch` refuses scores
+of unknown size and `stack` embeddings no model made; the catalog reports it at
+the step when the file loads, as `Publisher.check` does for an output.
 
 Items are `Items`: keys, data, `Placement`s and the validity band. A
 `Placement` is a window of a slide level in that level's pixels, with the
@@ -185,10 +188,10 @@ the band of the item that was cut.
   grid, every key in order, and `load(keys)`, which drops the positions
   `item.validity.passes(grid.tile(key))` rules out (skipped keys still count
   toward progress). The split template shows it.
-- A gather's `open(grid, value, run)`, `add(items)` and `close()` collect into
-  one item whose data may be a memory-mapped file; `release()` removes the
-  file once the next stage has read it, and `abort()` is called instead of
-  `close` when the run fails. A gather that ends the pipeline makes its output:
+- A gather's `open(grid, value, producer)`, `add(items)` and `close()` collect
+  into one item whose data may be a memory-mapped file; `release()` removes the
+  file once the next stage has read it, or instead of `close` when the run
+  fails. A gather that ends the pipeline makes its output:
   the runner writes the result in its value type's format.
 - A gather places its result over the level the tiles were cut from, and its
   data says what its value type's writer needs: `stitch` leaves NaN in the
@@ -196,7 +199,7 @@ the band of the item that was cut.
   `stack` writes the rows to a table file. `open` is told the `producer`, the
   last model between the split and the gather (its ID and summary names, or
   None), which `stack` writes into the table's header, so an empty table
-  still has one.
+  still has one; its `check` refuses None when the file loads.
 
 ### How a final value becomes a file
 

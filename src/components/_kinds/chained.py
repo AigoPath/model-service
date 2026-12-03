@@ -19,6 +19,8 @@ from components._kinds.slot import Slot
 
 
 if TYPE_CHECKING:
+    from components._kinds.items import Producer
+    from components._kinds.problems import Problem
     from components._kinds.values import Count, Value
 
 
@@ -86,6 +88,34 @@ class Chained(Component):
         return Contract(
             self.takes.resolve(self.options), self.gives.resolve(self.options)
         )
+
+    def check(self, incoming: Value, producer: Producer | None) -> Problem | None:
+        """Check, at load, that the component can take what reaches it.
+
+        A component that needs more than its `takes` states, e.g. a known
+        size or a model before it, refuses the rest here, so the catalog
+        reports it instead of the first run.
+
+        Args:
+            incoming: The value at the end of the chain so far, with every
+                size the catalog knows.
+            producer: The last model since the last split; None if none.
+
+        Returns:
+            What doesn't fit, or None.
+        """
+        return None
+
+    def producer_after(self, producer: Producer | None) -> Producer | None:
+        """The model that made the items after this component.
+
+        Args:
+            producer: The one before it.
+
+        Returns:
+            The same model: a component makes no model's items.
+        """
+        return producer
 
     def inputs(self) -> dict[str, bool]:
         """The run inputs this component reads beside the slide; they may follow from options.

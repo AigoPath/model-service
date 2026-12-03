@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Contract, Gather, Items, Key, Value
+from components import Contract, Gather, Items, Key, Problem, Value
 from components.value_types.table import Header, TableFile, TableWriter
 
 
@@ -57,6 +57,25 @@ class Stack(Gather):
         gives = replace(contract.gives, shape=(None, *incoming.shape))
         return Contract(contract.takes, gives)
 
+    def check(self, incoming: Value, producer: Producer | None) -> Problem | None:
+        """Refuse embeddings no model made: the table's header records the model.
+
+        Args:
+            incoming: The embeddings taken; unused.
+            producer: The model that makes the embeddings.
+
+        Returns:
+            The problem, or None after a model.
+        """
+        if producer is not None:
+            return None
+        return Problem(
+            "no_producer",
+            "stack records the model that makes the embeddings, its ID and "
+            "summary names, and no model step comes between the split and it",
+            "A model step after the split that gives embeddings",
+        )
+
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Start the table file, with the header the grid and the model give.
 
@@ -64,16 +83,9 @@ class Stack(Gather):
             grid: How the split before cut the item.
             value: The embeddings taken; unused.
             producer: The model that makes the embeddings, whose ID and
-                summary names the header records.
-
-        Raises:
-            ValueError: If no model makes the embeddings.
+                summary names the header records; `check` refused None.
         """
-        if producer is None:
-            raise ValueError(
-                "stack needs the model that makes the embeddings, whose ID and "
-                "summary names an embedding table's header records"
-            )
+        assert producer is not None
         self._grid = grid
         self._last: Key | None = None
         handle, name = tempfile.mkstemp(suffix=".h5")

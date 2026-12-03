@@ -5,10 +5,11 @@ A pipeline is a chain (the slide, then steps) and so is a model (`input:`,
 takes and gives; the check follows the value from the start, fills in the
 sizes it learns, and reports the first link that takes something else, naming
 both ends: type, dtype, shape, item count and resolution. A link may also
-refuse a value it takes, with a reason of its own.
+refuse a value it takes, with a reason of its own (`check`), given the last
+model since the last split, the producer, which the walk tracks.
 
 `follow` is the one walk. It keeps each `Link` it meets, with the value before
-it and its contract there, so a pipeline records them and the runner builds its
+it, the producer and its contract there, so a pipeline records them and the runner builds its
 stages from them without checking again.
 """
 
@@ -24,7 +25,7 @@ from model_service.catalog.errors import render_path
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from components import Contract
+    from components import Contract, Problem, Producer
     from model_service.catalog.context import ResolveContext
     from model_service.catalog.errors import YamlPath
 
@@ -49,6 +50,23 @@ class Linkable(Protocol):
         """
         ...
 
+    def check(self, incoming: Value, producer: Producer | None) -> Problem | None:
+        """Refuse, with a reason, a value it takes but cannot use.
+
+        Args:
+            incoming: The value at the end of the chain so far.
+            producer: The last model since the last split; None if none.
+        """
+        ...
+
+    def producer_after(self, producer: Producer | None) -> Producer | None:
+        """The model that made the items after it.
+
+        Args:
+            producer: The one before it.
+        """
+        ...
+
 
 @dataclass(frozen=True)
 class Link:
@@ -59,27 +77,37 @@ class Link:
         source: The component or step.
         incoming: The value at the end of the chain before it, with every size
             known so far.
+        producer: The model that made `incoming`'s items since the last
+            split, which a gather is told; None if none.
         contract: What it takes and gives after `incoming`.
     """
 
     path: YamlPath
     source: Linkable
     incoming: Value
+    producer: Producer | None
     contract: Contract
 
     @classmethod
-    def of(cls, path: YamlPath, source: Linkable, incoming: Value) -> Link:
+    def of(
+        cls,
+        path: YamlPath,
+        source: Linkable,
+        incoming: Value,
+        producer: Producer | None,
+    ) -> Link:
         """The link of a component or step placed after `incoming`.
 
         Args:
             path: Where it is in the file.
             source: The component or step.
             incoming: The value at the end of the chain so far.
+            producer: The model that made its items since the last split.
 
         Returns:
             The link.
         """
-        return cls(path, source, incoming, source.link(incoming))
+        return cls(path, source, incoming, producer, source.link(incoming))
 
     @property
     def label(self) -> str:
@@ -139,12 +167,14 @@ def follow(
     """
     end = start
     links: list[Link] = []
+    producer: Producer | None = None
     for i, source in enumerate(sources):
-        link = Link.of((key, i), source, end.value)
+        link = Link.of((key, i), source, end.value, producer)
         if not takes(ctx, link, end):
             return None
         links.append(link)
         end = End(link.outgoing, link.named)
+        producer = source.producer_after(producer)
     return Walk(tuple(links), end)
 
 
@@ -168,6 +198,14 @@ def takes(ctx: ResolveContext, link: Link, end: End) -> bool:
             f"A value {wanted}",
             f"pick a component that takes {end.value}, or put something before it "
             f"that gives {wanted}",
+        )
+        return False
+    if (problem := link.source.check(end.value, link.producer)) is not None:
+        ctx.error(
+            link.path,
+            f"{link.label} cannot take what {end.giver} gives: {problem.message}",
+            problem.fits,
+            f"change the steps before {link.label}, or pick another component",
         )
         return False
     return True

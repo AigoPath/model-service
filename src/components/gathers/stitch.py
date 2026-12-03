@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Gather, Items, Value
+from components import Gather, Items, Problem, Value
 
 
 if TYPE_CHECKING:
@@ -41,29 +41,39 @@ class Stitch(Gather):
     )
     _mask: MaskBuilder[np.float32, dict[str, np.ndarray]] | None = None
 
+    def check(self, incoming: Value, producer: Producer | None) -> Problem | None:
+        """Refuse scores of unknown shape: the map is sized from it.
+
+        Args:
+            incoming: The scores taken, with every size the catalog knows.
+            producer: The model that makes them; unused.
+
+        Returns:
+            The problem, or None for a known `(c, h, w)`.
+        """
+        if _known_shape(incoming) is not None:
+            return None
+        return Problem(
+            "unknown_shape",
+            f"stitch sizes its map from the scores' shape, but {incoming} "
+            "leaves a size unknown",
+            "A model step that gives scores of a fixed (c, h, w)",
+        )
+
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:
         """Size the map from the grid and the shape of the scores.
 
         Args:
             grid: How the split before cut the item.
-            value: The scores taken, with every size known.
+            value: The scores taken, with every size known; `check`
+                refused any other.
             producer: The model that makes the items; unused.
-
-        Raises:
-            ValueError: If the scores' shape is not fully known.
         """
         from ratiopath.masks.mask_builders import MaskBuilder
 
-        shape = value.shape
-        if shape is None or len(shape) != 3:
-            raise ValueError(f"stitch needs scores shaped (c, h, w), got {value}")
+        shape = _known_shape(value)
+        assert shape is not None
         channels, height, width = shape
-        if not (
-            isinstance(channels, int)
-            and isinstance(height, int)
-            and isinstance(width, int)
-        ):
-            raise ValueError(f"stitch needs a known scores shape, got {value}")
         self._grid = grid
         # `tiles` keeps the stride a whole multiple of tile_size / 16, so a
         # score pixel spans at most 16 of the cells MaskBuilder averages on.
@@ -112,3 +122,19 @@ class Stitch(Gather):
         """Remove the memory maps backing the result."""
         if self._mask is not None:
             self._mask.cleanup()
+
+
+def _known_shape(value: Value) -> tuple[int, int, int] | None:
+    """The scores' `(c, h, w)` if every size is known.
+
+    Args:
+        value: The scores.
+
+    Returns:
+        The three sizes, or None if any is unknown.
+    """
+    match value.shape:
+        case (int(channels), int(height), int(width)):
+            return channels, height, width
+        case _:
+            return None

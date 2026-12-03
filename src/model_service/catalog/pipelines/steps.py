@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
+from components import Producer
 from model_service.catalog.chain import Linkable
 
 
@@ -87,6 +88,26 @@ class ModelStep:
             The contract.
         """
         return self.model.link(incoming)
+
+    def check(self, incoming: Value, producer: Producer | None) -> None:
+        """A model takes any value its contract fits.
+
+        Args:
+            incoming: The value at the end of the chain so far; unused.
+            producer: The model before it; unused.
+        """
+        return None
+
+    def producer_after(self, producer: Producer | None) -> Producer:
+        """The model makes the items after it.
+
+        Args:
+            producer: The model before it; unused.
+
+        Returns:
+            This model, with the names of the vectors it gives per tile.
+        """
+        return Producer(self.model.id, self.model.output.summary_names)
 
     def spelled_out(self) -> dict[str, Any]:
         """The reference; the model's declaration is recorded beside it.
