@@ -64,10 +64,10 @@ def test_a_value_renders_what_a_mismatch_message_needs() -> None:
     assert (
         str(
             Value(
-                type="table", dtype="float32", shape=(2,), count="one", resolution=0.5
+                type="scores", dtype="float32", shape=(2,), count="one", resolution=0.5
             )
         )
-        == "table float32[2] (one item) at 0.5 mpp"
+        == "scores float32[2] (one item) at 0.5 mpp"
     )
 
 

@@ -296,3 +296,10 @@ def test_features_that_are_not_one_vector_per_summary_are_refused(
     with pytest.raises(embedding_table.RowShapeError):
         stack.add(Items(items.keys[:2], features_for(2, (1, 4)), items.placements[:2]))
     stack.release()
+
+
+def test_stack_refuses_embeddings_no_model_made() -> None:
+    embeddings = Value(type="embedding", dtype="float32", shape=(1, 4))
+
+    assert a_stack().check(embeddings, None) is not None
+    assert a_stack().check(embeddings, Producer("m", ("s",))) is None

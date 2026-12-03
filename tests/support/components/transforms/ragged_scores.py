@@ -17,5 +17,5 @@ class RaggedScores(Transform):
     )
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
-        """One channel: the tile's first channel, scaled to [0, 1]."""
-        return (values[:, :1] / 255).astype(np.float32)
+        """The first channel as the score."""
+        return values[:, :1].astype(np.float32)

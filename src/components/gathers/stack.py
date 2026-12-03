@@ -37,7 +37,7 @@ class Stack(Gather):
     takes: ClassVar[Value] = Value(
         type="embedding", dtype="float32", shape=(None, None)
     )
-    gives: ClassVar[Value] = Value(type="table", dtype="object", shape=(), count="one")
+    gives: ClassVar[Value] = Value(type="table", dtype="object", count="one")
     _writer: TableWriter | None = None
     _path: Path | None = None
 

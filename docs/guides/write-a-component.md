@@ -156,7 +156,9 @@ the `Contract` (what it takes and gives) for the value before it. A component
 that needs more than its `takes` states overrides `check(incoming, producer)`
 and returns a `Problem` for a value it cannot use, e.g. `stitch` refuses scores
 of unknown size and `stack` embeddings no model made; the catalog reports it at
-the step when the file loads, as `Publisher.check` does for an output.
+the step when the file loads, as `Publisher.check` does for an output. It
+runs in a model's `pre:` and `post:` chain too, where the producer is always
+None, so a transform that refuses None refuses every model file.
 
 Items are `Items`: keys, data, `Placement`s and the validity band. A
 `Placement` is a window of a slide level in that level's pixels, with the

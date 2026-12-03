@@ -57,7 +57,7 @@ class Stitch(Gather):
             "unknown_shape",
             f"stitch sizes its map from the scores' shape, but {incoming} "
             "leaves a size unknown",
-            "A model step that gives scores of a fixed (c, h, w)",
+            "Scores of a fixed (c, h, w): the step before must declare every size",
         )
 
     def open(self, grid: Grid, value: Value, producer: Producer | None) -> None:

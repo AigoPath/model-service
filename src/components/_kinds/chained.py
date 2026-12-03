@@ -99,7 +99,8 @@ class Chained(Component):
         Args:
             incoming: The value at the end of the chain so far, with every
                 size the catalog knows.
-            producer: The last model since the last split; None if none.
+            producer: The last model since the last split; None if none,
+                and always None in a model's `pre:` and `post:`.
 
         Returns:
             What doesn't fit, or None.

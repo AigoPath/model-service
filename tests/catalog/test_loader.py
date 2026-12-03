@@ -150,8 +150,7 @@ def test_an_item_transform_in_a_model_says_where_it_belongs(root: Path) -> None:
     assert errors(root) == [
         "catalog/models/m1.yaml:post[0].use: `pass_slide` is an item transform "
         "usable under `steps:`, not under `post:`. Usable under `post:`: "
-        "colour_histogram, mean_intensity, ragged_scores. Hint: use `pass_slide` "
-        "under `steps:`",
+        "mean_intensity, ragged_scores. Hint: use `pass_slide` under `steps:`",
     ]
 
 
