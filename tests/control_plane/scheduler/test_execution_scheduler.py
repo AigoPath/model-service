@@ -26,16 +26,16 @@ from model_service.contracts.scheduling import (
     ProviderSuccess,
     SubmissionIdentity,
 )
-from model_service.control_plane.scheduler.dispatch import (
-    ConfirmedRejectionError,
-    RemoteFailureError,
-    UnknownOutcomeError,
-)
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.internal_state import (
     RenewDirective,
     RetryPolicy,
     WorkKind,
+)
+from model_service.control_plane.scheduler.protocols import (
+    ConfirmedRejectionError,
+    RemoteFailureError,
+    UnknownOutcomeError,
 )
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.store.storage import (

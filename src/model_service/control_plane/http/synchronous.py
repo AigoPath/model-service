@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from components import InvalidInvocation
 from model_service.contracts.failures import failure_status
 from model_service.contracts.pipeline_http import ErrorCode
-from model_service.control_plane.scheduler.dispatch import (
+from model_service.control_plane.scheduler.protocols import (
     ConfirmedRejectionError,
     RemoteFailureError,
     UnknownOutcomeError,

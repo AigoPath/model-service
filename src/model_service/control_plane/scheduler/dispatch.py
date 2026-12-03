@@ -1,4 +1,4 @@
-"""Send a pipeline run to the runner over HTTP, and how a send can end.
+"""Send a pipeline run to the runner over HTTP, and sort out how the send ended.
 
 Each run first asks the runner `GET /pipelines/ready`; a runner that isn't up
 in time (its CPU worker still starting, Ray down) is a confirmed rejection, as
@@ -17,6 +17,11 @@ from pydantic import TypeAdapter, ValidationError
 from model_service.contracts.failures import FailureCode
 from model_service.contracts.pipeline_http import PIPELINE_RUN_REQUEST, ErrorResponse
 from model_service.contracts.result import RESULT
+from model_service.control_plane.scheduler.protocols import (
+    ConfirmedRejectionError,
+    RemoteFailureError,
+    UnknownOutcomeError,
+)
 
 
 if TYPE_CHECKING:
@@ -25,45 +30,6 @@ if TYPE_CHECKING:
 
 
 _ERROR_RESPONSE = TypeAdapter(ErrorResponse)
-
-
-class ConfirmedRejectionError(RuntimeError):
-    """The runner rejected the request before starting work, so a retry is safe."""
-
-    def __init__(
-        self,
-        retry_after: timedelta | None = None,
-        reason: str = "runner rejected the request before starting it",
-    ) -> None:
-        """Record a rejection that happened before the runner started work.
-
-        Args:
-            retry_after: Delay the runner asked for, if it sent one.
-            reason: What the logs say about the rejection.
-        """
-        super().__init__(reason)
-        self.retry_after = retry_after
-
-
-class UnknownOutcomeError(RuntimeError):
-    """The pipeline may or may not have run; the request was lost in flight."""
-
-
-class RemoteFailureError(RuntimeError):
-    """The runner ran the pipeline and reported a safe failure."""
-
-    def __init__(self, *, code: str, safe_message: str, retryable: bool) -> None:
-        """Record a safe failure the runner reported.
-
-        Args:
-            code: Stable failure code from the runner.
-            safe_message: Message safe to show callers.
-            retryable: Whether the runner considers a retry worthwhile.
-        """
-        super().__init__(safe_message)
-        self.code = code
-        self.safe_message = safe_message
-        self.retryable = retryable
 
 
 class HTTPPipelineDispatch:

@@ -26,10 +26,8 @@ from model_service.contracts.invocation import (
     ProviderInput,
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.control_plane.scheduler.dispatch import (
-    HTTPPipelineDispatch,
-    RemoteFailureError,
-)
+from model_service.control_plane.scheduler.dispatch import HTTPPipelineDispatch
+from model_service.control_plane.scheduler.protocols import RemoteFailureError
 from model_service.pipeline_runner.http_errors import answer_http
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings

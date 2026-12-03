@@ -33,12 +33,10 @@ from model_service.contracts.scheduling import (
     ScheduleConflictError,
     SchedulingUnavailableError,
 )
-from model_service.control_plane.scheduler.dispatch import (
-    HTTPPipelineDispatch,
-    RemoteFailureError,
-)
+from model_service.control_plane.scheduler.dispatch import HTTPPipelineDispatch
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.internal_state import RetryPolicy
+from model_service.control_plane.scheduler.protocols import RemoteFailureError
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.worker import ExecutionWorker
 from model_service.pipeline_runner.http_errors import answer_http

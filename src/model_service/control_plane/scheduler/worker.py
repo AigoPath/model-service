@@ -23,11 +23,6 @@ from model_service.contracts.scheduling import (
     ProviderFinishOutcome,
     ProviderSuccess,
 )
-from model_service.control_plane.scheduler.dispatch import (
-    ConfirmedRejectionError,
-    RemoteFailureError,
-    UnknownOutcomeError,
-)
 from model_service.control_plane.scheduler.internal_state import (
     ProcessingFailed,
     ProcessingRejected,
@@ -38,6 +33,11 @@ from model_service.control_plane.scheduler.internal_state import (
     StaleWorkClaimError,
     WorkClaim,
     WorkKind,
+)
+from model_service.control_plane.scheduler.protocols import (
+    ConfirmedRejectionError,
+    RemoteFailureError,
+    UnknownOutcomeError,
 )
 from model_service.control_plane.scheduler.status import ExecutionErrorCode
 from model_service.control_plane.scheduler.store.storage import (

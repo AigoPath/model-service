@@ -17,9 +17,9 @@ from model_service.contracts.invocation import (
 )
 from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import RunResult, SharedArtifact
-from model_service.control_plane.scheduler.dispatch import (
+from model_service.control_plane.scheduler.dispatch import HTTPPipelineDispatch
+from model_service.control_plane.scheduler.protocols import (
     ConfirmedRejectionError,
-    HTTPPipelineDispatch,
     RemoteFailureError,
     UnknownOutcomeError,
 )
