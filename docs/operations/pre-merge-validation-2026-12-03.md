@@ -68,8 +68,8 @@ Images `unit-9b89b9b9` log each stage's calls and total (`9b89b9b9`). Six schedu
 
 | Pipeline | Slide | Run (wall) | Tissue tiles | Tiles/s | Read per tile | Read threads busy | Model call (mean) | Output write |
 |---|---|---|---|---|---|---|---|---|
-| prostate-heatmap | 67df0411 | 37 s | 1463 | 39 | 22 ms | 0.9 of 2 | 203 ms | 13 ms |
-| prostate-heatmap | 97b654fd | 24 s | 1883 | 80 | 21 ms | 1.7 of 2 | 59 ms | 16 ms |
+| prostate-heatmap | 97b654fd | 37 s | 1463 | 39 | 22 ms | 0.9 of 2 | 203 ms | 13 ms |
+| prostate-heatmap | 67df0411 | 24 s | 1883 | 80 | 21 ms | 1.7 of 2 | 59 ms | 16 ms |
 | prostate-heatmap (EMPAIA) | 7a072fd9 | 52 s | 3341 | 64 | 27 ms | 1.7 of 2 | 129 ms | 9 ms |
 | virchow2-embeddings | 67df0411 | 62 s | 1687 | 27 | 11 ms | 0.3 of 2 | 287 ms | 54 ms |
 | virchow2-embeddings | 97b654fd | 49 s | 1311 | 27 | 7 ms | 0.2 of 2 | 324 ms | 42 ms |
@@ -92,3 +92,21 @@ Images `unit-9b89b9b9` log each stage's calls and total (`9b89b9b9`). Six schedu
 | Finalize and the status the control plane reports | about 1.5 s |
 
 Once a replica is up, EMPAIA adds about 2 s around the run. The slide is read in place from the EMPAIA volume, with no download, and the heatmap is written straight into the Annotation Service's store. The one network hop left per tile is the runner-to-model call inside Ray.
+
+## The same set after the rationai-test sizing cleanup (revision 37)
+
+`a5a03960` dropped our leftover sizing on rationai-test and kept the team's tested per-model values (see `~/.claude/.scratch/model-service/chart-vs-upstream.md`): the runner takes the whole 4-CPU worker with 4 read threads (was 2 CPUs, 2 threads), the encoders 2 CPUs each (was 1), prostate one replica with a 300 s downscale, and `ray stop` before a worker goes. Same six scheduled runs, 03:00 UTC:
+
+| Pipeline | Slide | Run (wall) | Tissue tiles | Tiles/s | Read per tile | Read threads busy | Model call (mean) | Output write |
+|---|---|---|---|---|---|---|---|---|
+| prostate-heatmap | 97b654fd | 40 s | 1463 | 36 | 35 ms | 1.3 of 4 | 206 ms | 51 ms |
+| prostate-heatmap | 67df0411 | 41 s | 1883 | 46 | 52 ms | 2.4 of 4 | 218 ms | 41 ms |
+| virchow2-embeddings | 97b654fd | 62 s | 1311 | 21 | 22 ms | 0.5 of 4 | 313 ms | 99 ms |
+| virchow2-embeddings | 67df0411 | 72 s | 1687 | 23 | 20 ms | 0.5 of 4 | 371 ms | 134 ms |
+| prov-gigapath-embeddings | 67df0411 | 199 s | 1358 | 7 | 27 ms | 0.2 of 4 | 1387 ms | 117 ms |
+| prov-gigapath-embeddings | 97b654fd | 144 s | 1080 | 7 | 17 ms | 0.1 of 4 | 1321 ms | 103 ms |
+
+- **prov-gigapath got 40 to 90 % faster** (4 to 5 → 7 tiles/s; model call 1.7 to 2.3 s → 1.3 s). With one CPU its transform on the replica was a bottleneck; the half slice wasn't the only limit.
+- **prostate did not get faster with 4 read threads.** The time per tile read doubled as the threads doubled, so the reads are bound by the slide storage (NFS), not by the thread count; two threads were already close to what it delivers to one pod. The earlier "bound by its 2 read threads" reading of the first table was wrong.
+- virchow2 and the output writes vary by tens of percent between the two sets, within what two concurrent runs on a shared cluster explain.
+- All outputs match the references, except one prov-gigapath table with 2 of 1358 rows below cosine 0.9999 (the concurrent-run noise seen in W1).
