@@ -305,8 +305,16 @@ def write_item(path: Path, item: Items) -> None:
     Args:
         path: The file to write.
         item: One table, whose data is a `TableFile`.
+
+    Raises:
+        TypeError: If the data is anything else; only `stack` gives a table.
     """
     (table,) = item.values
+    if not isinstance(table, TableFile):
+        raise TypeError(
+            f"a table's data is the TableFile `stack` finishes, not "
+            f"{type(table).__name__}"
+        )
     shutil.move(table.path, path)
 
 

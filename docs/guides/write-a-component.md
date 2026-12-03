@@ -196,7 +196,9 @@ the band of the item that was cut.
 - A gather places its result over the level the tiles were cut from, and its
   data says what its value type's writer needs: `stitch` leaves NaN in the
   cells no tile covered, so a cell scored 0 differs from one never scored;
-  `stack` writes the rows to a table file. `open` is told the `producer`, the
+  `stack` writes the rows to a table file and gives its `TableFile`, so it
+  declares `dtype="object"`; conformance compares a gather's result with its
+  `gives`. `open` is told the `producer`, the
   last model between the split and the gather (its ID and summary names, or
   None), which `stack` writes into the table's header, so an empty table
   still has one; its `check` refuses None when the file loads.

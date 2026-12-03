@@ -231,10 +231,11 @@ def gather(component: Gather, work_dir: Path) -> list[str]:
 
 
 def _result(result: Items, gives: Value) -> list[str]:
-    """Check a gather's result is one placed item that fits.
+    """Check a gather's result is one item that fits what it gives.
 
-    Array data is checked against what the gather gives; a file, such as a
-    table, is its value type's to check, and an empty array has no sizes.
+    The data's dtype and shape are compared with the declaration, so a
+    gather whose data is an object, such as a table's file, declares one; an
+    empty array has no sizes to compare.
 
     Args:
         result: What `close` returned.
@@ -250,6 +251,6 @@ def _result(result: Items, gives: Value) -> list[str]:
     failures = []
     if result.keys[0] != ():
         failures.append(f"the result's key is {result.keys[0]}, not ()")
-    if result.values.dtype != object and result.values.size:
-        failures += _fits(gives, result.values, "gives")
+    declared = gives if result.values.size else replace(gives, shape=None)
+    failures += _fits(declared, result.values, "gives")
     return failures

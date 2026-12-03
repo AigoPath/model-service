@@ -10,13 +10,12 @@ from __future__ import annotations
 
 import os
 import tempfile
-from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 
-from components import Contract, Gather, Items, Key, Problem, Value
+from components import Gather, Items, Key, Problem, Value
 from components.value_types.table import Header, TableFile, TableWriter
 
 
@@ -30,32 +29,17 @@ class Stack(Gather):
     `steps: [tiles, <encoder>, stack]`; as the last step it makes the
     pipeline's `embedding_table` file. Tiles arrive in key order, so the rows
     follow the grid row by row, and tiles the split skipped have no row. A table with no tile is empty.
+    The item it gives holds a `TableFile`, the path to the finished file, not
+    the rows.
     """
 
     name = "stack"
     takes: ClassVar[Value] = Value(
         type="embedding", dtype="float32", shape=(None, None)
     )
-    gives: ClassVar[Value] = Value(
-        type="table", dtype="float32", shape=(None, None, None), count="one"
-    )
+    gives: ClassVar[Value] = Value(type="table", dtype="object", shape=(), count="one")
     _writer: TableWriter | None = None
     _path: Path | None = None
-
-    def link(self, incoming: Value) -> Contract:
-        """The embeddings taken and the table given, one row axis longer.
-
-        Args:
-            incoming: The value at the end of the chain so far.
-
-        Returns:
-            The contract.
-        """
-        contract = super().link(incoming)
-        if incoming.shape is None:
-            return contract
-        gives = replace(contract.gives, shape=(None, *incoming.shape))
-        return Contract(contract.takes, gives)
 
     def check(self, incoming: Value, producer: Producer | None) -> Problem | None:
         """Refuse embeddings no model made: the table's header records the model.

@@ -448,11 +448,13 @@ Stacks each tile's embedding as a row of one table.
 `steps: [tiles, <encoder>, stack]`; as the last step it makes the
 pipeline's `embedding_table` file. Tiles arrive in key order, so the rows
 follow the grid row by row, and tiles the split skipped have no row. A table with no tile is empty.
+The item it gives holds a `TableFile`, the path to the finished file, not
+the rows.
 
 - **Usable in:** pipeline `steps:`
 - **Example:** `{use: stack}`
 - **Takes:** `embedding float32[?,?]`
-- **Gives:** `table float32[?,?,?] (one item)`
+- **Gives:** `table object (one item)`
 - **Used in:** [`prov-gigapath-embeddings`](pipelines.md#prov-gigapath-embeddings), [`virchow2-embeddings`](pipelines.md#virchow2-embeddings)
 - **Code:** [`src/components/gathers/stack.py`](../../src/components/gathers/stack.py)
 

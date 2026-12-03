@@ -296,14 +296,3 @@ def test_features_that_are_not_one_vector_per_summary_are_refused(
     with pytest.raises(embedding_table.RowShapeError):
         stack.add(Items(items.keys[:2], features_for(2, (1, 4)), items.placements[:2]))
     stack.release()
-
-
-def test_stack_gives_a_table_with_a_row_axis_and_no_resolution() -> None:
-    taken = Value(type="embedding", dtype="float32", shape=(2, 8), resolution=0.5)
-
-    contract = a_stack().link(taken)
-
-    assert contract.takes.fits(taken)
-    assert contract.gives.given(contract.takes, taken) == Value(
-        type="table", dtype="float32", shape=(None, 2, 8), count="one"
-    )
