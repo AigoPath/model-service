@@ -155,8 +155,7 @@ does for a slide or a map, overrides `link(incoming)`, which returns
 the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
 the value) for the value before it.
 
-Items are `Items`: keys, data and `Placement`s, plus typed fields for what
-some values carry beside their data (`scored`, `producer`, `rows`, below). A
+Items are `Items`: keys, data, `Placement`s and the validity band. A
 `Placement` is a window of a slide level in that level's pixels, with the
 level's downsample, its whole size (`level_size`) and its microns per pixel
 (`level_mpp`), and the data's `scale` (data pixels per level pixel).
@@ -191,14 +190,13 @@ the band of the item that was cut.
   file once the next stage has read it, and `abort()` is called instead of
   `close` when the run fails. A gather that ends the pipeline makes its output:
   the runner writes the result in its value type's format.
-- A gather places its result with `grid.placement(scale)` and leaves on it
-  what its value type's writer needs: `stitch` the `scored` mask (which cells
-  any tile covered); `stack` the `producer` (the model's ID and summary names)
-  and the `Rows` (the grid and each row's tile corner). A model step names
-  itself as the `producer` of the items it gives and keeps the rest, so a
-  stitched map run through a model that keeps its cells still has its
-  `scored` mask. The runner gives a gather one empty batch naming the
-  producer when no tile was kept, because an empty table still has a header.
+- A gather places its result over the level the tiles were cut from, and its
+  data says what its value type's writer needs: `stitch` leaves NaN in the
+  cells no tile covered, so a cell scored 0 differs from one never scored;
+  `stack` writes the rows to a table file. `open` is told the `producer`, the
+  last model between the split and the gather (its ID and summary names, or
+  None), which `stack` writes into the table's header, so an empty table
+  still has one.
 
 ### How a final value becomes a file
 

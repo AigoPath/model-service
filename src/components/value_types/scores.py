@@ -131,20 +131,23 @@ def write_item(path: Path, item: Items) -> None:
     """Write a score map as a `score_grid` file.
 
     The map's geometry comes from its placement: the level, its size and
-    resolution, and the cell size as the placement's scale inverted. Cells
-    the item does not mark as scored are stored unscored; a map without a
-    `scored` mask has every cell scored.
+    resolution, and the cell size as the placement's scale inverted. A NaN
+    cell, one no tile scored, is stored as 0 and unscored.
 
     Args:
         path: The file to write.
         item: One score map `(channels, rows, columns)`.
     """
     (values,), (placement,) = item.values, item.placements
+    values = np.asarray(values, dtype=np.float32)
+    unscored = np.isnan(values).all(axis=0)
+    # In place: the map is written once and released, and may be larger than RAM.
+    values[:, unscored] = 0
     write(
         path,
         ScoreGrid(
-            values=np.asarray(values, dtype=np.float32),
-            scored=np.asarray(item.scored_cells()),
+            values=values,
+            scored=~unscored,
             level=placement.level,
             level_size=placement.level_size,
             cell_size=1 / placement.scale,

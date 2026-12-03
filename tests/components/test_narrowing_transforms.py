@@ -260,7 +260,6 @@ CELLS = replace(LEVEL_0, width=80, height=60, scale=0.5)
 
 def threshold(
     scores: np.ndarray,
-    scored: np.ndarray | None,
     tmp_path: Path,
     slide: Path,
     band: Validity | None = None,
@@ -269,12 +268,7 @@ def threshold(
     from components import RunContext
 
     threshold = ScoreThreshold.from_options(options)
-    item = Items.one(
-        scores,
-        CELLS,
-        scored=scored,
-        validity=band or Validity(),
-    )
+    item = Items.one(scores, CELLS, validity=band or Validity())
     with RunContext({"slide": slide}) as run:
         out = threshold.transform(item, run)
         assert out.values[0] is run.slide()
@@ -287,10 +281,10 @@ def test_a_score_threshold_gives_the_slide_valid_where_cells_are_scored_and_high
     scores = np.zeros((1, 30, 40), np.float32)
     scores[0, 4:10, 3:12] = 0.9
     scores[0, 20:25, 30:38] = 0.5
-    scored = np.ones((30, 40), bool)
-    scored[:, 36:] = False
+    # No tile scored the last four columns.
+    scores[0, :, 36:] = np.nan
 
-    out = threshold(scores, scored, tmp_path, positional, threshold=0.5)
+    out = threshold(scores, tmp_path, positional, threshold=0.5)
 
     assert out.keys == ((),)
     expected = np.zeros((30, 40), bool)
@@ -306,7 +300,7 @@ def test_a_score_threshold_keeps_every_earlier_narrowing_of_the_map(
     earlier = Validity().narrow_raster(np.ones((3, 4), bool), TISSUE_LEVEL)
     scores = np.full((1, 30, 40), 0.9, np.float32)
 
-    out = threshold(scores, None, tmp_path, positional, band=earlier)
+    out = threshold(scores, tmp_path, positional, band=earlier)
 
     assert len(out.validity.layers) == 2
     assert out.validity.layers[0] is earlier.layers[0]
@@ -315,7 +309,7 @@ def test_a_score_threshold_keeps_every_earlier_narrowing_of_the_map(
 def test_a_map_with_nothing_at_the_threshold_leaves_nothing_valid(
     tmp_path: Path, positional: Path
 ) -> None:
-    out = threshold(np.full((1, 30, 40), 0.1, np.float32), None, tmp_path, positional)
+    out = threshold(np.full((1, 30, 40), 0.1, np.float32), tmp_path, positional)
 
     (layer,) = out.validity.layers
     assert not layer.pixels.any()

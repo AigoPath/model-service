@@ -65,7 +65,8 @@ class ScoreThreshold(ItemTransform):
         """Give the slide, limited to the cells of the map at the threshold.
 
         Args:
-            items: The one map, with its placement, `scored` mask and band.
+            items: The one map, NaN where no tile scored it, with its
+                placement and band.
             run: The run's artifacts, for the slide.
 
         Returns:
@@ -78,11 +79,10 @@ class ScoreThreshold(ItemTransform):
         if len(items) != 1:
             raise ValueError("score_threshold reads one stitched map")
         ((scores,),), (stitched,) = items.values, items.placements
-        scored = items.scored_cells()
         positive = np.empty(scores.shape, bool)
         for first in range(0, len(scores), ROWS_AT_ONCE):
             rows = slice(first, first + ROWS_AT_ONCE)
+            # NaN, a cell no tile scored, is below every threshold.
             positive[rows] = scores[rows] >= self.options.threshold
-            positive[rows] &= scored[rows]
         band = items.validity.narrow_raster(positive, stitched.over(*positive.shape))
         return replace(run.slide_item(), keys=items.keys, validity=band)

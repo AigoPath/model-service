@@ -13,15 +13,10 @@ item is; positions at level 0 are derived from them and never stored.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING
 
 import numpy as np
 
 from components._kinds.validity import Validity
-
-
-if TYPE_CHECKING:
-    from numpy.typing import NDArray
 
 
 type Key = tuple[int, ...]
@@ -149,34 +144,23 @@ class Items:
         validity: Where the data means anything. A split gives every tile its
             parent's, a model step keeps it, and a gather's one item keeps the
             band of the item that was cut.
-        scored: For one score map, which cells any tile covered, `(rows,
-            columns)`; None when every cell counts.
     """
 
     keys: tuple[Key, ...]
     values: np.ndarray
     placements: tuple[Placement, ...]
     validity: Validity = field(default_factory=Validity)
-    scored: NDArray[np.bool_] | None = None
 
     def __post_init__(self) -> None:
-        """Check every item has a key, data and a placement, and `scored` fits its map.
+        """Check every item has a key, data and a placement.
 
         Raises:
-            ValueError: If the counts differ, or `scored` is not one mask the
-                shape of the one map's cells.
+            ValueError: If the counts differ.
         """
         if not len(self.keys) == len(self.values) == len(self.placements):
             raise ValueError(
                 f"{len(self.keys)} keys, {len(self.values)} values and "
                 f"{len(self.placements)} placements must be one each per item"
-            )
-        if self.scored is not None and (
-            len(self) != 1 or self.scored.shape != self.values.shape[-2:]
-        ):
-            raise ValueError(
-                f"`scored` {self.scored.shape} must be the rows and columns "
-                f"of one map, got {len(self)} items of {self.values.shape[1:]}"
             )
 
     def __len__(self) -> int:
@@ -190,7 +174,6 @@ class Items:
         placement: Placement,
         key: Key = (),
         validity: Validity | None = None,
-        scored: NDArray[np.bool_] | None = None,
     ) -> Items:
         """A single item.
 
@@ -200,7 +183,6 @@ class Items:
             placement: Where it sits.
             key: Its key.
             validity: Where it is valid; everywhere by default.
-            scored: The cells of a score map that any tile covered.
 
         Returns:
             The items.
@@ -210,13 +192,10 @@ class Items:
         else:
             values = np.empty(1, dtype=object)
             values[0] = value
-        return cls((key,), values, (placement,), validity or Validity(), scored)
+        return cls((key,), values, (placement,), validity or Validity())
 
     def with_values(self, values: np.ndarray) -> Items:
         """The same items with new data, as a transform gives them.
-
-        A `scored` mask that no longer fits the map's cells is dropped: the
-        cells are new, and the transform knows nothing of which were scored.
 
         Args:
             values: One value per item.
@@ -227,10 +206,7 @@ class Items:
         Raises:
             ValueError: If `values` is not one value per item.
         """
-        scored = self.scored
-        if scored is not None and scored.shape != values.shape[-2:]:
-            scored = None
-        return replace(self, values=values, scored=scored)
+        return replace(self, values=values)
 
     def with_validity(self, validity: Validity) -> Items:
         """The same items with another band, as an item transform that narrows it gives them.
@@ -242,14 +218,3 @@ class Items:
             Items with `validity`, and these items' keys, data and placements.
         """
         return replace(self, validity=validity)
-
-    def scored_cells(self) -> NDArray[np.bool_]:
-        """Which cells of the one map were scored.
-
-        Returns:
-            True for each scored cell; every cell when the map has no
-            `scored` mask. Read-only.
-        """
-        if self.scored is None:
-            return np.broadcast_to(np.True_, self.values.shape[-2:])
-        return self.scored

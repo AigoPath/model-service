@@ -26,9 +26,8 @@ class Stitch(Gather):
     """Places each tile's score map on one map, averaging where tiles overlap.
 
     `steps: [tiles, <model>, stitch]`. The map covers the grid of tiles, so it
-    reaches past the level's edge when the last tile does; a `scored` mask
-    marks the cells any tile covered, so a cell scored 0 differs from one never
-    scored. The result is placed over the level the tiles were cut from, with
+    reaches past the level's edge when the last tile does; a cell no tile
+    covered is NaN, so a cell scored 0 differs from one never scored. The result is placed over the level the tiles were cut from, with
     the scale of its cells in `Placement.scale`. Tiles arrive in key order, so overlapping scores sum in the same
     order on every run and the map is the same to the bit.
     """
@@ -94,8 +93,9 @@ class Stitch(Gather):
         """Average the tiles and place the map over the level.
 
         Returns:
-            One item keyed `()`: the map, backed by a temporary file, with its
-            `scored` mask, placed over the level at the scale of its cells.
+            One item keyed `()`: the map, backed by a temporary file, NaN in
+            the cells no tile covered, placed over the level at the scale of
+            its cells.
         """
         assert self._mask is not None
         finalized = self._mask.finalize()
@@ -105,11 +105,8 @@ class Stitch(Gather):
         # pixels along each axis.
         scale_y, scale_x = self._mask.span / np.asarray(values.shape[1:])
         cell = float(min(scale_x, scale_y))
-        return Items.one(
-            values,
-            replace(self._grid.source, scale=1 / cell),
-            scored=counts.reshape(values.shape[1:]) > 0,
-        )
+        values[:, counts.reshape(values.shape[1:]) == 0] = np.nan
+        return Items.one(values, replace(self._grid.source, scale=1 / cell))
 
     def release(self) -> None:
         """Remove the memory maps backing the result."""

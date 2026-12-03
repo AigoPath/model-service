@@ -246,7 +246,6 @@ def test_the_result_is_one_item_placed_over_the_level_with_the_cells_scale(
     )
     assert new.cell_size == 4.0
     assert new.level_size == (1600, 1200)
-    np.testing.assert_array_equal(result.scored, new.scored)
     assert result.values.shape == (1, 1, *new.values.shape[1:])
 
 

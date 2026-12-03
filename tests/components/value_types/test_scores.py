@@ -84,13 +84,14 @@ LEVEL_1 = Placement(1, 0, 0, 300, 200, 2.0, (300, 200), (0.52, 0.51))
 def test_scores_are_written_as_a_score_grid(tmp_path: Path) -> None:
     values = np.arange(2 * 3 * 4, dtype=np.float32).reshape(2, 3, 4) / 24
     scored = np.array([[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 0, 0]], bool)
-    item = Items.one(values, replace(LEVEL_1, scale=1 / 80), scored=scored)
+    # A cell no tile scored is NaN in the map and 0, unscored, in the file.
+    item = Items.one(np.where(scored, values, np.nan), replace(LEVEL_1, scale=1 / 80))
     path = tmp_path / "map.npz"
 
     score_grid.write_item(path, item)
 
     grid = score_grid.read(path)
-    np.testing.assert_array_equal(grid.values, values)
+    np.testing.assert_array_equal(grid.values, np.where(scored, values, 0))
     np.testing.assert_array_equal(grid.scored, scored)
     assert (grid.level, grid.level_size, grid.cell_size, grid.mpp) == (
         1,

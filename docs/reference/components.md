@@ -461,9 +461,8 @@ follow the grid row by row, and tiles the split skipped have no row. A table wit
 Places each tile's score map on one map, averaging where tiles overlap.
 
 `steps: [tiles, <model>, stitch]`. The map covers the grid of tiles, so it
-reaches past the level's edge when the last tile does; a `scored` mask
-marks the cells any tile covered, so a cell scored 0 differs from one never
-scored. The result is placed over the level the tiles were cut from, with
+reaches past the level's edge when the last tile does; a cell no tile
+covered is NaN, so a cell scored 0 differs from one never scored. The result is placed over the level the tiles were cut from, with
 the scale of its cells in `Placement.scale`. Tiles arrive in key order, so overlapping scores sum in the same
 order on every run and the map is the same to the bit.
 

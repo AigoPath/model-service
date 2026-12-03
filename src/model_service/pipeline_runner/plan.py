@@ -102,8 +102,7 @@ class TransformMapper(Mapper):
 class ModelMapper(Mapper):
     """A model step: each item is its own call to the model's handle.
 
-    The items it gives keep their keys, placements, band and a stitched map's
-    `scored` mask while the output keeps the map's cells. The replica never
+    The items it gives keep their keys, placements and band. The replica never
     sees the band; the mapper puts it back.
     """
 

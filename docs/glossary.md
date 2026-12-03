@@ -70,13 +70,12 @@ items, not the other way round.
 _Avoid_: Step (for the kind), map step
 
 **Item metadata**:
-What items carry beside their data, as typed fields of `Items`: a stitched
-map's `scored` mask, the `producer` (the model's ID and summary names) and a
-table's `rows` (the grid and each row's tile corner). Where an item sits,
-with the level's size and resolution, is its `Placement`. Together they are
-how a value is written in its value type's format without the writer knowing
-the pipeline. A model step keeps what its items carried and names itself as
-the producer.
+What items carry beside their data: their keys, their `Placement` (where an
+item sits, with the level's size and resolution) and their validity band.
+That, with the data itself, is how a value is written in its value type's
+format without the writer knowing the pipeline: a stitched map marks the
+cells no tile covered as NaN, and `stack` writes its rows to a table file
+whose header names the `producer`, the model before the gather.
 
 **Run context**:
 The run's own artifacts that any component may read, beside the flowing value:
@@ -340,8 +339,8 @@ passes (more than a minimum share of each raster's window valid, any overlap
 with the regions) and which pixels of a map are valid, asking each layer at its
 own scale and never resampling one into another. A split gives every tile its
 parent's band, a map and a model keep it, and a gather's one item keeps the
-band of the item that was cut. `tiles` cuts only where the band says yes. The `scored` mask of a
-stitched map is the same idea at tile coverage.
+band of the item that was cut. `tiles` cuts only where the band says yes. A stitched map's
+NaN cells, the ones no tile covered, are the same idea at tile coverage.
 
 **Gate**:
 Anything that limits where later work runs: a tissue mask, a drawn region of
