@@ -13,6 +13,7 @@ from components import (
     Grid,
     InvalidInvocation,
     Items,
+    ItemTransform,
     Placement,
     RunContext,
     Split,
@@ -145,6 +146,42 @@ def test_a_gather_must_take_many_items_and_give_one() -> None:
 
             def close(self) -> Items:
                 raise NotImplementedError
+
+
+def test_a_transform_on_arrays_must_define_call() -> None:
+    with pytest.raises(
+        TypeError, match=r"define `__call__\(values\)`.*`ItemTransform`"
+    ):
+
+        class NoCall(Transform):
+            name = "no_call"
+            takes: ClassVar[Value] = Value(
+                type="scores", dtype="float32", shape=(1, 1, 1)
+            )
+            gives: ClassVar[Value] = Value(
+                type="scores", dtype="float32", shape=(1, 1, 1)
+            )
+
+
+def test_an_item_transform_must_define_map() -> None:
+    with pytest.raises(TypeError, match=r"NoMap must define `map`"):
+
+        class NoMap(ItemTransform):
+            name = "no_map"
+            takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+            gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+
+
+def test_an_item_transform_keeps_the_count() -> None:
+    with pytest.raises(TypeError, match=r"must declare the same count"):
+
+        class OneToMany(ItemTransform):
+            name = "one_to_many"
+            takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
+            gives: ClassVar[Value] = Value(type="slide", dtype="object", count="many")
+
+            def map(self, items: Items, run: RunContext) -> Items:
+                return items
 
 
 def test_a_transform_must_declare_what_it_takes_and_gives() -> None:

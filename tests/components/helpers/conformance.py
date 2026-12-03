@@ -51,14 +51,12 @@ from components import (
     Runtime,
     RuntimeContext,
     Split,
-    Transform,
     Validity,
     Value,
 )
 from components.value_types import VALUE_TYPES
 from tests.components.helpers import chain, offline
 from tests.components.helpers.empaia import FakeGateway, sample_artifact
-from tests.components.helpers.running import fake_values, run_component
 
 
 if TYPE_CHECKING:
@@ -194,12 +192,9 @@ def _transform(transform: ItemTransform, work_dir: Path) -> list[str]:
     failures = []
     with RunContext(chain.fake_inputs(transform, work_dir)) as run:
         for n in (1, 3):
-            values = fake_values(takes, n)
-            if isinstance(transform, Transform):
-                out = np.asarray(run_component(transform, values))
-            else:
-                items = chain.fake_items(takes, n)
-                out = np.asarray(transform.map(items, run).values)
+            items = chain.fake_items(takes, n)
+            values = items.values
+            out = np.asarray(transform.map(items, run).values)
             if out.ndim == 0 or len(out) != n:
                 got = 0 if out.ndim == 0 else len(out)
                 failures.append(

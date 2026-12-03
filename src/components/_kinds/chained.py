@@ -42,8 +42,8 @@ class Chained(Component):
         takes: The value it takes.
         gives: The value it gives.
         counts: The item counts a kind's `takes` and `gives` must declare,
-            e.g. one and many for a split; None for a kind that takes the
-            count it follows.
+            e.g. one and many for a split; None for the transform kind,
+            whose components keep the count (`ItemTransform` checks it).
     """
 
     declares: ClassVar[tuple[str, ...]] = ("takes", "gives")

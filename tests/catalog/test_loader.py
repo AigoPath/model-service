@@ -133,8 +133,9 @@ def test_a_component_in_the_wrong_slot_is_refused_with_a_hint(root: Path) -> Non
     )
 
     assert errors(root) == [
-        "catalog/models/m1.yaml:runtime.use: `mean_intensity` is a transform, "
-        "not usable under `runtime:`. Usable under `runtime:`: constant. "
+        "catalog/models/m1.yaml:runtime.use: `mean_intensity` is a transform "
+        "usable under `pre:`, `post:` or `steps:`, not under `runtime:`. Usable "
+        "under `runtime:`: constant. "
         "Hint: use `mean_intensity` under `pre:`, `post:` or `steps:`",
     ]
 
@@ -147,10 +148,24 @@ def test_an_item_transform_in_a_model_says_where_it_belongs(root: Path) -> None:
     )
 
     assert errors(root) == [
-        "catalog/models/m1.yaml:post[0].use: `pass_slide` is a transform usable only "
-        "under `steps:`, not usable under `post:`. Usable under `post:`: "
+        "catalog/models/m1.yaml:post[0].use: `pass_slide` is an item transform "
+        "usable under `steps:`, not under `post:`. Usable under `post:`: "
         "mean_intensity. Hint: use `pass_slide` under `steps:`",
     ]
+
+
+def test_a_loader_in_a_pipeline_says_where_it_belongs(root: Path) -> None:
+    write(root, "models/m1.yaml", MODEL)
+    write(
+        root,
+        "pipelines/p1.yaml",
+        "steps: [{use: slow_tiles}, {use: local_file}, {model: m1}]\noutput: scores\n",
+    )
+
+    assert next(e for e in errors(root) if "pipelines/" in e).startswith(
+        "catalog/pipelines/p1.yaml:steps[1].use: `local_file` is a loader usable "
+        "under `loader:`, not under `steps:`."
+    )
 
 
 def test_a_missing_component_and_a_bare_name_are_errors(root: Path) -> None:

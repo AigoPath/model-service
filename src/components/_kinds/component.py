@@ -27,8 +27,9 @@ class Component(ABC):
     """A reusable piece of code that catalog files name by `use: <name>`.
 
     Subclasses are kind bases (`Loader`, `Transform`, ...) and, below them, concrete
-    components that set `name`. A concrete component's declaration is checked
-    when its class is created, so a bad one fails at import.
+    components that set `name`. A concrete component's declaration, and that
+    it defines every method its kind leaves abstract, is checked when its class
+    is created, so a bad one fails at import.
 
     Attributes:
         kind: The kind's name, set by each kind base.
@@ -59,7 +60,8 @@ class Component(ABC):
         Raises:
             TypeError: If the name is not snake_case, `Options` does not
                 derive from the kind's options base, or a value the kind
-                declares is not a `Value`.
+                declares is not a `Value`, or a method the kind leaves
+                abstract is not defined.
         """
         super().__init_subclass__(**kwargs)
         if "name" not in cls.__dict__:
@@ -85,6 +87,17 @@ class Component(ABC):
                     f"{cls.__qualname__}.{attr} must be a Value, e.g. "
                     f'{attr} = Value(type="scores", dtype="float32", shape=(1, 1, 1))'
                 )
+        missing = [
+            name
+            for name in sorted(dir(cls))
+            if getattr(getattr(cls, name, None), "__isabstractmethod__", False)
+        ]
+        if missing:
+            methods = ", ".join(f"`{name}`" for name in missing)
+            raise TypeError(
+                f"{cls.__qualname__} must define {methods}; the {cls.noun()} base "
+                "leaves it to each component"
+            )
 
     def __init__(self, options: BaseOptions) -> None:
         """Hold validated options.
@@ -93,6 +106,26 @@ class Component(ABC):
             options: An instance of the component's `Options`.
         """
         self.options = options
+
+    @classmethod
+    def noun(cls) -> str:
+        """What messages and docs call a component of this class, e.g. `loader`.
+
+        Returns:
+            The kind's name; a kind whose classes differ in where they may be
+            used names each.
+        """
+        return cls.kind
+
+    @classmethod
+    def kind_slots(cls) -> tuple[Slot[Any], ...]:
+        """Every slot some component of this kind may be named in.
+
+        Returns:
+            The kind's `slots`; a kind with a subclass that takes more states
+            them all.
+        """
+        return cls.slots
 
     @property
     def label(self) -> str:

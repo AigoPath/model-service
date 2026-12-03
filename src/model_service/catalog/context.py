@@ -355,17 +355,12 @@ class ResolveContext:
         elsewhere = self.registry.named(name)
         if elsewhere:
             other = elsewhere[0]
-            keys = list(dict.fromkeys(f"`{s.key}:`" for s in other.slots))
-            what = (
-                f"a {other.kind} usable only under {_or(keys)}"
-                if other.kind == slot.kind.kind
-                else f"a {other.kind}"
-            )
+            keys = _or(list(dict.fromkeys(f"`{s.key}:`" for s in other.slots)))
             self.error(
                 path,
-                f"`{name}` is {what}, not usable under {slot}",
+                f"`{name}` is {_a(other.noun())} usable under {keys}, not under {slot}",
                 fits,
-                f"use `{name}` under {_or(keys)}",
+                f"use `{name}` under {keys}",
             )
             return
         close = difflib.get_close_matches(name, usable, n=1)
@@ -395,3 +390,15 @@ def _or(items: list[str]) -> str:
         `a`, `a or b`, or `a, b or c`.
     """
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} or {items[-1]}"
+
+
+def _a(noun: str) -> str:
+    """A noun with its indefinite article.
+
+    Args:
+        noun: E.g. `loader` or `item transform`.
+
+    Returns:
+        E.g. `a loader` or `an item transform`.
+    """
+    return f"an {noun}" if noun[0] in "aeiou" else f"a {noun}"

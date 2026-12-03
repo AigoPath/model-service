@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
 from components import Transform, Value
-
-
-if TYPE_CHECKING:
-    from components import Component
 
 
 # The size a fake value has where its declaration leaves one open. Not 1, so
@@ -42,27 +38,8 @@ def fake_values(value: Value, items: int) -> np.ndarray:
     return rng.random(shape).astype(dtype)
 
 
-def instance(
-    component: type[Component] | Component, options: dict[str, Any] | None = None
-) -> Component:
-    """A component instance: given, or built from options or its example.
-
-    Args:
-        component: A component class or instance.
-        options: Options for a class; its `example_options` by default.
-
-    Returns:
-        The component.
-    """
-    if isinstance(component, type):
-        return component.from_options(
-            component.example_options if options is None else options
-        )
-    return component
-
-
 def run_component(
-    component: type[Component] | Component,
+    component: type[Transform] | Transform,
     data: Any = None,
     *,
     options: dict[str, Any] | None = None,
@@ -77,17 +54,14 @@ def run_component(
 
     Returns:
         The transform's output values.
-
-    Raises:
-        TypeError: For anything but a `Transform`; split and gather have their
-            own helpers in `chain.py`.
     """
-    built = instance(component, options)
-    if not isinstance(built, Transform):
-        raise TypeError(
-            f"run_component runs a `Transform` on arrays; call {built.label}'s "
-            "methods directly"
+    built = (
+        component.from_options(
+            component.example_options if options is None else options
         )
+        if isinstance(component, type)
+        else component
+    )
     if data is None:
         data = fake_values(built.takes.resolve(built.options), 2)
     return built(data)

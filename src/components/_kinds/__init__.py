@@ -1,7 +1,7 @@
 """What a component author subclasses and uses: the kinds and their parts.
 
 - One base class per kind, one module each: `Loader` (loader.py), `Runtime`
-  (runtime.py), `ItemTransform` with its `Transform` (transform.py), `Split`
+  (runtime.py), `ItemTransform` and its subclass `Transform` (transform.py), `Split`
   (split.py), `Gather` (gather.py), `InputConverter` (converter.py),
   `Publisher` (publisher.py). They share `Component` (component.py); the three
   that sit in a pipeline's chain also share `Chained` (chained.py), which

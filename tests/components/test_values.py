@@ -71,7 +71,7 @@ def test_a_value_renders_what_a_mismatch_message_needs() -> None:
     )
 
 
-def test_a_step_that_names_nothing_keeps_the_type_and_resolution_it_took() -> None:
+def test_a_component_that_names_nothing_keeps_the_type_and_resolution_it_took() -> None:
     taken = Value(
         type="scores",
         dtype="float32",
@@ -87,7 +87,7 @@ def test_a_step_that_names_nothing_keeps_the_type_and_resolution_it_took() -> No
     assert given.origin == "model m"
 
 
-def test_a_step_that_names_a_type_or_resolution_overrides_what_it_took() -> None:
+def test_a_component_that_names_a_type_or_resolution_overrides_what_it_took() -> None:
     taken = Value(type="scores", dtype="float32", shape=(1, 4, 4), resolution=2.0)
 
     given = Value(type="embedding", dtype="float32", shape=(8,), resolution=1.0).given(
@@ -113,7 +113,7 @@ def test_named_sizes_are_bound_from_the_value_taken_and_the_rest_carries_over() 
     assert given.origin == "tiles"
 
 
-def test_a_step_gives_the_count_it_declares() -> None:
+def test_a_component_gives_the_count_it_declares() -> None:
     taken = Value(type="scores", dtype="float32", shape=(1, 1, 1))
 
     given = Value(type="scores", dtype="float32", shape=(1, 1, 1), count="one").given(

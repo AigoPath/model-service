@@ -43,7 +43,7 @@ those two, and a new model or pipeline shouldn't need to touch it.
 Generated from the code and the catalog by `tools/generate.py`, so they
 match what deploys:
 
-- [Components](docs/reference/components.md): every loader, runtime, step,
+- [Components](docs/reference/components.md): every loader, runtime, transform,
   split, gather, converter and publisher, with its options and where it may be
   used;
 - [Models](docs/reference/models.md) and
@@ -97,12 +97,12 @@ catalog/
   pipelines/<id>.yaml     one file per pipeline
   .schemas/               generated JSON Schemas
 src/components/           what you write
-  steps/                  pre/post steps of a model and steps of a pipeline
+  transforms/             transforms for a model's pre:/post: and a pipeline's steps
   loaders/  runtimes/     where weights come from and what runs them (models)
   splits/  gathers/       cut one item into many (tiles) and collect many into one (stitch)
   providers/empaia/       converters/ and publishers/ for EMPAIA inputs and outputs
   _kinds/                 the kind classes you subclass (import them from `components`)
-  _templates/             one file per kind to copy
+  _templates/             one file per kind to copy (two for transforms)
 src/model_service/        the plumbing
   catalog/                loading and checking catalog files
   registry/               the scan that finds components and checks their folders

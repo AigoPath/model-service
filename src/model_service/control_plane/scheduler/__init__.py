@@ -11,8 +11,10 @@
   (expired leases, passed deadlines), composed by ExecutionTransitions.
 - internal_state.py: internal records, leases, retry policy and outcomes.
 - protocols.py: how the scheduler resolves pipelines (PipelineResolver) and runs
-  them (PipelineDispatch); settings.py: process settings.
-- dispatch.py: sending a pipeline run to the runner over HTTP, and how a send can end.
+  them (PipelineDispatch), and the errors a run can end in; settings.py: process
+  settings.
+- dispatch.py: sending a pipeline run to the runner over HTTP, and sorting out how
+  the send ended.
 - queue.py: which work is due, which attempt is claimed next, what maintenance fixes.
 - store/: repository.py (ExecutionRepository: every operation, over a storage),
   storage.py (what a storage must do), postgres/ (PostgresStorage), rows.py,

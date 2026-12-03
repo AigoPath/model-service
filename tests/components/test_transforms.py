@@ -1,8 +1,8 @@
-"""What the shared steps compute, against fixed values.
+"""What the shared transforms compute, against fixed values.
 
 `normalize`, `resize` and `center_crop` are checked against torchvision's
-results for one small tile, stored in `data/step_references.npz` (made by
-`data/make_step_references.py`), so the check runs without torchvision.
+results for one small tile, stored in `data/transform_references.npz` (made by
+`data/make_transform_references.py`), so the check runs without torchvision.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from components.transforms.softmax import Softmax
 from tests.components.helpers import run_component
 
 
-REFERENCES = np.load(Path(__file__).parent / "data" / "step_references.npz")
+REFERENCES = np.load(Path(__file__).parent / "data" / "transform_references.npz")
 TILE = REFERENCES["tile"][None]
 
 

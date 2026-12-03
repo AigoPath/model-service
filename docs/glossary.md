@@ -52,18 +52,21 @@ answers for its own count in `link()`, so the chain check asks no one which
 kind is which; only the runner's `compile_plan` sorts them, to build its stages.
 
 **Step**:
-One entry of a pipeline's `steps:` list, and only that: a split, a gather, a
-transform (`{use: <name>}`) or a model step (`{model: <id>}`). A model's
-`pre:` and `post:` hold transforms, not steps.
+One entry of a pipeline's `steps:` list, and only that. A **component step**
+(`{use: <name>}`) names a split, a transform or a gather; a **model step**
+(`{model: <id>}`) calls a model on every item. A model's `pre:` and `post:`
+hold transforms, not steps.
 
 **Transform, item transform**:
-The component kind that maps items. An **item transform** (`ItemTransform`)
-sees the items, their placements and band, and the run, such as `read_level`,
-`tissue_otsu` or `score_threshold`; only a pipeline's `steps:` can name it,
-and its `takes` and `gives` state their counts. A **transform** (`Transform`)
-is an item transform that sees only the values as bare arrays, such as
-`resize` or `sigmoid`; it follows whatever count comes before it, and a model's
-`pre:` and `post:` can name it too.
+The component kind that maps items, one in, one out. Most transforms see only
+the values as bare arrays (class `Transform`: `resize`, `sigmoid`), follow
+whatever count comes before them, and can sit in a model's `pre:`/`post:` as
+well as a pipeline's `steps:`. An **item transform** (class `ItemTransform`:
+`read_level`, `tissue_otsu`, `score_threshold`) also sees the items'
+placements, their band and the run, states one count for what it takes and
+gives, and only a pipeline's `steps:` can name it. In code `Transform` derives
+from `ItemTransform`, because every transform on arrays can also work on
+items, not the other way round.
 _Avoid_: Step (for the kind), map step
 
 **Item metadata**:
@@ -154,9 +157,10 @@ _Avoid_: Kind (a component's kind is another thing), data type
 
 **Count**:
 Whether a value is one item (`one`) or a set of them (`many`). A split takes
-one and gives many, a gather takes many and gives one, a transform takes
-whichever count it follows and gives it back, and an item transform states its
-own; a value of the wrong count is an ordinary mismatch in the chain check.
+one and gives many, a gather takes many and gives one, a transform on arrays
+takes whichever count it follows and gives it back, and an item transform takes
+and gives the one count it states; a value of the wrong count is an ordinary
+mismatch in the chain check.
 
 **Parameter**:
 A value a pipeline file declares that callers may change for one run, with

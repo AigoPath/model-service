@@ -97,7 +97,7 @@ def timm_vit(directory: Path) -> TinyWeights:
         directory: An empty directory to write into.
 
     Returns:
-        The folder and two float32 tiles of its input size, as `pre:` steps
+        The folder and two float32 tiles of its input size, as `pre:` transforms
         would give them.
     """
     import timm

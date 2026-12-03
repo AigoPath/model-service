@@ -133,13 +133,15 @@ model's, as float32.
 
 ## Transforms
 
-Maps a pipeline's items: one item in, one item out.
+A transform maps items: one item in, one item out.
 
-It sees the items (keys, placements, band) and the run, so it can move
-data on the slide, read the run's inputs or change the band; only a
-pipeline's `steps:` can name it. Its `takes` and `gives` state their item
-counts. A transform that needs only the values is a `Transform`, which a
-model's `pre:` and `post:` can name too.
+One that needs only the values derives from `Transform`, works on bare
+arrays and follows whatever item count comes before it; a model's `pre:`
+and `post:` can name it as well as a pipeline's `steps:`. One that needs
+the items' placements, their band or the run derives from `ItemTransform`
+directly: it is an item transform, its `takes` and `gives` state the same
+item count, and only a pipeline's `steps:` can name it. `ItemTransform` is
+the base because every transform on arrays can also work on items.
 
 ### `center_crop` (transform)
 
@@ -199,7 +201,7 @@ the transform runs.
 | --- | --- | --- | --- |
 | `registers` | integer ≥ 0 | `0` | Register tokens after the class token, left out of the mean (Virchow2 has 4). |
 
-### `mask_input` (transform)
+### `mask_input` (item transform)
 
 Narrows the band to a mask given as the run input `tissue_mask`.
 
@@ -255,7 +257,7 @@ Prov-GigaPath's class token.
 - **Used in:** [`prov-gigapath`](models.md#prov-gigapath)
 - **Code:** [`src/components/transforms/one_summary.py`](../../src/components/transforms/one_summary.py)
 
-### `read_level` (transform)
+### `read_level` (item transform)
 
 Reads the slide level closest to `mpp` as one RGB image.
 
@@ -301,7 +303,7 @@ the chain's mpp check seeing it.
 | `size` | integer > 0 | required | The shorter edge after resizing, in pixels; the longer edge keeps the aspect ratio, so a square tile becomes `size` x `size`. |
 | `interpolation` | `bilinear` or `bicubic` or `nearest` | `bilinear` | The resampling filter: `bilinear`, `bicubic` or `nearest`. |
 
-### `roi` (transform)
+### `roi` (item transform)
 
 Narrows the band to the regions of interest the run was given.
 
@@ -322,7 +324,7 @@ nothing valid.
 | --- | --- | --- | --- |
 | `required` | boolean | `false` | Whether a run must give regions of interest, as a `regions` file. Without them, an optional `roi` narrows nothing. |
 
-### `score_threshold` (transform)
+### `score_threshold` (item transform)
 
 Turns a stitched score map into a limit on where the steps after it work.
 
@@ -374,7 +376,7 @@ item, so a `(channels, 1, 1)` score map works as well as `(channels,)`.
 - **Used in:** no catalog file yet
 - **Code:** [`src/components/transforms/softmax.py`](../../src/components/transforms/softmax.py)
 
-### `tissue_otsu` (transform)
+### `tissue_otsu` (item transform)
 
 Finds tissue on the slide's coarse level and narrows the band to it.
 

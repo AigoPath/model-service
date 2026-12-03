@@ -54,7 +54,7 @@ def components_page(registry: Registry, catalog: Catalog) -> str:
             [
                 [
                     f"[{kind.kind}](#{_plural(kind.kind)})",
-                    _slots(_kind_slots(kind)),
+                    _slots(kind.kind_slots()),
                     code(f"src/components/{kind.folder}/"),
                 ]
                 for kind in KINDS
@@ -92,7 +92,7 @@ def _component(component: type[Component], used: list[str]) -> str:
     return "\n\n".join(
         p
         for p in (
-            f"### `{component.name}` ({component.kind})",
+            f"### `{component.name}` ({component.noun()})",
             docstring(component),
             facts(rows),
             options,
@@ -181,19 +181,3 @@ def _components_of(pipeline: Pipeline) -> list[Component]:
     if (app := pipeline.offer(EMPAIA)) is not None:
         offered = [*app.inputs.values(), *app.outputs.values()]
     return [*steps, *offered]
-
-
-def _kind_slots(kind: type[Component]) -> tuple[Slot[Any], ...]:
-    """Where some component of a kind may be named.
-
-    A kind's subclass may take more slots than the kind itself: a `Transform`
-    is also usable in a model's `pre:` and `post:`, which an `ItemTransform`
-    is not.
-
-    Args:
-        kind: A kind base class.
-
-    Returns:
-        Its subclasses' slots, then its own.
-    """
-    return (*(s for sub in kind.__subclasses__() for s in sub.slots), *kind.slots)

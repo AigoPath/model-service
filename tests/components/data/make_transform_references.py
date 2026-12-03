@@ -1,9 +1,9 @@
-"""Write `step_references.npz`: torchvision's results for the shared steps.
+"""Write `transform_references.npz`: torchvision's results for the shared transforms.
 
-The steps claim to match torchvision; these arrays let the tests check that
+The transforms claim to match torchvision; these arrays let the tests check that
 without torchvision installed. Rerun only when a case changes:
 
-    PYTHONPATH=src uv run python tests/components/data/make_step_references.py
+    PYTHONPATH=src uv run python tests/components/data/make_transform_references.py
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from PIL import Image
 from torchvision import transforms
 
 
-OUT = Path(__file__).with_name("step_references.npz")
+OUT = Path(__file__).with_name("transform_references.npz")
 IMAGENET = ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
 MODES = {
     "bilinear": transforms.InterpolationMode.BILINEAR,

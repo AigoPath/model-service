@@ -1,10 +1,10 @@
-"""ItemTransform: maps items in a pipeline; `Transform`, an item transform on bare arrays."""
+"""The transform kind: `ItemTransform`, the base, and `Transform`, on bare arrays."""
 
 from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from components._kinds.chained import STEPS, Chained, Contract
 from components._kinds.slot import Slot
@@ -19,17 +19,51 @@ if TYPE_CHECKING:
 
 
 class ItemTransform(Chained):
-    """Maps a pipeline's items: one item in, one item out.
+    """A transform maps items: one item in, one item out.
 
-    It sees the items (keys, placements, band) and the run, so it can move
-    data on the slide, read the run's inputs or change the band; only a
-    pipeline's `steps:` can name it. Its `takes` and `gives` state their item
-    counts. A transform that needs only the values is a `Transform`, which a
-    model's `pre:` and `post:` can name too.
+    One that needs only the values derives from `Transform`, works on bare
+    arrays and follows whatever item count comes before it; a model's `pre:`
+    and `post:` can name it as well as a pipeline's `steps:`. One that needs
+    the items' placements, their band or the run derives from `ItemTransform`
+    directly: it is an item transform, its `takes` and `gives` state the same
+    item count, and only a pipeline's `steps:` can name it. `ItemTransform` is
+    the base because every transform on arrays can also work on items.
     """
 
     kind: ClassVar[str] = "transform"
     folder: ClassVar[str] = "transforms"
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Check a concrete item transform takes and gives the same item count.
+
+        Raises:
+            TypeError: If `takes` and `gives` declare different counts.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in cls.__dict__ and cls.takes.count != cls.gives.count:
+            raise TypeError(
+                f"{cls.__qualname__} is a transform: `takes` and `gives` must "
+                "declare the same count; one item to many is a split, many to "
+                "one a gather"
+            )
+
+    @classmethod
+    def noun(cls) -> str:
+        """What messages call a transform that only a pipeline can use.
+
+        Returns:
+            `item transform`.
+        """
+        return "item transform"
+
+    @classmethod
+    def kind_slots(cls) -> tuple[Slot[Any], ...]:
+        """Every slot a transform may be named in: a `Transform`'s.
+
+        Returns:
+            `pre:`, `post:` and `steps:`.
+        """
+        return Transform.slots
 
     @abstractmethod
     def map(self, items: Items, run: RunContext) -> Items:
@@ -58,6 +92,29 @@ class Transform(ItemTransform):
             takes whatever count it follows.
         gives: The value it gives, with the count it took.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Check a concrete transform runs on arrays, before the generic checks.
+
+        Raises:
+            TypeError: If it defines no `__call__`.
+        """
+        if "name" in cls.__dict__ and cls.__call__ is Transform.__call__:
+            raise TypeError(
+                f"{cls.__qualname__} must define `__call__(values)` on arrays; a "
+                "transform that needs its items' placements, band or the run "
+                "derives from `ItemTransform` and defines `map(items, run)`"
+            )
+        super().__init_subclass__(**kwargs)
+
+    @classmethod
+    def noun(cls) -> str:
+        """What messages call a transform on arrays.
+
+        Returns:
+            `transform`.
+        """
+        return "transform"
 
     @abstractmethod
     def __call__(self, values: np.ndarray) -> np.ndarray:

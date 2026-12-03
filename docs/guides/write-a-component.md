@@ -15,8 +15,8 @@ catalog file may name the component, and its folder there must match it:
 | --- | --- | --- |
 | Weights from somewhere new | loader | `loaders/` |
 | A new way to run weights | runtime | `runtimes/` |
-| A transform of each item's value, in a model's `pre:`/`post:` or as a pipeline step | transform | `transforms/` |
-| A transform that needs where items sit, their band or the run (pipeline steps only) | transform (an item transform) | `transforms/` |
+| A transform of each item's value, in a model's `pre:`/`post:` or as a pipeline step | transform (`Transform`) | `transforms/` |
+| A transform that needs where items sit, their band or the run (pipeline steps only) | transform (`ItemTransform`) | `transforms/` |
 | A new way to cut one item into many (tiles of a slide, of regions, of a map) | split | `splits/` |
 | A new way to collect many items into one (stitch, stack) | gather | `gathers/` |
 | A new file format for a pipeline's final value | value type | a module in `src/model_service/value_types/` and one in `src/model_service/formats/` (see [How a final value becomes a file](#how-a-final-value-becomes-a-file)) |
@@ -146,11 +146,11 @@ What each part is for:
 
 A pipeline is one chain through which a value flows, and three kinds change
 how many items there are: a split takes one item and gives many, a gather takes
-many and gives one, a transform (a map) keeps the count. They share what a
-step declares (`takes`, `gives`, `link()`), and each fixes its own count
-(`counts` on the kind): a class that declares a split taking many fails when
-it is created, a transform takes whatever count it follows, and an item
-transform takes and gives the counts it declares. A split whose input decides what it does, as `tiles`
+many and gives one, a transform (a map) keeps the count. They share what every
+chained component declares (`takes`, `gives`, `link()`). Split and gather fix
+their counts (`counts` on the kind), so a class that declares a split taking
+many fails when it is created; a transform on arrays takes whatever count it
+follows, and an item transform must take and give the same count. A split whose input decides what it does, as `tiles`
 does for a slide or a map, overrides `link(incoming)`, which returns
 the `Contract` (what it takes and gives, and a `refusal` when it cannot work on
 the value) for the value before it.

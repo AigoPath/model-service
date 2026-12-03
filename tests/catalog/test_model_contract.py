@@ -73,7 +73,7 @@ def test_a_cascade_mismatch_names_both_ends_and_where_sizes_came_from(
         "float32[2,8] (model second), but model `first` at steps[1] gives "
         "embedding float32[2,4] (model first). A value embedding "
         "float32[2,8]. Hint: pick a component that takes embedding float32[2,4], "
-        "or put a transform before it that gives embedding float32[2,8]"
+        "or put something before it that gives embedding float32[2,8]"
     ]
 
 

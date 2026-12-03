@@ -1,1 +1,1 @@
-"""Transforms: item transforms for a pipeline's steps; array transforms also for a model's pre/post."""
+"""Transforms: one item in, one out; those on bare arrays also fit a model's pre/post."""
