@@ -263,6 +263,14 @@ async def test_a_run_the_pipeline_cannot_take_is_refused_before_dispatch(
         (UnknownOutcomeError("lost"), 503, "pipeline_runner_unavailable", True),
         (
             RemoteFailureError(
+                code="invalid_run_request", safe_message="no slide", retryable=False
+            ),
+            422,
+            "invalid_request",
+            False,
+        ),
+        (
+            RemoteFailureError(
                 code="run_deadline_exceeded", safe_message="late", retryable=False
             ),
             504,

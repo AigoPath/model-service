@@ -79,14 +79,13 @@ async def run_synchronously(
         ) from error
     except RemoteFailureError as error:
         # The runner's refusal of the request is the API's own invalid_request.
-        code = (
-            ApiErrorCode.INVALID_REQUEST
-            if error.code == ErrorCode.INVALID_INVOCATION
-            else error.code
-        )
+        if error.code == ErrorCode.INVALID_INVOCATION:
+            raise http_error(
+                422, ApiErrorCode.INVALID_REQUEST, error.safe_message
+            ) from error
         raise http_error(
             failure_status(error.code, error.retryable),
-            code,
+            error.code,
             error.safe_message,
             retryable=error.retryable,
         ) from error
