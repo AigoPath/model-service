@@ -9,8 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from model_service.control_plane.scheduler.internal_state import WorkKind
-from model_service.control_plane.scheduler.transitions.common import work_deadline_at
+from model_service.control_plane.scheduler.transitions.work import WORK, work_of
 
 
 if TYPE_CHECKING:
@@ -62,7 +61,7 @@ class WorkQueue:
             and execution.fencing_token is None
             and execution.next_attempt_at is not None
             and execution.next_attempt_at <= now
-            and work_deadline_at(execution) > now
+            and WORK[execution.work_kind].deadline(execution) > now
         )
 
     def pick_claim(
@@ -70,8 +69,8 @@ class WorkQueue:
     ) -> ExecutionRecord | None:
         """Choose the attempt to claim next.
 
-        Provider work (publication and reports) comes first, by priority and due
-        time. Processing competes in groups of executions that call the same
+        Work that holds no capacity (publication and reports) comes first, by
+        priority and due time. Processing competes in groups of executions that call the same
         models (a model-free pipeline by its ID): groups go by their top priority
         and oldest execution, and a group is skipped while any pool it uses is full.
 
@@ -84,9 +83,9 @@ class WorkQueue:
         """
         executions = list(executions)
         due = [execution for execution in executions if self.is_due(execution, now)]
-        provider_work = [e for e in due if e.work_kind is not WorkKind.PROCESSING]
-        if provider_work:
-            return min(provider_work, key=_attempt_order)
+        uncapped = [e for e in due if not work_of(e).capacity_keys(e)]
+        if uncapped:
+            return min(uncapped, key=_attempt_order)
         groups: dict[ProcessingGroup, list[ExecutionRecord]] = {}
         for execution in due:
             groups.setdefault(_group(execution), []).append(execution)
@@ -95,7 +94,7 @@ class WorkQueue:
             groups.values(),
             key=lambda g: (-max(e.priority for e in g), min(e.created_at for e in g)),
         ):
-            keys = group[0].target.capacity_keys
+            keys = work_of(group[0]).capacity_keys(group[0])
             if all(active[key] < self._capacity_limit(key) for key in keys):
                 return min(group, key=_attempt_order)
         return None
@@ -113,7 +112,10 @@ class WorkQueue:
             The changed record, or None when maintenance leaves it alone.
         """
         changed = execution
-        if changed.work_kind is not None and work_deadline_at(changed) <= now:
+        if (
+            changed.work_kind is not None
+            and WORK[changed.work_kind].deadline(changed) <= now
+        ):
             changed = self._expiry.deadline(changed, now)
         if (
             changed.fencing_token is not None
@@ -127,7 +129,7 @@ class WorkQueue:
 def _active_processing(
     executions: Iterable[ExecutionRecord], now: datetime
 ) -> Counter[CapacityKey]:
-    """Count the processing attempts holding a live lease, per capacity key.
+    """Count the attempts holding a live lease, per capacity key their work takes.
 
     Args:
         executions: Records to count over.
@@ -139,11 +141,11 @@ def _active_processing(
     counts: Counter[CapacityKey] = Counter()
     for execution in executions:
         if (
-            execution.work_kind is WorkKind.PROCESSING
+            execution.work_kind is not None
             and execution.fencing_token is not None
             and _lease_live(execution, now)
         ):
-            counts.update(execution.target.capacity_keys)
+            counts.update(WORK[execution.work_kind].capacity_keys(execution))
     return counts
 
 

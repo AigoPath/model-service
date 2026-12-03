@@ -11,7 +11,6 @@ from model_service.control_plane.scheduler.internal_state import (
     RenewDirective,
     StaleWorkClaimError,
     WorkClaim,
-    WorkKind,
 )
 
 
@@ -26,8 +25,8 @@ if TYPE_CHECKING:
 from model_service.control_plane.scheduler.transitions.common import (
     ClaimDecision,
     RenewalDecision,
-    work_deadline_at,
 )
+from model_service.control_plane.scheduler.transitions.work import WORK, work_of
 
 
 class LeaseTransitions:
@@ -50,9 +49,10 @@ class LeaseTransitions:
         lease_duration: timedelta,
         now: datetime,
     ) -> ClaimDecision:
-        """Assign ownership and a fencing token, advance the appropriate attempt counter, and return the leased record and claim.
+        """Assign ownership and a fencing token, count an attempt at the work, and return the leased record and claim.
 
-        Processing and publication move the execution to running; terminal reports keep its status.
+        The work sets the status a leased attempt has: processing moves to running,
+        provider work keeps its status.
 
         Args:
             execution: Current execution record.
@@ -70,22 +70,9 @@ class LeaseTransitions:
         work_kind = execution.work_kind
         if work_kind is None:
             raise StaleWorkClaimError("execution has no due work")
-        processing_attempts = execution.processing_attempts
-        finish_attempts = execution.finish_attempts
-        if execution.work_kind is WorkKind.PROCESSING:
-            processing_attempts += 1
-        else:
-            finish_attempts += 1
+        work = WORK[work_kind]
         claimed = replace(
-            execution,
-            status=(
-                ExecutionStatus.RUNNING
-                if execution.work_kind
-                in {WorkKind.PROCESSING, WorkKind.PROVIDER_FINISH}
-                else execution.status
-            ),
-            processing_attempts=processing_attempts,
-            finish_attempts=finish_attempts,
+            work.claimed(execution),
             lease_owner=owner,
             fencing_token=fencing_token,
             lease_expires_at=now + lease_duration,
@@ -100,7 +87,7 @@ class LeaseTransitions:
                 kind=work_kind,
                 invocation=claimed.invocation,
                 protected_context=claimed.protected_context,
-                attempt=claimed.current_attempt,
+                attempt=work.attempts(claimed),
                 fencing_token=fencing_token,
                 result=claimed.result,
                 error=claimed.error,
@@ -141,7 +128,7 @@ class LeaseTransitions:
                     else RenewDirective.LEASE_LOST
                 ),
             )
-        if work_deadline_at(execution) <= now:
+        if work_of(execution).deadline(execution) <= now:
             return RenewalDecision(
                 execution=self._expiry.deadline(execution, now),
                 directive=RenewDirective.DEADLINE_EXCEEDED,

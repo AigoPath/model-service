@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from model_service.control_plane.scheduler.transitions.expiry import (
         ExpiryTransitions,
     )
+    from model_service.control_plane.scheduler.transitions.work import ProviderWork
 
 
 from model_service.control_plane.scheduler.transitions.common import (
@@ -37,12 +38,12 @@ from model_service.control_plane.scheduler.transitions.common import (
     SettlementDecision,
     SettlementRejected,
     SettlementRejection,
-    clear_work,
     require_kind,
-    require_provider_kind,
-    retry,
     terminal_failure,
-    work_deadline_at,
+)
+from model_service.control_plane.scheduler.transitions.work import (
+    provider_work,
+    work_of,
 )
 
 
@@ -93,7 +94,7 @@ class AttemptOutcomeTransitions:
         """
         if execution.fencing_token != fencing_token:
             return SettlementRejected(SettlementRejection.STALE_CLAIM)
-        if work_deadline_at(execution) <= now:
+        if work_of(execution).deadline(execution) <= now:
             return SettlementRejected(
                 SettlementRejection.DEADLINE_EXCEEDED,
                 self._expiry.deadline(execution, now),
@@ -123,12 +124,12 @@ class AttemptOutcomeTransitions:
         Raises:
             StaleWorkClaimError: The claim is not provider work, its token or lease is no longer current, or its deadline passed.
         """
-        require_provider_kind(execution)
+        work = _provider_work(execution)
         if (
             execution.fencing_token != fencing_token
             or execution.lease_expires_at is None
             or execution.lease_expires_at <= now
-            or work_deadline_at(execution) <= now
+            or work.deadline(execution) <= now
         ):
             raise StaleWorkClaimError("provider finish claim is no longer current")
         return replace(execution, finish_mutation_started=True, updated_at=now)
@@ -194,11 +195,10 @@ class AttemptOutcomeTransitions:
                     and execution.processing_attempts
                     < self._processing_policy.max_attempts
                 ):
-                    return retry(
+                    return work_of(execution).retry(
                         execution,
                         now,
                         self._processing_policy.backoff(execution.processing_attempts),
-                        status=ExecutionStatus.QUEUED,
                     )
                 return terminal_failure(
                     execution,
@@ -207,14 +207,9 @@ class AttemptOutcomeTransitions:
                     report=True,
                 )
             case ProviderFinishSucceeded():
-                require_provider_kind(execution)
                 return replace(
                     execution,
-                    status=(
-                        ExecutionStatus.SUCCEEDED
-                        if execution.work_kind is WorkKind.PROVIDER_FINISH
-                        else execution.status
-                    ),
+                    status=_provider_work(execution).finished_status(execution),
                     result=_published(execution.result, settlement.result),
                     work_kind=None,
                     next_attempt_at=None,
@@ -224,28 +219,20 @@ class AttemptOutcomeTransitions:
                     updated_at=now,
                 )
             case ProviderFinishFailed():
-                require_provider_kind(execution)
+                work = _provider_work(execution)
+                attempts = work.attempts(execution)
                 if (
                     settlement.retryable
                     and not settlement.outcome_unknown
-                    and execution.finish_attempts < self._finish_policy.max_attempts
+                    and attempts < self._finish_policy.max_attempts
                 ):
                     return replace(
-                        retry(
-                            execution,
-                            now,
-                            self._finish_policy.backoff(execution.finish_attempts),
-                            status=execution.status,
+                        work.retry(
+                            execution, now, self._finish_policy.backoff(attempts)
                         ),
                         finish_mutation_started=False,
                     )
-                if execution.work_kind is WorkKind.PROVIDER_FINISH:
-                    # Tell the provider: an external job must not stay open after a
-                    # publication that failed or whose outcome is unknown.
-                    return terminal_failure(
-                        execution, settlement.error, now, report=True
-                    )
-                return clear_work(execution, now)
+                return work.fail(execution, settlement.error, now, report=True)
             case _:
                 assert_never(settlement)
 
@@ -260,17 +247,31 @@ class AttemptOutcomeTransitions:
 
         Returns:
             The failed record with no pending work, or the ended record with its work cleared.
+
+        Raises:
+            StaleWorkClaimError: The execution has no work.
         """
-        if execution.status in {ExecutionStatus.FAILED, ExecutionStatus.CANCELLED}:
-            return clear_work(execution, now)
-        return terminal_failure(
+        return work_of(execution).fail(
             execution,
             ExecutionError(
                 code=ExecutionErrorCode.PROTECTED_CONTEXT_UNREADABLE,
                 message="the execution's stored provider context cannot be read",
             ),
             now,
+            report=False,
         )
+
+
+def _provider_work(execution: ExecutionRecord) -> ProviderWork:
+    """The execution's provider work, for the mark and provider settlements.
+
+    Raises:
+        StaleWorkClaimError: The execution has no provider work.
+    """
+    work = provider_work(execution.work_kind)
+    if work is None:
+        raise StaleWorkClaimError("claim is not provider work")
+    return work
 
 
 def _published(

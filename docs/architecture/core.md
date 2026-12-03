@@ -129,6 +129,17 @@ An execution's identity is its pipeline ID, the pipeline digest and the
 models it calls. `GET /v1/models` lists each
 model's declaration, digest and the pipelines calling it.
 
+An execution has at most one piece of pending work: processing, publication,
+or a failure or cancellation report. The stored `work_kind` names it, and
+`scheduler/transitions/work.py` maps each name to a `Work` object that answers
+for it: its attempt counter and retry policy, its deadline, the capacity it
+holds, its status while leased or waiting, and how it ends. Processing runs on
+the pipeline runner. Publication and the reports are `ProviderWork`: they run on
+the provider and share the mutation mark, so an attempt interrupted after the
+mark is never repeated. A report only tells an outcome already decided, so
+every way of ending one drops it. A new kind needs its `WORK` entry, or the
+import fails, and a migration widening the column's `CHECK`.
+
 Raw tiles don't pass through the control plane: callers post them straight to the
 model's Ray Serve route, `POST /{m}/`
 ([raw inference](../available-models.md)). `POST /v1/executions/lookup` polls

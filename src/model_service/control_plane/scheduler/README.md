@@ -14,9 +14,10 @@ moves it through processing and provider finish.
 | `worker.py`, `running_work.py` | Claim loop, lease renewal, dispatch, settlement |
 | `dispatch.py` | Calling the pipeline runner over HTTP |
 | `transitions/` | Every state change: admit, claim, renew, settle, cancel, lease recovery, deadlines. `ExecutionTransitions` holds one object per concern (`admission`, `leases`, `outcomes`, `expiry`); leases and outcomes get the expiry object for deadline checks |
+| `transitions/work.py` | What each work kind means: `WORK` maps every stored `WorkKind` to a `Work` (`Processing`, `Publication`, `Report`) that gives its attempt counter, retry policy, deadline, capacity, leased and waiting status and endings; `ProviderWork` adds the mutation mark, the outcome for the provider and the status after it. Transitions, queue, worker and views ask the object instead of comparing kinds |
 | `internal_state.py`, `status.py` | Internal records, the scheduler's error codes |
 | `protocols.py` | `PipelineResolver` and `PipelineDispatch`, what the scheduler resolves and runs pipelines through, and the errors a dispatch raises |
-| `queue.py` | Which work is due, which attempt is claimed next (provider work first, then processing with a free slot in each pool), what maintenance fixes |
+| `queue.py` | Which work is due, which attempt is claimed next (work holding no capacity, publication and reports, first; then processing with a free slot in each pool), what maintenance fixes |
 | `store/repository.py` | `ExecutionRepository`: every operation (admit, claim, renew, settle, cancel, maintain) as one transaction over a storage, applying `queue.py` and `transitions/`; encrypts provider contexts and drops them once work ends |
 | `store/storage.py` | What a storage must do: read and write records in transactions, and serialize claims |
 | `targets.py` | What an execution runs, and its capacity keys |

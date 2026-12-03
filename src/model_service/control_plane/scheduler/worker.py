@@ -14,14 +14,9 @@ from typing import TYPE_CHECKING
 from model_service.contracts.invocation import ExecutionContext
 from model_service.contracts.log_context import logging_execution
 from model_service.contracts.pipeline_http import PipelineRunRequest
-from model_service.contracts.result import RunResult
 from model_service.contracts.scheduling import (
     ExecutionError,
-    ProviderCancellation,
-    ProviderFailure,
     ProviderFinishFailureError,
-    ProviderFinishOutcome,
-    ProviderSuccess,
 )
 from model_service.control_plane.scheduler.internal_state import (
     ProcessingFailed,
@@ -32,7 +27,6 @@ from model_service.control_plane.scheduler.internal_state import (
     RenewDirective,
     StaleWorkClaimError,
     WorkClaim,
-    WorkKind,
 )
 from model_service.control_plane.scheduler.protocols import (
     ConfirmedRejectionError,
@@ -43,6 +37,7 @@ from model_service.control_plane.scheduler.status import ExecutionErrorCode
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
+from model_service.control_plane.scheduler.transitions.work import provider_work
 
 
 logger = logging.getLogger(__name__)
@@ -344,8 +339,10 @@ class ExecutionWorker:
         Raises:
             RuntimeError: The claim lacks what its work kind needs.
         """
-        if claim.kind is WorkKind.PROCESSING:
+        work = provider_work(claim.kind)
+        if work is None:
             return await self._run_processing(claim)
+        outcome = work.outcome(claim)
         try:
             mutation_started = False
 
@@ -361,7 +358,7 @@ class ExecutionWorker:
 
             result = await self._providers[claim.provider].finish(
                 claim.protected_context,
-                _finish_outcome(claim),
+                outcome,
                 before_mutation=before_mutation,
             )
             return ProviderFinishSucceeded(result)
@@ -410,28 +407,3 @@ class ExecutionWorker:
                 error=ExecutionError(error.code, error.safe_message),
                 retryable=error.retryable,
             )
-
-
-def _finish_outcome(claim: WorkClaim) -> ProviderFinishOutcome:
-    """Convert a provider claim into success, failure, or cancellation.
-
-    Args:
-        claim: Leased attempt.
-
-    Returns:
-        The outcome for the provider to publish or report.
-
-    Raises:
-        RuntimeError: The claim lacks the stored result or error its kind requires, or its kind is not provider work.
-    """
-    if claim.kind is WorkKind.PROVIDER_FINISH:
-        if not isinstance(claim.result, RunResult):
-            raise RuntimeError("provider finish requires a durable result")
-        return ProviderSuccess(claim.result, claim.target.output)
-    if claim.kind is WorkKind.PROVIDER_FAILURE_REPORT:
-        if claim.error is None:
-            raise RuntimeError("provider failure report requires a durable error")
-        return ProviderFailure(claim.error)
-    if claim.kind is WorkKind.PROVIDER_CANCELLATION_REPORT:
-        return ProviderCancellation()
-    raise RuntimeError("unsupported provider work kind")

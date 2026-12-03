@@ -29,13 +29,13 @@ from model_service.control_plane.pipeline_requests import prepared_run
 from model_service.control_plane.scheduler.internal_state import (
     Admission,
     ExecutionRecord,
-    WorkKind,
 )
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
 from model_service.control_plane.scheduler.targets import ExecutionTarget
+from model_service.control_plane.scheduler.transitions.work import WORK
 from model_service.control_plane.scheduler.worker import ExecutionWorker
 
 
@@ -423,9 +423,8 @@ class ExecutionScheduler:
             error=(
                 execution.error if execution.status is ExecutionStatus.FAILED else None
             ),
-            provider_pending=execution.work_kind
-            in {
-                WorkKind.PROVIDER_FAILURE_REPORT,
-                WorkKind.PROVIDER_CANCELLATION_REPORT,
-            },
+            provider_pending=(
+                execution.work_kind is not None
+                and WORK[execution.work_kind].provider_pending
+            ),
         )
