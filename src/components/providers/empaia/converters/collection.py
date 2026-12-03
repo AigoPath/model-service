@@ -1,4 +1,4 @@
-"""`collection`: several rectangles, polygons or circles drawn on the slide, as regions."""
+"""`collection`: several drawn shapes of one kind on the slide, as regions."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import Field
 
-from components import EmpaiaInput, InputConverter, Options
+from components import EmpaiaGatewayError, EmpaiaInput, InputConverter, Options
 from components.providers.empaia.converters._drawn import ROI_CLASS, DrawnShape
-from components.providers.empaia.converters._regions import collection_regions, write
+from components.providers.empaia.converters._regions import write
 from components.providers.empaia.converters.circle import Circle
 from components.providers.empaia.converters.polygon import Polygon
 from components.providers.empaia.converters.rectangle import Rectangle
@@ -55,8 +55,8 @@ class Collection(InputConverter):
     """Any number of one drawn shape on the app's slide, given to the pipeline as regions.
 
     It becomes a `regions` file with one region per item, in the
-    collection's order, each keeping its annotation's ID; a circle becomes a
-    64-sided polygon. Each item carries the region-of-interest class.
+    collection's order, each keeping its annotation's ID. Each item carries
+    the region-of-interest class.
     """
 
     name = "collection"
@@ -101,5 +101,16 @@ class Collection(InputConverter):
                 if writing fails.
         """
         data = await gateway.get_input_data(item.name)
+        entries = data.get("items") if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            raise EmpaiaGatewayError.invalid(
+                "EMPAIA AppService returned an invalid response"
+            )
         annotation = self.options.items.shape.annotation
-        return await write(directory, collection_regions(data, annotation, item.name))
+        return await write(
+            directory,
+            tuple(
+                annotation.parse(entry).region(f"{item.name}-{index}")
+                for index, entry in enumerate(entries)
+            ),
+        )

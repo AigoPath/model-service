@@ -72,7 +72,9 @@ class Annotation(BaseModel):
         """The annotation as a region.
 
         Args:
-            fallback_id: The region's ID if the data has none.
+            fallback_id: The input's name, with the item's index in a
+                collection: the region's ID if the data has none, and what
+                the error names.
 
         Returns:
             The region, in level-0 pixels.
@@ -88,56 +90,11 @@ class Annotation(BaseModel):
         return regions_format.Region(self.id or fallback_id, shape)
 
 
-def collection_regions(
-    value: object, annotation: type[Annotation], name: str
-) -> tuple[Region, ...]:
-    """Read a collection of drawn annotations as regions.
-
-    Args:
-        value: The collection, as the App Service answers it, with its `items`.
-        annotation: The items' annotation model.
-        name: The input's name, for the IDs of items without one.
-
-    Returns:
-        One region per item, in the collection's order.
-
-    Raises:
-        EmpaiaGatewayError: Not retryable if the data is not such a collection.
-    """
-    items = value.get("items") if isinstance(value, dict) else None
-    if not isinstance(items, list):
-        raise EmpaiaGatewayError.invalid(
-            "EMPAIA AppService returned an invalid response"
-        )
-    return tuple(
-        annotation.parse(item).region(f"{name}-{index}")
-        for index, item in enumerate(items)
-    )
-
-
-def write_regions(destination: Path, regions: tuple[Region, ...]) -> None:
-    """Write regions in the `regions` format.
-
-    Args:
-        destination: The file to write, in a directory that exists.
-        regions: The regions.
-
-    Raises:
-        EmpaiaGatewayError: Retryable if the file cannot be written.
-    """
-    try:
-        regions_format.write(destination, regions)
-    except OSError as error:
-        raise EmpaiaGatewayError(
-            "EMPAIA region input could not be materialized", retryable=True
-        ) from error
-
-
 async def write(directory: Path, found: tuple[Region, ...]) -> Path:
-    """Write regions into `directory` on a thread.
+    """Write regions into `directory` in the `regions` format, on a thread.
 
     Args:
-        directory: Where to write `regions.geojson`.
+        directory: Where to write `regions.geojson`; it exists.
         found: The regions.
 
     Returns:
@@ -149,5 +106,10 @@ async def write(directory: Path, found: tuple[Region, ...]) -> Path:
     import asyncio
 
     target = directory / REGIONS_FILE
-    await asyncio.to_thread(write_regions, target, found)
+    try:
+        await asyncio.to_thread(regions_format.write, target, found)
+    except OSError as error:
+        raise EmpaiaGatewayError(
+            "EMPAIA region input could not be materialized", retryable=True
+        ) from error
     return target

@@ -502,8 +502,8 @@ annotation's ID.
 Any number of one drawn shape on the app's slide, given to the pipeline as regions.
 
 It becomes a `regions` file with one region per item, in the
-collection's order, each keeping its annotation's ID; a circle becomes a
-64-sided polygon. Each item carries the region-of-interest class.
+collection's order, each keeping its annotation's ID. Each item carries
+the region-of-interest class.
 
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: collection, items: polygon}}}`
