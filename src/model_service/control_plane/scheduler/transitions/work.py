@@ -52,6 +52,14 @@ _OUTCOME_UNKNOWN = ExecutionError(
     code=ExecutionErrorCode.PROVIDER_FINISH_OUTCOME_UNKNOWN,
     message="provider finish outcome is unknown after work was interrupted",
 )
+_PROCESSING_EXHAUSTED = ExecutionError(
+    code=ExecutionErrorCode.PROCESSING_ATTEMPTS_EXHAUSTED,
+    message="processing did not complete within its retry policy",
+)
+_FINISH_EXHAUSTED = ExecutionError(
+    code=ExecutionErrorCode.PROVIDER_FINISH_ATTEMPTS_EXHAUSTED,
+    message="provider finish did not complete within its retry policy",
+)
 
 
 class Work(ABC):
@@ -59,8 +67,8 @@ class Work(ABC):
 
     @property
     @abstractmethod
-    def provider_pending(self) -> bool:
-        """Whether the public view shows a provider report as outstanding."""
+    def report_pending(self) -> bool:
+        """Whether this work is a report the provider has not been given yet."""
 
     @abstractmethod
     def attempts(self, execution: ExecutionRecord) -> int:
@@ -190,7 +198,7 @@ class Work(ABC):
 class Processing(Work):
     """Running the pipeline: counted by processing attempts, holds model capacity."""
 
-    provider_pending = False
+    report_pending = False
 
     def attempts(self, execution: ExecutionRecord) -> int:
         """Processing attempts."""
@@ -233,15 +241,7 @@ class Processing(Work):
 
     def exhausted(self, execution: ExecutionRecord, now: datetime) -> ExecutionRecord:
         """Fail the execution as out of processing attempts and tell the provider."""
-        return self.fail(
-            execution,
-            ExecutionError(
-                code=ExecutionErrorCode.PROCESSING_ATTEMPTS_EXHAUSTED,
-                message="processing did not complete within its retry policy",
-            ),
-            now,
-            report=True,
-        )
+        return self.fail(execution, _PROCESSING_EXHAUSTED, now, report=True)
 
 
 class ProviderWork(Work):
@@ -287,8 +287,19 @@ class ProviderWork(Work):
         """None."""
         return ()
 
+    def retry(
+        self, execution: ExecutionRecord, now: datetime, backoff: timedelta
+    ) -> ExecutionRecord:
+        """Retry as any work; the next attempt starts without a mark."""
+        return replace(
+            super().retry(execution, now, backoff), finish_mutation_started=False
+        )
+
     def interrupted(self, execution: ExecutionRecord, now: datetime) -> ExecutionRecord:
-        """End work cut off after its mark, as of unknown outcome; a report is taken as sent."""
+        """End work cut off after its mark: the outcome is unknown, so it is not repeated.
+
+        A report is taken as sent.
+        """
         return self.fail(execution, _OUTCOME_UNKNOWN, now, report=True)
 
     def lease_expired(
@@ -299,17 +310,7 @@ class ProviderWork(Work):
         processing: RetryPolicy,
         finish: RetryPolicy,
     ) -> ExecutionRecord:
-        """Never repeat an attempt interrupted after its mark; otherwise as any work.
-
-        Args:
-            execution: Current execution record.
-            now: Current database time.
-            processing: Attempts and backoff for processing.
-            finish: Attempts and backoff for provider work.
-
-        Returns:
-            The recovered record.
-        """
+        """Never repeat an attempt interrupted after its mark; otherwise as any work."""
         if execution.finish_mutation_started:
             return self.interrupted(execution, now)
         return super().lease_expired(
@@ -319,15 +320,7 @@ class ProviderWork(Work):
     def deadline_passed(
         self, execution: ExecutionRecord, now: datetime
     ) -> ExecutionRecord:
-        """End an attempt cut off after its mark as interrupted; otherwise as any work.
-
-        Args:
-            execution: Current execution record.
-            now: Current database time.
-
-        Returns:
-            The record after the deadline.
-        """
+        """End an attempt cut off after its mark as interrupted; otherwise as any work."""
         if execution.finish_mutation_started:
             return self.interrupted(execution, now)
         return super().deadline_passed(execution, now)
@@ -336,7 +329,7 @@ class ProviderWork(Work):
 class Publication(ProviderWork):
     """Handing the result to the provider; the execution succeeds only once it lands."""
 
-    provider_pending = False
+    report_pending = False
 
     def outcome(self, claim: WorkClaim) -> ProviderFinishOutcome:
         """Success with the stored result.
@@ -369,15 +362,7 @@ class Publication(ProviderWork):
 
     def exhausted(self, execution: ExecutionRecord, now: datetime) -> ExecutionRecord:
         """Fail the execution as out of finish attempts and tell the provider."""
-        return self.fail(
-            execution,
-            ExecutionError(
-                code=ExecutionErrorCode.PROVIDER_FINISH_ATTEMPTS_EXHAUSTED,
-                message="provider finish did not complete within its retry policy",
-            ),
-            now,
-            report=True,
-        )
+        return self.fail(execution, _FINISH_EXHAUSTED, now, report=True)
 
 
 @dataclass(frozen=True)
@@ -389,7 +374,7 @@ class Report(ProviderWork):
     """
 
     tells: Callable[[WorkClaim], ProviderFinishOutcome]
-    provider_pending = True
+    report_pending = True
 
     def outcome(self, claim: WorkClaim) -> ProviderFinishOutcome:
         """What the report tells."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from model_service.control_plane.scheduler.transitions.common import clear_work
 from model_service.control_plane.scheduler.transitions.work import work_of
 
 
@@ -49,10 +50,11 @@ class ExpiryTransitions:
 
         Returns:
             The recovered record.
-
-        Raises:
-            StaleWorkClaimError: The execution has no work.
         """
+        if execution.work_kind is None:
+            # No transition writes a lease without work, but one such row must not
+            # stop maintenance for every execution: release its lease.
+            return clear_work(execution, now)
         return work_of(execution).lease_expired(
             execution,
             now,

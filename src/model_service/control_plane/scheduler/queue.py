@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from model_service.control_plane.scheduler.transitions.work import WORK, work_of
+from model_service.control_plane.scheduler.transitions.work import work_of
 
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ class WorkQueue:
             and execution.fencing_token is None
             and execution.next_attempt_at is not None
             and execution.next_attempt_at <= now
-            and WORK[execution.work_kind].deadline(execution) > now
+            and work_of(execution).deadline(execution) > now
         )
 
     def pick_claim(
@@ -89,7 +89,7 @@ class WorkQueue:
         groups: dict[ProcessingGroup, list[ExecutionRecord]] = {}
         for execution in due:
             groups.setdefault(_group(execution), []).append(execution)
-        active = _active_processing(executions, now)
+        active = _slots_in_use(executions, now)
         for group in sorted(
             groups.values(),
             key=lambda g: (-max(e.priority for e in g), min(e.created_at for e in g)),
@@ -112,10 +112,7 @@ class WorkQueue:
             The changed record, or None when maintenance leaves it alone.
         """
         changed = execution
-        if (
-            changed.work_kind is not None
-            and WORK[changed.work_kind].deadline(changed) <= now
-        ):
+        if changed.work_kind is not None and work_of(changed).deadline(changed) <= now:
             changed = self._expiry.deadline(changed, now)
         if (
             changed.fencing_token is not None
@@ -126,7 +123,7 @@ class WorkQueue:
         return None if changed is execution else changed
 
 
-def _active_processing(
+def _slots_in_use(
     executions: Iterable[ExecutionRecord], now: datetime
 ) -> Counter[CapacityKey]:
     """Count the attempts holding a live lease, per capacity key their work takes.
@@ -145,7 +142,7 @@ def _active_processing(
             and execution.fencing_token is not None
             and _lease_live(execution, now)
         ):
-            counts.update(WORK[execution.work_kind].capacity_keys(execution))
+            counts.update(work_of(execution).capacity_keys(execution))
     return counts
 
 

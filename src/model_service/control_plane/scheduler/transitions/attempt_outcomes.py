@@ -30,7 +30,10 @@ if TYPE_CHECKING:
     from model_service.control_plane.scheduler.transitions.expiry import (
         ExpiryTransitions,
     )
-    from model_service.control_plane.scheduler.transitions.work import ProviderWork
+    from model_service.control_plane.scheduler.transitions.work import (
+        ProviderWork,
+        Work,
+    )
 
 
 from model_service.control_plane.scheduler.transitions.common import (
@@ -39,7 +42,6 @@ from model_service.control_plane.scheduler.transitions.common import (
     SettlementRejected,
     SettlementRejection,
     require_kind,
-    terminal_failure,
 )
 from model_service.control_plane.scheduler.transitions.work import (
     provider_work,
@@ -89,7 +91,7 @@ class AttemptOutcomeTransitions:
             The state update and the rejection reason, if any.
 
         Raises:
-            StaleWorkClaimError: The outcome does not fit the claimed work kind.
+            StaleWorkClaimError: The outcome does not fit the claimed work kind, or the execution has no work.
             TypeError: The settlement type is unknown.
         """
         if execution.fencing_token != fencing_token:
@@ -190,21 +192,12 @@ class AttemptOutcomeTransitions:
                 )
             case ProcessingFailed():
                 require_kind(execution, WorkKind.PROCESSING)
-                if (
-                    settlement.retryable
-                    and execution.processing_attempts
-                    < self._processing_policy.max_attempts
-                ):
-                    return work_of(execution).retry(
-                        execution,
-                        now,
-                        self._processing_policy.backoff(execution.processing_attempts),
-                    )
-                return terminal_failure(
+                return self._failed(
+                    work_of(execution),
                     execution,
+                    settlement.retryable,
                     settlement.error,
                     now,
-                    report=True,
                 )
             case ProviderFinishSucceeded():
                 return replace(
@@ -219,22 +212,43 @@ class AttemptOutcomeTransitions:
                     updated_at=now,
                 )
             case ProviderFinishFailed():
-                work = _provider_work(execution)
-                attempts = work.attempts(execution)
-                if (
-                    settlement.retryable
-                    and not settlement.outcome_unknown
-                    and attempts < self._finish_policy.max_attempts
-                ):
-                    return replace(
-                        work.retry(
-                            execution, now, self._finish_policy.backoff(attempts)
-                        ),
-                        finish_mutation_started=False,
-                    )
-                return work.fail(execution, settlement.error, now, report=True)
+                return self._failed(
+                    _provider_work(execution),
+                    execution,
+                    settlement.retryable and not settlement.outcome_unknown,
+                    settlement.error,
+                    now,
+                )
             case _:
                 assert_never(settlement)
+
+    def _failed(
+        self,
+        work: Work,
+        execution: ExecutionRecord,
+        retryable: bool,
+        error: ExecutionError,
+        now: datetime,
+    ) -> ExecutionRecord:
+        """Retry a failed attempt while its policy allows, else end the work and tell the provider.
+
+        Args:
+            work: The execution's work.
+            execution: Current execution record.
+            retryable: Whether another attempt may run.
+            error: Why the attempt failed.
+            now: Current database time.
+
+        Returns:
+            The record after the failure.
+        """
+        policy = work.policy(
+            processing=self._processing_policy, finish=self._finish_policy
+        )
+        attempts = work.attempts(execution)
+        if retryable and attempts < policy.max_attempts:
+            return work.retry(execution, now, policy.backoff(attempts))
+        return work.fail(execution, error, now, report=True)
 
     def unreadable(self, execution: ExecutionRecord, now: datetime) -> ExecutionRecord:
         """End an execution whose provider context cannot be decrypted; nothing can report it.

@@ -135,10 +135,12 @@ or a failure or cancellation report. The stored `work_kind` names it, and
 for it: its attempt counter and retry policy, its deadline, the capacity it
 holds, its status while leased or waiting, and how it ends. Processing runs on
 the pipeline runner. Publication and the reports are `ProviderWork`: they run on
-the provider and share the mutation mark, so an attempt interrupted after the
-mark is never repeated. A report only tells an outcome already decided, so
+the provider and share the mutation mark, the flag an attempt sets before its
+first external write, so an attempt interrupted after the mark is never
+repeated. A report only tells an outcome already decided, so
 every way of ending one drops it. A new kind needs its `WORK` entry, or the
-import fails, and a migration widening the column's `CHECK`.
+import fails; the transition that queues it; and a migration widening the
+column's `CHECK`. Only the first is checked.
 
 Raw tiles don't pass through the control plane: callers post them straight to the
 model's Ray Serve route, `POST /{m}/`

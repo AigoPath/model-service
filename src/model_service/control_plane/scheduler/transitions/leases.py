@@ -70,6 +70,7 @@ class LeaseTransitions:
         work_kind = execution.work_kind
         if work_kind is None:
             raise StaleWorkClaimError("execution has no due work")
+        # The claim names the kind, so this lookup keeps it.
         work = WORK[work_kind]
         claimed = replace(
             work.claimed(execution),
@@ -114,6 +115,9 @@ class LeaseTransitions:
             The state update, if any, and the directive: CANCEL or LEASE_LOST for a
             lost lease, DEADLINE_EXCEEDED with the deadline transition, or CONTINUE with
             the extended lease.
+
+        Raises:
+            StaleWorkClaimError: The execution holds the lease but has no work.
         """
         if (
             execution.fencing_token != fencing_token
