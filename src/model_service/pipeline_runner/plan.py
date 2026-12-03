@@ -84,7 +84,7 @@ class TransformMapper(Mapper):
         self.label = transform.name
 
     async def apply(self, items: Items, run: RunContext, pool: Executor) -> Items:
-        """Run the transform's `map` in the pool.
+        """Run the transform's `transform` in the pool.
 
         Args:
             items: The items.
@@ -95,7 +95,7 @@ class TransformMapper(Mapper):
             What the transform gives.
         """
         return await asyncio.get_running_loop().run_in_executor(
-            pool, self._transform.map, items, run
+            pool, self._transform.transform, items, run
         )
 
 

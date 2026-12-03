@@ -80,7 +80,7 @@ def test_a_transform_maps_items_keeping_their_keys_and_placements(
         placements,
     )
     with RunContext({}) as run:
-        mapped = sigmoid.map(items, run)
+        mapped = sigmoid.transform(items, run)
 
     assert mapped.keys == items.keys
     assert mapped.placements == placements
@@ -163,11 +163,11 @@ def test_a_transform_on_arrays_must_define_call() -> None:
             )
 
 
-def test_an_item_transform_must_define_map() -> None:
-    with pytest.raises(TypeError, match=r"NoMap must define `map`"):
+def test_an_item_transform_must_define_transform() -> None:
+    with pytest.raises(TypeError, match=r"NoTransform must define `transform`"):
 
-        class NoMap(ItemTransform):
-            name = "no_map"
+        class NoTransform(ItemTransform):
+            name = "no_transform"
             takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
             gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
 
@@ -180,7 +180,7 @@ def test_an_item_transform_keeps_the_count() -> None:
             takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
             gives: ClassVar[Value] = Value(type="slide", dtype="object", count="many")
 
-            def map(self, items: Items, run: RunContext) -> Items:
+            def transform(self, items: Items, run: RunContext) -> Items:
                 return items
 
 

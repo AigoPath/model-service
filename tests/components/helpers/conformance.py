@@ -194,7 +194,7 @@ def _transform(transform: ItemTransform, work_dir: Path) -> list[str]:
         for n in (1, 3):
             items = chain.fake_items(takes, n)
             values = items.values
-            out = np.asarray(transform.map(items, run).values)
+            out = np.asarray(transform.transform(items, run).values)
             if out.ndim == 0 or len(out) != n:
                 got = 0 if out.ndim == 0 else len(out)
                 failures.append(
@@ -208,7 +208,7 @@ def _transform(transform: ItemTransform, work_dir: Path) -> list[str]:
             failures += _value_matches(want, out, "gives")
         if not failures:
             item = chain.fake_items(takes, 1).with_validity(FAKE_BAND)
-            failures += _band_kept(transform, item, transform.map(item, run))
+            failures += _band_kept(transform, item, transform.transform(item, run))
     return failures
 
 
@@ -235,7 +235,7 @@ def _slide_transform(
             if takes.type == "slide"
             else chain.fake_items(replace(chain.known(takes), count="one"), 1)
         ).with_validity(FAKE_BAND)
-        out = transform.map(item, run)
+        out = transform.transform(item, run)
     failures = _band_kept(transform, item, out)
     if len(out) != 1 or out.keys != item.keys:
         failures.append(
@@ -257,7 +257,7 @@ def _band_kept(transform: ItemTransform, item: Items, out: Items) -> list[str]:
     Args:
         transform: The transform.
         item: What it was given, with a band that is not the default.
-        out: What its `map` gave.
+        out: What its `transform` gave.
 
     Returns:
         What failed.

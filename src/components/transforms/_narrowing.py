@@ -34,7 +34,7 @@ class SlideNarrowing(ItemTransform):
             `band` narrowed; never wider.
         """
 
-    def map(self, items: Items, run: RunContext) -> Items:
+    def transform(self, items: Items, run: RunContext) -> Items:
         """Give the slide with the band narrowed.
 
         Args:

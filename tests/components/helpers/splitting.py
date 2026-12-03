@@ -44,7 +44,7 @@ def run_split(
         split: The split.
         inputs: The run's inputs by name; `slide` is required.
         item: The item to cut; by default the run's slide.
-        narrowing: Item transforms to map the item through first, as the pipeline runner
+        narrowing: Item transforms to run the item through first, as the pipeline runner
             would, e.g. `tissue_otsu`.
 
     Returns:
@@ -53,7 +53,7 @@ def run_split(
     with RunContext(inputs) as run:
         cut_item = run.slide_item() if item is None else item
         for transform in narrowing:
-            cut_item = transform.map(cut_item, run)
+            cut_item = transform.transform(cut_item, run)
         with split.cut(cut_item, run) as cut:
             keys = list(cut.keys)
             loaded = [cut.load(key) for key in keys]

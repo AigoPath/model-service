@@ -61,7 +61,7 @@ class ScoreThreshold(ItemTransform):
     gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
     options: ScoreThresholdOptions
 
-    def map(self, items: Items, run: RunContext) -> Items:
+    def transform(self, items: Items, run: RunContext) -> Items:
         """Give the slide, limited to the cells of the map at the threshold.
 
         Args:

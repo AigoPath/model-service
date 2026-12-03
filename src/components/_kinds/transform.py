@@ -66,8 +66,8 @@ class ItemTransform(Chained):
         return Transform.slots
 
     @abstractmethod
-    def map(self, items: Items, run: RunContext) -> Items:
-        """Map the items of a pipeline.
+    def transform(self, items: Items, run: RunContext) -> Items:
+        """Transform the items of a pipeline.
 
         Args:
             items: The items, with their placements.
@@ -103,7 +103,7 @@ class Transform(ItemTransform):
             raise TypeError(
                 f"{cls.__qualname__} must define `__call__(values)` on arrays; a "
                 "transform that needs its items' placements, band or the run "
-                "derives from `ItemTransform` and defines `map(items, run)`"
+                "derives from `ItemTransform` and defines `transform(items, run)`"
             )
         super().__init_subclass__(**kwargs)
 
@@ -144,7 +144,7 @@ class Transform(ItemTransform):
             gives=replace(contract.gives, count=incoming.count),
         )
 
-    def map(self, items: Items, run: RunContext) -> Items:
+    def transform(self, items: Items, run: RunContext) -> Items:
         """Apply `__call__` to the items' values.
 
         Args:

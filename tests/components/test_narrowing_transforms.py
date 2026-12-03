@@ -138,7 +138,7 @@ def test_tissue_otsu_narrows_the_band_with_the_mask_find_tissue_makes(
         start = Validity()
         band = (
             TissueOtsu.from_options({})
-            .map(run.slide_item().with_validity(start), run)
+            .transform(run.slide_item().with_validity(start), run)
             .validity
         )
         found = find_tissue(run.slide())
@@ -276,7 +276,7 @@ def threshold(
         validity=band or Validity(),
     )
     with RunContext({"slide": slide}) as run:
-        out = threshold.map(item, run)
+        out = threshold.transform(item, run)
         assert out.values[0] is run.slide()
     return out
 

@@ -128,7 +128,7 @@ What each part is for:
   gathers set and read.
 - A transform that needs more than the values (where its items sit, the run's
   slide, or the band) is an item transform: it derives from `ItemTransform`
-  and writes `map(items, run)` instead of `__call__`. It can only be a
+  and writes `transform(items, run)` instead of `__call__`. It can only be a
   pipeline step: the loader refuses it in a model's `pre:` or `post:`, whose
   transforms see bare arrays. Its `takes` and `gives` state their item counts,
   where a `Transform` follows whatever count comes before it. `read_level` and
@@ -178,7 +178,7 @@ min_fraction)` says whether a tile window is valid enough, and
 `pixels(placement, shape)` which pixels of a map are valid; a component never
 re-implements that geometry. A band only narrows (`narrow_raster`,
 `narrow_regions`). A split gives each tile `item.validity`, a transform that
-builds new `Items` passes its input's band on (a `Transform`'s `map` does), the runner
+builds new `Items` passes its input's band on (a `Transform`'s `transform` does), the runner
 puts a model's band back (a replica never sees it) and a gather's result gets
 the band of the item that was cut.
 

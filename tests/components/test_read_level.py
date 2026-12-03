@@ -48,7 +48,7 @@ def test_the_image_is_the_closest_level_pixel_for_pixel(
     size: tuple[int, int],
 ) -> None:
     with RunContext({"slide": positional}) as run:
-        item = a_read_level(mpp).map(run.slide_item(), run)
+        item = a_read_level(mpp).transform(run.slide_item(), run)
 
     width, height = size
     assert item.values.shape == (1, 3, height, width)
@@ -96,4 +96,4 @@ def test_a_level_too_large_to_hold_in_memory_is_refused(tmp_path: Path) -> None:
         RunContext({}) as run,
         pytest.raises(InvalidInvocation, match=r"80000x60000.*coarser `mpp`"),
     ):
-        a_read_level(0.25).map(huge, run)
+        a_read_level(0.25).transform(huge, run)

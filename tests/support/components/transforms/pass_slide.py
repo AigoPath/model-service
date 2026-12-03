@@ -26,5 +26,5 @@ class PassSlide(ItemTransform):
     takes: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
     gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
 
-    def map(self, items: Items, run: RunContext) -> Items:
+    def transform(self, items: Items, run: RunContext) -> Items:
         return items

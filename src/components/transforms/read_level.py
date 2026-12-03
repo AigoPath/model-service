@@ -68,7 +68,7 @@ class ReadLevel(ItemTransform):
         gives = replace(contract.gives, resolution=self.options.mpp)
         return replace(contract, gives=gives)
 
-    def map(self, items: Items, run: RunContext) -> Items:
+    def transform(self, items: Items, run: RunContext) -> Items:
         """Read the slide's level and place the image over it.
 
         Args:

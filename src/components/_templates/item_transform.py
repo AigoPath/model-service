@@ -45,7 +45,7 @@ class MyComponent(ItemTransform):
     gives: ClassVar[Value] = Value(type="slide", dtype="object", count="one")
     options: MyComponentOptions
 
-    def map(self, items: Items, run: RunContext) -> Items:
+    def transform(self, items: Items, run: RunContext) -> Items:
         """Narrow the slide's band; keep every item, its key and placement.
 
         Args:
