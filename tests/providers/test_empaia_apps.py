@@ -100,13 +100,17 @@ def tmp_catalog(tmp_path: Path, providers: str) -> Catalog:
 
 
 @pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
-def test_the_prostate_app_matches_its_recording_apart_from_its_namespace(
+def test_the_prostate_app_matches_its_recording_apart_from_namespace_and_region(
     environment: Path | None,
 ) -> None:
     app = prostate_app(environment)
 
     assert app.ead["namespace"] == NEW_NAMESPACE
-    assert {**app.ead, "namespace": OLD_NAMESPACE} == BEFORE["ead"]
+    # Pathologists now draw the region as a polygon, not a rectangle.
+    assert app.ead["io"]["region_of_interest"]["type"] == "polygon"
+    region = {**app.ead["io"]["region_of_interest"], "type": "rectangle"}
+    io = {**app.ead["io"], "region_of_interest": region}
+    assert {**app.ead, "namespace": OLD_NAMESPACE, "io": io} == BEFORE["ead"]
     # The viewer settings moved to the case browser's syntax version 2.
     assert json.loads(app.global_configuration[VIEWER_CONFIG_KEY]) == {
         "version": 2,

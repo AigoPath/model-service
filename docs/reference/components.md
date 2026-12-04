@@ -525,7 +525,7 @@ annotation's ID.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: polygon}}}`
 - **EAD input type:** `polygon`
-- **Used in:** no catalog file yet
+- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/providers/empaia/converters/polygon.py`](../../src/components/providers/empaia/converters/polygon.py)
 
 ### `rectangle` (converter)
@@ -538,7 +538,7 @@ annotation's ID.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: rectangle}}}`
 - **EAD input type:** `rectangle`
-- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
+- **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/converters/rectangle.py`](../../src/components/providers/empaia/converters/rectangle.py)
 
 ### `wsi` (converter)
