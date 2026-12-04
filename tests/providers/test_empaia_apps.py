@@ -106,9 +106,13 @@ def test_the_prostate_app_matches_its_recording_apart_from_namespace_and_region(
     app = prostate_app(environment)
 
     assert app.ead["namespace"] == NEW_NAMESPACE
-    # Pathologists now draw the region as a polygon, not a rectangle.
-    assert app.ead["io"]["region_of_interest"]["type"] == "polygon"
-    region = {**app.ead["io"]["region_of_interest"], "type": "rectangle"}
+    # Pathologists now draw one or more polygons, not one rectangle.
+    collection = app.ead["io"]["region_of_interest"]
+    assert (collection["type"], collection["items"]["type"]) == (
+        "collection",
+        "polygon",
+    )
+    region = {**collection["items"], "type": "rectangle"}
     io = {**app.ead["io"], "region_of_interest": region}
     assert {**app.ead, "namespace": OLD_NAMESPACE, "io": io} == BEFORE["ead"]
     # The viewer settings moved to the case browser's syntax version 2.

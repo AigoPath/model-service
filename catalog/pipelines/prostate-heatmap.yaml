@@ -28,9 +28,9 @@ providers:
         # EMPAIA preprocesses slides with these EMPAIA tags (or ANY) with the app.
         triggers:
           - {tissue: PROSTATE, stain: H_AND_E}
-    # slide is a wsi without saying so; a pathologist draws the region as a polygon.
+    # slide is a wsi without saying so; a pathologist draws one or more polygons as the region.
     inputs:
-      region_of_interest: {type: polygon}
+      region_of_interest: {type: collection, items: polygon}
     outputs:
       heatmap: {type: continuous_pixelmap}
     # The AigoPath case browser's display settings (xOpat shader and its params).

@@ -508,7 +508,7 @@ the region-of-interest class.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: collection, items: polygon}}}`
 - **EAD input type:** `collection`
-- **Used in:** no catalog file yet
+- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
 - **Code:** [`src/components/providers/empaia/converters/collection.py`](../../src/components/providers/empaia/converters/collection.py)
 
 | Option | Type | Default | Description |
@@ -525,7 +525,7 @@ annotation's ID.
 - **Usable in:** EMPAIA provider settings `inputs:`
 - **Example:** `{inputs: {<name>: {type: polygon}}}`
 - **EAD input type:** `polygon`
-- **Used in:** [`prostate-heatmap`](pipelines.md#prostate-heatmap)
+- **Used in:** no catalog file yet
 - **Code:** [`src/components/providers/empaia/converters/polygon.py`](../../src/components/providers/empaia/converters/polygon.py)
 
 ### `rectangle` (converter)
