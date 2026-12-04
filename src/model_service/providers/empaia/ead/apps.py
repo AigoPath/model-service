@@ -11,13 +11,14 @@ image is `http::<target>/pipelines/<id>`, which JES hands to model-service.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from jsonschema import Draft7Validator
+from jsonschema import Draft7Validator, ValidationError
 
 from components import EmpaiaInput, EmpaiaOutput
 from model_service.providers.empaia.ead.viewer import VIEWER_SCHEMA, viewer_config
@@ -32,7 +33,7 @@ from model_service.providers.empaia.tags import ANY, STAINS, TISSUES
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
     from model_service.catalog import Catalog
     from model_service.catalog.pipelines import Pipeline
@@ -43,6 +44,8 @@ _EAD_SCHEMA = Draft7Validator(
     json.loads(Path(__file__).with_name("ead-v3.schema.json").read_text())
 )
 NAMESPACE_PREFIX = "org.empaia.rationai."
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +159,7 @@ class PipelineApp:
         }
 
 
-def pipeline_apps(catalog: Catalog) -> list[PipelineApp]:
+def pipeline_apps(catalog: Catalog) -> tuple[PipelineApp, ...]:
     """The app of every deployed pipeline with `providers.empaia`.
 
     Args:
@@ -169,11 +172,50 @@ def pipeline_apps(catalog: Catalog) -> list[PipelineApp]:
         jsonschema.ValidationError: If a generated EAD fails the EAD v3 schema,
             or a viewer configuration the case browser's schema.
     """
-    return [
+    return tuple(
         pipeline_app(pipeline)
         for _, pipeline in sorted(catalog.pipelines.items())
         if pipeline.offer(EMPAIA) is not None
-    ]
+    )
+
+
+class CatalogApps:
+    """The apps of the catalog in use, built again when a reload replaces it."""
+
+    def __init__(self, catalog: Callable[[], Catalog]) -> None:
+        """Build the apps of the catalog in use now.
+
+        Args:
+            catalog: Gives the catalog in use; a reload gives a new one.
+
+        Raises:
+            jsonschema.ValidationError: If a generated EAD fails the EAD v3
+                schema, or a viewer configuration the case browser's schema.
+        """
+        self._catalog = catalog
+        self._seen = catalog()
+        self._apps = pipeline_apps(self._seen)
+
+    def current(self) -> tuple[PipelineApp, ...]:
+        """The apps of the catalog in use.
+
+        A reloaded catalog whose apps don't validate keeps the previous apps,
+        and the error is logged once.
+
+        Returns:
+            One app per pipeline with `providers.empaia`, by pipeline ID.
+        """
+        catalog = self._catalog()
+        if catalog is not self._seen:
+            self._seen = catalog
+            try:
+                self._apps = pipeline_apps(catalog)
+            except ValidationError as error:
+                logger.error(
+                    "EMPAIA apps of the reloaded catalog are invalid, the previous ones stay: %s",
+                    error.message,
+                )
+        return self._apps
 
 
 def pipeline_app(pipeline: Pipeline) -> PipelineApp:

@@ -188,7 +188,9 @@ the values filled in.
 ## 5. Offer it in EMPAIA
 
 A `providers.empaia` section turns the pipeline into an EMPAIA app, which
-model-service registers when the control plane starts:
+model-service registers when the control plane starts, and again once the
+control plane has reloaded a changed catalog (kubelet's ConfigMap sync plus a
+few `CATALOG_RELOAD_SECONDS`):
 
 ```yaml
 providers:

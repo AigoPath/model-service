@@ -34,7 +34,10 @@ app = build_control_plane(
     contributions=[
         ControlPlaneContribution(shared_storage.adapter(settings.shared_storage_roots)),
         empaia.contribution(
-            lambda: mounted.resolved, EmpaiaSettings(), default_registry()
+            lambda: mounted.resolved,
+            EmpaiaSettings(),
+            default_registry(),
+            poll_seconds=settings.catalog_reload_seconds,
         ),
     ],
 )

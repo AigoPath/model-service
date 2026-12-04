@@ -179,7 +179,7 @@ empaia:
   # installation hands out short host names from another namespace.
   dnsSearches: []
   # The control plane registers an app, with its modes, for every deployed pipeline with
-  # `providers.empaia`, at startup, in this marketplace (the marketplace mock that
+  # `providers.empaia`, at startup and after each catalog change, in this marketplace (the marketplace mock that
   # EMPAIA test installations run), and deletes the apps it registered there
   # that no deployed pipeline has any more. Empty url: no registration.
   marketplace:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import tempfile
 import time
@@ -16,12 +17,14 @@ import jwt
 import pytest
 from pydantic import ValidationError as SettingsError
 
+from model_service.catalog import Catalog
 from model_service.composition.catalog import load_catalog
 from model_service.providers.empaia.credentials import (
     ClientCredentials,
     NoCredentials,
 )
 from model_service.providers.empaia.ead.apps import (
+    CatalogApps,
     PipelineApp,
     pipeline_app,
     pipeline_apps,
@@ -30,6 +33,7 @@ from model_service.providers.empaia.ead.viewer import VIEWER_SCHEMA
 from model_service.providers.empaia.ead.vocabulary import VIEWER_CONFIG_KEY, AppMode
 from model_service.providers.empaia.registration import (
     Marketplace,
+    register_as_apps_change,
     register_until_done,
 )
 from model_service.providers.empaia.section import EMPAIA
@@ -56,6 +60,11 @@ def prostate_app(environment: Path | None = None) -> PipelineApp:
 
 def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
     """The app of a small pipeline with this `providers.empaia` body."""
+    return pipeline_app(tmp_catalog(tmp_path, providers).pipelines["a1"])
+
+
+def tmp_catalog(tmp_path: Path, providers: str) -> Catalog:
+    """A catalog of one small pipeline, `a1`, with this `providers.empaia` body."""
     root = tmp_path / "catalog"
     write(root, "models/m1.yaml", model_file())
     write(
@@ -87,8 +96,7 @@ def tmp_app(tmp_path: Path, providers: str) -> PipelineApp:
         """.rstrip(" ")
         + "\n".join(f"            {line}" for line in providers.splitlines()),
     )
-    pipelines = load_catalog(root, registry=REGISTRY).pipelines
-    return pipeline_app(pipelines["a1"])
+    return load_catalog(root, registry=REGISTRY)
 
 
 @pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
@@ -462,6 +470,45 @@ class ReconcileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             (registered["app"]["id"], registered["app"]["ead"]), (app.app_id, app.ead)
         )
+
+    async def test_a_catalog_reload_registers_its_apps_and_retires_the_removed(
+        self,
+    ) -> None:
+        marketplace = FakeMarketplace(*FOREIGN_APPS)
+        deployed = load_catalog(CATALOG)
+        with tempfile.TemporaryDirectory() as tmp:
+            reloaded = tmp_catalog(Path(tmp), "modes: {standalone: {}}")
+        in_use = deployed
+        apps = CatalogApps(lambda: in_use)
+
+        async def expect_registered(catalog: Catalog) -> None:
+            expected = sorted(
+                [
+                    *(app.portal_app_id for app in pipeline_apps(catalog)),
+                    *(app["id"] for app in FOREIGN_APPS),
+                ]
+            )
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(5):
+                    while sorted(marketplace.apps) != expected:
+                        await asyncio.sleep(0)
+            self.assertEqual(sorted(marketplace.apps), expected)
+
+        following = asyncio.create_task(
+            register_as_apps_change(
+                marketplace.client(), apps.current, poll_seconds=0, retry_seconds=0
+            )
+        )
+        try:
+            await expect_registered(deployed)
+            # A reload swaps in a new catalog: the prostate pipeline gone, a1 added.
+            in_use = reloaded
+            await expect_registered(reloaded)
+        finally:
+            following.cancel()
+            await asyncio.gather(following, return_exceptions=True)
+        (prostate,) = pipeline_apps(deployed)
+        self.assertEqual(marketplace.deleted, [prostate.portal_app_id])
 
 
 class TriggerTests(unittest.IsolatedAsyncioTestCase):

@@ -16,7 +16,7 @@ steps:
   - {model: prostate-classifier-1}
   - {use: stitch}
 output: heatmap
-# The prostate cancer app pathologists use; the control plane registers it at startup.
+# The prostate cancer app pathologists use; the control plane registers it.
 providers:
   empaia:
     name: Prostate cancer heatmap

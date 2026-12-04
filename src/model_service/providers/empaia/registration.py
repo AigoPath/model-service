@@ -1,4 +1,4 @@
-"""Make a marketplace's apps match the deployed pipelines when the control plane starts.
+"""Make a marketplace's apps match the deployed pipelines, at start and after each catalog reload.
 
 It posts to the routes of the marketplace mock EMPAIA test installations run
 (`/v1/custom-mock/portal-apps`, then the app's global configuration, such as
@@ -9,6 +9,11 @@ Service configured, the apps' preprocessing triggers follow (triggers.py).
 Last, it deletes the apps it owns that no deployed pipeline has any more, such
 as one whose pipeline was renamed: those with a `NAMESPACE_PREFIX` namespace
 and an image on this deployment's JES target.
+
+Each control-plane replica registers on its own after it reloads the catalog.
+For the moments between two replicas' reloads, one still on the old catalog
+may retire a new app or its triggers; the replica that reloads last restores
+them.
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ from model_service.providers.empaia.ead.apps import NAMESPACE_PREFIX
 
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from model_service.providers.empaia.credentials import OutgoingCredentials
     from model_service.providers.empaia.ead.apps import PipelineApp
@@ -216,6 +221,39 @@ async def register_until_done(
                 _reason(error),
             )
         await asyncio.sleep(retry_seconds)
+
+
+async def register_as_apps_change(
+    marketplace: Marketplace,
+    apps: Callable[[], Sequence[PipelineApp]],
+    triggers: PreprocessingTriggers | None = None,
+    *,
+    poll_seconds: float,
+    retry_seconds: float = RETRY_SECONDS,
+) -> None:
+    """Register the apps, and again each time they change, until cancelled.
+
+    One registration runs at a time: apps that change while it retries are
+    registered after it succeeds, so an older registration never retires
+    newer apps in this process.
+
+    Args:
+        marketplace: The marketplace to register in.
+        apps: Gives the apps that should be registered now.
+        triggers: The preprocessing triggers to align with the apps; None
+            leaves triggers alone.
+        poll_seconds: Seconds between looks at the apps.
+        retry_seconds: The wait between attempts.
+    """
+    registered: Sequence[PipelineApp] | None = None
+    while True:
+        latest = apps()
+        if latest != registered:
+            await register_until_done(
+                marketplace, latest, triggers, retry_seconds=retry_seconds
+            )
+            registered = latest
+        await asyncio.sleep(poll_seconds)
 
 
 def _reason(error: Exception) -> str:

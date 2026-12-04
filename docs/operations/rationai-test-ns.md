@@ -36,7 +36,8 @@ Release `model-service`, values `deploy/helm/environments/rationai-test/values.y
   shared-storage root) and scratch `model-service-full-wsi-scratch` at
   `/mnt/scratch`, which is also the EMPAIA workspace.
 - App API: only `http://test-jobs-app-api:10009`.
-- Marketplace registration (`empaia.marketplace`): at start the control plane
+- Marketplace registration (`empaia.marketplace`): at start, and after each
+  catalog reload that changes the apps, the control plane
   registers the prostate app in the instance's marketplace mock and its
   preprocessing trigger in the MDS, with the instance's `mds-secret` client.
 

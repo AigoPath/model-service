@@ -15,12 +15,12 @@ from model_service.providers.empaia.credentials import (
     ClientCredentials,
     NoCredentials,
 )
-from model_service.providers.empaia.ead.apps import pipeline_apps
+from model_service.providers.empaia.ead.apps import CatalogApps
 from model_service.providers.empaia.jobs.adapter import EmpaiaProviderAdapter
 from model_service.providers.empaia.jobs.routes import create_router
 from model_service.providers.empaia.registration import (
     Marketplace,
-    register_until_done,
+    register_as_apps_change,
 )
 from model_service.providers.empaia.triggers import PreprocessingTriggers
 
@@ -35,40 +35,49 @@ if TYPE_CHECKING:
 
 
 def contribution(
-    catalog: Callable[[], Catalog], settings: EmpaiaSettings, registry: Registry
+    catalog: Callable[[], Catalog],
+    settings: EmpaiaSettings,
+    registry: Registry,
+    *,
+    poll_seconds: float,
 ) -> ControlPlaneContribution:
     """Contribute the EMPAIA scheduler adapter, JES routes and app registration.
 
-    Apps come from the deployed pipelines with `providers.empaia`, as the
-    catalog is when the control plane starts; admission reads the catalog in use.
-    Registration runs in the background, and only when a marketplace is
-    configured, so the control plane serves while the marketplace is down; it
-    aligns the preprocessing triggers too when a Medical Data Service is
-    configured, then deletes the apps it owns that no pipeline has.
+    Apps come from the deployed pipelines with `providers.empaia`, and are
+    registered again whenever a catalog reload changes them; admission reads
+    the catalog in use. Registration runs in the background, and only when a
+    marketplace is configured, so the control plane serves while the
+    marketplace is down; it aligns the preprocessing triggers too when a
+    Medical Data Service is configured, then deletes the apps it owns that no
+    pipeline has.
 
     Args:
         catalog: Gives the deployed models and pipelines.
         settings: The `EMPAIA_*` settings.
         registry: The components that publish job outputs.
+        poll_seconds: Seconds between looks at the catalog for changed apps.
 
     Returns:
         the control plane contribution.
 
     Raises:
-        jsonschema.ValidationError: If a generated EAD fails the EAD v3 schema.
+        jsonschema.ValidationError: If a generated EAD of the catalog in use
+            fails the EAD v3 schema.
     """
-    apps = pipeline_apps(catalog())
+    apps = CatalogApps(catalog)
     credentials = _credentials(settings)
     marketplace = _marketplace(settings, credentials)
     triggers = _triggers(settings, credentials)
 
     async def register() -> None:
-        """Register the apps until done, when a marketplace is configured.
+        """Keep the apps registered, when a marketplace is configured.
 
         It runs with no apps too, so removed apps and their triggers go.
         """
         if marketplace is not None:
-            await register_until_done(marketplace, apps, triggers)
+            await register_as_apps_change(
+                marketplace, apps.current, triggers, poll_seconds=poll_seconds
+            )
 
     return ControlPlaneContribution(
         adapter=EmpaiaProviderAdapter(

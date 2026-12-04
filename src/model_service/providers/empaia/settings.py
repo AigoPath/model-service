@@ -46,7 +46,7 @@ class EmpaiaSettings(BaseSettings):
         slide_root: Where the installation's slide volume is mounted; slides
             are linked only from inside it. None offers no direct access.
         app_service_timeout_seconds: Timeout of App Service calls.
-        marketplace_url: Marketplace to register apps in at startup; None
+        marketplace_url: Marketplace to register apps in; None
             for no registration.
         organization_id: The organization that owns the apps.
         jes_target: model-service's name in JES's HTTP targets.
