@@ -36,8 +36,9 @@ Release `model-service`, values `deploy/helm/environments/rationai-test/values.y
   shared-storage root) and scratch `model-service-full-wsi-scratch` at
   `/mnt/scratch`, which is also the EMPAIA workspace.
 - App API: only `http://test-jobs-app-api:10009`.
-- No marketplace registration: the instance's marketplace needs credentials
-  model-service doesn't have yet.
+- Marketplace registration (`empaia.marketplace`): at start the control plane
+  registers the prostate app in the instance's marketplace mock and its
+  preprocessing trigger in the MDS, with the instance's `mds-secret` client.
 
 The chart creates everything the release needs: PostgreSQL and its claim
 (`model-service-postgres`, `model-service-postgres-data`), the TensorRT and
