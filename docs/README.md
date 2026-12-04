@@ -40,6 +40,7 @@ are stale.
 | Read | For |
 | --- | --- |
 | [Pre-merge validation, 2026-12-03](operations/pre-merge-validation-2026-12-03.md) | Revisions 34 to 37: synchronous `/run` answers, scheduled runs per model, golden references and timings before the merge |
+| [Final round, 2026-12-04](operations/final-round-2026-12-04.md) | Revisions 39 to 41: live checks after the last review round, the fresh-database migration fix, the shared-storage provider |
 | [Capacity waits, 2026-12-02](operations/capacity-waits-2026-12-02.md) | Revision 29: a runner or model not ready in time requeues the job without spending an attempt |
 | [Split, map and gather pipelines, 2026-11-29](operations/split-gather-masks-2026-11-29.md) | Local validation of the pipeline rewrite and mask transforms; the live check is pending |
 | [rationai-infra-test-ns deployment](operations/rationai-test-ns.md) | The test deployment beside the EMPAIA test instance: images, upgrades, the GPU and quota rules |
