@@ -57,9 +57,10 @@ class MyComponent(ItemTransform):
             The item with its band narrowed to <where it stays valid>.
         """
         size = self.options.size
-        # One valid cell spanning the top-left corner of level 0; windows outside
-        # a raster do not pass, so the band keeps only that corner.
+        # The top-left corner of level 0, one cell per level pixel: a tile
+        # passes where its window overlaps valid cells, so keep cells no larger
+        # than a tile. Windows outside a raster do not pass.
         corner = replace(run.level_placement(0), width=size, height=size)
         return items.with_validity(
-            items.validity.narrow_raster(np.ones((1, 1), dtype=bool), corner)
+            items.validity.narrow_raster(np.ones((size, size), dtype=bool), corner)
         )

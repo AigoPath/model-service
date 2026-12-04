@@ -148,9 +148,10 @@ def post_run(
     """
     while True:
         response = client.post(f"/v1/pipelines/{pipeline}/run", json=body)
+        if response.status_code != 429:
+            return response
         wait = float(response.headers.get("Retry-After", 10))
-        late = datetime.now(UTC) + timedelta(seconds=wait) >= deadline
-        if response.status_code != 429 or late:
+        if datetime.now(UTC) + timedelta(seconds=wait) >= deadline:
             return response
         time.sleep(wait)
 
