@@ -8,10 +8,15 @@ from datetime import UTC, datetime, timedelta
 
 from model_service.contracts.invocation import InputAccessContext, Invocation
 from model_service.contracts.result import RunResult
-from model_service.contracts.scheduling import ExecutionStatus, SubmissionIdentity
+from model_service.contracts.scheduling import (
+    ExecutionError,
+    ExecutionStatus,
+    SubmissionIdentity,
+)
 from model_service.control_plane.scheduler.internal_state import (
     Admission,
     ExecutionRecord,
+    ProviderFinishFailed,
     RetryPolicy,
     WorkKind,
 )
@@ -85,3 +90,35 @@ class TransitionTests(unittest.TestCase):
 
         self.assertIs(ended.status, ExecutionStatus.CANCELLED)
         self.assertIsNone(ended.work_kind)
+
+    def test_a_report_out_of_attempts_is_dropped_and_the_outcome_kept(self) -> None:
+        cancelled = TRANSITIONS.admission.cancel(publishing(), NOW)
+        abandoned = replace(cancelled, finish_attempts=3, fencing_token="token")
+
+        ended = TRANSITIONS.expiry.recover_expired(abandoned, NOW)
+
+        self.assertIs(ended.status, ExecutionStatus.CANCELLED)
+        self.assertIsNone(ended.work_kind)
+
+    def test_a_retried_publication_starts_without_a_mark(self) -> None:
+        marked = replace(publishing(), finish_attempts=1, finish_mutation_started=True)
+        failure = ProviderFinishFailed(
+            ExecutionError(code="provider_busy", message="busy"), retryable=True
+        )
+
+        retried = TRANSITIONS.outcomes.settle(marked, failure, NOW)
+
+        self.assertIs(retried.work_kind, WorkKind.PROVIDER_FINISH)
+        self.assertFalse(retried.finish_mutation_started)
+
+    def test_a_marked_publication_past_its_deadline_has_an_unknown_outcome(
+        self,
+    ) -> None:
+        marked = replace(publishing(), finish_mutation_started=True)
+
+        ended = TRANSITIONS.expiry.deadline(marked, NOW)
+
+        assert ended.error is not None
+        self.assertEqual(
+            ended.error.code, ExecutionErrorCode.PROVIDER_FINISH_OUTCOME_UNKNOWN
+        )
