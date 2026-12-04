@@ -1,5 +1,5 @@
 {{- $imageTag := required "controlPlane.image.tag is required" .Values.controlPlane.image.tag }}
-{{- /* Standalone runs deliver their outputs there; without it no run can finish. */}}
+{{- /* Shared-storage runs deliver their outputs there; without it no run can finish. */}}
 {{- $sharedClaim := required "controlPlane.sharedStorage.existingClaim is required" .Values.controlPlane.sharedStorage.existingClaim }}
 {{- $empaia := .Values.empaia.apiUrls }}
 {{- $workspaceClaim := "" }}

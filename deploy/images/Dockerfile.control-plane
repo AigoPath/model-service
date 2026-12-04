@@ -27,7 +27,7 @@ LABEL org.opencontainers.image.revision=${SOURCE_REVISION}
 COPY src/components components
 COPY src/model_service model_service
 # Smoke-import the control plane's entry points.
-RUN python -c "import model_service.control_plane.app_factory, model_service.providers.empaia.control_plane, model_service.providers.standalone.control_plane; from model_service.registry import default_registry; default_registry()"
+RUN python -c "import model_service.control_plane.app_factory, model_service.providers.empaia.control_plane, model_service.providers.shared_storage.control_plane; from model_service.registry import default_registry; default_registry()"
 
 RUN groupadd --gid 10001 control-plane \
     && useradd --uid 10001 --gid control-plane --no-create-home \

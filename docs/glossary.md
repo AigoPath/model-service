@@ -263,7 +263,7 @@ the common scheduled-execution model.
 **Shared-storage provider**:
 The provider used by RationAI SDK callers that exchange inputs and artifacts
 through shared storage without an external job lifecycle.
-_Avoid_: Direct provider, filesystem mode
+_Avoid_: Direct provider, filesystem mode, standalone provider
 Not EMPAIA's standalone mode, a job a user starts by hand, whose standalone
 parameters are the pipeline parameters the user fills in per job.
 

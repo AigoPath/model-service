@@ -110,7 +110,7 @@ src/model_service/        the plumbing
   pipeline_runner/        the Ray Serve app that runs every pipeline
   formats/                data formats a pipeline's output is written in and readers open
   control_plane/          the control plane: public routes, catalog, the durable scheduler in control_plane/scheduler/
-  providers/              where runs read input and publish output: standalone, empaia/
+  providers/              where runs read input and publish output: shared_storage/, empaia/
   slides/                 slide reading and tissue detection for tiling
   contracts/              data shapes processes hand each other
   reference/              what tools/generate.py writes
