@@ -34,6 +34,10 @@ RUN groupadd --gid 10001 control-plane \
         --home-dir /nonexistent --shell /usr/sbin/nologin control-plane
 
 USER 10001:10001
+# getpass (Yoyo's migration log) reads USER before /etc/passwd: the chart may run
+# the process as pixelmapd's UID 1000, which has no passwd entry here, and a
+# fresh database would then keep its tables but never record the migration.
+ENV USER=control-plane
 EXPOSE 8080
 
 CMD ["uvicorn", "model_service.composition.control_plane:app", "--host", "0.0.0.0", "--port", "8080", "--log-config", "/app/model_service/control_plane/log-config.json"]
