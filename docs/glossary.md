@@ -174,7 +174,7 @@ _Avoid_: Setting, per-run option, builder configuration
 **Provider settings**:
 How a pipeline is offered beyond the public API, under its file's
 `providers:` key. A pipeline with `providers.empaia` is one EMPAIA app; the
-standalone provider needs no settings and is always available.
+shared-storage provider needs no settings and is always available.
 _Avoid_: Exposure, registration, publishing (for the app itself)
 
 **Run**:
@@ -207,7 +207,7 @@ _Avoid_: Batch request, job submission
 
 **Submission identity**:
 The provider-scoped identity used to recognize repeated schedule requests.
-Standalone schedule requests name it with the `Idempotency-Key` header, a UUID;
+Shared-storage schedule requests name it with the `Idempotency-Key` header, a UUID;
 EMPAIA schedule requests use the EMPAIA job identity.
 
 **Scheduled execution**:
@@ -253,14 +253,14 @@ while scheduled executions run.
 
 **Provider**:
 The integration context that supplies a run's inputs and consumes its result
-or terminal state. The current providers are standalone shared storage and
+or terminal state. The current providers are shared storage and
 EMPAIA.
 
 **Provider adapter**:
 The translation between provider-specific scheduling and finish behavior and
 the common scheduled-execution model.
 
-**Standalone provider**:
+**Shared-storage provider**:
 The provider used by RationAI SDK callers that exchange inputs and artifacts
 through shared storage without an external job lifecycle.
 _Avoid_: Direct provider, filesystem mode
@@ -304,7 +304,7 @@ The provider-neutral view through which a run reads its named inputs.
 Provider transport details do not change the pipeline.
 
 **Shared-storage path**:
-A path that both a standalone caller and the pipeline runner resolve to the
+A path that both a shared-storage caller and the pipeline runner resolve to the
 same file on shared storage.
 _Avoid_: Local path
 

@@ -21,8 +21,8 @@ from model_service.control_plane.app_factory import create_app
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.running_work import ActiveWorkRegistry
 from model_service.control_plane.scheduler.worker import ExecutionWorker
-from model_service.providers.standalone.adapter import StandaloneProviderAdapter
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
+from model_service.providers.shared_storage.adapter import SharedStorageProviderAdapter
 from tests.support.log_capture import capture_logs
 from tests.support.memory_repository import (
     FakeDispatch,
@@ -53,7 +53,7 @@ class RequestIdTests(unittest.IsolatedAsyncioTestCase):
             repository=InMemoryExecutionRepository(),
             dispatch=FakeDispatch({}),
             providers={
-                "standalone": StandaloneProviderAdapter(
+                "shared_storage": SharedStorageProviderAdapter(
                     SharedStorageAccessFactory([Path("/data")])
                 )
             },
@@ -122,7 +122,7 @@ class ExecutionIdTests(unittest.IsolatedAsyncioTestCase):
             (root / "slide.tiff").touch()
             repository = InMemoryExecutionRepository()
             providers = {
-                "standalone": StandaloneProviderAdapter(
+                "shared_storage": SharedStorageProviderAdapter(
                     SharedStorageAccessFactory([root])
                 )
             }

@@ -23,7 +23,7 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.pipeline_runner.logs import configure_replica_logging
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from model_service.providers.standalone.runner import input_access
+from model_service.providers.shared_storage.runner import input_access
 from tests.components.helpers import FakeHandle, brightness, fake_slide
 from tests.support.log_capture import capture_logs
 from tests.support.pipeline_catalog import REGISTRY, model_file, write

@@ -178,7 +178,7 @@ class ProcessBoundaryTests(unittest.TestCase):
     def test_the_control_plane_loads_no_ray_and_no_replica_code(self) -> None:
         modules = loaded_modules(
             "model_service.control_plane.app_factory, "
-            "model_service.providers.standalone.control_plane, "
+            "model_service.providers.shared_storage.control_plane, "
             "model_service.providers.empaia.control_plane"
         )
 

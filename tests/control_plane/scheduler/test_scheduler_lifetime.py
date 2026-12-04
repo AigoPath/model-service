@@ -17,7 +17,7 @@ from model_service.control_plane.scheduler.internal_state import (
 from tests.support.memory_repository import FakeDispatch, InMemoryExecutionRepository
 from tests.support.scheduling import (
     MutableClock,
-    StandaloneProvider,
+    StubSharedStorageProvider,
     resolve_test_pipeline,
 )
 
@@ -38,7 +38,7 @@ class SchedulerLifetimeTests(unittest.IsolatedAsyncioTestCase):
             clock=self.clock,
             processing_policy=RetryPolicy(2, timedelta(0), timedelta(0)),
         )
-        self.provider = StandaloneProvider()
+        self.provider = StubSharedStorageProvider()
 
     def scheduler(
         self, dispatch: Handler | None = None, **settings: Any
@@ -66,11 +66,11 @@ class SchedulerLifetimeTests(unittest.IsolatedAsyncioTestCase):
     async def schedule(
         self, scheduler: ExecutionScheduler, key: str = "request-1"
     ) -> ScheduleResult:
-        """Submit minimal standalone fixture work under the selected replay key."""
+        """Submit minimal shared-storage fixture work under the selected replay key."""
         return await scheduler.schedule(
             PipelineScheduleRequest(
                 pipeline_id="a1",
-                provider="standalone",
+                provider="shared_storage",
                 body={},
                 idempotency_key=key,
             )
@@ -181,7 +181,7 @@ class SchedulerLifetimeTests(unittest.IsolatedAsyncioTestCase):
             queued = await scheduler.schedule(
                 PipelineScheduleRequest(
                     pipeline_id="a1",
-                    provider="standalone",
+                    provider="shared_storage",
                     body={},
                     idempotency_key="queued-deadline",
                     requested_timeout_seconds=1,

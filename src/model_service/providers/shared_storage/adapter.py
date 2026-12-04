@@ -1,4 +1,4 @@
-"""Standalone provider, control-plane side: admission and finish of shared-storage jobs.
+"""Shared-storage provider, control-plane side: admission and finish of shared-storage jobs.
 
 The caller's idempotency key identifies a submission. Scheduled attempts write
 below `.attempts/<execution>/` in the shared-storage root; finish moves the
@@ -31,7 +31,7 @@ from model_service.contracts.invocation import (
 from model_service.contracts.provider import ProviderAdapter
 from model_service.contracts.result import RunResult, SharedArtifact
 from model_service.contracts.scheduling import (
-    STANDALONE,
+    SHARED_STORAGE_PROVIDER,
     InvalidScheduleRequestError,
     PipelineScheduleRequest,
     PreparedInvocation,
@@ -40,11 +40,11 @@ from model_service.contracts.scheduling import (
     SubmissionIdentity,
 )
 from model_service.directories import make_shared_directory, remove_directory
-from model_service.providers.standalone.shared_storage import (
+from model_service.providers.shared_storage.access import (
     ATTEMPTS_DIR,
     SharedStorageAccess,
     SharedStorageAccessFactory,
-    StandaloneContext,
+    SharedStorageContext,
 )
 
 
@@ -58,10 +58,10 @@ if TYPE_CHECKING:
     )
 
 
-class StandaloneProviderAdapter(ProviderAdapter):
+class SharedStorageProviderAdapter(ProviderAdapter):
     """Scheduler adapter for runs whose inputs and outputs are on shared storage."""
 
-    name = STANDALONE
+    name = SHARED_STORAGE_PROVIDER
 
     def __init__(self, shared_storage: SharedStorageAccessFactory) -> None:
         """Keep the shared-storage access that checks requested roots.
@@ -89,9 +89,7 @@ class StandaloneProviderAdapter(ProviderAdapter):
                 request holds values JSON cannot encode.
         """
         if not request.idempotency_key:
-            raise InvalidScheduleRequestError(
-                "standalone scheduling requires an idempotency key"
-            )
+            raise InvalidScheduleRequestError("scheduling requires an idempotency key")
         try:
             canonical = json.dumps(
                 {
@@ -105,7 +103,7 @@ class StandaloneProviderAdapter(ProviderAdapter):
             ).encode()
         except (TypeError, ValueError) as error:
             raise InvalidScheduleRequestError(
-                "standalone schedule request must contain JSON-compatible values"
+                "schedule request must contain JSON-compatible values"
             ) from error
         return SubmissionIdentity(
             provider=self.name,
@@ -144,7 +142,9 @@ class StandaloneProviderAdapter(ProviderAdapter):
         invocation = body.invocation(deadline_at)
         try:
             if invocation.input_access.kind != SHARED_STORAGE:
-                raise InvalidInvocation("standalone scheduling requires shared storage")
+                raise InvalidInvocation(
+                    "scheduling requires shared_storage input access"
+                )
             access = await self._shared_storage.create(invocation, ExecutionContext())
             inputs = {
                 access.input_path(name)
@@ -164,7 +164,7 @@ class StandaloneProviderAdapter(ProviderAdapter):
             raise InvalidScheduleRequestError(str(error)) from error
         return PreparedInvocation(
             invocation=invocation,
-            protected_context=StandaloneContext(
+            protected_context=SharedStorageContext(
                 root=str(root), attempts=uuid4().hex
             ).model_dump(),
         )
@@ -192,7 +192,7 @@ class StandaloneProviderAdapter(ProviderAdapter):
             ProviderFinishFailureError: An artifact could not be moved; retryable.
         """
         del before_mutation
-        stored = StandaloneContext.model_validate(protected_context)
+        stored = SharedStorageContext.model_validate(protected_context)
         root = stored.root
         attempts = Path(root, ATTEMPTS_DIR, stored.attempts)
         result = None

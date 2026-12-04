@@ -16,7 +16,7 @@ One subpackage per process, plus what they share:
   they name; every process loads them. The value types and their data formats
   are `components.value_types`.
 - slides/: the team's slide reading and tissue detection, for the pipeline's tiling and mask transforms.
-- providers/: where inputs come from and results go (standalone, EMPAIA);
+- providers/: where inputs come from and results go (shared storage, EMPAIA);
   each adds to the control plane and to the pipeline runner.
 - composition/: the composition roots, what uvicorn and Serve import; the
   only modules that wire the providers into the processes.

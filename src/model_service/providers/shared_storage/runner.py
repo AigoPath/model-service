@@ -1,11 +1,11 @@
-"""What the standalone provider gives the pipeline runner: shared-storage access below the allowed roots."""
+"""What the shared-storage provider gives the pipeline runner: shared-storage access below the allowed roots."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from model_service.contracts.invocation import SHARED_STORAGE
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
 
 
 if TYPE_CHECKING:

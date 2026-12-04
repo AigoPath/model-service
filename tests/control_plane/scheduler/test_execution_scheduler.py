@@ -42,12 +42,12 @@ from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
 from model_service.control_plane.scheduler.worker import ExecutionWorker
-from model_service.providers.standalone.adapter import StandaloneProviderAdapter
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
+from model_service.providers.shared_storage.adapter import SharedStorageProviderAdapter
 from tests.support.memory_repository import FakeDispatch, InMemoryExecutionRepository
 from tests.support.scheduling import (
     MutableClock,
-    StandaloneProvider,
+    StubSharedStorageProvider,
     resolve_test_pipeline,
 )
 
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
     )
 
 
-class RecordingProvider(StandaloneProvider):
+class RecordingProvider(StubSharedStorageProvider):
     """Record provider outcomes and inject finish failures independently of workflow computation."""
 
     def __init__(
@@ -128,7 +128,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
             ) -> RenewDirective:
                 raise ExecutionRepositoryUnavailableError("renewal unavailable")
 
-        class BlockingProvider(StandaloneProvider):
+        class BlockingProvider(StubSharedStorageProvider):
             async def finish(
                 self,
                 _protected_context: dict[str, JsonValue],
@@ -182,7 +182,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
 
         scheduler, worker = self._scheduler_and_worker(
             StalledRenewalRepository(),
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             FakeDispatch({"a1": dispatch}),
             lease_duration=timedelta(milliseconds=30),
         )
@@ -214,7 +214,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         repository = FlakyRenewalRepository()
         scheduler, worker = self._scheduler_and_worker(
             repository,
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             FakeDispatch({"a1": dispatch}),
             lease_duration=timedelta(milliseconds=90),
         )
@@ -270,7 +270,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         )
         scheduler, worker = self._scheduler_and_worker(
             repository,
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             FakeDispatch({"a1": dispatch}),
             clock=clock,
             lease_duration=timedelta(milliseconds=30),
@@ -328,7 +328,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         fake = FakeDispatch({"a1": dispatch, "a2": dispatch})
         scheduler, worker = self._scheduler_and_worker(
             InMemoryExecutionRepository(),
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             fake,
             max_concurrent=2,
         )
@@ -349,14 +349,14 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
     async def test_admission_rejects_an_pipeline_that_is_not_deployed(self) -> None:
         repository = InMemoryExecutionRepository()
         scheduler, _ = self._scheduler_and_worker(
-            repository, StandaloneProvider(), FakeDispatch({})
+            repository, StubSharedStorageProvider(), FakeDispatch({})
         )
 
         with self.assertRaises(UnknownPipelineError):
             await scheduler.schedule(self._request(pipeline_id="missing"))
         self.assertIsNone(
             await repository.find_submission(
-                SubmissionIdentity("standalone", "request-1", "same-request")
+                SubmissionIdentity("shared_storage", "request-1", "same-request")
             )
         )
 
@@ -576,7 +576,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         repository = FlakySettlementRepository(failures=2, clock=lambda: now)
         scheduler, worker = self._scheduler_and_worker(
             repository,
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             FakeDispatch({"a1": lambda _invocation, _context: RunResult(outputs={})}),
             clock=lambda: now,
         )
@@ -619,7 +619,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         )
         scheduler, worker = self._scheduler_and_worker(
             repository,
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             FakeDispatch({"a1": dispatch}),
             clock=clock,
         )
@@ -659,7 +659,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         )
         scheduler, worker = self._scheduler_and_worker(
             repository,
-            StandaloneProvider(),
+            StubSharedStorageProvider(),
             FakeDispatch({"a1": dispatch}),
             clock=clock,
         )
@@ -693,7 +693,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
             raise AssertionError("unreachable")
 
         repository = InMemoryExecutionRepository(clock=clock)
-        provider = StandaloneProvider()
+        provider = StubSharedStorageProvider()
         scheduler = ExecutionScheduler(
             repository=repository,
             dispatch=FakeDispatch({"a1": dispatch}),
@@ -708,7 +708,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         admitted = await scheduler.schedule(
             PipelineScheduleRequest(
                 pipeline_id="a1",
-                provider="standalone",
+                provider="shared_storage",
                 body={},
                 idempotency_key="request-1",
             )
@@ -741,7 +741,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
             return result
 
         repository = InMemoryExecutionRepository()
-        provider = StandaloneProvider()
+        provider = StubSharedStorageProvider()
         dispatch_adapter = FakeDispatch({"a1": dispatch})
         scheduler, first_worker = self._scheduler_and_worker(
             repository,
@@ -764,7 +764,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.12)
         self.assertFalse(await replacement_worker.run_once())
         live = await repository.find_submission(
-            SubmissionIdentity("standalone", "request-1", "same-request")
+            SubmissionIdentity("shared_storage", "request-1", "same-request")
         )
         assert live is not None
         self.assertEqual(live.lease_owner, "worker-1")
@@ -779,13 +779,13 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "slide.svs").touch()
-            provider = StandaloneProviderAdapter(SharedStorageAccessFactory([root]))
+            provider = SharedStorageProviderAdapter(SharedStorageAccessFactory([root]))
             scheduler, _ = self._scheduler_and_worker(
                 InMemoryExecutionRepository(), provider, FakeDispatch({})
             )
             request = PipelineScheduleRequest(
                 pipeline_id="a1",
-                provider="standalone",
+                provider="shared_storage",
                 body={
                     "inputs": {"slide": {"kind": "shared_path", "path": "slide.svs"}},
                     "input_access": {
@@ -813,7 +813,7 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
     ) -> PipelineScheduleRequest:
         return PipelineScheduleRequest(
             pipeline_id=pipeline_id,
-            provider="standalone",
+            provider="shared_storage",
             body={},
             idempotency_key=key,
         )

@@ -41,7 +41,7 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import SharedArtifact
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from model_service.providers.standalone.runner import input_access
+from model_service.providers.shared_storage.runner import input_access
 from tests.components.helpers import handles_for, mask_file, positional_slide
 from tests.support.paths import CATALOG, REPO
 

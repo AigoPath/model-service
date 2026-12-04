@@ -35,8 +35,8 @@ if TYPE_CHECKING:
 ATTEMPTS_DIR = ".attempts"
 
 
-class StandaloneContext(BaseModel):
-    """What a standalone execution stores as its protected context.
+class SharedStorageContext(BaseModel):
+    """What a shared-storage execution stores as its protected context.
 
     Attributes:
         root: The caller's shared-storage root.
@@ -234,7 +234,7 @@ class SharedStorageAccessFactory(InputAccessFactory):
         prefix = ""
         if attempt is not None:
             try:
-                stored = StandaloneContext.model_validate(
+                stored = SharedStorageContext.model_validate(
                     execution_context.protected_context
                 )
             except ValidationError as error:

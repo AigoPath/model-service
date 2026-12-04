@@ -3,7 +3,7 @@
 EMPAIA is a provider: it decides where a pipeline's inputs come from and
 where its outputs go. A pipeline becomes one EMPAIA app through its
 `providers.empaia` section; models, the pipeline runner and the scheduler
-are the same ones the standalone API uses. The key of `providers.empaia.outputs`
+are the same ones the shared-storage provider uses. The key of `providers.empaia.outputs`
 is the pipeline's `output:` name, and it picks its publisher by the value type
 the output writes.
 

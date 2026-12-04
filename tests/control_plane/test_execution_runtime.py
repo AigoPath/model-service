@@ -18,7 +18,7 @@ from model_service.control_plane.catalog_files import CatalogError
 from model_service.control_plane.catalog_mount import MountedCatalog
 from model_service.control_plane.scheduler.settings import SchedulerSettings
 from model_service.http.contribution import ControlPlaneContribution
-from model_service.providers.standalone.control_plane import adapter
+from model_service.providers.shared_storage.control_plane import adapter
 from tests.support.memory_repository import MemoryStorage
 from tests.support.model_documents import model_document
 
@@ -139,9 +139,9 @@ class ExecutionRuntimeTests(RuntimeTestCase):
         with self.assertRaises(CatalogError):
             self.control_plane()
 
-    def test_the_control_plane_needs_the_standalone_provider(self) -> None:
+    def test_the_control_plane_needs_the_shared_storage_provider(self) -> None:
         settings = self.settings()
-        with self.assertRaisesRegex(ValueError, "standalone"):
+        with self.assertRaisesRegex(ValueError, "shared_storage"):
             build_control_plane(
                 settings,
                 storage=MemoryStorage(),

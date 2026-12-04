@@ -28,7 +28,7 @@ A one-off script (since removed; the `tissue_otsu` item transform now uses ratio
 
 The prepared local mask is `downloads/wsi/962ea217-0fd7-4ddd-a1a0-165c89056cef/tissue-mask-open-slide.tiff`. Its [preview](../../downloads/wsi/962ea217-0fd7-4ddd-a1a0-165c89056cef/tissue-mask-open-slide-preview.png) overlays the selected region on the same OpenSlide level. The mask is 697 by 1599 pixels, covers 2.87% of that canvas, contains only 0 and 255, and has SHA-256 `64cb47eec2737bd0441753f7646cead8f169146b90d9c5efc135c7db67dc0806`. OpenSlide 4.0.1 opens both the original WSI and generated mask; sample tissue and background reads returned 255 and 0 respectively.
 
-The full WSI package and mask were copied to `/mnt/validation/wsi/962ea217-0fd7-4ddd-a1a0-165c89056cef/` on the `model-service-validation-shared` PVC in `peknik-ns`. All 25 source-file checksums passed on that PVC, and the copied mask hash matches the local one. A standalone SDK request should use `InputAccess(kind="shared_storage", state={"root": "/mnt/validation"})`, with these relative inputs:
+The full WSI package and mask were copied to `/mnt/validation/wsi/962ea217-0fd7-4ddd-a1a0-165c89056cef/` on the `model-service-validation-shared` PVC in `peknik-ns`. All 25 source-file checksums passed on that PVC, and the copied mask hash matches the local one. An SDK request to the shared-storage provider should use `InputAccess(kind="shared_storage", state={"root": "/mnt/validation"})`, with these relative inputs:
 
 | Input | Path |
 | --- | --- |

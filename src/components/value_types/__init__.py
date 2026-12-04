@@ -5,7 +5,7 @@ light module per type declares a `VALUE_TYPE`, named after the module, with
 what goes with it: its data format (a versioned vendor media type, a
 dataclass of the contents, a writer and `read`) and the writer that stores
 one item of the type in that format. The module's
-docstring is the format's reference page. Publishers, the standalone provider
+docstring is the format's reference page. Publishers, the shared-storage provider
 and callers' notebooks read a file with the same module. A layout change bumps
 the format's version, and readers refuse versions they don't know.
 

@@ -147,7 +147,7 @@ where an earlier build of the rewrite wrote an `outputs` mapping, and the
 runner refuses a document that still has the mapping. Both changes ship
 together, so one drain covers them. Deploy it like this:
 
-1. Stop admission. Tell standalone callers to pause, and for EMPAIA stop
+1. Stop admission. Tell shared-storage callers to pause, and for EMPAIA stop
    routing jobs to model-service (the `JES_HTTP_TARGETS` entry, which needs
    authorization on a shared instance), or deploy in a window when none are
    submitted.

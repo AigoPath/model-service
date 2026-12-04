@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 type ProviderName = str
 
 # The provider of requests made through the public pipeline routes.
-STANDALONE: ProviderName = "standalone"
+SHARED_STORAGE_PROVIDER: ProviderName = "shared_storage"
 
 
 class ExecutionStatus(StrEnum):
@@ -54,7 +54,7 @@ TERMINAL_STATUSES = (
 
 @dataclass(frozen=True, slots=True)
 class PipelineScheduleRequest:
-    """A pipeline run; `body` is provider-specific, a `RunRequest` for standalone.
+    """A pipeline run; `body` is provider-specific, a `RunRequest` for the shared-storage provider.
 
     The provider prepares the invocation; its `parameters` are the
     caller's, which the scheduler resolves the pipeline with.

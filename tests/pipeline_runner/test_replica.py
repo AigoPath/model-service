@@ -35,8 +35,8 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.result import ModelRun, RunResult, SharedArtifact
 from model_service.pipeline_runner.replica import ModelNotReady, PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
-from model_service.providers.standalone.runner import input_access
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
+from model_service.providers.shared_storage.runner import input_access
 from tests.components.helpers import FakeHandle, fake_slide
 from tests.support.pipeline_catalog import model_file, resolve
 

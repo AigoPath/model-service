@@ -19,8 +19,8 @@ from model_service.control_plane.app_factory import create_app, pipeline_resolve
 from model_service.control_plane.scheduler.execution_scheduler import ExecutionScheduler
 from model_service.control_plane.scheduler.internal_state import RetryPolicy
 from model_service.control_plane.scheduler.protocols import RemoteFailureError
-from model_service.providers.standalone.adapter import StandaloneProviderAdapter
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
+from model_service.providers.shared_storage.adapter import SharedStorageProviderAdapter
 from tests.support.memory_repository import InMemoryExecutionRepository
 from tests.support.paths import CATALOG as CATALOG_DIR
 from tests.support.paths import RATIONAI_TEST
@@ -84,7 +84,7 @@ class Deployment:
             ),
             dispatch=runner,
             providers={
-                "standalone": StandaloneProviderAdapter(
+                "shared_storage": SharedStorageProviderAdapter(
                     SharedStorageAccessFactory([root])
                 )
             },

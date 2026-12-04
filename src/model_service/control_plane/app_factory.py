@@ -19,7 +19,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from model_service.catalog.pipelines import resolve_run
-from model_service.contracts.scheduling import STANDALONE, SchedulingUnavailableError
+from model_service.contracts.scheduling import (
+    SHARED_STORAGE_PROVIDER,
+    SchedulingUnavailableError,
+)
 from model_service.control_plane.catalog_mount import CatalogState, CatalogStatus
 from model_service.control_plane.health import (
     DeploymentHealth,
@@ -262,7 +265,9 @@ def create_app(
 
     app.include_router(models.create_router(catalog, access))
     app.include_router(
-        pipelines.create_router(catalog, pipeline_runner, scheduler, access, STANDALONE)
+        pipelines.create_router(
+            catalog, pipeline_runner, scheduler, access, SHARED_STORAGE_PROVIDER
+        )
     )
     for routes in provider_routes:
         app.include_router(routes(scheduler))
@@ -289,20 +294,20 @@ def build_control_plane(
         storage: Where executions live.
         client: The HTTP client to Ray Serve: pipeline runs and route health.
         mounted: The catalog in use, reloaded while the app serves.
-        contributions: What each provider adds; the standalone provider's
+        contributions: What each provider adds; the shared-storage provider's
             adapter serves the public pipeline routes.
 
     Returns:
         The FastAPI application served by Uvicorn.
 
     Raises:
-        ValueError: If no contribution is the standalone provider's, or the
+        ValueError: If no contribution is the shared-storage provider's, or the
             provider context key is not a valid base64 key.
     """
     adapters = {c.adapter.name: c.adapter for c in contributions}
-    if STANDALONE not in adapters:
+    if SHARED_STORAGE_PROVIDER not in adapters:
         raise ValueError(
-            f"the public pipeline routes need the {STANDALONE!r} provider's adapter"
+            f"the public pipeline routes need the {SHARED_STORAGE_PROVIDER!r} provider's adapter"
         )
 
     def catalog() -> Catalog:

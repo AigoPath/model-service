@@ -36,8 +36,8 @@ from model_service.control_plane.scheduler.store.storage import (
     ExecutionRepositoryUnavailableError,
 )
 from model_service.control_plane.synchronous_runs import SynchronousPipelineService
-from model_service.providers.standalone.adapter import StandaloneProviderAdapter
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
+from model_service.providers.shared_storage.adapter import SharedStorageProviderAdapter
 from tests.support.memory_repository import InMemoryExecutionRepository
 from tests.support.paths import CATALOG as CATALOG_DIR
 from tests.support.paths import RATIONAI_TEST
@@ -139,7 +139,7 @@ class ApiTestCase(unittest.IsolatedAsyncioTestCase):
             repository=repository,
             dispatch=dispatch,
             providers={
-                "standalone": StandaloneProviderAdapter(
+                "shared_storage": SharedStorageProviderAdapter(
                     SharedStorageAccessFactory([self.root])
                 )
             },
@@ -291,7 +291,9 @@ class ScheduleRouteTests(ApiTestCase):
             bad_timeout = await self.schedule(
                 client, {**body, "requested_timeout_seconds": 0}
             )
-            provider = await self.schedule(client, {**body, "provider": "standalone"})
+            provider = await self.schedule(
+                client, {**body, "provider": "shared_storage"}
+            )
 
         for response in (
             not_a_uuid,

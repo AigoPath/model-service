@@ -75,10 +75,10 @@ def resolve_test_pipeline(
     return resolve_run(scheduling_catalog(), pipeline_id, parameters)
 
 
-class StandaloneProvider(ProviderAdapter):
+class StubSharedStorageProvider(ProviderAdapter):
     """Prepare minimal scheduler invocations without shared-file checks so tests can isolate orchestration."""
 
-    name = "standalone"
+    name = "shared_storage"
 
     def identify(self, request: PipelineScheduleRequest) -> SubmissionIdentity:
         """Use the test replay key with a fixed fingerprint to isolate scheduler replay behavior."""
@@ -115,7 +115,7 @@ class StandaloneProvider(ProviderAdapter):
         *,
         before_mutation: BeforeMutation,
     ) -> None:
-        """Complete without external writes or mutation guarding for standalone orchestration tests."""
+        """Complete without external writes or mutation guarding for orchestration tests."""
         del protected_context, outcome, before_mutation
 
 

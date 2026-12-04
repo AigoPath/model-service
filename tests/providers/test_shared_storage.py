@@ -22,8 +22,8 @@ from model_service.contracts.scheduling import (
     ProviderFailure,
     ProviderSuccess,
 )
-from model_service.providers.standalone.adapter import StandaloneProviderAdapter
-from model_service.providers.standalone.shared_storage import SharedStorageAccessFactory
+from model_service.providers.shared_storage.access import SharedStorageAccessFactory
+from model_service.providers.shared_storage.adapter import SharedStorageProviderAdapter
 
 
 if TYPE_CHECKING:
@@ -203,7 +203,7 @@ class SharedStorageTests(unittest.IsolatedAsyncioTestCase):
             RunResult({"heatmap": SharedArtifact(str(await write("accepted")))}),
             "heatmap",
         )
-        finish = StandaloneProviderAdapter(self.adapter).finish
+        finish = SharedStorageProviderAdapter(self.adapter).finish
 
         async def noop() -> None:
             return None

@@ -24,7 +24,7 @@ flowchart LR
     end
     subgraph sg_prov["providers"]
       providers["providers<br/>provider · registry"]
-      standalone["providers.standalone"]
+      shared_storage["providers.shared_storage"]
       empaia["providers.empaia<br/>provider · registration"]
       jobs["empaia.jobs"]
       ead["empaia.ead"]
@@ -65,8 +65,8 @@ flowchart LR
   store --> scheduler & transitions & contracts
   transitions --> scheduler
 
-  providers --> standalone & empaia
-  standalone --> providers & scheduler & contracts
+  providers --> shared_storage & empaia
+  shared_storage --> providers & scheduler & contracts
   empaia --> providers & jobs & ead & app_service
   jobs --> providers & app_service & ead & scheduler & http & catalog & registry & base & formats & contracts
   ead --> empaia & catalog & base

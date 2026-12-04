@@ -56,7 +56,7 @@ class ExecutionRepositoryTests(unittest.IsolatedAsyncioTestCase):
         deadline_at = self.now + deadline
         admitted = await self.repository.admit(
             Admission(
-                identity=SubmissionIdentity("standalone", key, key),
+                identity=SubmissionIdentity("shared_storage", key, key),
                 target=stored_target(
                     pipeline_id, (model_id,) if models is None else models
                 ),
