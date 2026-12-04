@@ -39,6 +39,8 @@ are stale.
 
 | Read | For |
 | --- | --- |
+| [Pre-merge validation, 2026-12-03](operations/pre-merge-validation-2026-12-03.md) | Revisions 34 to 37: synchronous `/run` answers, scheduled runs per model, golden references and timings before the merge |
+| [Capacity waits, 2026-12-02](operations/capacity-waits-2026-12-02.md) | Revision 29: a runner or model not ready in time requeues the job without spending an attempt |
 | [Split, map and gather pipelines, 2026-11-29](operations/split-gather-masks-2026-11-29.md) | Local validation of the pipeline rewrite and mask transforms; the live check is pending |
 | [rationai-infra-test-ns deployment](operations/rationai-test-ns.md) | The test deployment beside the EMPAIA test instance: images, upgrades, the GPU and quota rules |
 | [Scheduler storage refactor, 2026-11-26](operations/scheduler-storage-live-validation-2026-11-26.md) | Revision 23: scheduled runs, capacity, deadlines, cancellation and EMPAIA jobs on the new storage; golden references pass |

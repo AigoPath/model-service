@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -127,6 +128,33 @@ def call_raw(
     return np.frombuffer(data, dtype=np.float32).reshape(shape).copy()
 
 
+def post_run(
+    client: httpx.Client, pipeline: str, body: dict[str, object], deadline: datetime
+) -> httpx.Response:
+    """Post a synchronous run, repeating it while the service answers 429.
+
+    A 429 means the runner or a model was not ready in time, as on a cold
+    cluster; the run is posted again after `Retry-After` (10 s if not sent)
+    until the deadline.
+
+    Args:
+        client: Client with the control plane base URL.
+        pipeline: The pipeline to run.
+        body: The run request; its `deadline_at` is `deadline`.
+        deadline: When to stop asking.
+
+    Returns:
+        The first answer that is not 429, or the last 429 at the deadline.
+    """
+    while True:
+        response = client.post(f"/v1/pipelines/{pipeline}/run", json=body)
+        wait = float(response.headers.get("Retry-After", 10))
+        late = datetime.now(UTC) + timedelta(seconds=wait) >= deadline
+        if response.status_code != 429 or late:
+            return response
+        time.sleep(wait)
+
+
 def record_raw(args: argparse.Namespace) -> None:
     """Record one model's raw-route references.
 
@@ -171,20 +199,16 @@ def record_run(args: argparse.Namespace) -> None:
     with httpx.Client(base_url=args.api_url, timeout=args.timeout + 60) as client:
         for name in SLIDES:
             output = f"{args.prefix}/{case.pipeline}/{Path(name).stem}.{case.extension}"
-            response = client.post(
-                f"/v1/pipelines/{case.pipeline}/run",
-                json={
-                    "inputs": {
-                        "slide": {"kind": "shared_path", "path": f"slides/{name}"}
-                    },
-                    "input_access": {
-                        "kind": "shared_storage",
-                        "state": {"root": args.shared_root},
-                    },
-                    "output_path": output,
-                    "deadline_at": deadline.isoformat(),
+            body: dict[str, object] = {
+                "inputs": {"slide": {"kind": "shared_path", "path": f"slides/{name}"}},
+                "input_access": {
+                    "kind": "shared_storage",
+                    "state": {"root": args.shared_root},
                 },
-            )
+                "output_path": output,
+                "deadline_at": deadline.isoformat(),
+            }
+            response = post_run(client, case.pipeline, body, deadline)
             print(case.pipeline, name, response.status_code, response.text[:500])
             response.raise_for_status()
 

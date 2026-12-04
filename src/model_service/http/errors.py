@@ -53,6 +53,11 @@ class ErrorResponse:
 ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse} for code in (404, 409, 422, 429, 503)
 }
+# A synchronous run also answers a final run failure (`failure_status`).
+RUN_ERRORS: dict[int | str, dict[str, Any]] = {
+    **ERRORS,
+    **{code: {"model": ErrorResponse} for code in (500, 502, 504)},
+}
 
 
 def http_error(

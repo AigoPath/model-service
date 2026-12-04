@@ -47,8 +47,10 @@ cancel ────────────────────────�
 - A runner that isn't ready (`GET /pipelines/ready` within
   `RUNNER_READY_SECONDS`) or rejects with 429, e.g. a model without a replica
   yet, is retried without spending an attempt.
-- A publication that fails or whose outcome is unknown is not retried; the
-  execution fails and the provider gets a failure report.
+- A publication whose failure is final or whose outcome is unknown is not
+  retried; the execution fails and the provider gets a failure report. A
+  retryable failure with a known outcome is retried, up to
+  `PROVIDER_FINISH_ATTEMPTS`.
 - Leases are renewed every third of their duration. Renewal errors are retried
   until the lease would have expired; then the attempt stops and the next
   maintenance pass (every poll interval) recovers it. Every write checks the

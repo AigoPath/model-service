@@ -79,11 +79,11 @@ change what differs:
   with its default. Bind an option with `option: {parameter: <name>}`; a
   bound option holds no value of its own. Several options, in one component
   or in two (two `tiles` steps can share a stride or have one each), can share
-  a parameter, as long as they take one type. The parameter's JSON Schema,
-  bounds and description come from the options bound to it (the tightest
-  bounds win), so a parameter that is bound nowhere, a binding to a parameter
-  the file doesn't declare, a default a bound option refuses and options of
-  different types bound together are load errors. Write a parameter name in
+  a parameter, as long as their JSON Schemas are equal. The parameter's
+  schema, bounds and description come from the options bound to it, so a
+  parameter that is bound nowhere, a binding to a parameter the file doesn't
+  declare, a default a bound option refuses and options with different
+  schemas bound together are load errors. Write a parameter name in
   `snake_case`; callers and EMPAIA use it.
 - `output` names the pipeline's one output in `snake_case`, and its value is
   what the last step gives. It must be one item whose value type has a data
@@ -116,7 +116,7 @@ takes something else. A `stack` that follows a model giving scores instead of
 an embedding, for example:
 
 ```text
-catalog/pipelines/my-heatmap.yaml:steps[2]: `stack` takes embedding float32[...], but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp (model m1). A value embedding float32[...]. Hint: put a model step with `output: {type: embedding, …}` before it
+catalog/pipelines/my-heatmap.yaml:steps[2]: `stack` takes embedding float32[?,?], but model `m1` at steps[1] gives scores float32[1,1,1] at 32 mpp (model m1). A value embedding float32[?,?]. Hint: pick a component that takes scores float32[1,1,1] at 32 mpp, or put something before it that gives embedding float32[?,?]
 ```
 
 A value is compared by its type, dtype, shape, item count and resolution; one

@@ -3,8 +3,8 @@
 A value is a set of items placed on a slide: the slide itself, many tiles, or
 one stitched map. `Items` is some of them, with their keys, data and
 `Placement`s; a split also describes the grid it cut as a `Grid`, which
-gathers read to put pieces back. A stitched map also carries its `scored`
-mask. The `Producer` names the model whose outputs a gather collects.
+gathers read to put pieces back; a stitched map is NaN where no tile covered
+it. The `Producer` names the model whose outputs a gather collects.
 
 Integer coordinates on a real slide level are the ground truth of where an
 item is; positions at level 0 are derived from them and never stored.

@@ -115,7 +115,7 @@ class Stitch(Gather):
         # pixels along each axis.
         scale_y, scale_x = self._mask.span / np.asarray(values.shape[1:])
         cell = float(min(scale_x, scale_y))
-        values[:, counts.reshape(values.shape[1:]) == 0] = np.nan
+        np.copyto(values, np.nan, where=counts.reshape(values.shape[1:]) == 0)
         return Items.one(values, replace(self._grid.source, scale=1 / cell))
 
     def release(self) -> None:

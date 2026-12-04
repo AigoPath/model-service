@@ -43,7 +43,7 @@ resources: {gpus: 1, cpus: 4, memory_gib: 12}
   refused instead of served. A Hugging Face repository needs the full commit
   hash as `revision`, so the weights can't change under the same file.
 - `input` declares what one item given to the model is: its value type
-  (`image`, `scores`, `embedding` or `table`), `dtype`, `shape` without the
+  (`image`, `scores` or `embedding`), `dtype`, `shape` without the
   batch axis, and `mpp`, the microns per pixel of data that sits on a slide.
   `dtype` defaults to `uint8` for an image and `float32` otherwise. For a
   tile model the shape is `[3, edge, edge]` and `mpp` is what it was trained
@@ -156,12 +156,8 @@ cluster needs authorization for your task, as
 ## 6. Try it
 
 `GET /v1/models/my-classifier` on the control plane returns the declaration as deployed
-and its digest. To send one blank tile straight to the model's Ray Serve
-route from a control-plane pod:
-
-```sh
-oc exec -i deploy/model-service-control-plane -- python - my-classifier 512 < tools/warm_model.py
-```
+and its digest. To send a tile straight to the model's Ray Serve route, see
+the raw-route example in [Available models](../available-models.md).
 
 The first request to a cold model waits for a GPU worker, which can take a
 few minutes. The host checks every batch against the file, so a wrong tile

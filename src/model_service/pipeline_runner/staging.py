@@ -1,8 +1,8 @@
 """All-or-nothing output, written into a staging directory and committed.
 
 The staging directory is hidden next to the destination, so moving the file
-into place is a rename on one file system. Commit puts back what it replaced
-if the move fails. The directory is removed on exit, success or not.
+into place is one rename on one file system. The directory is removed on
+exit, success or not.
 """
 
 from __future__ import annotations

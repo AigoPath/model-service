@@ -76,8 +76,9 @@ class PipelineRunnerDeployment:
         """Build the replica core from new `user_config`.
 
         Args:
-            user_config: `num_threads`, `max_concurrent_tasks` and
-                `shared_storage_roots`, validated as `ReplicaSettings`.
+            user_config: `num_threads`, `max_concurrent_tasks`,
+                `shared_storage_roots` and `model_wait_seconds`, validated as
+                `ReplicaSettings`.
         """
         settings = ReplicaSettings.model_validate(user_config)
         self._replica = PipelineReplica(settings, access=self._access(settings))
@@ -98,7 +99,9 @@ class PipelineRunnerDeployment:
     @fastapi.post(
         "/",
         response_model=RunResult,
-        responses={code: {"model": ErrorResponse} for code in (422, 500, 503)},
+        responses={
+            code: {"model": ErrorResponse} for code in (422, 429, 500, 502, 503, 504)
+        },
     )
     async def run(self, body: PipelineRunRequest) -> RunResult:
         """Run one resolved pipeline over HTTP.

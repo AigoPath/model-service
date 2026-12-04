@@ -144,16 +144,20 @@ curl localhost:18080/healthz/catalog
 ```
 
 `prostate-classifier-1`, `virchow2` and `prov-gigapath` start the GPU
-worker. To warm a model with one blank tile, or start a job of the
-prostate app from EMPAIA, run these scripts in a control-plane pod:
+worker. Start it with a scheduled pipeline run: on a cold cluster a
+synchronous `/run` answers 429 until the runner and its models answer, which
+the live tests wait out.
 
-```sh
-oc exec -i deploy/model-service-control-plane -- python - virchow2 224 < tools/warm_model.py
-oc exec -i deploy/model-service-control-plane -- python - SLIDE_ID 120 < tools/request_preprocessing.py
-```
+## CPU fallback for a GPU model
 
-`warm_model.py` needs `lz4`, which the control-plane image no longer has
-(2026-11-26): start the GPU worker with a live test or a pipeline run instead.
+When the MIG slice is taken, a GPU model can run on the CPU worker with a
+temporary patch: `resources.gpus: 0`, the runtime's `tensorrt: false`,
+`resources.cpus: 2` and a `resources.memory_gib` that fits beside the runner's
+6 GiB in the 10 Gi worker. The runner takes all 4 CPUs of the one CPU
+worker, so set `pipelineRunner.deployment.ray_actor_options.num_cpus: 2` for
+as long as the patch is on, or the model's replica never gets placed and its
+jobs requeue until their deadline. The patch changes the model's digest: jobs
+admitted before it fail `model_contract_mismatch`. Revert both together.
 
 ## Logs
 

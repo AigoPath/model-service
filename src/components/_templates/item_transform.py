@@ -8,10 +8,11 @@ that needs only the values starts from `transform.py`, so a model can use it.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
+import numpy as np
 from pydantic import Field
-from shapely.geometry import box
 
 from components import ItemTransform, Options, Value
 
@@ -56,6 +57,9 @@ class MyComponent(ItemTransform):
             The item with its band narrowed to <where it stays valid>.
         """
         size = self.options.size
+        # One valid cell spanning the top-left corner of level 0; windows outside
+        # a raster do not pass, so the band keeps only that corner.
+        corner = replace(run.level_placement(0), width=size, height=size)
         return items.with_validity(
-            items.validity.narrow_regions([box(0, 0, size, size)])
+            items.validity.narrow_raster(np.ones((1, 1), dtype=bool), corner)
         )

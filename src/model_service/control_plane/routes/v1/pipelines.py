@@ -34,7 +34,7 @@ from model_service.control_plane.http.synchronous import (
     runs_unavailable,
 )
 from model_service.http.auth import Access, Action
-from model_service.http.errors import ERRORS
+from model_service.http.errors import ERRORS, RUN_ERRORS
 
 
 if TYPE_CHECKING:
@@ -192,7 +192,7 @@ def create_router(
 
     @router.post(
         "/{pipeline_id}/run",
-        responses=ERRORS,
+        responses=RUN_ERRORS,
         dependencies=[access.require(Action.RUN)],
     )
     async def run_pipeline(

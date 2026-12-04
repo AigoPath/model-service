@@ -11,7 +11,8 @@ Environment:
 - `MODEL_SERVICE_LIVE_MODELS` / `MODEL_SERVICE_LIVE_RUNS`: comma-separated
   subsets to check (default: all recorded).
 
-Runs go through `/v1/pipelines/{id}/run`.
+Runs go through `/v1/pipelines/{id}/run`, posted again while it answers 429
+(a runner or model still starting).
 """
 
 from __future__ import annotations
@@ -124,6 +125,8 @@ def test_run_matches_references(pipeline: str) -> None:
     """A synchronous run on each reference slide writes the recorded output."""
     import httpx
 
+    from tests.live.generate_references import post_run
+
     case = RUN_CASES[pipeline]
     namespace = os.environ.get("MODEL_SERVICE_LIVE_NAMESPACE", "rationai-infra-test-ns")
     prefix = f"live/{uuid.uuid4().hex[:8]}"
@@ -133,23 +136,22 @@ def test_run_matches_references(pipeline: str) -> None:
     ) as client:
         for reference in sorted((GOLDEN / "runs" / pipeline).iterdir()):
             output = f"{prefix}/{pipeline}/{reference.name}"
-            response = client.post(
-                f"/v1/pipelines/{case.pipeline}/run",
-                json={
-                    "inputs": {
-                        "slide": {
-                            "kind": "shared_path",
-                            "path": f"slides/{reference.stem}.mrxs",
-                        }
-                    },
-                    "input_access": {
-                        "kind": "shared_storage",
-                        "state": {"root": SHARED_ROOT},
-                    },
-                    "output_path": output,
-                    "deadline_at": (datetime.now(UTC) + timedelta(hours=2)).isoformat(),
+            deadline = datetime.now(UTC) + timedelta(hours=2)
+            body: dict[str, object] = {
+                "inputs": {
+                    "slide": {
+                        "kind": "shared_path",
+                        "path": f"slides/{reference.stem}.mrxs",
+                    }
                 },
-            )
+                "input_access": {
+                    "kind": "shared_storage",
+                    "state": {"root": SHARED_ROOT},
+                },
+                "output_path": output,
+                "deadline_at": deadline.isoformat(),
+            }
+            response = post_run(client, case.pipeline, body, deadline)
             assert response.status_code == 200, response.text
             local = Path(".cache/golden/live") / output
             local.parent.mkdir(parents=True, exist_ok=True)

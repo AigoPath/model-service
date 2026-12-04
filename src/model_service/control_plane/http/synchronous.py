@@ -56,9 +56,10 @@ async def run_synchronously(
         The run's result.
 
     Raises:
-        HTTPException: 422 for an invalid request or a non-retryable
-            failure; 429 when the runner has no capacity; 503 for a retryable
-            failure or an unknown outcome.
+        HTTPException: 422 for an invalid request; 429 when the runner has
+            no capacity; 503 for a retryable failure or an unknown outcome;
+            504 at the deadline, 502 for a model's invalid output and 500 for
+            any other failure that will fail again.
         UnknownPipelineError: Answered as 404 by the app's error handlers.
         asyncio.CancelledError: If the client disconnects first.
     """

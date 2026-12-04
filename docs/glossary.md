@@ -336,8 +336,8 @@ pixels. A spot is valid only where every raster and the regions say yes. A
 step can only narrow the band (logical AND); nothing widens it. Every item
 carries one, everywhere valid by default. It answers whether a tile window
 passes (more than a minimum share of each raster's window valid, any overlap
-with the regions) and which pixels of a map are valid, asking each layer at its
-own scale and never resampling one into another. A split gives every tile its
+with the regions), asking each layer at its own scale and never resampling one
+into another. A split gives every tile its
 parent's band, a map and a model keep it, and a gather's one item keeps the
 band of the item that was cut. `tiles` cuts only where the band says yes. A stitched map's
 NaN cells, the ones no tile covered, are the same idea at tile coverage.

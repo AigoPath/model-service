@@ -2,8 +2,8 @@
 
 Both take a value and give one, and the catalog checks them the same way.
 They differ in where they run. A component step (`{use: <name>, …}`) is code
-the runner calls in its own process: a map, a split or a gather, with options
-a pipeline parameter may set. The component itself is the step. A model step
+the runner calls in its own process: a transform, a split or a gather, with
+options a pipeline parameter may set. The component itself is the step. A model step
 (`{model: <id>}`) is a request to the model's own Serve application, which
 batches items across runs on its own hardware and is pinned by its digest.
 Each answers for its kind, so nothing but the runner's compiler asks which

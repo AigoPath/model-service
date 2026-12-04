@@ -15,8 +15,9 @@ modelSettings:
 # EPISeg's weights are out of reach here, so its heatmap isn't deployed.
 pipelines: [prostate-heatmap, virchow2-embeddings, prov-gigapath-embeddings]
 # One replica on the whole 4-CPU worker, running two runs at once, so both of a
-# model's scheduled runs (perModelLimit) fit, and two waiting; it scales to zero
-# when idle. The models share one MIG slice, so more runs would only queue on it.
+# model's scheduled runs (perModelLimit) fit; the scheduler claims no more
+# (maxConcurrentExecutions), so no run waits here. It scales to zero when idle.
+# The models share one MIG slice, so more runs would only queue on it.
 pipelineRunner:
   deployment:
     max_ongoing_requests: 2
@@ -70,7 +71,8 @@ controlPlane:
   # models, so a replica that came up waits for its requeued job.
   maximumBackoffSeconds: 120
   perModelLimit: 2
-  maxConcurrentExecutions: 4
+  # The runner's two seats; a claimed run beyond them would time out on /ready.
+  maxConcurrentExecutions: 2
 
 empaia:
   # The test instance's App API, under the name its Workbench Daemon hands to JES.

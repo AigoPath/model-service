@@ -19,7 +19,7 @@ catalog file may name the component, and its folder there must match it:
 | A transform that needs where items sit, their band or the run (pipeline steps only) | transform (`ItemTransform`) | `transforms/` |
 | A new way to cut one item into many (tiles of a slide, of regions, of a map) | split | `splits/` |
 | A new way to collect many items into one (stitch, stack) | gather | `gathers/` |
-| A new file format for a pipeline's final value | value type | a module in `src/model_service/value_types/` and one in `src/model_service/formats/` (see [How a final value becomes a file](#how-a-final-value-becomes-a-file)) |
+| A new file format for a pipeline's final value | value type | a module in `src/components/value_types/` (see [How a final value becomes a file](#how-a-final-value-becomes-a-file)) |
 | A new EMPAIA input or output type | converter, publisher | `providers/empaia/converters/`, `providers/empaia/publishers/` |
 
 Each kind's base class in `src/components/_kinds/` names both: its `slots`
@@ -83,8 +83,8 @@ class Threshold(Transform):
     name = "threshold"
     Options = ThresholdOptions
     example_options: ClassVar[dict[str, Any]] = {"at": 0.5}
-    takes: ClassVar[Value] = Value(None, "float32", None)
-    gives: ClassVar[Value] = Value(None, "float32", None)
+    takes: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
+    gives: ClassVar[Value] = Value(type=None, dtype="float32", shape=None)
     options: ThresholdOptions
 
     def __call__(self, values: np.ndarray) -> np.ndarray:
@@ -139,8 +139,6 @@ What each part is for:
 - Import heavy libraries (torch, ONNX Runtime, OpenSlide) inside methods,
   never at the top of the module. The control plane imports every component to check
   catalog files and must stay free of them.
-- Override `hint()` if you can tell a file author which value to change when
-  a check fails; `huggingface.py` does it for a bad `revision`.
 
 ## Splits and gathers
 
@@ -170,24 +168,23 @@ or a narrowing transform never reads those numbers off the slide itself.
 A split describes how it cut as a `Grid`: the `source` placement of what it
 cut (the whole level for a slide, the map's own placement for a map), the
 extent of the item's data, and the tile size and stride in the item's pixels.
-`grid.tile(key)` is the placement of the tile at a key and
-`grid.placement(scale)` the placement of what a gather makes from the tiles,
-over the source. A component reads the run through `RunContext`: the lazy
-`slide()` and the `regions()` of interest; it declares what it reads in
-`inputs()` (extra run inputs, with whether each is required).
+`grid.tile(key)` is the placement of the tile at a key; a gather places what
+it makes over `grid.source`. A component reads the run through `RunContext`:
+the lazy `slide()`, `level_placement(level)` and the run's `inputs` by name;
+it declares what it reads in `inputs()` (extra run inputs, with whether each
+is required).
 
 Every `Items` also carries a `validity`: a `Validity` band of the places where
 the data means anything, everywhere by default. `passes(placement,
-min_fraction)` says whether a tile window is valid enough, and
-`pixels(placement, shape)` which pixels of a map are valid; a component never
+min_fraction)` says whether a tile window is valid enough; a component never
 re-implements that geometry. A band only narrows (`narrow_raster`,
 `narrow_regions`). A split gives each tile `item.validity`, a transform that
 builds new `Items` passes its input's band on (a `Transform`'s `transform` does), the runner
 puts a model's band back (a replica never sees it) and a gather's result gets
 the band of the item that was cut.
 
-- A split's `cut(item, value, run)` is a context manager giving a `Cut`: the
-  grid, every key in order, and `load(keys)`, which drops the positions
+- A split's `cut(item, run)` is a context manager giving a `Cut`: the
+  grid, every key in order, and `load(key)`, which drops the positions
   `item.validity.passes(grid.tile(key))` rules out (skipped keys still count
   toward progress). The split template shows it.
 - A gather's `open(grid, value, producer)`, `add(items)` and `close()` collect
@@ -210,13 +207,13 @@ the band of the item that was cut.
 A pipeline's `output:` is the value its last step gives: one item whose value
 type has a data format. The loader refuses anything else, and the error tells
 the author to end the steps with a gather such as `stitch` or `stack`. The
-value type writes its own items: `ValueType.write(path, item)` takes one item
-of the type with the fields above and writes the type's data format
-(`file_format()` names it, with its extension and media type); a type without
-a file format (`slide`, `image`, `embedding`) refuses. The code is the `write`
-function of the type's module in `src/model_service/value_types/`, next to the
-format's own reader and writer in `formats/`, so a new type with a format is
-one module and the runner stays unchanged. The runner writes the final item
+value type writes its own items: its `ValueType.writer(path, item)` takes one
+item of the type with the fields above and writes the type's data format
+(`ValueType.format`, with its extension and media type); a type without a
+file format (`slide`, `image`, `embedding`) has no writer. The writer sits in
+the type's module in `src/components/value_types/`, next to the format's own
+reader, so a new type with a format is one module and the runner stays
+unchanged. The runner writes the final item
 into a staging directory next to the destination and moves it into place only
 when the whole run succeeded, then releases the gather's temporary file. To
 make a new kind of file, write a gather that gives a value of the new type.
@@ -226,7 +223,7 @@ The shared components and what they take:
 | Component | Kind | Takes, gives |
 | --- | --- | --- |
 | `tiles` | split | the slide or a map to tiles, where the validity band lets them through; `min_valid_fraction` is the share of each mask a tile needs |
-| `stitch` | gather | score maps to one map; optional `mpp` pools each tile's map to a coarser resolution |
+| `stitch` | gather | score maps to one map, NaN where no tile covered it |
 | `stack` | gather | embeddings to a table, in key order |
 | `read_level` | item transform | the slide to one image at an `mpp` |
 | `tissue_otsu` | item transform | the slide, with its band narrowed to the tissue multi-Otsu finds |
@@ -260,7 +257,8 @@ declared dimensions, then runs the component the way its kind is used:
   band it was given unless it gives the slide;
 - a split cuts an item into distinct keys in order under the item's key, and
   loads items that fit what it gives; a gather collects an empty batch and
-  some batches into one item that fits what it gives, and aborts cleanly;
+  some batches into one item that fits what it gives, and `release` removes
+  what backs it;
 - a loader fetches a local weights file to a path that exists, and its
   `revision()` is a non-empty string that matches `expected_revision()`;
 - a runtime loads tiny weights into a function that keeps the batch length;

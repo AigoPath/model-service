@@ -54,9 +54,10 @@ async def answer_http(run: Awaitable[RunResult]) -> RunResult:
         The run's result.
 
     Raises:
-        HTTPException: 422 for an invalid invocation or a non-retryable failure,
-            429 for a model with no replica ready (the job goes back to the
-            queue at no cost), 503 for a retryable failure.
+        HTTPException: 422 for an invalid invocation, 429 for a model with no
+            replica ready (the job goes back to the queue at no cost), and for
+            a run failure the status `failure_status` gives: 503 retryable,
+            504 deadline, 502 invalid model output, 500 otherwise.
     """
     try:
         return await run

@@ -142,7 +142,9 @@ def write_item(path: Path, item: Items) -> None:
     values = np.asarray(values, dtype=np.float32)
     unscored = np.isnan(values).all(axis=0)
     # In place: the map is written once and released, and may be larger than RAM.
-    values[:, unscored] = 0
+    # A map with every cell scored may be a read-only model reply; leave it be.
+    if unscored.any():
+        np.copyto(values, 0, where=unscored)
     write(
         path,
         ScoreGrid(
@@ -159,7 +161,8 @@ def write_item(path: Path, item: Items) -> None:
 VALUE_TYPE = ValueType(
     description=(
         "Float score maps, shaped (channels, height, width); a gathered map "
-        "also has a `scored` mask of the cells any tile covered."
+        "is NaN in the cells no tile covered, and its file stores them as 0 "
+        "with a `scored` mask."
     ),
     format=FORMAT,
     writer=write_item,
