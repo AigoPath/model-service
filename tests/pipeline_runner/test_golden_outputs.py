@@ -1,4 +1,4 @@
-"""Every catalog pipeline still writes the outputs it wrote before the rewrite.
+"""Every catalog pipeline writes the outputs recorded for it.
 
 Each case runs a pipeline of the repo's catalog on a fake pyramidal slide with
 fake models (see `tests/support/golden.py`) and compares each output file's

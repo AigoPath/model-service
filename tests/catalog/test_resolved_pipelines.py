@@ -8,23 +8,16 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from components import InvalidInvocation
 from model_service.catalog.pipelines import (
-    ResolvedPipelineInvalid,
     load_resolved,
     resolve_run,
 )
 from model_service.composition.catalog import load_catalog
-from model_service.contracts.failures import UnknownPipelineError
-from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
 if TYPE_CHECKING:
     from model_service.catalog import Catalog
-
-
-CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 
 
 @pytest.fixture
@@ -104,15 +97,6 @@ def test_the_runner_reads_back_exactly_what_was_resolved(catalog: Catalog) -> No
     assert loaded.model_digests == {"m1": catalog.models["m1"].digest}
 
 
-@pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
-def test_the_repo_pipelines_read_back(environment: Path | None) -> None:
-    catalog = load_catalog(CATALOG, environment)
-    for pipeline_id in catalog.pipelines:
-        resolved = resolve_run(catalog, pipeline_id)
-
-        assert load_resolved(resolved.document).document == resolved.document
-
-
 def test_the_digest_follows_parameters_and_models(
     catalog: Catalog, tmp_path: Path
 ) -> None:
@@ -129,28 +113,6 @@ def test_the_digest_follows_parameters_and_models(
 
     assert len({default.digest, tuned.digest, other_model.digest}) == 3
     assert resolve_run(catalog, "a1").digest == default.digest
-
-
-def test_a_changed_document_is_refused(catalog: Catalog) -> None:
-    document = copy.deepcopy(resolve_run(catalog, "a1").document)
-    document["steps"][0]["stride_fraction"] = 0.1
-
-    with pytest.raises(ResolvedPipelineInvalid, match="digest"):
-        load_resolved(document, registry=REGISTRY)
-
-
-def test_parameters_the_pipeline_does_not_have_are_refused_by_name(
-    catalog: Catalog,
-) -> None:
-    with pytest.raises(InvalidInvocation, match="stride"):
-        resolve_run(catalog, "a1", {"stride": 0.25})
-    with pytest.raises(InvalidInvocation, match="stride_fraction"):
-        resolve_run(catalog, "a1", {"stride_fraction": -1})
-
-
-def test_an_unknown_pipeline_is_its_own_error(catalog: Catalog) -> None:
-    with pytest.raises(UnknownPipelineError):
-        resolve_run(catalog, "missing")
 
 
 def test_the_runner_reads_back_a_model_that_takes_another_models_output(

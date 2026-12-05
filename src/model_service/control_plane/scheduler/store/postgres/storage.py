@@ -13,14 +13,13 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg import Error as PsycopgError
-from pydantic import TypeAdapter
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from model_service.contracts.invocation import Invocation
-from model_service.contracts.result import RunResult
+from model_service.contracts.invocation import INVOCATION
+from model_service.contracts.result import RESULT
 from model_service.contracts.scheduling import (
     ExecutionError,
     ExecutionStatus,
@@ -51,8 +50,6 @@ if TYPE_CHECKING:
 
 # The key of the advisory lock that serializes claims across replicas.
 CLAIM_LOCK = "model_service:claims"
-_INVOCATION: TypeAdapter[Invocation] = TypeAdapter(Invocation)
-_RESULT: TypeAdapter[RunResult] = TypeAdapter(RunResult)
 
 
 class PostgresStorage(ExecutionStorage):
@@ -188,7 +185,7 @@ class _PostgresUnit(StorageUnit):
                 pipeline_digest=execution.target.pipeline_digest,
                 pipeline=execution.target.pipeline,
                 status=execution.status,
-                invocation=_INVOCATION.dump_python(execution.invocation, mode="json"),
+                invocation=INVOCATION.dump_python(execution.invocation, mode="json"),
                 protected_context=sealed_context,
                 deadline_at=execution.deadline_at,
                 terminal_report_deadline_at=execution.terminal_report_deadline_at,
@@ -353,7 +350,7 @@ class _PostgresUnit(StorageUnit):
         row.result = (
             None
             if execution.result is None
-            else _RESULT.dump_python(execution.result, mode="json")
+            else RESULT.dump_python(execution.result, mode="json")
         )
         row.error_code = execution.error.code if execution.error is not None else None
         row.error_message = (
@@ -424,7 +421,7 @@ def _record(row: ExecutionRow) -> ExecutionRecord:
             pipeline=row.pipeline,
         ),
         status=row.status,
-        invocation=_INVOCATION.validate_python(row.invocation),
+        invocation=INVOCATION.validate_python(row.invocation),
         protected_context={},
         deadline_at=row.deadline_at,
         terminal_report_deadline_at=row.terminal_report_deadline_at,
@@ -437,7 +434,7 @@ def _record(row: ExecutionRow) -> ExecutionRecord:
         lease_owner=row.lease_owner,
         fencing_token=row.fencing_token,
         lease_expires_at=row.lease_expires_at,
-        result=None if row.result is None else _RESULT.validate_python(row.result),
+        result=None if row.result is None else RESULT.validate_python(row.result),
         error=error,
         created_at=row.created_at,
         updated_at=row.updated_at,

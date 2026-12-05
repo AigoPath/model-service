@@ -72,13 +72,10 @@ class EmpaiaInputState(EmpaiaJob):
     """The non-secret job state input access reads, as admitted.
 
     Attributes:
-        mode: How the job was started.
         inputs: Each file input's EAD type and converter options, by input
             name.
     """
 
-    # Recorded at admission; nothing depends on it yet.
-    mode: Annotated[JobMode, Field(strict=False)]
     inputs: dict[str, ComponentUse]
 
 

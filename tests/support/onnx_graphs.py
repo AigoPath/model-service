@@ -28,7 +28,6 @@ def scores(
     *,
     shift: float = -4.0,
     sigmoid: bool = True,
-    per_pixel: bool = False,
     input_name: str = "input",
     output_name: str = "output",
 ) -> Path:
@@ -38,14 +37,13 @@ def scores(
         path: Where to write the graph.
         shift: Added after scaling; `inf` makes every score infinite.
         sigmoid: False returns the logits.
-        per_pixel: Average over channels only, giving an `(N, 1, T, T)` map.
         input_name: The graph input's name.
         output_name: The graph output's name.
 
     Returns:
         The path.
     """
-    axes = [1] if per_pixel else [1, 2, 3]
+    axes = [1, 2, 3]
     nodes = [
         helper.make_node("Cast", [input_name], ["x"], to=TensorProto.FLOAT),
         helper.make_node("ReduceMean", ["x"], ["mean"], axes=axes, keepdims=1),
@@ -57,19 +55,14 @@ def scores(
     if sigmoid:
         nodes.append(helper.make_node("Sigmoid", [last], ["_probs"]))
         last = "_probs"
-    if per_pixel:
-        nodes.append(helper.make_node("Identity", [last], [output_name]))
-        out_shape: list[int | str] = ["N", 1, "T", "T"]
-    else:
-        nodes.append(helper.make_node("Reshape", [last, "flat"], [output_name]))
-        out_shape = ["N", 1]
+    nodes.append(helper.make_node("Reshape", [last, "flat"], [output_name]))
     constants: dict[str, ArrayLike] = {
         "c255": np.float32(255),
         "scale": np.float32(8),
         "shift": np.float32(shift),
         "flat": np.array([-1, 1], dtype=np.int64),
     }
-    return _save(path, nodes, constants, input_name, output_name, out_shape)
+    return _save(path, nodes, constants, input_name, output_name, ["N", 1])
 
 
 def linear_head(path: Path, weight: np.ndarray, bias: np.ndarray) -> Path:

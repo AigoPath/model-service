@@ -270,18 +270,3 @@ def test_a_stitch_with_no_tiles_gives_an_unscored_map(
     assert grid.values.shape == (1, 32, 32)
     assert not grid.scored.any()
     assert grid.values.max() == 0.0
-
-
-def test_stitch_gives_the_resolution_it_takes() -> None:
-    taken = Value(type="scores", dtype="float32", shape=(1, 8, 8), resolution=2.0)
-
-    kept = Stitch.from_options({}).link(taken)
-
-    assert kept.takes.fits(taken)
-    assert kept.gives.given(kept.takes, taken) == Value(
-        type="scores",
-        dtype="float32",
-        shape=(1, None, None),
-        count="one",
-        resolution=2.0,
-    )

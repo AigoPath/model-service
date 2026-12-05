@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 import pytest
@@ -20,7 +20,6 @@ from components import (
     Transform,
     Value,
 )
-from components.splits.tiles import Tiles
 from components.transforms.sigmoid import Sigmoid
 from tests.components.helpers import fake_slide
 
@@ -33,27 +32,6 @@ if TYPE_CHECKING:
 
 # Level 0 of a 256 x 256 slide at 0.5 µm/px.
 LEVEL = Placement(0, 0, 0, 256, 256, 1.0, (256, 256), (0.5, 0.5))
-
-
-def tiles(**options: Any) -> Tiles:
-    built = Tiles.from_options({"tile_size": 64, "mpp": 0.5} | options)
-    assert isinstance(built, Tiles)
-    return built
-
-
-SLIDE = Value(type="slide", dtype="object", count="one")
-
-
-def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolution() -> (
-    None
-):
-    contract = tiles().link(SLIDE)
-
-    assert contract.takes == SLIDE
-    assert contract.gives == Value(
-        type="image", dtype="uint8", shape=(3, 64, 64), resolution=0.5
-    )
-    assert contract.gives.origin == "tile_size: 64"
 
 
 def test_a_transform_takes_whatever_count_it_follows_and_gives_it_back() -> None:

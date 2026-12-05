@@ -181,8 +181,8 @@ class EmpaiaProviderAdapter(ProviderAdapter):
         """Admit an EMPAIA job as an invocation of provider inputs.
 
         Fetches the configuration, and for a standalone job the values of
-        its app's parameters, which win over it; records the
-        job's mode and each input's EAD type, and separates public job state
+        its app's parameters, which win over it; records
+        each input's EAD type, and separates public job state
         from protected credentials and publications. Configuration keys
         that are no settings are dropped and logged, except the viewer's.
         Optional inputs are taken only if the job has them. Deadlines are
@@ -233,7 +233,6 @@ class EmpaiaProviderAdapter(ProviderAdapter):
                 state=EmpaiaInputState(
                     api_url=context.api_url,
                     job_id=context.job_id,
-                    mode=mode,
                     inputs=admitted.inputs,
                 ).model_dump(mode="json"),
             ),
