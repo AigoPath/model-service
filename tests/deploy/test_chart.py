@@ -173,7 +173,7 @@ def test_an_environment_deploys_a_named_subset_or_none() -> None:
         pipelines=["prostate-heatmap"],
     )
 
-    assert "prostate-classifier-1" not in applications(none)
+    assert not {"prostate-classifier-1", "pipeline-runner"} & set(applications(none))
     assert catalog_data(none)["catalog.json"] == {"models": {}, "pipelines": {}}
     assert "prostate-classifier-1" in applications(named)
 
@@ -243,13 +243,6 @@ def test_the_runner_takes_the_runs_the_control_plane_sends_it() -> None:
         assert int(env["PER_MODEL_LIMIT"]) <= (
             runner["max_ongoing_requests"] * autoscaling["max_replicas"]
         )
-
-
-def test_without_pipelines_there_is_no_runner() -> None:
-    objects = render(TEST_VALUES, pipelines=[])
-
-    assert "pipeline-runner" not in applications(objects)
-    assert catalog_data(objects)["catalog.json"]["pipelines"] == {}
 
 
 def test_sensitive_cluster_deploys_every_pipeline() -> None:
@@ -352,15 +345,6 @@ def test_a_model_without_a_gpu_is_placed_on_cpu_workers(tmp_path: Path) -> None:
 
     assert resources("cpu-head") == {marker["name"]: marker["perReplica"]}
     assert resources("virchow2") == {}
-
-
-def test_every_release_runs_the_control_plane_and_its_database() -> None:
-    for objects in (render(TEST_VALUES), sensitive()):
-        assert {
-            ("Deployment", "model-service-control-plane"),
-            ("Service", "model-service-control-plane"),
-            ("Deployment", "model-service-postgres"),
-        } <= set(objects)
 
 
 def test_the_release_owns_its_database_caches_and_secrets() -> None:

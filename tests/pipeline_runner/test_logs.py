@@ -82,7 +82,3 @@ class ReplicaLogTests(unittest.IsolatedAsyncioTestCase):
             ("halfway", "e-1"),
             [(record["message"], record.get("execution_id")) for record in records],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

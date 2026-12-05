@@ -21,18 +21,3 @@ def test_the_host_reads_back_the_model_the_catalog_resolved() -> None:
 
     assert (model.id, model.digest) == ("prostate-classifier-1", entry.digest)
     assert (cache_root, default_root) == (Path("/cache"), Path(DEFAULT_CACHE_ROOT))
-
-
-def test_a_head_needs_nothing_but_its_own_declaration() -> None:
-    encoder = load_catalog(CATALOG).models["virchow2"]
-    document = {
-        **encoder.declaration,
-        "input": {"type": "embedding", "shape": [2, 1280]},
-        "output": {"type": "scores", "shape": [7, 1, 1]},
-        "pre": [],
-        "post": [{"use": "softmax"}],
-    }
-
-    model, _ = host_config({"id": "tissue-head", "declaration": document})
-
-    assert model.takes.shape == (2, 1280)

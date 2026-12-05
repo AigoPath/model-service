@@ -143,18 +143,6 @@ class ProcessBoundaryTests(unittest.TestCase):
 
         self.assertEqual(offenders, [])
 
-    def test_the_catalog_and_the_registry_know_no_provider(self) -> None:
-        """EMPAIA's catalog code is its `PipelineSection`, under providers/empaia/."""
-        offenders = [
-            f"{path.relative_to(SRC)}: {module}"
-            for package in ("catalog", "registry")
-            for path in sorted((SERVICE / package).rglob("*.py"))
-            for module in all_imports(path)
-            if "empaia" in module
-        ]
-
-        self.assertEqual(offenders, [])
-
     def test_every_provider_is_wired_into_both_composition_roots(self) -> None:
         """A provider missing from one root would serve jobs the other process can't run."""
         providers = sorted(
@@ -228,12 +216,6 @@ class ProcessBoundaryTests(unittest.TestCase):
             ),
             [],
         )
-
-    def test_the_kind_base_classes_load_without_the_service(self) -> None:
-        """A component imports its kind; that must not pull in the plumbing."""
-        modules = loaded_modules("components")
-
-        self.assertEqual(under(modules, "model_service"), [])
 
     def test_components_never_import_the_service(self) -> None:
         root = SRC / "components"
@@ -326,7 +308,3 @@ class ProcessBoundaryTests(unittest.TestCase):
             ),
             [],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

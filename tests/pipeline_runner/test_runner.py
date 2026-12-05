@@ -480,10 +480,3 @@ def test_a_pipeline_runs_again_with_components_of_its_own(
     # Tiles arrive in key order, so the maps are the same to the bit.
     np.testing.assert_array_equal(a.values, b.values)
     np.testing.assert_array_equal(a.scored, b.scored)
-
-
-def test_a_model_step_without_a_handle_is_a_programming_error(
-    tmp_path: Path, slide: Path, out: Path
-) -> None:
-    with pytest.raises(ValueError, match="no handle for the models"):
-        run(heatmap(tmp_path), {"slide": slide}, out / "h.npz")

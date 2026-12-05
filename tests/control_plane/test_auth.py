@@ -128,7 +128,3 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 ("student", Action.CANCEL_EXECUTION, EXECUTION),
             ],
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

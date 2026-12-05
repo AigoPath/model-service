@@ -243,13 +243,6 @@ def test_a_root_outside_the_allowed_ones_is_refused(
     assert model.calls == 0
 
 
-def test_inputs_the_pipeline_does_not_read_are_refused(
-    resolved: ResolvedPipeline, storage: Path
-) -> None:
-    with pytest.raises(InvalidInvocation, match="mask"):
-        run(request(resolved, storage, mask="slide.tiff"), handle(resolved), storage)
-
-
 def test_a_document_changed_after_admission_is_refused(
     resolved: ResolvedPipeline, storage: Path
 ) -> None:

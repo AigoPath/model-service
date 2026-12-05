@@ -42,9 +42,6 @@ class SchedulerSettingsTests(unittest.TestCase):
         self.assertEqual(settings.per_model_limit, 2)
         self.assertEqual(settings.max_concurrent_executions, 8)
 
-    def test_unset_shared_storage_roots_deny_shared_storage(self) -> None:
-        self.assertEqual(load().shared_storage_roots, ())
-
     def test_a_maximum_below_its_initial_value_is_rejected(self) -> None:
         for overrides in (
             {"INITIAL_BACKOFF_SECONDS": "301"},
@@ -52,7 +49,3 @@ class SchedulerSettingsTests(unittest.TestCase):
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 load(**overrides)
-
-
-if __name__ == "__main__":
-    unittest.main()

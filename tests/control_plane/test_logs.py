@@ -171,7 +171,3 @@ class ExecutionIdTests(unittest.IsolatedAsyncioTestCase):
         records = [json.loads(line) for line in stream.getvalue().splitlines()]
         (record,) = [r for r in records if r["logger"] == "model_service.tests"]
         self.assertEqual(record["execution_id"], response.json()["execution"]["id"])
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -847,7 +847,3 @@ class ExecutionSchedulerTests(unittest.IsolatedAsyncioTestCase):
             max_concurrent=max_concurrent,
         )
         return scheduler, worker
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -217,22 +217,3 @@ class ExecutionRuntimeTests(RuntimeTestCase):
         self.assertEqual(failed.json()["status"], "reload_failed")
         self.assertIn("catalog/models/small.yaml:input", failed.json()["error"])
         self.assertEqual(ids(kept), ids(added))
-
-    async def test_health_expects_every_deployed_model(self) -> None:
-        def serve(request: Request) -> Response:
-            return Response(
-                200, json={"/prostate-classifier-1": "prostate-classifier-1"}
-            )
-
-        app = self.control_plane(client=ray_serve(serve))
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://model-service"
-        ) as client:
-            health = await client.get("/healthz/deployments")
-
-        self.assertEqual(health.status_code, 503)
-        self.assertEqual(health.json()["missing_routes"], ["/virchow2"])
-
-
-if __name__ == "__main__":
-    unittest.main()

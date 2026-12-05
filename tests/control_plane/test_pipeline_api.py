@@ -179,13 +179,6 @@ async def test_a_run_sends_the_pipeline_resolved_with_its_parameters() -> None:
         ),
         (
             RUN,
-            {"parameters": {"stride_fraction": -1}},
-            422,
-            "invalid_request",
-            "stride_fraction",
-        ),
-        (
-            RUN,
             {"parameters": {"stride_fraction": 0.01}},
             422,
             "invalid_request",

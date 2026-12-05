@@ -202,7 +202,3 @@ class HttpPipelineDispatchTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(raised.exception.code, "run_deadline_exceeded")
         self.assertFalse(raised.exception.retryable)
-
-
-if __name__ == "__main__":
-    unittest.main()

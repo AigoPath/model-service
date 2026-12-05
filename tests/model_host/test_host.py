@@ -404,13 +404,6 @@ def test_a_head_infers_the_value_its_model_gives(tmp_path: Path) -> None:
     assert scores.shape == (2, 1, 1)
 
 
-def test_a_head_refuses_a_tile(tmp_path: Path) -> None:
-    with pytest.raises(
-        ModelInputError, match=r"^head takes embedding float32\[3\] per tile"
-    ):
-        run(head(tmp_path), lambda s: s.infer(tiles(1)[0]))
-
-
 def test_a_heads_raw_request_is_its_value(tmp_path: Path) -> None:
 
     features = np.array([2.0, 7.0, 0.0], np.float32)

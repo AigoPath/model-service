@@ -34,7 +34,3 @@ class ProtectedContextCipherTests(unittest.TestCase):
             "protected provider context failed authentication",
         ):
             cipher.decrypt(tampered)
-
-
-if __name__ == "__main__":
-    unittest.main()

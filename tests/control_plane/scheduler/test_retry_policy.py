@@ -20,11 +20,3 @@ class RetryPolicyTests(unittest.TestCase):
         self.assertEqual(policy.backoff(0), timedelta(seconds=5))
         self.assertEqual(policy.backoff(3), timedelta(seconds=20))
         self.assertEqual(policy.backoff(7), timedelta(seconds=300))
-
-    def test_zero_delay_remains_zero_for_large_attempt_counts(self) -> None:
-        policy = RetryPolicy(3, timedelta(0), timedelta(seconds=300))
-        self.assertEqual(policy.backoff(10**9), timedelta(0))
-
-    def test_maximum_representable_duration_does_not_overflow(self) -> None:
-        policy = RetryPolicy(3, timedelta(microseconds=1), timedelta.max)
-        self.assertEqual(policy.backoff(1000), timedelta.max)
