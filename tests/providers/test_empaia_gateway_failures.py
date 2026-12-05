@@ -20,41 +20,24 @@ SCORE = primitive_body("score", "job-1", PrimitiveType.FLOAT, 0.75)
 
 
 class SdkGatewayContractTests(unittest.IsolatedAsyncioTestCase):
-    async def test_malformed_mutation_acknowledgment_is_outcome_unknown(self) -> None:
-        received: list[str] = []
-
-        async def handle(request: web.Request) -> web.Response:
-            received.append(request.path)
-            return web.Response(text="private malformed response")
-
-        app = web.Application()
-        app.router.add_post("/v3/job/outputs/score", handle)
-        async with TestServer(app) as server:
-            gateway = HttpEmpaiaGateway(
-                str(server.make_url("/")),
-                "job",
-                "private-token",
-            )
-            try:
-                with self.assertRaises(EmpaiaGatewayError) as raised:
-                    await gateway.post_output("score", SCORE)
-                self.assertTrue(raised.exception.outcome_unknown)
-                self.assertFalse(raised.exception.retryable)
-                self.assertNotIn("private", raised.exception.safe_message)
-            finally:
-                await gateway.close()
-        self.assertEqual(received, ["/v3/job/outputs/score"])
-
     async def test_an_unusable_acknowledgment_of_an_output_is_outcome_unknown(
         self,
     ) -> None:
-        for value in ({}, {"id": ""}, {"id": 4}, None):
-            with self.subTest(value=value):
+        answers = [
+            web.json_response({}),
+            web.json_response({"id": ""}),
+            web.json_response({"id": 4}),
+            web.json_response(None),
+            # Not JSON at all.
+            web.Response(text="private malformed response"),
+        ]
+        for answer in answers:
+            with self.subTest(answer=answer.text):
 
                 async def handle(
-                    _request: web.Request, value: object = value
+                    _request: web.Request, answer: web.Response = answer
                 ) -> web.Response:
-                    return web.json_response(value)
+                    return answer
 
                 app = web.Application()
                 app.router.add_post("/v3/job/outputs/score", handle)
@@ -67,6 +50,7 @@ class SdkGatewayContractTests(unittest.IsolatedAsyncioTestCase):
                         await gateway.post_output("score", SCORE)
                     self.assertTrue(raised.exception.outcome_unknown)
                     self.assertFalse(raised.exception.retryable)
+                    self.assertNotIn("private", raised.exception.safe_message)
                     await gateway.close()
 
     async def test_http_errors_preserve_read_and_mutation_classification(self) -> None:

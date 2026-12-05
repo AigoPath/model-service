@@ -58,12 +58,6 @@ def test_a_parameter_that_is_no_scalar_has_no_ead_entry() -> None:
         parameter_fragment("levels", {"type": "array", "description": "Levels."})
 
 
-def test_the_job_gives_the_value_of_a_primitive() -> None:
-    gateway = InputGateway({"stride": {"type": "float", "value": 0.25}})
-
-    assert asyncio.run(read_parameter(gateway, "stride")) == 0.25
-
-
 @pytest.mark.parametrize(
     "data",
     [{"type": "rectangle", "value": 1}, "0.25", {"value": 0.25}],

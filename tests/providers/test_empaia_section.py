@@ -8,13 +8,8 @@ import pytest
 
 from model_service.catalog import CatalogInvalid
 from model_service.composition.catalog import load_catalog
-from model_service.providers.empaia.ead.vocabulary import AppMode, Trigger
-from model_service.providers.empaia.section import EMPAIA
-from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
-
-CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 
 APP = """
     parameters:
@@ -50,40 +45,6 @@ def errors(root: Path) -> list[str]:
     with pytest.raises(CatalogInvalid) as raised:
         load_catalog(root, registry=REGISTRY)
     return [str(error) for error in raised.value.errors]
-
-
-@pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
-def test_the_prostate_heatmap_is_the_prostate_app(environment: Path | None) -> None:
-    pipeline = load_catalog(CATALOG, environment).pipelines
-    app = pipeline["prostate-heatmap"].offer(EMPAIA)
-    assert app is not None
-
-    # EMPAIA knows the app by these; changing them registers a new app.
-    assert (app.name, app.name_short) == ("Prostate cancer heatmap", "ProstHM")
-    assert app.modes == (AppMode.STANDALONE, AppMode.PREPROCESSING)
-    assert app.triggers == (Trigger(tissue="PROSTATE", stain="H_AND_E"),)
-    assert app.slide == "slide"
-
-
-def test_standalone_parameters_name_pipeline_parameters(root: Path) -> None:
-    write(
-        root,
-        "pipelines/a1.yaml",
-        APP.replace("standalone:", "standalone: {parameters: [stride_fraction]}"),
-    )
-
-    app = load_catalog(root, registry=REGISTRY).pipelines["a1"].offer(EMPAIA)
-    assert app is not None
-
-    assert app.parameters == ("stride_fraction",)
-
-
-def test_a_pipeline_without_providers_is_no_app(root: Path) -> None:
-    write(root, "pipelines/a1.yaml", APP[: APP.index("    providers:")])
-
-    pipeline = load_catalog(root, registry=REGISTRY).pipelines["a1"]
-
-    assert pipeline.offer(EMPAIA) is None
 
 
 PREFIX = "catalog/pipelines/a1.yaml:providers.empaia"

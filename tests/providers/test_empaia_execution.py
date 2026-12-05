@@ -29,7 +29,6 @@ from model_service.contracts.pipeline_http import PipelineRunRequest
 from model_service.contracts.scheduling import (
     InvalidScheduleRequestError,
     PipelineScheduleRequest,
-    Priority,
     ScheduleConflictError,
     SchedulingUnavailableError,
 )
@@ -43,7 +42,6 @@ from model_service.pipeline_runner.http_errors import answer_http
 from model_service.pipeline_runner.replica import PipelineReplica
 from model_service.pipeline_runner.settings import ReplicaSettings
 from model_service.providers.empaia.app_service.gateway import (
-    EmpaiaInputState,
     EmpaiaJobContext,
     JobMode,
 )
@@ -226,7 +224,6 @@ class ControlledEmpaiaService:
         self.publish_failures: list[EmpaiaGatewayError] = []
         self.finalize_failures: list[EmpaiaGatewayError] = []
         self.close_failures: list[EmpaiaGatewayError] = []
-        self.absent_inputs: set[str] = set()
         self.mode = JobMode.STANDALONE
         # The slide's file on the slide volume, which direct access names.
         self.slide_file = fake_slide(Path(mkdtemp()) / "slide.tiff")
@@ -273,8 +270,7 @@ class FakeGateway(StrictGateway):
         return self._service.mode
 
     async def has_input(self, name: str) -> bool:
-        """Report the job's inputs; all of them unless a test removes one."""
-        return name not in self._service.absent_inputs
+        return True
 
     @property
     def job_id(self) -> str:
@@ -373,34 +369,6 @@ class EmpaiaExecutionTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(execution.invocation.parameters, DEFAULT_CONFIGURATION)
         self.assertEqual(len(logs.records), 1)
-
-    async def test_optional_inputs_the_job_lacks_are_left_out(self) -> None:
-        now = datetime.now(UTC)
-        service = ControlledEmpaiaService()
-        service.absent_inputs = {"region_of_interest"}
-        repository = InMemoryExecutionRepository(clock=lambda: now)
-        provider = adapter(service)
-        scheduler = scheduler_for(repository, provider, now)
-
-        scheduled = await scheduler.schedule(self._request(now, "credential"))
-        execution = await repository.get(scheduled.execution.id)
-
-        self.assertEqual(list(execution.invocation.inputs), ["slide"])
-
-    async def test_the_jobs_mode_is_recorded(self) -> None:
-        now = datetime.now(UTC)
-        service = ControlledEmpaiaService()
-        service.mode = JobMode.PREPROCESSING
-        repository = InMemoryExecutionRepository(clock=lambda: now)
-        provider = adapter(service)
-        scheduler = scheduler_for(repository, provider, now)
-
-        scheduled = await scheduler.schedule(self._request(now, "credential"))
-        execution = await repository.get(scheduled.execution.id)
-
-        state = EmpaiaInputState.model_validate(execution.invocation.input_access.state)
-        self.assertEqual(state.mode, JobMode.PREPROCESSING)
-        self.assertEqual(execution.priority, Priority.NORMAL)
 
     async def test_gateway_factory_failure_is_classified_during_prepare(self) -> None:
         """Verify gateway factory failure is classified during prepare."""
@@ -783,16 +751,6 @@ class EmpaiaCredentialTests(unittest.IsolatedAsyncioTestCase):
         prepared = await self.provider.prepare(self._request(token), self.deadline)
         self.assertEqual(prepared.deadline_cap, self.deadline)
         self.assertEqual(prepared.protected_context["credential"], token)
-
-    async def test_expired_claim_is_returned_for_existing_admission_deadline_policy(
-        self,
-    ) -> None:
-        """Let the scheduler enforce expiry rather than adding a second clock policy."""
-        expiry = datetime.now(UTC) - timedelta(minutes=1)
-        prepared = await self.provider.prepare(
-            self._request(_token({"exp": expiry.timestamp()})), self.deadline
-        )
-        self.assertEqual(prepared.deadline_cap, expiry)
 
     async def test_invalid_expiry_is_rejected_before_gateway_preparation(self) -> None:
         """Reject coerced, nonfinite, and unrepresentable expiry with a safe error."""

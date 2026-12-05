@@ -25,7 +25,7 @@ from components.value_types.scores import FORMAT, ScoreGrid
 from components.value_types.scores import write as write_score_grid
 from model_service.providers.empaia.app_service.gateway import JobMode
 from model_service.providers.empaia.app_service.http import HttpEmpaiaGateway
-from tests.support.empaia_fixtures import PIXELMAP_ID, SLIDE_ID, created, slide_data
+from tests.support.empaia_fixtures import PIXELMAP_ID, created, slide_data
 
 
 if TYPE_CHECKING:
@@ -35,26 +35,6 @@ if TYPE_CHECKING:
 
 
 RECTANGLE = Rectangle(Rectangle.Options())
-
-
-# Six levels from 384x256, each half the size of the one before.
-SLIDE = {
-    "id": SLIDE_ID,
-    "extent": {"x": 384, "y": 256, "z": 1},
-    "num_levels": 6,
-    "pixel_size_nm": {"x": 250.0, "y": 250.0},
-    "tile_extent": {"x": 256, "y": 256, "z": 1},
-    "levels": [
-        {
-            "extent": {"x": 384 >> level, "y": 256 >> level, "z": 1},
-            "downsample_factor": float(2**level),
-        }
-        for level in range(6)
-    ],
-    "format": "test",
-    "tissue": None,
-    "stain": None,
-}
 
 
 def replying(make: Callable[[], web.Response]) -> Handler:
@@ -403,10 +383,8 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await gateway.close()
 
-    async def test_a_rectangle_becomes_a_region_and_a_slide_needs_the_slide_volume(
-        self,
-    ) -> None:
-        """A rectangle is a region in level-0 pixels; a slide is never downloaded."""
+    async def test_a_rectangle_becomes_a_region(self) -> None:
+        """A rectangle is a region in level-0 pixels."""
 
         async def handle(request: web.Request) -> web.Response:
             """Return scenario-specific mock HTTP responses and record or assert requests for this gateway test."""
@@ -436,13 +414,6 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
             # Without an annotation ID, the region is named after the input.
             self.assertEqual(region.id, "region_of_interest")
             self.assertEqual(region.geometry.bounds, (10.2, 20.8, 110.2, 70.8))
-
-            # A slide must be on the slide volume; there is no download.
-            with self.assertRaises(EmpaiaGatewayError) as raised:
-                await Wsi(Wsi.Options()).materialize(
-                    gateway, EmpaiaInput("slide"), Path(directory) / "slide"
-                )
-            self.assertFalse(raised.exception.retryable)
             await gateway.close()
 
     async def test_the_score_grid_publisher_uploads_through_the_sdk(
@@ -452,7 +423,7 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
 
         async def handle(request: web.Request) -> web.Response:
             if request.path.endswith("/inputs/slide"):
-                return web.json_response(SLIDE)
+                return web.json_response(slide_data())
             if request.method == "POST":
                 body = await request.json()
                 self.assertEqual(

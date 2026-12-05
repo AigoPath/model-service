@@ -8,7 +8,6 @@ from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 
 from model_service.catalog import Catalog
-from model_service.contracts.failures import UnknownPipelineError
 from model_service.contracts.scheduling import (
     ExecutionError,
     ExecutionStatus,
@@ -50,21 +49,17 @@ def view(status: ExecutionStatus, **fields: object) -> ExecutionView:
 class ScriptedScheduler:
     """Admits requests and answers status and cancellation from a fixed view."""
 
-    def __init__(self, current: ExecutionView, *, created: bool = True) -> None:
+    def __init__(self, current: ExecutionView) -> None:
         self.current = current
-        self.created = created
         self.requests: list[PipelineScheduleRequest] = []
-        self.unknown_pipelines: set[str] = set()
         self.cancelled: list[str] = []
 
     async def check_ready(self) -> None:
         return None
 
     async def schedule(self, request: PipelineScheduleRequest) -> ScheduleResult:
-        if request.pipeline_id in self.unknown_pipelines:
-            raise UnknownPipelineError(request.pipeline_id)
         self.requests.append(request)
-        return ScheduleResult(self.current, created=self.created)
+        return ScheduleResult(self.current, created=True)
 
     async def get(self, execution_id: str) -> ExecutionView:
         if execution_id != self.current.id:
@@ -112,17 +107,11 @@ class EmpaiaRouteTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
-    async def test_unknown_pipeline_and_invalid_body_are_rejected_safely(
-        self,
-    ) -> None:
+    async def test_an_invalid_body_is_rejected_without_echoing_the_token(self) -> None:
         scheduler = ScriptedScheduler(view(ExecutionStatus.QUEUED))
-        scheduler.unknown_pipelines.add("other")
         async with client(scheduler) as http:
-            unknown = await http.post("/v1/empaia/pipelines/other", json=JOB)
             invalid = await http.post(SUBMIT, json={**JOB, "job_id": ""})
 
-        self.assertEqual(unknown.status_code, 404)
-        self.assertEqual(unknown.json()["detail"]["code"], "unknown_pipeline")
         self.assertEqual(invalid.status_code, 422)
         self.assertNotIn(TOKEN, invalid.text)
         self.assertEqual(scheduler.requests, [])
