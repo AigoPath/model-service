@@ -43,7 +43,3 @@ class ImportPathTests(unittest.TestCase):
                 module_name, attribute = path.split(":")
                 module = importlib.import_module(module_name)
                 self.assertTrue(hasattr(module, attribute), path)
-
-
-if __name__ == "__main__":
-    unittest.main()

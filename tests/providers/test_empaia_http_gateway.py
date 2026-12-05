@@ -479,7 +479,3 @@ class HttpEmpaiaGatewayTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(raised.exception.retryable)
         await gateway.close()
-
-
-if __name__ == "__main__":
-    unittest.main()

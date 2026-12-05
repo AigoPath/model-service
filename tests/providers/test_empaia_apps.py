@@ -618,7 +618,3 @@ class TriggerTests(unittest.IsolatedAsyncioTestCase):
             {k: v for k, v in self.items[0].items() if k != "id"},
             {k: v for k, v in self.trigger("", ours, "PROSTATE").items() if k != "id"},
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

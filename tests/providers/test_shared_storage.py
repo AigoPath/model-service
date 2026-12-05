@@ -222,7 +222,3 @@ class SharedStorageTests(unittest.IsolatedAsyncioTestCase):
         failure = ProviderFailure(ExecutionError("failed", "failed"))
         self.assertIsNone(await finish(context, failure, before_mutation=noop))
         self.assertEqual(list((self.allowed / ".attempts").iterdir()), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

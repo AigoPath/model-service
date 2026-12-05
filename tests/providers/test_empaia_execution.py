@@ -825,7 +825,3 @@ def _token(payload: object, *, header: object | None = None) -> str:
         )
 
     return f"{encode({} if header is None else header)}.{encode(payload)}."
-
-
-if __name__ == "__main__":
-    unittest.main()

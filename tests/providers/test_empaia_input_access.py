@@ -325,7 +325,3 @@ class EmpaiaInputAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             {name: mode for name, mode in modes.items() if mode != 0o777}, {}
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -286,7 +286,3 @@ class FinishTests(unittest.IsolatedAsyncioTestCase):
 
         assert not raised.exception.retryable
         assert not raised.exception.outcome_unknown
-
-
-if __name__ == "__main__":
-    unittest.main()

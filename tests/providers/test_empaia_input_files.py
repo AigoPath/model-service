@@ -38,7 +38,3 @@ class LinkSlideTests(unittest.TestCase):
             self.assertEqual(
                 sorted(p.name for p in link.parent.iterdir()), ["scan.svs"]
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

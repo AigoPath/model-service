@@ -179,7 +179,3 @@ class EmpaiaRouteTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(empaia.status_code, 200)
         self.assertEqual(public.status_code, 401)
-
-
-if __name__ == "__main__":
-    unittest.main()

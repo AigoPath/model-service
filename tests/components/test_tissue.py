@@ -77,7 +77,3 @@ class TissueTests(unittest.TestCase):
         self.assertFalse(band.passes(tile(300, 300), 0.6))
         self.assertTrue(band.passes(tile(500, 500), 0.6))
         self.assertFalse(band.passes(tile(0, 0), 0.0))
-
-
-if __name__ == "__main__":
-    unittest.main()

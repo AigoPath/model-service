@@ -133,7 +133,3 @@ class ContractTests(unittest.TestCase):
         }
 
         self.assertEqual(RunRequest.model_validate(body).model_dump(mode="json"), body)
-
-
-if __name__ == "__main__":
-    unittest.main()
