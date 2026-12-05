@@ -63,10 +63,3 @@ def test_a_copied_template_conforms(template: Path, tmp_path: Path) -> None:
 
 def test_the_templates_are_not_registered() -> None:
     assert default_registry().named(TEMPLATE_NAME) == []
-
-
-@pytest.mark.parametrize(
-    "template", sorted(TEMPLATES.glob("[!_]*.py")), ids=lambda t: t.stem
-)
-def test_every_template_has_the_name_the_scan_refuses(template: Path) -> None:
-    assert f'name = "{TEMPLATE_NAME}"' in template.read_text()

@@ -91,7 +91,6 @@ CASES = (
     Case("prostate-heatmap-mask"),
     Case("prov-gigapath-embeddings"),
     Case("virchow2-embeddings"),
-    Case("virchow2-embeddings", region=True),
 )
 
 

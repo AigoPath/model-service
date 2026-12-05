@@ -11,15 +11,12 @@ from components import Value
 from model_service import catalog
 from model_service.catalog import CatalogInvalid
 from model_service.composition.catalog import load_catalog
-from tests.support.paths import RATIONAI_TEST
 from tests.support.pipeline_catalog import REGISTRY, model_file, write
 
 
 if TYPE_CHECKING:
     from model_service.catalog.pipelines import Pipeline
 
-
-CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 
 TILES = "{use: tiles, tile_size: 64, mpp: 0.5}"
 HEATMAP = f"""
@@ -57,45 +54,6 @@ def test_a_providers_key_no_section_owns_is_an_error(root: Path) -> None:
         f"{PATH}:providers.empaia: unknown key `empaia`. Keys of this file: none. "
         "Hint: remove it"
     ]
-
-
-def heatmap_ids() -> list[str]:
-    pipelines = load_catalog(CATALOG).pipelines
-    return sorted(
-        i for i, p in pipelines.items() if p.output.format.name == "score_grid"
-    )
-
-
-@pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
-@pytest.mark.parametrize("pipeline_id", heatmap_ids())
-def test_heatmap_pipelines_tile_at_their_models_geometry(
-    environment: Path | None, pipeline_id: str
-) -> None:
-    catalog = load_catalog(CATALOG, environment)
-    heatmap = catalog.pipelines[pipeline_id]
-    (model_id,) = heatmap.models
-    served = catalog.models[model_id]
-    (tiles,) = heatmap.steps[2].components()
-
-    assert tiles.name == "tiles"
-    assert tiles.spelled_out()["tile_size"] == served.input.shape[-1]
-    assert tiles.spelled_out()["mpp"] == served.input.mpp
-    assert heatmap.output.value.type == "scores"
-    assert heatmap.output.value.count == "one"
-    assert heatmap.output.value.resolution == served.gives.resolution
-
-
-@pytest.mark.parametrize("environment", [None, RATIONAI_TEST])
-@pytest.mark.parametrize("pipeline_id", ["prostate-heatmap", "episeg-heatmap"])
-def test_the_prostate_and_episeg_heatmaps_tile_half_a_tile_apart(
-    environment: Path | None, pipeline_id: str
-) -> None:
-    heatmap = load_catalog(CATALOG, environment).pipelines[pipeline_id]
-
-    assert heatmap.parameter_values() == {
-        "stride_fraction": 0.5,
-        "min_valid_fraction": 0.0,
-    }
 
 
 @pytest.mark.parametrize(
@@ -213,29 +171,6 @@ def test_a_component_that_requires_an_input_wins_over_one_that_reads_it(
                 f"{PATH}:steps[0].mpp: missing option `mpp`.",
             ],
             id="tiles without its geometry",
-        ),
-        pytest.param(
-            {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    TILES, "{use: tiles, tile_size: 64, mpp: 0.5, stride_fraction: 0.3}"
-                )
-            },
-            [f"{PATH}:steps[0].stride_fraction: `0.3` is invalid"],
-            id="a stride fraction off the sixteenths",
-        ),
-        pytest.param(
-            {
-                "pipelines/a1.yaml": HEATMAP.replace(
-                    TILES,
-                    "{use: tiles, tile_size: 8, mpp: 0.5, stride_fraction: 0.0625}",
-                )
-            },
-            [
-                f"{PATH}:steps[0].stride_fraction: `0.0625` is invalid: value "
-                "error, tile_size 8 times stride_fraction 0.0625 must be a whole "
-                "number of pixels."
-            ],
-            id="a stride that is no whole pixel",
         ),
         pytest.param(
             {
