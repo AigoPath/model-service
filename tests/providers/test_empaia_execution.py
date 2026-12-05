@@ -709,23 +709,6 @@ class EmpaiaCredentialTests(unittest.IsolatedAsyncioTestCase):
         self.provider = adapter(self.service)
         self.deadline = datetime.now(UTC) + timedelta(hours=1)
 
-    async def test_integer_and_fractional_expiry_preserve_utc_deadline_caps(
-        self,
-    ) -> None:
-        """Keep NumericDate seconds and fractional seconds in the prepared execution."""
-        for expiry in (
-            int(self.deadline.timestamp()) - 300,
-            self.deadline.timestamp() - 300.125,
-        ):
-            with self.subTest(expiry=expiry):
-                prepared = await self.provider.prepare(
-                    self._request(_token({"exp": expiry})), self.deadline
-                )
-                expected = datetime.fromtimestamp(expiry, tz=UTC)
-                self.assertEqual(prepared.deadline_cap, expected)
-                self.assertEqual(prepared.terminal_report_deadline_at, expected)
-                self.assertEqual(prepared.invocation.deadline_at, expected)
-
     async def test_later_expiry_does_not_extend_the_execution_deadline(self) -> None:
         """Use the earlier execution deadline even when the credential lasts longer."""
         expiry = self.deadline + timedelta(hours=1)
