@@ -17,7 +17,7 @@ import pytest
 from pydantic import ValidationError
 from shapely import box
 
-from components import Items, Placement, Validity
+from components import Items, Placement, Validity, Value
 from components.splits.tiles import Tiles
 from components.transforms.roi import Roi
 from components.transforms.tissue_otsu import TissueOtsu
@@ -188,6 +188,20 @@ def test_a_stride_that_is_no_whole_sixteenth_of_the_tile_is_refused(
 
     with pytest.raises(ValidationError, match="stride_fraction"):
         Tiles.from_options(options)
+
+
+def test_tiles_of_a_slide_take_the_slide_and_give_many_tiles_at_the_asked_resolution() -> (
+    None
+):
+    slide = Value(type="slide", dtype="object", count="one")
+
+    contract = Tiles.from_options({"tile_size": 64, "mpp": 0.5}).link(slide)
+
+    assert contract.takes == slide
+    assert contract.gives == Value(
+        type="image", dtype="uint8", shape=(3, 64, 64), resolution=0.5
+    )
+    assert contract.gives.origin == "tile_size: 64"
 
 
 def test_the_grid_covers_a_tile_even_when_the_slide_is_smaller(
