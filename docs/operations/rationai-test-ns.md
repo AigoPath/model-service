@@ -80,12 +80,12 @@ oc -n rationai-infra-test-ns label $objects app.kubernetes.io/managed-by=Helm
 The first upgrade after that needed `--force-conflicts`: `oc apply` still
 owned the PostgreSQL Deployment's fields, and Helm 4 applies server-side.
 
-Models and pipelines come from `catalog/`: the values deploy the IDs
-named in `models` (`prostate-classifier-1`, `virchow2` and
-`prov-gigapath`; EPISeg's weights sit on an MLflow this cluster can't reach)
-and in `pipelines` (`prostate-heatmap`, `virchow2-embeddings` and
-`prov-gigapath-embeddings`), with the `deploy/helm/environments/rationai-test/`
-patches. A catalog-only change needs no image rebuild and doesn't restart the control plane: kubelet
+Models and pipelines come from `catalog/`: the values deploy every model
+and the pipelines named in `pipelines` (`prostate-heatmap`,
+`virchow2-embeddings`, `prov-gigapath-embeddings` and `episeg-heatmap`),
+with the `deploy/helm/environments/rationai-test/` patches. The patches load
+the prostate and EPISeg weights from copies on the public MLflow, since the
+cluster can't reach the internal one. A catalog-only change needs no image rebuild and doesn't restart the control plane: kubelet
 updates the mounted catalog ConfigMap (within about a minute) and the control plane
 reloads it. If the new catalog doesn't load, the control plane keeps the old one and
 `/healthz/catalog` answers 503 with the reason; the control plane log says the same.

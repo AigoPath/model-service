@@ -31,7 +31,13 @@ SENSITIVE_PLACEHOLDERS = {
     "controlPlane.image.tag": "t",
     "secrets.huggingface.token": "hf",
 }
-TEST_PIPELINES = ("prostate-heatmap", "virchow2-embeddings", "prov-gigapath-embeddings")
+TEST_MODELS = ("episeg-1", "prostate-classifier-1", "prov-gigapath", "virchow2")
+TEST_PIPELINES = (
+    "prostate-heatmap",
+    "virchow2-embeddings",
+    "prov-gigapath-embeddings",
+    "episeg-heatmap",
+)
 BASE_VALUES = CHART / "values.yaml"
 
 pytestmark = pytest.mark.skipif(shutil.which("helm") is None, reason="needs helm")
@@ -83,16 +89,10 @@ def catalog_data(objects: dict[tuple[str, str], Any]) -> dict[str, Any]:
 def test_an_environment_deploys_its_models_and_one_runner() -> None:
     apps = applications(render(TEST_VALUES))
 
-    assert set(apps) == {
-        "prostate-classifier-1",
-        "virchow2",
-        "prov-gigapath",
-        "pipeline-runner",
+    assert set(apps) == {*TEST_MODELS, "pipeline-runner"}
+    assert {apps[i]["import_path"] for i in TEST_MODELS} == {
+        "model_service.model_host.serve:app"
     }
-    assert {
-        apps[i]["import_path"]
-        for i in ("prostate-classifier-1", "virchow2", "prov-gigapath")
-    } == {"model_service.model_host.serve:app"}
 
 
 def sensitive(**settings: object) -> dict[tuple[str, str], Any]:
@@ -134,10 +134,7 @@ def test_the_control_plane_catalog_carries_the_deployed_models() -> None:
     pipelines = catalog.pipelines
 
     assert data["catalog.json"] == {
-        "models": {
-            model_id: entries[model_id].declaration
-            for model_id in ("prostate-classifier-1", "virchow2", "prov-gigapath")
-        },
+        "models": {model_id: entries[model_id].declaration for model_id in TEST_MODELS},
         "pipelines": {
             pipeline_id: pipelines[pipeline_id].declaration
             for pipeline_id in TEST_PIPELINES
@@ -158,7 +155,7 @@ def test_the_control_plane_reads_the_rendered_catalog(tmp_path: Path) -> None:
     catalog = MountedCatalog(tmp_path, SECTIONS)
 
     served = catalog.resolved.models
-    assert sorted(served) == ["prostate-classifier-1", "prov-gigapath", "virchow2"]
+    assert tuple(sorted(served)) == TEST_MODELS
     assert served["prostate-classifier-1"].takes.shape == (3, 512, 512)
     prostate = catalog.resolved.pipelines["prostate-heatmap"]
     assert prostate.offer(EMPAIA) is not None

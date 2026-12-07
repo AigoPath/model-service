@@ -20,7 +20,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 
 ## `episeg-1`
 
-- **Weights:** `{use: mlflow, uri: 'mlflow-artifacts:/10/39f821ed5b964c71a603cc6db196f9fd/artifacts/checkpoints/epoch=19-step=32020/model.onnx/model.onnx'}`
+- **Weights:** `{use: mlflow, uri: 'mlflow-artifacts:/10/39f821ed5b964c71a603cc6db196f9fd/artifacts/checkpoints/epoch=19-step=32020/model.onnx/model.onnx', sha256: a9925ba1deef9154072115dc30a4856a18923b6b511827e9af1dee4a090291fa}`
 - **Runtime:** `{use: onnx, tensorrt: true, workspace_gib: 6, optimization_level: 3, threads: 4}`
 - **Pre:** none
 - **Post:** none
@@ -31,7 +31,7 @@ Each file in `catalog/models/` is one trained model behind the generic host. The
 - **Batching:** up to 8 tiles, waiting 0.1 s to fill
 - **Resources:** `{gpus: 1, cpus: 4, memory_gib: 12}`
 - **Called by:** [`episeg-heatmap`](pipelines.md#episeg-heatmap)
-- **Patched in:** no environment
+- **Patched in:** rationai-test (`loader`, `serving`)
 - **File:** [`catalog/models/episeg-1.yaml`](../../catalog/models/episeg-1.yaml)
 
 ## `prostate-classifier-1`

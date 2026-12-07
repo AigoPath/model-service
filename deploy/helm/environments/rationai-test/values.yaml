@@ -4,16 +4,13 @@
 # Secret values: secrets.yaml beside this file (untracked), passed as a
 # second -f.
 environment: rationai-test
-# Named, not ["*"]: EPISeg's weights sit on an MLflow this cluster can't reach.
-models: [prostate-classifier-1, virchow2, prov-gigapath]
 # Merged over values.yaml's: the cache root, setup timeout and HF_HOME stay.
 modelSettings:
   env:
     # The public MLflow; the test cluster can't reach the internal one.
     MLFLOW_TRACKING_URI: https://mlflow.rationai.cloud.e-infra.cz
 
-# EPISeg's weights are out of reach here, so its heatmap isn't deployed.
-pipelines: [prostate-heatmap, virchow2-embeddings, prov-gigapath-embeddings]
+pipelines: [prostate-heatmap, virchow2-embeddings, prov-gigapath-embeddings, episeg-heatmap]
 # One replica on the whole 4-CPU worker, running two runs at once, so both of a
 # model's scheduled runs (perModelLimit) fit; the scheduler claims no more
 # (maxConcurrentExecutions), so no run waits here. It scales to zero when idle.
