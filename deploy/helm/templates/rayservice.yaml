@@ -50,6 +50,12 @@ spec:
                   value: "1"
                 - name: OMP_NUM_THREADS
                   value: "1"
+                # GCS sizes its RPC pools to the node's CPUs: 145 threads on
+                # 192 CPUs. A cluster of a few nodes needs a handful.
+                - name: RAY_gcs_server_rpc_server_thread_num
+                  value: "4"
+                - name: RAY_gcs_server_rpc_client_thread_num
+                  value: "4"
                 {{- include "model-service.rayEnv" . | nindent 16 }}
               ports:
                 - containerPort: 6379
