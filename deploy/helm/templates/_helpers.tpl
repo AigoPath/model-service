@@ -86,6 +86,28 @@ Each CPU worker file includes all three.
 {{- end }}
 
 {{/*
+The environment of every Ray container: thread limits and log settings.
+*/}}
+{{- define "model-service.rayEnv" -}}
+{{ include "model-service.rayThreadEnv" . }}
+{{ include "model-service.rayLogEnv" . }}
+{{- end -}}
+
+{{/*
+Ray's gRPC pools otherwise size themselves to the node's CPUs, not the pod's:
+on 192-CPU nodes a Ray head then needs about 1,500 threads, over the cluster's
+1024 PIDs per pod.
+*/}}
+{{- define "model-service.rayThreadEnv" -}}
+- name: RAY_worker_num_grpc_internal_threads
+  value: "1"
+- name: RAY_num_server_call_thread
+  value: "1"
+- name: RAY_core_worker_num_server_call_thread
+  value: "1"
+{{- end -}}
+
+{{/*
 Ray logs go to the container's stdout/stderr, where the cluster's log collector
 picks them up, instead of files under /tmp/ray. Serve still writes its own
 rotating JSON files; the rotation settings bound those. The event-stats and

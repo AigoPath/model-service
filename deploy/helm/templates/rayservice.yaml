@@ -33,17 +33,24 @@ spec:
             - name: ray-head
               image: "{{ required "rayImage.repository is required" .Values.rayImage.repository }}:{{ required "rayImage.tag is required" .Values.rayImage.tag }}"
               imagePullPolicy: {{ .Values.rayImage.pullPolicy }}
+              # With a CPU limit the head's libraries size their thread pools
+              # to the pod instead of the node.
               resources:
                 limits:
-                  cpu: 0
+                  cpu: 1
                   memory: 4Gi
                 requests:
-                  cpu: 0
+                  cpu: 1
                   memory: 4Gi
               env:
                 - name: HTTPS_PROXY
                   value: http://proxy.ics.muni.cz:3128
-                {{- include "model-service.rayLogEnv" . | nindent 16 }}
+                # The head runs no tasks; numpy in its processes needs no BLAS pool.
+                - name: OPENBLAS_NUM_THREADS
+                  value: "1"
+                - name: OMP_NUM_THREADS
+                  value: "1"
+                {{- include "model-service.rayEnv" . | nindent 16 }}
               ports:
                 - containerPort: 6379
                   name: gcs-server
