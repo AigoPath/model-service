@@ -7,7 +7,7 @@ authors = [
 ]
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 # What every process shares (components/, contracts/, catalog/). Each process
 # adds its own extra.
 # The images install from uv.lock: Dockerfile.control-plane the `control-plane` extra,
@@ -89,7 +89,7 @@ conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
 
 [tool.uv.sources]
 # Our fork of the EMPAIA SDK; it fetches EMPAIA-Models as a git submodule from gitlab.com/empaia.
-rationai-empaia = { git = "ssh://git@gitlab.ics.muni.cz/524810/empaia.git", rev = "3a4f15b755f7259de8cc06e205fd505adca791cb" }
+rationai-empaia = { git = "https://github.com/AigoPath/Platform.git", subdirectory = "jobs/pyjobempaia-portable", rev = "c5132e3394ff448868e02ee7205139c282a5951e"}
 # PyPI only has a download stub for this package.
 tensorrt-cu12-libs = { index = "nvidia" }
 # PyPI's Linux torch is the CUDA build; the CPU one is a fraction of its size.
