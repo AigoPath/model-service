@@ -8,6 +8,8 @@ permissions:
 
 jobs:
   publish:
+    # The default branch only exposes the manual trigger in the UI.
+    if: github.ref == 'refs/heads/feature/pipeline-platform'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -19,30 +21,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check required secrets
+      - name: Check build configuration and dependency access
         env:
           AZURE_REGISTRY_TOKEN: ${{ secrets.AZURE_REGISTRY_TOKEN }}
-          EMPAIA_SDK_SSH_KEY: ${{ secrets.EMPAIA_SDK_SSH_KEY }}
+          GIT_TERMINAL_PROMPT: "0"
         shell: bash
         run: |
-          for name in AZURE_REGISTRY_TOKEN EMPAIA_SDK_SSH_KEY; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Missing Actions secret: $name"
-              exit 1
-            fi
-          done
+          if [[ -z "$AZURE_REGISTRY_TOKEN" ]]; then
+            echo "::error::Missing Actions secret: AZURE_REGISTRY_TOKEN"
+            exit 1
+          fi
           test -f "deploy/images/Dockerfile.${{ matrix.image }}"
+          if grep -Fq "gitlab.ics.muni.cz/524810/empaia" pyproject.toml uv.lock; then
+            echo "::error::SDK still uses the academic fork. Update pyproject.toml and regenerate uv.lock."
+            exit 1
+          fi
+          if ! grep -Fq "github.com/AigoPath/Platform" uv.lock || ! grep -Fq "jobs/pyjobempaia-portable" uv.lock; then
+            echo "::error::uv.lock does not reference the portable SDK in AigoPath/Platform."
+            exit 1
+          fi
+          if ! git -c credential.helper= ls-remote https://github.com/AigoPath/Platform.git HEAD >/dev/null; then
+            echo "::error::Cannot read AigoPath/Platform anonymously. If private, configure a read-only GitHub credential for the Docker build."
+            exit 1
+          fi
           df -h
-
-      - name: Start SSH agent for locked EMPAIA SDK dependency
-        env:
-          EMPAIA_SDK_SSH_KEY: ${{ secrets.EMPAIA_SDK_SSH_KEY }}
-        shell: bash
-        run: |
-          eval "$(ssh-agent -a "$RUNNER_TEMP/empaia-sdk-agent.sock" -s)"
-          printf '%s\n' "$EMPAIA_SDK_SSH_KEY" | tr -d '\r' | ssh-add -
-          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
-          echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -64,7 +66,6 @@ jobs:
           push: true
           tags: aigopath.azurecr.io/production/model-service-${{ matrix.image }}:sha-${{ github.sha }}
           build-args: SOURCE_REVISION=${{ github.sha }}
-          ssh: default=${{ env.SSH_AUTH_SOCK }}
 
       - name: Report published image
         shell: bash
@@ -72,8 +73,3 @@ jobs:
           echo 'aigopath.azurecr.io/production/model-service-${{ matrix.image }}:sha-${{ github.sha }}' >> "$GITHUB_STEP_SUMMARY"
           echo 'Digest: ${{ steps.build.outputs.digest }}' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Stop SSH agent
-        if: always()
-        shell: bash
-        run: |
-          if [[ -n "${SSH_AGENT_PID:-}" ]]; then ssh-agent -k; fi
