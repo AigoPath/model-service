@@ -36,7 +36,7 @@ jobs:
             echo "::error::SDK still uses the academic fork. Update pyproject.toml and regenerate uv.lock."
             exit 1
           fi
-          if ! grep -Fq "github.com/AigoPath/Platform" uv.lock || ! grep -Fq "jobs/pyjobempaia-portable" uv.lock; then
+          if ! grep -Fiq "github.com/AigoPath/Platform" uv.lock || ! grep -Eiq "jobs(/|%2F)pyjobempaia-portable" uv.lock; then
             echo "::error::uv.lock does not reference the portable SDK in AigoPath/Platform."
             exit 1
           fi
